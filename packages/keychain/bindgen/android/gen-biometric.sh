@@ -6,7 +6,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module keychain_biometric_android --name android-biometric ${1:+--dest "$1"} \
-  --require permissions=android.permission.USE_BIOMETRIC \
   --classes 'lith/lapis/LapisContext android/content/Context android/content/ContextWrapper android/view/ContextThemeWrapper android/app/Activity android/hardware/biometrics/BiometricPrompt android/hardware/biometrics/BiometricPrompt$Builder android/hardware/biometrics/BiometricPrompt$AuthenticationCallback android/hardware/biometrics/BiometricPrompt$AuthenticationResult android/hardware/biometrics/BiometricPrompt$CryptoObject android/content/DialogInterface android/content/DialogInterface$OnClickListener android/os/CancellationSignal java/util/concurrent/Executor javax/crypto/Cipher' -- \
   --roots LapisContext,Context,Activity,BiometricPrompt,BiometricPrompt_Builder,BiometricPrompt_AuthenticationCallback,BiometricPrompt_AuthenticationResult,BiometricPrompt_CryptoObject,DialogInterface,CancellationSignal,Executor,Cipher \
   --members Context=getMainExecutor \

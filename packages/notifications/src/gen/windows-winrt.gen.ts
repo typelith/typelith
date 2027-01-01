@@ -245,3 +245,15 @@ export class XmlDocument extends $Handle {
     return $binding.call("notifications:XmlDocument.loadXml", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "windows",
+  module: "notifications",
+  "lith:requirements": {
+    "winrtClasses": [
+      "Windows.Data.Xml.Dom.XmlDocument",
+      "Windows.UI.Notifications.ToastNotification",
+      "Windows.UI.Notifications.ToastNotificationManager",
+    ],
+  },
+};

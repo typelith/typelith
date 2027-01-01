@@ -178,11 +178,11 @@ test("stateless debugger, warm check and concurrent Git worktrees", { timeout: 2
   assert.deepEqual(client.asked.filter(call => call.startsWith("wait ")), []); // the session's own are none of `own` below
   if (counted) {
     // It reads each source of the user once, to see that nothing was saved since that round, and the project's own files, to see
-    // that the answer still holds: the package.json for the root and for the settings, the native manifest if there is one.
+    // that the answer still holds: the package.json for the root and for the settings.
     const asked = usual(sessions);
     assert.deepEqual(asked.filter(call => call.startsWith("readFileSync ")).sort(),
       ["readFileSync <a>/app.ts", "readFileSync <a>/package.json"]);
-    const own = ["<a>", "<a>/app.ts", "<a>/package.json", "<a>/lith-native.json"];
+    const own = ["<a>", "<a>/app.ts", "<a>/package.json"];
     assert.deepEqual(asked.filter(call => !own.includes(call.slice(call.indexOf(" ") + 1))), []);
     assert.ok(asked.length <= 22, "a warm check asked the file system " + asked.length + " times");
   }

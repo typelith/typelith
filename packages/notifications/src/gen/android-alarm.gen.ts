@@ -173,3 +173,22 @@ export class LapisReceiver extends $Handle {
     return $binding.call("notifications_alarm_android:LapisReceiver.removeAlarm", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "notifications_alarm_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/app/AlarmManager",
+      "android/app/AppOpsManager",
+      "android/app/NotificationChannel",
+      "android/app/NotificationManager",
+      "android/app/PendingIntent",
+      "android/content/Context",
+      "android/os/Build$VERSION",
+      "android/os/Process",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisReceiver",
+    ],
+  },
+};

@@ -456,3 +456,12 @@ export class EKCalendar extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "EventKit",
+  "lith:requirements": {
+    "frameworks": ["EventKit"],
+    "swiftSources": ["swift/EventKit.gen.swift"],
+  },
+};

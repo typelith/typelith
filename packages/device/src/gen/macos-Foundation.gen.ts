@@ -51,3 +51,12 @@ export class ProcessInfo extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "Foundation",
+  "lith:requirements": {
+    "frameworks": ["Foundation"],
+    "swiftSources": ["swift/Foundation.gen.swift"],
+  },
+};

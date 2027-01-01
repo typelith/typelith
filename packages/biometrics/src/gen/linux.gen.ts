@@ -94,3 +94,14 @@ export class Device extends $Handle {
     return $binding.callAsync("biometrics:Device.onVerifyStatus", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "biometrics",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "net.reactivated.Fprint.Device",
+      "net.reactivated.Fprint.Manager",
+    ],
+  },
+};

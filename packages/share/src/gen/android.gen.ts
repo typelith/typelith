@@ -216,3 +216,24 @@ export class LapisFileProvider extends $Handle {
     return $binding.call("share_android:LapisFileProvider.revoke", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "share_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/ClipData",
+      "android/content/ClipData$Item",
+      "android/content/ContentResolver",
+      "android/content/Context",
+      "android/content/Intent",
+      "android/net/Uri",
+      "android/os/Parcelable",
+      "java/io/File",
+      "java/io/FileOutputStream",
+      "java/io/OutputStream",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisFileProvider",
+    ],
+  },
+};

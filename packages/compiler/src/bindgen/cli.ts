@@ -25,15 +25,15 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
   --members-file <path> holds one --members value per line.
   A raw Android member may carry its JVM descriptor, or pick from the named overloads with --members @Class=method,…. Class=- keeps only the handle.
   --package treats -o as the package root and writes src/gen/<os>.gen.ts or src/gen/<name> with --name (dispatch table inside), with no public entry. C, DLL and --callback use this layout automatically.
-  --kind foreground|ui|gpu writes kind on the module's lith-native.json row: the module needs the foreground / UI / GPU and a headless entry (background task) that reaches it is an error; without it the module runs headless.
+  --kind foreground|ui|gpu declares that the module needs the foreground, UI or GPU. A headless entry (background task) that reaches it is an error; without it the module runs headless.
   lith bindgen c <header> --library <shared library> --platform ios|macos|android|linux|windows --roots <name,…> [-o <package directory>] [-- <clang args…>]
       Projects external functions and global variables (zero-argument getters) from the Clang JSON AST; CF_RETURNS_RETAINED returns a handle with async release, or null.
-      Writes src/gen/<platform>.gen.ts and lith-native.json. Offline, a .json AST can be passed directly (it must come from clang --target of the target platform; it is not checked then).
+      Writes src/gen/<platform>.gen.ts with the native requirements. Offline, a .json AST can be passed directly (it must come from clang --target of the target platform; it is not checked then).
       clang parses for the --platform platform; when it is not the host, --target is added by default (x86_64-pc-windows-msvc for windows) and host system headers are not read.
       If a header needs system headers of the target, pass --sysroot or -isysroot after --. A --target of your own after -- is allowed; one for another platform than --platform is an error.
   lith bindgen ir <declarations.json> --roots <name,…> [-o <output directory>] [--name <file.gen.ts>]
-      Projects the reachable closure of the roots from lith bindgen declaration IR: <output directory>/<platform>.gen.ts, runtime/ when vendored (Bincode-LE cursor, Transport seam and binding runtime)
-      and lith-native.json (native dependencies keyed by .gen.ts module). The output directory defaults to the current one.
+      Projects the reachable closure of the roots from lith bindgen declaration IR: <output directory>/<platform>.gen.ts with native requirements and runtime/ when vendored (Bincode-LE cursor, Transport seam and binding runtime)
+      The output directory defaults to the current one.
   lith bindgen swift <interface> --platform ios|macos --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--swift-out <directory>]
       [--implement <protocol>[=method,…]]…: generates a Lith_<protocol> class (one TS function per method; =method implements only those listed) usable as a delegate; a method with completionHandler
       also gets a Lith_<protocol>_<method> object whose call you invoke when the work is done.
@@ -55,6 +55,7 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
   lith bindgen android <.jar|.aar|.class> --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--jni-out <directory>]
                        [--members <class>=<member,…>]… [--cast <class>.<method>=<target class>]…
                        [--weave <abstract class>]… [--listener <class>.<add method>=<remove method>]…
+                       [--jvm-class <internal name>]… adds a JVM class used by the implementation outside the projected API.
       Projects from JVM class files (including Kotlin @kotlin.Metadata nullability / suspend / properties / companion): the same .gen.ts and other outputs, plus the JNI
       call table <jni-out>/<module>.gen.jni.json (read by the generic Call*MethodA dispatcher of lith-core; jni-out defaults to <output directory>/android) and, with the same text,
       <file>.jni.gen.ts (JNI_TABLE, passed to AndroidTransport of @typelith/bindgen-android);
@@ -70,7 +71,7 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       a note names the methods of a class that take the same callback interface.
       --weave (repeatable; <class>#method,… weaves only all overloads of the listed methods, for concrete classes whose methods are empty hooks, such as ConnectivityManager$NetworkCallback) synthesizes a driver-woven forwarding subclass Lith_<class> for an abstract class TS cannot implement directly, such as BroadcastReceiver (abstractCallbacks of the
       driver): the output gets a Lith_<class> class (from(listener) returns a handle of that abstract class whose abstract methods forward to listener), and the module's
-      requires.abstractCallbacks lists the owner#method(descriptor)V to weave. Abstract methods must return void and be public; the subclass is added to --roots automatically.
+      abstractCallbacks lists the owner#method(descriptor)V to weave. Abstract methods must return void and be public; the subclass is added to --roots automatically.
   lith bindgen winmd <metadata.winmd> [--pointer-width 64] [--cast Class.method=EventArgs|StringMap] [<more.winmd> …] --roots <type name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>]
       Projects from WinRT .winmd metadata (ECMA-335, no .NET CLR) (runtime class → class, property / event / method, IAsyncOperation → Promise,
       STA class → Promise): the same .gen.ts and other outputs, plus the dispatch table <file>.winrt.gen.ts (interface IID / parameterized interface PIID, vtable slots,
@@ -127,6 +128,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   let out = ".";
   let name: string | undefined, platform: string | undefined, module: string | undefined;
   let nativeOut: string | undefined;
+  const extraClasses: string[] = [];
   const swiftSources: string[] = [];
   const swiftInterfaces = new Map<string, { path: string; reexport: boolean }>();
   const frameworks: string[] = [];
@@ -167,6 +169,11 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       const v = value();
       kind = NATIVE_KINDS.find(k => k === v);
       if (kind === undefined) throw new BindgenUsageError(`bindgen: --kind must be one of ${NATIVE_KINDS.join(", ")}: ${v}`);
+    }
+    else if (frontend === "android" && a === "--jvm-class") {
+      const name = value();
+      if (!name.trim()) throw new BindgenUsageError("bindgen: --jvm-class needs a nonempty name");
+      extraClasses.push(name);
     }
     else if (frontend === "winmd" && a === "--pointer-width") {
       if (value() !== "64") throw new BindgenUsageError("bindgen: --pointer-width 64: only 64-bit Windows is supported");
@@ -374,7 +381,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   const dir = host.resolvePath(out);
   const gen = packageMode ? host.join(dir, "src", "gen") : dir;
   const runtime = host.join(gen, "runtime");
-  const key = packageMode ? "src/gen/" + file : file;
   // Only use the workspace runtime when the output belongs to a package that declares it.
   // Standalone SDK probes and package scaffolds remain self-contained.
   const shared = vendor === undefined ? declaresRuntime(host, dir) : !vendor;
@@ -392,8 +398,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   const requires: Record<string, readonly string[]> = { ...closure.requires };
   const decls = closure.decls.map(d => d.name);
   code += ffiExports(imports, data, new ScopeNamer(decls));
-  if (imports.length) requires.libraries = librariesOf(imports);
-  // Nothing reaches the disk before the whole output exists: a type an emitter refuses leaves the earlier binding and its manifest row.
+  if (extraClasses.length) requires.jvmClasses = [...new Set([...(requires.jvmClasses ?? []), ...extraClasses])].sort();
+  // A type an emitter refuses must leave the whole earlier binding intact.
   const output: Array<() => void> = [];
   const write = (path: string, data: Uint8Array | string): void => { output.push(() => host.writeFile(path, data)); };
   const mkdirp = (path: string): void => { output.push(() => host.mkdirp(path)); };
@@ -406,22 +412,16 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   };
   mkdirp(shared ? gen : runtime);
   if (!shared) for (const f of RUNTIME_FILES) write(host.join(runtime, f), vendoredRuntime(decode(host.readFile(host.join(host.compilerSrc, "bindgen", f)))));
-  const manifest = host.join(dir, "lith-native.json");
   const sdir = host.resolvePath(nativeOut ?? host.join(dir, "swift"));
   if (frontend === "swift") {
-    // what the driver compiles into the program, by paths relative to the manifest
-    const beside = (file: string): string => relativeTo(dir, file);
+    const beside = (file: string): string => relativeTo(gen, file);
     requires.swiftSources = [beside(host.join(sdir, `${ir.module}.gen.swift`))];
     if (swiftSources.length) {
       // code of the package's own: a module to compile, not a framework to link
-      requires.swiftModules = swiftSources.map(f => `${ir.module}=${beside(host.resolvePath(f))}`);
+      requires.swiftModules = swiftSources.map(f => beside(host.resolvePath(f)));
       delete requires.frameworks;
     }
     if (frameworks.length) requires.frameworks = [...new Set([...(requires.frameworks ?? []), ...frameworks])].sort();
-  }
-  write(manifest, nativeManifest(host.exists(manifest) ? decode(host.readFile(manifest)) : undefined, key,
-    { platform: ir.platform, module: ir.module, ...(kind ? { kind } : {}), requires }));
-  if (frontend === "swift") {
     mkdirp(sdir);
     write(host.join(sdir, `${ir.module}.gen.swift`), emitSwift(closure, roots, file, frameworks));
     say(`${host.join(sdir, `${ir.module}.gen.swift`)}\n`);
@@ -443,7 +443,12 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     say(`${host.join(jdir, `${ir.module}.gen.jni.json`)}\n`);
     tableFile(".jni.gen.ts", emitJniModule(table, ir.module));
   }
-  if (packageMode) code += `export type { Lease, Source, Feed } from "${shared ? "@typelith/bindgen-runtime" : "./runtime/transport.js"}";\n`;
+  if (packageMode) {
+    // A projected class can own a name that the runtime also exports.
+    const helpers = ["Lease", "Source", "Feed"].filter(name => !decls.includes(name));
+    if (helpers.length) code += `export type { ${helpers.join(", ")} } from "${shared ? "@typelith/bindgen-runtime" : "./runtime/transport.js"}";\n`;
+  }
+  code += emitNative(ir.platform, ir.module, kind, requires, shared);
   write(host.join(gen, file), code);
   say(`${host.join(gen, file)} (${closure.decls.length} declarations)\n`);
   for (const s of skipped) say(`  not projected: ${s}\n`);
@@ -460,30 +465,6 @@ function relativeTo(from: string, file: string): string {
   return [...a.slice(n).map(() => ".."), ...b.slice(n)].join("/");
 }
 
-interface NativeEntry {
-  readonly platform: string;
-  readonly module: string;
-  readonly kind?: NativeKind | undefined;
-  readonly requires: Readonly<Record<string, readonly string[]>>;
-}
-
-/** lith-native.json with `file`'s entry set (version 1: { version, modules: { "<x>.gen.ts": entry } }, keys sorted). */
-export function nativeManifest(existing: string | undefined, file: string, entry: NativeEntry): string {
-  const modules: Record<string, unknown> = {};
-  if (existing !== undefined) {
-    const old: unknown = JSON.parse(existing);
-    const found = typeof old === "object" && old !== null ? (old as { version?: unknown; modules?: unknown }) : undefined;
-    const ok = found?.version === 1 && typeof found.modules === "object" && found.modules !== null && !Array.isArray(found.modules);
-    if (!ok) throw new IrError("lith-native.json: not a version 1 manifest (refusing to overwrite it)");
-    Object.assign(modules, (old as { modules: Record<string, unknown> }).modules);
-  }
-  modules[file] = entry;
-  const sorted: Record<string, unknown> = {};
-  for (const k of Object.keys(modules).sort()) sorted[k] = modules[k];
-  return JSON.stringify({ version: 1, modules: sorted }, null, 2) + "\n";
-}
-
-const librariesOf = (symbols: readonly SymbolDecl[]): string[] => [...new Set(symbols.map(d => d.library))].sort();
 const ffiExports = (symbols: readonly SymbolDecl[], data: readonly DataDecl[], scope = new ScopeNamer()): string =>
   emitExports(symbols, scope) + emitData(data, scope);
 
@@ -491,13 +472,8 @@ function writeExports(host: BindgenHost, out: string, platform: string, module: 
   const code = "// SPDX-License-Identifier: MIT\n// Generated by `lith bindgen`. Do not edit: re-run lith bindgen.\n" + ffiExports(decls, data);
   const dir = host.resolvePath(out);
   const file = "src/gen/" + platform + ".gen.ts";
-  const manifest = host.join(dir, "lith-native.json");
-  const libraries = librariesOf(decls);
-  const text = nativeManifest(host.exists(manifest) ? decode(host.readFile(manifest)) : undefined, file,
-    { platform, module, ...(kind ? { kind } : {}), requires: { libraries } });
   host.mkdirp(host.join(dir, "src", "gen"));
-  host.writeFile(host.join(dir, file), code);
-  host.writeFile(manifest, text);
+  host.writeFile(host.join(dir, file), code + emitNative(platform, module, kind, decls.length ? {} : { libraries: [] }));
   host.stdout(host.join(dir, file) + "\n");
   return 0;
 }
@@ -567,4 +543,21 @@ export function selectMembers(ir: Ir, filters: ReadonlyMap<string, ReadonlySet<s
     const releaseOnMain = d.releaseOnMain || (typeof d.native.jni === "string" && mainOwners.has(d.native.jni));
     return { ...d, releaseOnMain, methods: names ? d.methods.filter(m => names.has(m.name)) : d.methods };
   }) };
+}
+
+/** C and DLL projections have no binding runtime. Their library names are already arguments of DynamicLibrary. */
+export function emitNative(platform: string, module: string, kind: NativeKind | undefined, requires: Readonly<Record<string, readonly string[]>>, shared?: boolean): string {
+  const from = shared ? "@typelith/bindgen-runtime" : "./runtime/binding.js";
+  const type = shared === undefined ? '{ platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> }' : "$NativeBinding";
+  const lines = shared === undefined ? [] : [`import type { NativeBinding as $NativeBinding } from "${from}";`];
+  const fields = [`platform: ${JSON.stringify(platform)}`, `module: ${JSON.stringify(module)}`];
+  if (kind) fields.push(`kind: "${kind}"`);
+  lines.push(`const $native: ${type} = {`, ...fields.map(f => "  " + f + ","), '  "lith:requirements": {');
+  for (const key of Object.keys(requires)) {
+    const values = requires[key]!, name = JSON.stringify(key);
+    if (values.length <= 1) lines.push(`    ${name}: ${JSON.stringify(values)},`);
+    else lines.push(`    ${name}: [`, ...values.map(v => "      " + JSON.stringify(v) + ","), "    ],");
+  }
+  lines.push("  },", "};", "");
+  return lines.join("\n");
 }

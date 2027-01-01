@@ -332,3 +332,12 @@ export class UNUserNotificationCenter extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "UserNotifications",
+  "lith:requirements": {
+    "frameworks": ["UserNotifications"],
+    "swiftSources": ["swift/UserNotifications.gen.swift"],
+  },
+};

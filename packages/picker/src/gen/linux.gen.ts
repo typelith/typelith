@@ -84,3 +84,14 @@ export class Request extends $Handle {
     return $binding.callAsync("portal:Request.onResponse", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "portal",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.freedesktop.portal.FileChooser",
+      "org.freedesktop.portal.Request",
+    ],
+  },
+};

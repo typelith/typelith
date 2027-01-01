@@ -75,3 +75,14 @@ export class Request extends $Handle {
     return $binding.callAsync("share:Request.onResponse", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "share",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.freedesktop.portal.Email",
+      "org.freedesktop.portal.Request",
+    ],
+  },
+};

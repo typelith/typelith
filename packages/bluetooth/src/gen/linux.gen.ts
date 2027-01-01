@@ -141,3 +141,16 @@ export class ObjectManager extends $Handle {
     return $binding.callAsync("bluetooth:ObjectManager.onInterfacesAdded", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "bluetooth",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.bluez.Adapter1",
+      "org.bluez.Device1",
+      "org.bluez.GattCharacteristic1",
+      "org.freedesktop.DBus.ObjectManager",
+    ],
+  },
+};

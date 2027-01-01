@@ -68,3 +68,12 @@ export class LAContext extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "LocalAuthentication",
+  "lith:requirements": {
+    "frameworks": ["LocalAuthentication"],
+    "swiftSources": ["swift/LocalAuthentication.gen.swift"],
+  },
+};

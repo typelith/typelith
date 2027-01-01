@@ -1,5 +1,5 @@
 #!/bin/sh
-# On a Mac, run sh bindgen/darwin/gen-swift.sh from packages/camera to regenerate the permission bindings and manifest.
+# On a Mac, run sh bindgen/darwin/gen-swift.sh from packages/camera to regenerate the permission bindings.
 set -eu
 lith=${LITH:-$(node ../../tools/lib/native-lith.mjs)}
 work=$(mktemp -d)

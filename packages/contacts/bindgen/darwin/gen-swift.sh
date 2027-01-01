@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates packages/contacts/src/gen/macos.gen.ts, its Swift glue and the lith-native.json row. On a Mac, from the
+# Regenerates packages/contacts/src/gen/macos.gen.ts and its Swift glue. On a Mac, from the
 # package directory: sh bindgen/darwin/gen-swift.sh (needs swift-synthesize-interface, in the command line tools).
 set -eu
 lith=${LITH:-$(node ../../tools/lib/native-lith.mjs)}

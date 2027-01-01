@@ -81,3 +81,16 @@ export class LapisReceiver extends $Handle {
     return $binding.call("location_background_android:LapisReceiver.removeGeofence", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "location_background_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisHost",
+      "lith/lapis/LapisReceiver",
+    ],
+  },
+};

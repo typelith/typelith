@@ -17,3 +17,11 @@ export class Log extends $Handle {
     return $binding.call("android_testlog:Log.i", $w, $b.readI32);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "android_testlog",
+  "lith:requirements": {
+    "jvmClasses": ["android/util/Log"],
+  },
+};

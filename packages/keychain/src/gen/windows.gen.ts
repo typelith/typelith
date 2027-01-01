@@ -10,3 +10,9 @@ export const CredFree = $fn($lib0.getSymbol("CredFree"), {"arguments":["pointer"
 export const CREDENTIALW = { size: 80, align: 8, fields: { Flags: { offset: 0, size: 4, type: "uint32" }, Type: { offset: 4, size: 4, type: "uint32" }, TargetName: { offset: 8, size: 8, type: "pointer" }, Comment: { offset: 16, size: 8, type: "pointer" }, LastWritten: { offset: 24, size: 8, type: "FILETIME" }, CredentialBlobSize: { offset: 32, size: 4, type: "uint32" }, CredentialBlob: { offset: 40, size: 8, type: "pointer" }, Persist: { offset: 48, size: 4, type: "uint32" }, AttributeCount: { offset: 52, size: 4, type: "uint32" }, Attributes: { offset: 56, size: 8, type: "pointer" }, TargetAlias: { offset: 64, size: 8, type: "pointer" }, UserName: { offset: 72, size: 8, type: "pointer" } } } as const;
 export const CRED_TYPE_GENERIC = 1;
 export const CRED_PERSIST_LOCAL_MACHINE = 2;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

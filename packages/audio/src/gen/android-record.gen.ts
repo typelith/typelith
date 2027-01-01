@@ -68,3 +68,16 @@ export class LapisHost extends $Handle {
     return $binding.call("audio_record_android:LapisHost.permissionAsked", $w, $b.readBool);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "audio_record_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "lith/lapis/LapisAudio",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisHost",
+    ],
+  },
+};

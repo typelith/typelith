@@ -25,11 +25,12 @@ test("every package is fit to be published, and the same sources give the same b
     assert.deepEqual(tarball(files), tarball(second[i].files), name);
     assert.deepEqual([...unpack(tarball(files)).keys()].sort(), [...files.keys()].sort());
     assert.equal(manifest.engines.lith, ">=0.1.0-main.6.gabcdef0");
+    assert.deepEqual(manifest.lith?.android, set[i].manifest.lith?.android, name);
     assert.equal(JSON.stringify(manifest).includes("workspace:"), false, name);
     const license = licenseOf(root, relative(root, set[i].dir).replaceAll("\\", "/"));
     assert.equal(manifest.license, license.id, name);
     assert.ok(files.get("LICENSE").equals(license.text), name + ": LICENSE is not the text of " + license.id);
-    if (files.has("lith-native.json")) {
+    if (manifest.license !== "MIT" && [...files.values()].some(data => data.toString("utf8").startsWith("// SPDX-License-Identifier: MIT\n"))) {
       assert.deepEqual(files.get("LICENSE-MIT"), readFileSync(resolve(import.meta.dirname, "../../LICENSES/MIT.txt")), name);
     }
     for (const field of ["private", "scripts", "devDependencies"]) assert.equal(manifest[field], undefined, `${name} ${field}`);
@@ -45,11 +46,10 @@ test("a package with a test, a missing file or a name of this machine is refused
   assert.deepEqual(problems({ LICENSE: null }), ["no LICENSE"]);
   assert.deepEqual(problems({ "src/a.ts": null }), ["src/index.ts imports ./a.js, which is not there"]);
   assert.deepEqual(problems({ "package.json": { ...manifest, imports: { "#host": { default: "./src/host.ts" } } } }), ["package.json names ./src/host.ts, which is not there"]);
-  const native = { modules: { "src/a.ts": { requires: { swiftSources: ["src/glue.swift"], swiftModules: ["Panel=bindgen/darwin/Panel.swift"] } } } };
-  const swift = { "lith-native.json": native, "src/glue.swift": "", "bindgen/darwin/Panel.swift": "" };
+  const swift = { "package.json": { ...manifest, files: ["src/glue.swift", "bindgen/darwin/Panel.swift"] }, "src/glue.swift": "", "bindgen/darwin/Panel.swift": "" };
   assert.deepEqual(problems(swift), []);
   for (const path of ["src/glue.swift", "bindgen/darwin/Panel.swift"]) {
-    assert.deepEqual(problems({ ...swift, [path]: null }), [`lith-native.json names ${path}, which is not there`]);
+    assert.deepEqual(problems({ ...swift, [path]: null }), [`package.json names ${path}, which is not there`]);
   }
   for (const path of ["bindgen/darwin/Other.swift", "bindgen/darwin/gen-swift.sh"]) {
     assert.deepEqual(problems({ ...swift, [path]: "" }), [`${path} is not for users`]);

@@ -370,3 +370,29 @@ export class Lith_android_content_BroadcastReceiver extends BroadcastReceiver {
     return $binding.call("app_android:Lith_android_content_BroadcastReceiver.from", $w, (($r: $b.Reader): Lith_android_content_BroadcastReceiver => new Lith_android_content_BroadcastReceiver($readHandle($r))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "app_android",
+  "lith:requirements": {
+    "abstractCallbacks": ["android/content/BroadcastReceiver#onReceive(Landroid/content/Context;Landroid/content/Intent;)V"],
+    "jvmClasses": [
+      "android/content/BroadcastReceiver",
+      "android/content/ContentResolver",
+      "android/content/Context",
+      "android/content/Intent",
+      "android/content/IntentFilter",
+      "android/database/Cursor",
+      "android/net/Uri",
+      "android/text/format/DateFormat",
+      "java/io/File",
+      "java/util/Locale",
+      "java/util/TimeZone",
+      "lith/callbacks/Lith_android_content_BroadcastReceiver",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisDocument",
+      "lith/lapis/LapisHost",
+      "lith/lapis/LapisIntents",
+    ],
+  },
+};

@@ -166,3 +166,30 @@ export class Lith_android_net_ConnectivityManager_2NetworkCallback extends Conne
     return $binding.call("device_android:Lith_android_net_ConnectivityManager_2NetworkCallback.from", $w, (($r: $b.Reader): Lith_android_net_ConnectivityManager_2NetworkCallback => new Lith_android_net_ConnectivityManager_2NetworkCallback($readHandle($r))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "device_android",
+  "lith:requirements": {
+    "abstractCallbacks": [
+      "android/content/BroadcastReceiver#onReceive(Landroid/content/Context;Landroid/content/Intent;)V",
+      "android/net/ConnectivityManager$NetworkCallback#onCapabilitiesChanged(Landroid/net/Network;Landroid/net/NetworkCapabilities;)V",
+      "android/net/ConnectivityManager$NetworkCallback#onLost(Landroid/net/Network;)V",
+    ],
+    "jvmClasses": [
+      "android/content/BroadcastReceiver",
+      "android/content/Context",
+      "android/content/Intent",
+      "android/content/IntentFilter",
+      "android/net/ConnectivityManager",
+      "android/net/ConnectivityManager$NetworkCallback",
+      "android/net/Network",
+      "android/net/NetworkCapabilities",
+      "android/os/PowerManager",
+      "lith/callbacks/Lith_android_content_BroadcastReceiver",
+      "lith/callbacks/Lith_android_net_ConnectivityManager_2NetworkCallback",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisWindow",
+    ],
+  },
+};

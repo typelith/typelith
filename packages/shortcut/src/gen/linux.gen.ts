@@ -127,3 +127,15 @@ export class Request extends $Handle {
     return $binding.callAsync("shortcuts:Request.onResponse", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "shortcuts",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.freedesktop.portal.GlobalShortcuts",
+      "org.freedesktop.portal.Request",
+      "org.freedesktop.portal.Session",
+    ],
+  },
+};

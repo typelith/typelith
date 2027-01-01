@@ -112,3 +112,11 @@ function $read_PowerSupplyStatus($r: $b.Reader): PowerSupplyStatus {
   }
   throw new RangeError("bincode: invalid PowerSupplyStatus tag " + $tag);
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "windows",
+  module: "device_power",
+  "lith:requirements": {
+    "winrtClasses": ["Windows.System.Power.PowerManager"],
+  },
+};

@@ -4,7 +4,7 @@
   "license": "MPL-2.0",
   "type": "module",
   "description": "Window titles, activation and close requests for Lapis UI programs",
-  "files": ["src", "lith-native.json"],
+  "files": ["src"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts",

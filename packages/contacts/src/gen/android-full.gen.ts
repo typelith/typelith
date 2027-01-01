@@ -238,3 +238,23 @@ export class LapisHost extends $Handle {
     return $binding.call("contacts_full_android:LapisHost.permissionAsked", $w, $b.readBool);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "contacts_full_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/ContentProviderOperation",
+      "android/content/ContentProviderOperation$Builder",
+      "android/content/ContentProviderResult",
+      "android/content/ContentResolver",
+      "android/content/ContentUris",
+      "android/content/ContentValues",
+      "android/content/Context",
+      "android/database/Cursor",
+      "android/net/Uri",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisHost",
+    ],
+  },
+};

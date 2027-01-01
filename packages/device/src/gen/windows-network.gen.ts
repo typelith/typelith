@@ -120,3 +120,11 @@ export class NetworkInformation extends $Handle {
     return $binding.call("device_network:NetworkInformation.offNetworkStatusChanged", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "windows",
+  module: "device_network",
+  "lith:requirements": {
+    "winrtClasses": ["Windows.Networking.Connectivity.NetworkInformation"],
+  },
+};

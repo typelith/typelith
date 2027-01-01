@@ -6,8 +6,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module notifications_alarm_android --name android-alarm ${1:+--dest "$1"} \
-  --require permissions=android.permission.SCHEDULE_EXACT_ALARM,android.permission.RECEIVE_BOOT_COMPLETED,android.permission.POST_NOTIFICATIONS \
-  --require 'components=receiver:lith.lapis.LapisReceiver:exported=false;action=android.intent.action.BOOT_COMPLETED;action=android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED' \
   --classes 'lith/lapis/LapisContext lith/lapis/LapisReceiver android/content/Context android/app/AlarmManager android/app/AppOpsManager android/app/NotificationManager android/app/NotificationChannel android/app/PendingIntent android/os/Process android/os/Build android/os/Build$VERSION' -- \
   --roots LapisContext,LapisReceiver,Context,AlarmManager,AppOpsManager,NotificationManager,NotificationChannel,PendingIntent,Process,Build_VERSION \
   --members LapisReceiver=alarmPendingIntent,saveAlarm,removeAlarm,setNoticeIcon \

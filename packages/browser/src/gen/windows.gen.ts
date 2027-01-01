@@ -4,3 +4,9 @@ import { DynamicLibrary as $Library, fromPointer as $fn, toBuffer as $bytes } fr
 import type { FfiPointerInput as $Pointer } from "lith:ffi";
 const $lib0 = new $Library("SHELL32.dll");
 export const ShellExecuteW = $fn($lib0.getSymbol("ShellExecuteW"), {"arguments":["pointer","pointer","pointer","pointer","pointer","int32"],"return":"pointer"} as const);
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

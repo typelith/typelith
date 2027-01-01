@@ -7,6 +7,7 @@
 //   - `db`: the `lith db gen` generator config of @typelith/db (a list; the generator validates the entries, the driver only checks the shape);
 //   - `commands`: `lith <command>` modules a dependency provides (command name -> TypeScript module path inside the package;
 //     found by `findPluginCommand`, run by driver/project/plugin-command.ts on every host).
+//   - `android`: what each exported entry needs in AndroidManifest.xml.
 // Zero duplicate `package.json` `"lith"` parsing anywhere else in the driver.
 
 import { compareVersions, neededToolchain } from "../../util/version.ts";
@@ -14,10 +15,13 @@ import { type ModuleKey } from "../../hir/ids.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { isPathUnderDir, posixDirname, posixJoin, posixRelative, posixResolve } from "../../fe/spec/module-keys.ts";
 import { localDependency } from "../../fe/spec/resources.ts";
+import { ANDROID_FIELDS } from "../../fe/spec/package-manifest.ts";
+import { androidComponents, androidPermission, androidQuery } from "./android.ts";
 
 const BCP47_TAG = /^[A-Za-z0-9-]+$/;
 
 export interface LithConfig {
+  readonly android?: ReadonlyMap<string, AndroidEntry>;
   readonly toolchain?: string;
   readonly lib?: readonly string[] | undefined;
   readonly locales?: readonly string[] | undefined;
@@ -75,7 +79,7 @@ export function archivePath(value: string, field: string): string {
 }
 
 /** The keys of `"lith"` this compiler reads; any other key is an error (a typo is not silently ignored). */
-const LITH_KEYS: ReadonlySet<string> = new Set(["ffi", "lib", "editorTypes", "toolchain", "locales", "macros", "db", "commands", "sourceLocale", "i18n"]);
+const LITH_KEYS: ReadonlySet<string> = new Set(["ffi", "lib", "editorTypes", "toolchain", "locales", "macros", "db", "commands", "sourceLocale", "i18n", "android"]);
 const I18N_KEYS: ReadonlySet<string> = new Set(["catalogs", "missing"]);
 
 function rejectUnknownKeys(file: string, field: string, obj: Record<string, unknown>, known: ReadonlySet<string>): void {
@@ -83,6 +87,40 @@ function rejectUnknownKeys(file: string, field: string, obj: Record<string, unkn
   if (unknown.length > 0) {
     throw new Error(`${file}: ${field} has unknown key${unknown.length > 1 ? "s" : ""} ${unknown.map((k) => `"${k}"`).join(", ")} (known: ${[...known].join(", ")})`);
   }
+}
+
+export type AndroidEntry = Partial<Record<(typeof ANDROID_FIELDS)[number], readonly string[]>>;
+
+function androidEntries(file: string, exports: unknown, raw: unknown): Map<string, AndroidEntry> {
+  if (!isRecord(raw)) throw new Error(file + ": lith.android must map entries to Android requirements");
+  // A string, an array and a condition map are all ways to export just ".".
+  const entries = isRecord(exports) && Object.keys(exports).some(k => k.startsWith(".")) ? exports : undefined;
+  const out = new Map<string, AndroidEntry>();
+  for (const [entry, row] of Object.entries(raw)) {
+    const field = 'lith.android["' + entry + '"]';
+    if (entries ? !Object.hasOwn(entries, entry) || entries[entry] === null : entry !== "." || exports === null) {
+      throw new Error(file + ": " + field + " has no such entry in exports");
+    }
+    if (!isRecord(row)) throw new Error(file + ": " + field + " must be an object");
+    rejectUnknownKeys(file, field, row, new Set<string>(ANDROID_FIELDS));
+    const needs: AndroidEntry = {};
+    for (const key of ANDROID_FIELDS) {
+      const values = stringList(file, field + "." + key, row[key]);
+      if (values === undefined) continue;
+      try {
+        if (key === "components") androidComponents(values);
+        else for (const value of values) {
+          if (key === "permissions") androidPermission(value);
+          else androidQuery(value);
+        }
+      } catch (e) {
+        throw new Error(file + ": " + field + "." + key + ": " + (e instanceof Error ? e.message : String(e)));
+      }
+      needs[key] = values;
+    }
+    out.set(entry, needs);
+  }
+  return out;
 }
 
 /** `"lith.sourceLocale"` and `"lith.i18n"`: the i18n macro and its Web build read them from package.json. */
@@ -162,7 +200,8 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
   }
 
   const toolchain = raw["toolchain"];
-  const config = { lib, editorTypes, locales, macros, db, commands };
+  const config: LithConfig = { lib, editorTypes, locales, macros, db, commands,
+    ...(raw.android === undefined ? {} : { android: androidEntries(file, json.exports, raw.android) }) };
   return toolchain === undefined ? config : { ...config, toolchain: nonEmptyString(file, "lith.toolchain", toolchain) };
 }
 

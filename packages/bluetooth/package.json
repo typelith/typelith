@@ -4,6 +4,19 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "android": {
+      ".": {
+        "permissions": [
+          "android.permission.ACCESS_FINE_LOCATION:maxSdkVersion=30",
+          "android.permission.BLUETOOTH:maxSdkVersion=30",
+          "android.permission.BLUETOOTH_ADMIN:maxSdkVersion=30",
+          "android.permission.BLUETOOTH_CONNECT",
+          "android.permission.BLUETOOTH_SCAN:usesPermissionFlags=neverForLocation"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts"
   },

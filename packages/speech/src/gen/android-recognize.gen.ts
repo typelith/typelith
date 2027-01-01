@@ -67,3 +67,16 @@ export class LapisSpeech extends $Handle {
     return $binding.call("speech_recognize_android:LapisSpeech.stopRecognition", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "speech_recognize_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisHost",
+      "lith/lapis/LapisSpeech",
+    ],
+  },
+};

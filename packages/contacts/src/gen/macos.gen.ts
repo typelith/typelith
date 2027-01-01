@@ -286,3 +286,12 @@ export class Lith_Mutable_CNContact extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "Contacts",
+  "lith:requirements": {
+    "frameworks": ["Contacts"],
+    "swiftSources": ["swift/Contacts.gen.swift"],
+  },
+};

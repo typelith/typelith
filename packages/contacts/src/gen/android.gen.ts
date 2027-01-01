@@ -108,3 +108,19 @@ export class LapisHost extends $Handle {
     return $binding.call("contacts_android:LapisHost.launchIntentForResult", $w, $b.readBool);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "contacts_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/ContentResolver",
+      "android/content/Context",
+      "android/content/Intent",
+      "android/database/Cursor",
+      "android/net/Uri",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisHost",
+    ],
+  },
+};

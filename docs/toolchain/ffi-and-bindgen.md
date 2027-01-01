@@ -206,7 +206,6 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 - `lith.h` is written by `crates/lith-abi/build.rs` from the layouts and the signatures in `lith-abi`, so it cannot differ from what Rust sees. A crate that depends on `lith-abi` finds it in the directory `DEP_LITH_ABI_INCLUDE`.
 - The build script compiles the file once more with `LITH_MANIFEST` defined. The preprocessor then writes the rows of the manifest instead of the functions, and `crates/lith-abi/native_rows.rs` reads them. So the C text is the only place where an entry is declared; the TypeScript declarations are generated from the manifest, as for a module in Rust.
 
-A package can list per-module requirements in `lith-native.json` (version 1): `platform`, `kind` and `requires`, such as Android permissions, frameworks, import libraries or Swift sources. Requirements of the reached modules are written by `lith build --requirements <file>`.
 
 ## `lith bindgen`
 
@@ -223,15 +222,29 @@ A package can list per-module requirements in `lith-native.json` (version 1): `p
 
 All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes, `--implement` for delegates, `--weave` for abstract Android classes, `--listener` for a pair of Android methods where one takes back the callback object the other was given, and `--package` for a package layout.
 
-For a package with several Swift modules, `--package --name power.gen.ts` writes `src/gen/power.gen.ts` and records that path in `lith-native.json`. Give each module its own file name.
+The generated binding uses a typed constant for facts from the declarations, such as JVM classes and frameworks, and the compiler reads library names from calls to `new DynamicLibrary(...)`. Put Android permissions, components and queries in `package.json` under `lith.android` for each entry of `exports` that needs them (use `.` for the program entry of an application without `exports`). The text Apple shows when asking for a permission belongs in the application’s own `lapis.app.json`, under `permissions`.
+
+```json
+{
+  "lith": {
+    "android": {
+      ".": { "permissions": ["android.permission.POST_NOTIFICATIONS"] },
+      "./alarm": { "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM"] }
+    }
+  }
+}
+```
+
+`lith build --requirements <file>` combines the needs of the modules the program reaches, including the entries selected for the target. The constant is for generated code only and does not appear in the program. Use `--kind foreground`, `--kind ui` or `--kind gpu` to keep a background task from calling the binding. Use `--jvm-class` for a class the Java implementation needs outside its projected API.
+
+For a package with several Swift modules, `--package --name power.gen.ts` writes `src/gen/power.gen.ts`. Give each module its own file name. Paths to the generated glue and any `--swift-source` files in a binding are relative to that TypeScript file.
 
 Use `--import UniformTypeIdentifiers=types.swiftinterface` to read types from another framework and link it. Use `--reexport _LocationEssentials=types.swiftinterface` when the main module re-exports those types under its own name. Both options can be repeated. The interfaces must have distinct top-level type names.
 
 Output:
 
 ```text
-<out>/<platform>.gen.ts      typed API
-<out>/lith-native.json       native requirements by module
+<out>/<platform>.gen.ts      typed API and build requirements
 <out>/runtime/               codec and transport, when not using @typelith/bindgen-runtime
 <native dir>/                Swift entries, JNI tables, D-Bus or WinRT tables, as the source needs
 ```

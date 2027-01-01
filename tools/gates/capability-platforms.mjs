@@ -10,6 +10,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parse, SyntaxKind } from "../lib/typescript.mjs";
+import { parseLithConfig } from "../../packages/compiler/src/driver/project/lith-config.ts";
+import { androidPermission } from "../../packages/compiler/src/driver/project/android.ts";
 
 export const DOCUMENT = "docs/platforms/overview.md";
 const MISSING = "NOT_IMPLEMENTED", ABSENT = "UNSUPPORTED_OS";
@@ -57,16 +59,24 @@ export class Hosts {
     for (const { dir, manifest } of this.#packages.values()) {
       const entries = new Map(), maps = new Map(Object.entries(manifest.imports ?? {}).filter(([, map]) => byPlatform(map)));
       if (!maps.size) continue;
-      for (const target of Object.values(manifest.exports ?? {})) {
+      for (const [sub, target] of Object.entries(manifest.exports ?? {})) {
         if (typeof target !== "string") continue; // a part for one platform, or built code: no entry of a capability
         for (const specifier of this.#module(join(dir, target)).specifiers) {
           const map = maps.get(specifier);
-          if (map) entries.set([manifest.name.split("/").at(-1), ...specifier.slice(1).split("/").filter(part => part !== "host")].join("/"), { map, dir });
+          if (map) entries.set([manifest.name.split("/").at(-1), ...specifier.slice(1).split("/").filter(part => part !== "host")].join("/"), { map, dir, sub });
         }
       }
-      if (entries.size) found.push({ name: manifest.name, dir, isPrivate: manifest.private === true, entries });
+      if (entries.size) found.push({ name: manifest.name, manifest, dir, isPrivate: manifest.private === true, entries });
     }
     return found.sort((a, b) => a.name < b.name ? -1 : 1);
+  }
+
+  permissions({ map, dir }) {
+    const names = new Set();
+    walk(this.#module(join(dir, choose(map, PLATFORMS.Android))).tree, node => {
+      if (node.kind === SyntaxKind.StringLiteral && node.text.startsWith("android.permission.")) names.add(node.text);
+    });
+    return names;
   }
 
   /** "yes", "partial", "no" or "none", and whether something of it is only not written yet. */
@@ -230,8 +240,29 @@ function checkReadme(name, dir, gaps, problems) {
 export function checkCapabilityPlatforms(root, text = readFileSync(join(root, DOCUMENT), "utf8"), hosts = new Hosts(root)) {
   const problems = [], rows = new Map(table(text, "Package").map(row => [row.Package, row]));
   const notes = new Set(table(text, "Entry").flatMap(row => row.Platform.split(", ").map(platform => row.Entry + " " + platform)));
-  for (const { name, dir, isPrivate, entries } of hosts.capabilities()) {
+  for (const { name, manifest, dir, isPrivate, entries } of hosts.capabilities()) {
     const gaps = new Map();
+    if (!isPrivate) {
+      const file = name + "/package.json";
+      try {
+        const android = parseLithConfig(file, manifest)?.android;
+        for (const entry of android?.keys() ?? []) {
+          const names = new Set();
+          // Read the original list too. The driver takes a union, which hides repetitions.
+          for (const permission of manifest.lith.android[entry].permissions ?? []) {
+            const key = androidPermission(permission)[1];
+            if (names.has(key)) problems.push(`${file} ${entry}: duplicate permission ${key}`);
+            names.add(key);
+          }
+        }
+        for (const host of entries.values()) {
+          const granted = android?.get(host.sub)?.permissions ?? [];
+          for (const key of hosts.permissions(host)) {
+            if (!granted.some(p => androidPermission(p)[1] === key)) problems.push(`${file} ${host.sub}: missing permission ${key}`);
+          }
+        }
+      } catch (error) { problems.push(error.message); }
+    }
     for (const [entry, host] of entries) {
       const row = rows.get(entry);
       if (!row) problems.push(`${DOCUMENT} has no row for ${entry} (${name})`);

@@ -71,7 +71,7 @@ Change the generator, never the output.
 | `lith.h`, for native modules in C | `crates/lith-abi/src` and `crates/lith-abi/include/native-module.h`, by the build script of `lith-abi`; not in the repository |
 | The interface of the checker | `crates/lith-checker/api.txt`; `node tools/gen.mjs --only checker`, then `--only checker-module` with the built archive |
 | `out/tsrs` | `tsrs/typelith.patch`; edit `out/tsrs` and run `bash tsrs/prepare.sh --save` |
-| Bindings (`*.gen.ts` of a package) | `lith bindgen`, recorded in the package's `lith-native.json` |
+| Bindings (`*.gen.ts` of a package) | `lith bindgen`, with the inputs and options in the package's `bindgen` directory |
 
 A change of `crates/lith-abi/src/types.rs` or `entries.rs` changes the hash of the ABI. Run `node tools/gen.mjs` and rebuild the archives.
 

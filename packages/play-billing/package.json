@@ -4,6 +4,18 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "android": {
+      ".": {
+        "permissions": [
+          "com.android.vending.BILLING"
+        ],
+        "queries": [
+          "package:com.android.vending"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts"
   },

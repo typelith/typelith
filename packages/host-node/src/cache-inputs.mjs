@@ -18,10 +18,10 @@ import { statMemo } from "../../compiler/src/driver/cache/stat-memo.ts";
 
 const PACKAGES = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
-/** Sources covered by each version item (relative to packages). The two fe trees, m5-abi.gen.ts and util/target.ts import only each other (checked by compiler/test/driver-cache.test.mjs). */
+/** Sources covered by each version item (relative to packages). driver-cache.test.mjs checks that fe covers everything it imports. */
 export const SOURCE_GROUPS = {
   // The `tir` and `hir` records are written and read by driver/cache: a change of their layout has to miss the old ones.
-  fe: ["compiler/src/fe", "compiler/src/hir", "compiler/src/emit/ir/m5-abi.gen.ts", "compiler/src/util/target.ts",
+  fe: ["compiler/src/fe", "compiler/src/hir", "compiler/src/emit/ir/m5-abi.gen.ts", "compiler/src/util/target.ts", "compiler/src/util/native-kind.ts",
     ...["cache/frontend-store.ts", "cache/record-reader.ts", "cache/keys.ts", "cache/store.ts", "environment.ts", "workers/macro-worker-program.ts"].map(f => `compiler/src/driver/${f}`)],
   // L5 resolves objects before LLVM text exists, so its version covers M1–M5 as well.
   llvm: ["compiler/src", "llvm/src"],

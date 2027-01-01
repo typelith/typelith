@@ -4,7 +4,7 @@
   "license": "MPL-2.0",
   "type": "module",
   "description": "File, directory and media pickers for Lapis UI programs",
-  "files": ["src", "bindgen/darwin/PanelCancellation.swift", "lith-native.json"],
+  "files": ["src", "bindgen/darwin/PanelCancellation.swift"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts"

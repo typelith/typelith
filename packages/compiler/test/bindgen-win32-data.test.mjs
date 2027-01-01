@@ -1,3 +1,4 @@
+import { compileSource } from "./support/front-end.mjs";
 import { verify } from "../../../tests/bindgen/probes.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +7,7 @@ import { join } from "node:path";
 import { writeWinmd } from "../../../tests/bindgen/winmd/winmd-writer.mjs";
 import { methodSig, readWinmd } from "../src/bindgen/windows/winmd-read.ts";
 import { emitData, lowerData } from "../src/bindgen/windows/win32-data.ts";
-import { runBindgen } from "../src/bindgen/cli.ts";
+import { emitNative, runBindgen } from "../src/bindgen/cli.ts";
 
 const F = "Windows.Win32.Foundation";
 const desc = { module: "Windows.Win32.winmd", types: [
@@ -59,14 +60,15 @@ test("string and floating-point constants keep their values", () => {
   assert.ok(emitData(decls).includes('export const WC_BUTTON = "But\\"ton";'));
 });
 
-test("data-only roots write a module with no ffi header and no libraries", () => {
+test("data-only roots write a module with no ffi header and no libraries", async () => {
   const out = new Map();
   runBindgen({ join, mkdirp() {}, stdout() {}, exists: p => p === "x.winmd", resolvePath: p => p,
     readFile: () => writeWinmd(desc), writeFile: (p, d) => out.set(p, d) }, ["winmd", "x.winmd", "--roots", "OUTER,MOD_ALT"]);
   const code = out.get("src/gen/windows.gen.ts");
   assert.doesNotMatch(code, /lith:ffi/);
   assert.match(code, /export const MOD_ALT = 1;/);
-  assert.deepEqual(JSON.parse(out.get("lith-native.json")).modules["src/gen/windows.gen.ts"].requires.libraries, []);
+  const fe = await compileSource(code);
+  assert.deepEqual(fe.moduleFiles.get(fe.program.entryModules[0]).native.requires.libraries, []);
 });
 
 // The real system metadata: Win32Metadata (microsoft/win32metadata, MIT) is 24 MB and not vendored. The Windows VM has it at
@@ -77,14 +79,16 @@ const slice = ["CredWriteW", "CredReadW", "CredDeleteW", "CredFree", "CREDENTIAL
   "OpenClipboard", "CloseClipboard", "EmptyClipboard", "GetClipboardData", "SetClipboardData", "IsClipboardFormatAvailable",
   "GetClipboardSequenceNumber", "CF_UNICODETEXT", "GlobalAlloc", "GlobalLock", "GlobalUnlock", "GlobalFree", "GMEM_MOVEABLE",
   "Shell_NotifyIconW", "NOTIFYICONDATAW", "NOTIFY_ICON_MESSAGE", "ShellExecuteW", "SetWindowDisplayAffinity"];
-test("real Win32Metadata: clipboard / keychain / hotkey / known-folder slice equals the golden", { skip: real ? false : "NOT-RUN: set LITH_WIN32_WINMD to Windows.Win32.winmd (24 MB, not vendored)" }, () => {
+test("real Win32Metadata: clipboard / keychain / hotkey / known-folder slice equals the golden", { skip: real ? false : "NOT-RUN: set LITH_WIN32_WINMD to Windows.Win32.winmd (24 MB, not vendored)" }, async () => {
   assert.ok(existsSync(real), real);
   const out = new Map();
   runBindgen({ join, mkdirp() {}, stdout() {}, exists: p => p === real, resolvePath: p => p,
     readFile: () => readFileSync(real), writeFile: (p, d) => out.set(p, d) }, ["winmd", real, "--roots", slice.join(",")]);
   const code = out.get("src/gen/windows.gen.ts");
-  verify("winmd/win32-slice/windows.gen.ts", code);
-  assert.deepEqual(JSON.parse(out.get("lith-native.json")).modules["src/gen/windows.gen.ts"].requires.libraries,
+  const binding = emitNative("windows", "win32", undefined, {});
+  assert.equal(code, verify("winmd/win32-slice/windows.gen.ts", code.slice(0, -binding.length)) + binding);
+  const fe = await compileSource(code, { stdClosure: true }, {}, undefined, ["esnext", "lith.web", "lith", "lith.ffi"]);
+  assert.deepEqual(fe.moduleFiles.get(fe.program.entryModules[0]).native.requires.libraries.sort(),
     ["ADVAPI32.dll", "KERNEL32.dll", "OLE32.dll", "SHELL32.dll", "USER32.dll"]);
 });
 

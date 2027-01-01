@@ -99,3 +99,11 @@ export class Notifications extends $Handle {
     return $binding.callAsync("notifications:Notifications.onActionInvoked", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "notifications",
+  "lith:requirements": {
+    "dbusInterfaces": ["org.freedesktop.Notifications"],
+  },
+};

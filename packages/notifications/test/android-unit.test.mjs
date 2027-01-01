@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import pkg from "../package.json" with { type: "json" };
 
 import { IMPORTANCE, checkAlarmTime, checkNotice, decodeInteractionLine, encodeActionRow, permissionOf, requireChannel } from "../src/host/android-map.ts";
 import { androidHost } from "../../bindgen-android/test-support/host.mjs";
@@ -122,9 +123,7 @@ test("an alarm whose notice could not be shown is refused, not registered", asyn
   const { host, fixture: { calls } } = await alarmHost("disabled", { enabled: false });
   await assert.rejects(host.scheduleExact({ id: "a", title: "A" }, 1e12), { code: "PERMISSION_DENIED" });
   assert.deepEqual(calls, []);
-  const json = readFileSync(join(PKG, "lith-native.json"), "utf8");
-  const alarm = json.slice(json.indexOf("notifications_alarm_android"));
-  assert.match(alarm.slice(0, alarm.indexOf("]", alarm.indexOf('"permissions"'))), /POST_NOTIFICATIONS/, "an application that only imports /alarm declares the permission");
+  assert.ok(pkg.lith.android["./alarm"].permissions.includes("android.permission.POST_NOTIFICATIONS"));
 });
 
 test("an alarm that could not be saved is not registered", async () => {

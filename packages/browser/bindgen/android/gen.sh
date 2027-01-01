@@ -5,8 +5,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module browser_android ${1:+--dest "$1"} \
-  --require permissions=android.permission.INTERNET \
-  --require queries=action:android.support.customtabs.action.CustomTabsService \
   --classes 'lith/lapis/LapisContext lith/lapis/LapisHost lith/lapis/LapisHost$ResumeListener lith/lapis/LapisIntents lith/lapis/LapisIntents$Listener android/content/Context android/content/Intent android/content/pm/PackageManager android/content/pm/ResolveInfo android/net/Uri android/os/Bundle android/os/IBinder' -- \
   --roots LapisContext,LapisHost,LapisIntents,Context,Intent,PackageManager,ResolveInfo,Uri,Bundle,IBinder \
   --members LapisHost=addResumeListener,removeResumeListener \

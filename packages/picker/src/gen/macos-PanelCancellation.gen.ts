@@ -17,3 +17,13 @@ export class NSSavePanel extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "PanelCancellation",
+  "lith:requirements": {
+    "swiftSources": ["swift/PanelCancellation.gen.swift"],
+    "swiftModules": ["../../bindgen/darwin/PanelCancellation.swift"],
+    "frameworks": ["AppKit"],
+  },
+};

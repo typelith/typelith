@@ -1,11 +1,11 @@
 // Part of FrontendSession: public type contracts.
 
-import { TreeSeg, type DefKey, type CompilerCacheVersion, type Sha256Hex, type ModuleKey } from "../hir/index.ts";
+import { TreeSeg, type NativeBinding, type DefKey, type CompilerCacheVersion, type Sha256Hex, type ModuleKey } from "../hir/index.ts";
 import type { SubtypeDivergence } from "../hir/verify/verify.ts";
 import { AssembledProgram, ProgramIndex, type AssembleProgramOptions } from "./assemble/program.ts";
 import type { FileChange, FileRole, FrontendDiag } from "./base.ts";
 import type { PlatformConstValue } from "./worker/compile-module.ts";
-import { ModuleKeys, type PackageOptions } from "./spec/module-keys.ts";
+import { ModuleKeys, type AndroidPackage, type PackageOptions } from "./spec/module-keys.ts";
 import { StdIndex } from "./assemble/stdlib.ts";
 import type { NativeReachability } from "./assemble/reachability.ts";
 
@@ -43,8 +43,12 @@ export interface DependencySnapshot {
 
 export interface FrontendSuccessOutput {
   readonly executedModules?: ReadonlySet<ModuleKey> | undefined;
-  /** User modules: source file and the root of the package that owns it (where its lith-native.json lives). */
-  readonly moduleFiles?: ReadonlyMap<ModuleKey, { readonly file: string; readonly packageDir: string | undefined }>;
+  /** User modules and their build inputs, including modules outside packages. */
+  readonly moduleFiles?: ReadonlyMap<ModuleKey, {
+    readonly file: string;
+    readonly native?: NativeBinding | undefined;
+    readonly android?: AndroidPackage | undefined;
+  }>;
   readonly workerTargets?: ReadonlyMap<ModuleKey, readonly ModuleKey[]>;
   readonly assets?: ReadonlyMap<string, string> | undefined;
   readonly ok: true;

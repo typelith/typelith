@@ -115,3 +115,18 @@ export class LapisContext extends $Handle {
     return $binding.call("media_library_android:LapisContext.application", $w, (($r: $b.Reader): Context | undefined => $b.readOpt($r, (($r: $b.Reader): Context => new Context($readHandle($r))))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "media_library_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/ContentResolver",
+      "android/content/ContentValues",
+      "android/content/Context",
+      "android/net/Uri",
+      "java/io/OutputStream",
+      "lith/lapis/LapisContext",
+    ],
+  },
+};

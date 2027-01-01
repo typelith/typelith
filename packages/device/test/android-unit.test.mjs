@@ -1,14 +1,11 @@
 // @lapisui/device on Android, what needs no device: the mappings and the host over calls that the test answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import pkg from "../package.json" with { type: "json" };
 
 import { chargingOf, levelOf, snapshotOf, thermalOf } from "../src/host/power/android-map.ts";
 import { NET_CAPABILITY, statusOf } from "../src/host/network/android-map.ts";
 
-const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("battery extras map onto the power contract", () => {
   assert.equal(levelOf(42, 100), 0.42);
@@ -39,8 +36,7 @@ test("network capabilities map onto the network contract", () => {
 });
 
 test("only /network declares the permission to look at the network", () => {
-  const { modules } = JSON.parse(readFileSync(join(PKG, "lith-native.json"), "utf8"));
-  assert.deepEqual(Object.keys(modules).filter(key => modules[key].requires.permissions !== undefined), ["src/host/network/android.ts"]);
+  assert.deepEqual(pkg.lith.android, { "./network": { permissions: ["android.permission.ACCESS_NETWORK_STATE"] } });
 });
 
 import { androidHost } from "../../bindgen-android/test-support/host.mjs";

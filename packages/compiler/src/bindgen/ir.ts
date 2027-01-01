@@ -2,6 +2,7 @@
 // Native metadata belongs to each platform emitter. The TS emitter uses only validated wire types.
 // A cursor is a handle with a single async next() returning an optional value.
 
+import { ANDROID_FIELDS } from "../fe/spec/package-manifest.ts";
 export const SCALARS = ["bool", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64"] as const;
 export type Scalar = (typeof SCALARS)[number];
 const MODES = ["async", "capture-before-return", "native-sync", "deferred"] as const;
@@ -206,7 +207,10 @@ function requires(v: Json, at: string): Requires {
   if (v === undefined) return {};
   const o = obj(v, at);
   const out: Record<string, readonly string[]> = {};
-  for (const [k, xs] of Object.entries(o)) out[k] = list(xs, `${at}.${k}`).map((x, i) => text(x, `${at}.${k}[${i}]`));
+  for (const [k, xs] of Object.entries(o)) {
+    if (ANDROID_FIELDS.some(key => key === k)) throw new IrError(at + "." + k + " belongs in package.json under lith.android");
+    out[k] = list(xs, `${at}.${k}`).map((x, i) => text(x, `${at}.${k}[${i}]`));
+  }
   return out;
 }
 function fn(o: Record<string, Json>, at: string, extra: readonly string[]): Fn {

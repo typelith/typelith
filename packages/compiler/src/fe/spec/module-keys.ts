@@ -389,6 +389,13 @@ interface PackageManifest {
   readonly sideEffects: false | readonly string[] | undefined;
   /** `"lith": { "ffi": true }`: the package says its own files call C functions. */
   readonly ffi: boolean;
+  readonly android: boolean;
+}
+
+export interface AndroidPackage {
+  readonly dir: string;
+  readonly entry: boolean;
+  readonly conditions: readonly string[];
 }
 
 export class ModuleKeys {
@@ -454,6 +461,14 @@ export class ModuleKeys {
     return this.packageOf(posixDirname(this.realPath(file)))?.dir;
   }
 
+  /** An application without exports can declare requirements for its own program entry. */
+  androidPackageOf(file: string): AndroidPackage | undefined {
+    const path = this.realPath(file), pkg = this.packageOf(posixDirname(path));
+    if (!pkg?.android) return undefined;
+    const conditions = (this.spec.compilerOptions["customConditions"] as readonly string[] | undefined) ?? [];
+    return { dir: pkg.dir, entry: this.spec.entryFiles.includes(path), conditions };
+  }
+
   /** Package contract: only unobserved module initialization may be removed. */
   noSideEffects(file: string): boolean {
     const norm = this.realPath(file);
@@ -478,13 +493,13 @@ export class ModuleKeys {
    * The package that names the modules below `dir`. A package.json without a name inside another package (zod's `v4/core`, the
    * `{"type": …}` files of dual builds) only sets how files there are read: two of them would share every key.
    */
-  private packageOf(dir: string): { readonly dir: string; readonly name: string; readonly ffi: boolean } | null {
+  private packageOf(dir: string): { readonly dir: string; readonly name: string; readonly ffi: boolean; readonly android: boolean } | null {
     let pkg = this.manifestOf(dir);
     for (let at = pkg; at !== null; at = this.manifestOf(posixDirname(at.dir))) {
       pkg = at; // without a named one around it the outermost counts, as "app"
       if (at.name !== undefined || this.holdsProject(at.dir)) break;
     }
-    return pkg === null ? null : { dir: pkg.dir, name: pkg.name ?? "app", ffi: pkg.ffi };
+    return pkg === null ? null : { dir: pkg.dir, name: pkg.name ?? "app", ffi: pkg.ffi, android: pkg.android };
   }
 
   private manifestOf(dir: string): PackageManifest | null {
@@ -495,13 +510,14 @@ export class ModuleKeys {
       const pkg = parseManifest(this.fs.readFileUtf8(posixJoin(dir, "package.json"))); // an unreadable one is not a package boundary
       if (pkg !== undefined) {
         const { name, type, sideEffects } = pkg;
-        const ffi = record(pkg.lith)?.["ffi"] === true;
+        const lith = record(pkg.lith);
         hit = {
           dir: this.realPath(dir),
           name: typeof name === "string" && name.length > 0 ? name : undefined,
           type: typeof type === "string" ? type : "",
           sideEffects: sideEffects === false ? false : Array.isArray(sideEffects) && sideEffects.every((x) => typeof x === "string") ? sideEffects as string[] : undefined,
-          ffi,
+          ffi: lith?.["ffi"] === true,
+          android: lith?.["android"] !== undefined,
         };
       } else {
         const parent = posixDirname(dir);

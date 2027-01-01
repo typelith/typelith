@@ -40,3 +40,14 @@ export class LapisVideo extends $Handle {
     return $binding.call("video_android:LapisVideo.setRate", $w, (($r: $b.Reader): string | undefined => $b.readOpt($r, $b.readStr)));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "video_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "lith/lapis/LapisFrames",
+      "lith/lapis/LapisVideo",
+    ],
+  },
+};

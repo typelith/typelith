@@ -161,3 +161,31 @@ export class Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCal
     return $binding.call("biometrics_android:Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback.from", $w, (($r: $b.Reader): Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback => new Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback($readHandle($r))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "biometrics_android",
+  "lith:requirements": {
+    "abstractCallbacks": [
+      "android/hardware/biometrics/BiometricPrompt$AuthenticationCallback#onAuthenticationError(ILjava/lang/CharSequence;)V",
+      "android/hardware/biometrics/BiometricPrompt$AuthenticationCallback#onAuthenticationFailed()V",
+      "android/hardware/biometrics/BiometricPrompt$AuthenticationCallback#onAuthenticationSucceeded(Landroid/hardware/biometrics/BiometricPrompt$AuthenticationResult;)V",
+    ],
+    "jvmClasses": [
+      "android/app/Activity",
+      "android/content/Context",
+      "android/content/ContextWrapper",
+      "android/content/DialogInterface",
+      "android/hardware/biometrics/BiometricManager",
+      "android/hardware/biometrics/BiometricPrompt",
+      "android/hardware/biometrics/BiometricPrompt$AuthenticationCallback",
+      "android/hardware/biometrics/BiometricPrompt$AuthenticationResult",
+      "android/hardware/biometrics/BiometricPrompt$Builder",
+      "android/os/CancellationSignal",
+      "android/view/ContextThemeWrapper",
+      "java/util/concurrent/Executor",
+      "lith/callbacks/Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback",
+      "lith/lapis/LapisContext",
+    ],
+  },
+};

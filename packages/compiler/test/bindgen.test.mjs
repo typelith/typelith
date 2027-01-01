@@ -1,6 +1,8 @@
+import { emitNative } from "../src/bindgen/cli.ts";
+import { binding } from "./support/native-binding.mjs";
 // The `lith bindgen` core — the declaration IR's refusals, the whitelist reachable closure (and the
 // native requirements it collects), the emitted module's shape (main-thread / async promotion to Promise<T>, the execBatch
-// class), the `lith bindgen ir` command (runtime files, lith-native.json merge), a stock tsc type-check of the output, and
+// class), the `lith bindgen ir` command (runtime files, module requirements), a stock tsc type-check of the output, and
 // the generated module against a hand-written native side (tests/bindgen/loopback.ts) built and run by lith, dev and release.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +14,6 @@ import { fileURLToPath } from "node:url";
 import { IrError, parseIr } from "../src/bindgen/ir.ts";
 import { reachable } from "../src/bindgen/closure.ts";
 import { emitTs, RUNTIME_FILES, vendoredRuntime } from "../src/bindgen/emit-ts.ts";
-import { nativeManifest } from "../src/bindgen/cli.ts";
 // @requires-archives
 import { runLith } from "./support/lith.mjs";
 
@@ -26,6 +27,7 @@ const struct = (name, fields) => ({ kind: "struct", name, fields: fields.map(([n
 
 test("the IR refuses what the wire cannot carry unambiguously", () => {
   const refused = [
+    [doc([{ kind: "class", name: "Sensor", methods: [], requires: { permissions: ["p"] } }]), /lith.android/],
     [doc([struct("S", [["x", { opt: { opt: "u8" } }]])]), /optional of an optional/],
     [doc([struct("S", [["x", { ref: "Nope" }]])]), /unknown type "Nope"/],
     [doc([struct("E", []), struct("S", [["x", { array: { ref: "E" } }]])]), /array of zero-size elements/],
@@ -118,15 +120,6 @@ test("a base class comes before its subclasses, and a class is released on the m
   assert.equal(r.stdout.trim(), "1:false 2:false 3:true 4:true 5:true", r.stderr);
 });
 
-test("lith-native.json keeps the other modules' entries, sorted", () => {
-  const one = nativeManifest(undefined, "ios.gen.ts", { platform: "ios", module: "m", requires: { frameworks: ["UIKit"] } });
-  const two = JSON.parse(nativeManifest(one, "android.gen.ts", { platform: "android", module: "m", requires: {} }));
-  assert.deepEqual(Object.keys(two.modules), ["android.gen.ts", "ios.gen.ts"]);
-  assert.deepEqual(two.modules["ios.gen.ts"].requires, { frameworks: ["UIKit"] });
-  assert.throws(() => nativeManifest('{"modules": 1}', "x.gen.ts", { platform: "x", module: "m", requires: {} }), /not a version 1 manifest/);
-  assert.throws(() => nativeManifest('{"version": 1, "modules": [{"platform": "x"}]}', "x.gen.ts", { platform: "x", module: "m", requires: {} }), /not a version 1 manifest/,
-    "an array of modules is not the keyed map (it would merge as \"0\", \"1\", …)");
-});
 
 // `lith`; `messages` collects what it prints.
 function host() {
@@ -140,25 +133,30 @@ function host() {
 }
 
 /** `lith bindgen ir demo.json` into `<root>/gen`, next to copies of the fixture program. */
-async function generate(root) {
+async function generate(root, executable = false) {
   const { lith, messages } = host();
-  const code = await lith(["bindgen", "ir", join(FIXTURE, "demo.json"), "--roots", ROOTS.join(","), "-o", join(root, "gen")]);
+  let input = join(FIXTURE, "demo.json");
+  if (executable) {
+    // The loopback transport runs on the host. Its sample Apple frameworks are data for the projection test.
+    input = join(root, "host.json");
+    const platform = process.platform === "darwin" ? "macos" : process.platform === "win32" ? "windows" : "linux";
+    writeFileSync(input, JSON.stringify({ ...DEMO, platform }, (k, v) => k === "frameworks" ? undefined : v));
+  }
+  const code = await lith(["bindgen", "ir", input, "--name", "loopback.gen.ts", "--roots", ROOTS.join(","), "-o", join(root, "gen")]);
   assert.equal(code, 0, messages.join(""));
   for (const f of ["main.ts", "loopback.ts"]) cpSync(join(FIXTURE, f), join(root, f));
 }
 
-test("lith bindgen ir writes the module, the runtime files and lith-native.json", async () => {
+test("lith bindgen ir writes the module with its requirements and runtime", async () => {
   using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-cli-"));
   const root = tmp.path;
   await generate(root);
   const gen = join(root, "gen");
   const src = readFileSync(join(gen, "loopback.gen.ts"), "utf8");
-  assert.equal(src, emitTs(reachable(parseIr(DEMO), ROOTS), ROOTS));
+  const closure = reachable(parseIr(DEMO), ROOTS);
+  assert.equal(src, emitTs(closure, ROOTS) + emitNative("loopback", "demo", undefined, closure.requires, false));
   for (const f of RUNTIME_FILES) assert.equal(readFileSync(join(gen, "runtime", f), "utf8"), vendoredRuntime(readFileSync(join(LITH, "packages/compiler/src/bindgen", f), "utf8")));
-  assert.deepEqual(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")), {
-    version: 1,
-    modules: { "loopback.gen.ts": { platform: "loopback", module: "demo", requires: { frameworks: ["Foundation", "UIKit"], infoPlist: ["NSUserTrackingUsageDescription"] } } },
-  });
+  assert.deepEqual((await binding(join(gen, "loopback.gen.ts"))).requires, { frameworks: ["Foundation", "UIKit"], infoPlist: ["NSUserTrackingUsageDescription"] });
   const { lith, messages } = host();
   const shared = join(root, "pkg", "src", "gen");
   const args = ["bindgen", "ir", join(FIXTURE, "demo.json"), "--roots", "Camera", "-o", shared];
@@ -174,12 +172,11 @@ test("lith bindgen ir writes the module, the runtime files and lith-native.json"
   assert.equal(await lith([...args, "--vendor-runtime"]), 0, messages.join(""));
   for (const f of RUNTIME_FILES) assert.ok(existsSync(join(shared, "runtime", f)));
   assert.equal(await lith(["bindgen", "ir", join(FIXTURE, "demo.json"), "--roots", "Camera", "-o", gen, "--name", "camera.gen.ts"]), 0, messages.join(""));
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules), ["camera.gen.ts", "loopback.gen.ts"]);
-  // --kind declares what the module needs from the foreground: it lands on that module's row only
+  assert.equal((await binding(join(gen, "camera.gen.ts"))).kind, undefined);
+  // --kind declares what the module needs from the foreground: it lands in that module only
   assert.equal(await lith(["bindgen", "ir", join(FIXTURE, "demo.json"), "--roots", "Camera", "-o", gen, "--name", "camera.gen.ts", "--kind", "ui"]), 0, messages.join(""));
-  const rows = JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules;
-  assert.equal(rows["camera.gen.ts"].kind, "ui");
-  assert.equal("kind" in rows["loopback.gen.ts"], false);
+  assert.equal((await binding(join(gen, "camera.gen.ts"))).kind, "ui");
+  assert.equal(readFileSync(join(gen, "loopback.gen.ts"), "utf8"), src);
   messages.length = 0;
   assert.equal(await lith(["bindgen", "ir", join(FIXTURE, "demo.json"), "--roots", "Camera", "-o", gen, "--kind", "window"]), 2);
   assert.match(messages.join(""), /--kind must be one of foreground, ui, gpu: window/);
@@ -236,7 +233,7 @@ for (const mode of ["dev", "release"]) {
   test(`the generated module runs against its native side under lith (${mode})`, async () => {
     using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-run-"));
     const root = tmp.path;
-    await generate(root);
+    await generate(root, true);
     writeFileSync(join(root, "package.json"), JSON.stringify({ name: "bindgen-test", type: "module" }));
     const project = join(root, "tsconfig.json");
     writeFileSync(project, JSON.stringify({
@@ -245,7 +242,9 @@ for (const mode of ["dev", "release"]) {
     }));
     const { lith, messages } = host();
     const exe = join(root, "demo");
-    assert.equal(await lith(["build", "--project", project, `--${mode}`, "-o", exe, "--jobs", "4"]), 0, messages.join(""));
+    assert.equal(await lith(["build", "--requirements", join(root, "needs.json"), "--project", project, `--${mode}`, "-o", exe, "--jobs", "4"]), 0, messages.join(""));
+    assert.deepEqual(JSON.parse(readFileSync(join(root, "needs.json"))), { infoPlist: ["NSUserTrackingUsageDescription"] });
+    assert.ok(!readFileSync(exe).includes("NSUserTrackingUsageDescription"));
     const run = spawnSync(exe, [], { encoding: "utf8", timeout: 20000 });
     assert.equal(run.status, 0, `${run.error ?? ""}\n${run.stderr}`);
     assert.equal(run.stdout, EXPECTED);

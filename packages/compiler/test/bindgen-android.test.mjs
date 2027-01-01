@@ -1,3 +1,5 @@
+import { emitNative } from "../src/bindgen/cli.ts";
+import { binding } from "./support/native-binding.mjs";
 import { verify, androidProbes as PROBES, androidProbe as generate } from "../../../tests/bindgen/probes.mjs";
 // The Android front of `lith bindgen` — the class file / zip readers (jvm-class.ts; DEFLATE through #compress), `@kotlin.Metadata`
 // decoding (kotlin-metadata.ts), the lowering to the declaration IR (jvm-lower.ts: handles, overload names, nullability,
@@ -249,27 +251,29 @@ function host(root) {
   return { lith, messages };
 }
 
-test("lith bindgen android writes the .gen.ts, its runtime, lith-native.json and the JNI table (also as .jni.gen.ts)", async () => {
+test("lith bindgen android writes the .gen.ts, its runtime and the JNI table (also as .jni.gen.ts)", async () => {
   using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-android-"));
   const root = tmp.path;
   const { lith, messages } = host(root);
   const gen = join(root, "gen");
   assert.equal(await lith(["bindgen", "android", join(ANDROID, "sensors.aar"), "--roots", PROBES[1].roots.join(","), "-o", gen]), 0, messages.join(""));
-  assert.equal(readFileSync(join(gen, "android.gen.ts"), "utf8"), verify("android/sensors/android.gen.ts", generate(PROBES[1]).ts), "module name from the file");
+  const sensors = { jvmClasses: ["com/example/sensors/Registry", "com/example/sensors/Sensors", "com/example/sensors/Sensors$MultiListener", "com/example/sensors/Store", "com/example/sensors/StoreKt"] };
+  assert.equal(readFileSync(join(gen, "android.gen.ts"), "utf8"), verify("android/sensors/android.gen.ts", generate(PROBES[1]).ts) + emitNative("android", "sensors", undefined, sensors, false));
   assert.equal(readFileSync(join(gen, "android/sensors.gen.jni.json"), "utf8"), verify("android/sensors/sensors.gen.jni.json", generate(PROBES[1]).jni));
   assert.ok(existsSync(join(gen, "runtime/bincode-le.ts")) && existsSync(join(gen, "runtime/transport.ts")));
   // the same table as a TS module for @typelith/bindgen-android's AndroidTransport
   const tableModule = await import(pathToFileURL(join(gen, "android.jni.gen.ts")).href);
   assert.equal(tableModule.JNI_TABLE, verify("android/sensors/sensors.gen.jni.json", generate(PROBES[1]).jni));
-  assert.deepEqual(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules["android.gen.ts"].requires.jvmClasses,
-    ["com/example/sensors/Registry", "com/example/sensors/Sensors", "com/example/sensors/Sensors$MultiListener", "com/example/sensors/Store", "com/example/sensors/StoreKt"]);
+  assert.deepEqual((await binding(join(gen, "android.gen.ts"))).requires, sensors);
   const out = messages.join("");
   assert.match(out, /not projected: com\.example\.sensors\.Sensors\.pick\(Ljava\/lang\/Object;\)Ljava\/lang\/Object;: generic method <T>/);
   assert.match(out, /note: com\.example\.sensors\.Sensors\.MultiListener has 2 abstract methods/);
   messages.length = 0;
   assert.equal(await lith(["bindgen", "android", join(ANDROID, "sdk.jar"), "--module", "os", "--roots", "Vibrator", "-o", gen,
-    "--name", "os.gen.ts", "--jni-out", join(root, "jni")]), 0, messages.join(""));
+    "--name", "os.gen.ts", "--jvm-class", "extra/Listener", "--jni-out", join(root, "jni")]), 0, messages.join(""));
   assert.ok(existsSync(join(root, "jni/os.gen.jni.json")));
+  const { requires } = await binding(join(gen, "os.gen.ts"));
+  assert.ok(requires.jvmClasses.includes("extra/Listener"));
   assert.match(readFileSync(join(gen, "os.gen.ts"), "utf8"), /^export class Vibrator extends \$Handle \{$/m);
   assert.equal(await lith(["bindgen", "android", join(ANDROID, "sdk.jar"), "--roots", "Nope", "-o", gen]), 1, "unknown root");
   assert.equal(await lith(["bindgen", "android", join(ANDROID, "sdk.jar"), "--module", "a-b", "--roots", "Vibrator", "-o", gen]), 1, "bad module name");

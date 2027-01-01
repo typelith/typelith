@@ -5,7 +5,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module calendar_full_android --name android-full ${1:+--dest "$1"} \
-  --require permissions=android.permission.READ_CALENDAR,android.permission.WRITE_CALENDAR \
   --classes 'lith/lapis/LapisContext lith/lapis/LapisHost lith/lapis/LapisHost$PermissionResultCallback android/content/Context android/content/ContentResolver android/content/ContentValues android/content/ContentUris android/database/Cursor android/net/Uri java/util/TimeZone' -- \
   --roots LapisContext,LapisHost,Context,ContentResolver,ContentValues,ContentUris,Cursor,Uri,TimeZone \
   --members LapisHost=requestRuntimePermissions,permissionAsked \

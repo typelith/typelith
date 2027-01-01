@@ -391,7 +391,7 @@ async function afterPoolStart(
     }
     const needs = nativeRequirements(host, fe.moduleFiles ?? new Map(), fe.executedModules ?? runtimeNeeds(fe), os, foregroundGuard,
       sources !== undefined ? { fs: digestReads(host.frontendFs, sources), absent: sources.absent } : undefined);
-    // std is no package with a lith-native.json: its one Android permission follows the reached calls.
+    // The Android permission of std follows the reached calls.
     if (os === "android" && usesNetwork(fe)) needs.set("permissions", [...new Set([...needs.get("permissions") ?? [], "android.permission.INTERNET"])].sort());
     if (p.command === "check") return 0;
     const requirementsFile = str(p, "--requirements");

@@ -1,5 +1,5 @@
 // The D-Bus bindings that packages ship are what `lith bindgen dbus` writes today: bindgen/linux/gen*.sh of each package runs into a
-// directory beside its sources, and every file and manifest row there is compared with the committed one. Needs neither a bus nor a service.
+// directory beside its sources, and every file there is compared with the committed one. Needs neither a bus nor a service.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -31,6 +31,4 @@ for (const generated of GENERATED) test(`${generated}: the D-Bus bindings equal 
   assert.deepEqual(modules(fresh), modules(join(LITH, generated)), "a module without a script in bindgen/linux");
   const again = `is not what the generator writes: run the scripts in ${generated.replace("src/gen", "bindgen/linux")}`;
   for (const file of readdirSync(fresh)) assert.equal(readFileSync(join(LITH, generated, file), "utf8"), readFileSync(join(fresh, file), "utf8"), `${generated}/${file} ${again}`);
-  const rows = dir => JSON.parse(readFileSync(join(dir, "lith-native.json"), "utf8")).modules, committed = rows(pkg);
-  for (const [file, row] of Object.entries(rows(out.path))) assert.deepEqual(committed[file], row, `${file} in lith-native.json ${again}`);
 });

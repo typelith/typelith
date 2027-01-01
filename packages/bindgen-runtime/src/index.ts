@@ -4,6 +4,14 @@ import { BatchSlot as $BatchSlot, Handle as $Handle, PlatformError as $PlatformE
   type Transport as $Transport } from "@typelith/bindgen-runtime/transport";
 export * from "@typelith/bindgen-runtime/transport";
 
+/** A private module constant of this type contributes only to the build. */
+export type NativeBinding = {
+  readonly platform?: string;
+  readonly module?: string;
+  readonly kind?: "foreground" | "ui" | "gpu";
+  readonly "lith:requirements": Readonly<Record<string, readonly string[]>>;
+};
+
 export function $unwrap<T>(reply: $Reply, read: ($r: $b.Reader) => T): T {
   const $r = new $b.Reader(reply.bytes, reply.attachments);
   const status = $b.readU8($r);

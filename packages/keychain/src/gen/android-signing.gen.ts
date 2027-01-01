@@ -38,3 +38,11 @@ export class LapisSigning extends $Handle {
     return $binding.call("keychain_signing_android:LapisSigning.signature", $w, (($r: $b.Reader): Uint8Array | undefined => $b.readOpt($r, $b.readBytes)));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "keychain_signing_android",
+  "lith:requirements": {
+    "jvmClasses": ["lith/lapis/LapisSigning"],
+  },
+};

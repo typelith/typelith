@@ -4,6 +4,20 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "android": {
+      "./android-runtime": {
+        "permissions": [
+          "android.permission.INTERNET"
+        ]
+      },
+      "./record": {
+        "permissions": [
+          "android.permission.RECORD_AUDIO"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./record": "./src/record.ts",

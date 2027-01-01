@@ -1,5 +1,5 @@
 // The Android bindings that packages ship are what `lith bindgen android` writes today: bindgen/android/gen*.sh of each package runs into
-// a directory of its own, and every file and manifest row there is compared with the committed one. Needs no device.
+// a directory of its own, and every file there is compared with the committed one. Needs no device.
 //   source tools/platform-env/android-env.sh
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
@@ -37,7 +37,5 @@ describe("the Android bindings equal a regeneration", { concurrency: 4 }, () => 
     assert.deepEqual(modules(out.path), modules(join(LITH, generated)), "a module without a script");
     const again = `is not what the generator writes: run ${generated.replace("src/gen", where)}gen*.sh`;
     for (const file of readdirSync(out.path).filter(f => f.endsWith(".gen.ts"))) assert.equal(readFileSync(join(LITH, generated, file), "utf8"), readFileSync(join(out.path, file), "utf8"), `${generated}/${file} ${again}`);
-    const rows = dir => JSON.parse(readFileSync(join(dir, "lith-native.json"), "utf8")).modules, committed = rows(pkg);
-    for (const [file, row] of Object.entries(rows(out.path))) assert.deepEqual(committed[file], row, `${file} in lith-native.json ${again}`);
   });
 });

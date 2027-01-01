@@ -361,3 +361,30 @@ export class LapisReceiver extends $Handle {
     return $binding.call("notifications_android:LapisReceiver.requireAuthentication", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "notifications_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/R$drawable",
+      "android/app/Notification",
+      "android/app/Notification$Action",
+      "android/app/Notification$Action$Builder",
+      "android/app/Notification$BigTextStyle",
+      "android/app/Notification$Builder",
+      "android/app/Notification$Style",
+      "android/app/NotificationChannel",
+      "android/app/NotificationManager",
+      "android/app/PendingIntent",
+      "android/app/RemoteInput",
+      "android/app/RemoteInput$Builder",
+      "android/content/Context",
+      "android/graphics/drawable/Icon",
+      "android/os/Build$VERSION",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisHost",
+      "lith/lapis/LapisReceiver",
+    ],
+  },
+};

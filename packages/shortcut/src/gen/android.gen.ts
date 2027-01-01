@@ -33,3 +33,14 @@ export class LapisShortcuts extends $Handle {
     return $binding.call("shortcut_android:LapisShortcuts.count", $w, $b.readI32);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "shortcut_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisShortcuts",
+    ],
+  },
+};

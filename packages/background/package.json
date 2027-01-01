@@ -4,6 +4,20 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "android": {
+      "./entry": {
+        "permissions": [
+          "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.RECEIVE_BOOT_COMPLETED"
+        ],
+        "components": [
+          "receiver:lith.lapis.LapisJobService$Boot:exported=false;action=android.intent.action.BOOT_COMPLETED",
+          "service:lith.lapis.LapisJobService:permission=android.permission.BIND_JOB_SERVICE;process=:task;exported=true;backgroundTasks=true"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./entry": { "lith-android": "./src/host/android.ts" }

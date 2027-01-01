@@ -1,5 +1,5 @@
 // Android: @lapisui/device/network over the real JNI bridge (@typelith/bindgen-android). ConnectivityManager of Context.getSystemService
-// (`--cast`), ACCESS_NETWORK_STATE (a normal permission, synthesized into the manifest from lith-native.json).
+// (`--cast`). The power and network entries share the generated binding.
 //   networkStatus  getActiveNetwork() → getNetworkCapabilities(): the platform's own validation verdict (VALIDATED / CAPTIVE_PORTAL)
 //   watchNetwork, watchDefaultNetwork   registerDefaultNetworkCallback with a woven NetworkCallback (`--weave`): onCapabilitiesChanged / onLost
 import type * as Contract from "../../network/contract.ts";

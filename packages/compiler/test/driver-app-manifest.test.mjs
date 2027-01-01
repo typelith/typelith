@@ -1,8 +1,17 @@
+import { nativeAppModules } from "../../lapis-capability-types/test/support/native-modules.mjs";
+import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
+import { compileSource } from "./support/front-end.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseAppConfig } from "../src/driver/project/lith-config.ts";
 import { bundleFiles, callbackSources, weaveCallbacks } from "../src/driver/packaging/mobile.ts";
 import { nativeRequirements } from "../src/driver/project/app-modules.ts";
+
+const apps = nativeAppModules();
+async function androidNeeds(file) {
+  const fe = await compileSource(new URL(file, import.meta.url), { targetOs: "android", stdClosure: true }, {}, undefined, ["esnext", "lith.web", "lith"], apps);
+  return nativeRequirements(createNodeCliHost(process.env), fe.moduleFiles, fe.executedModules, "android", new Set());
+}
 
 const task = { id: "example.reader.fetch", entry: "sync", kind: "refresh", androidJobId: 17 };
 const raw = { id: "example.reader", name: 'A & "B"', schemes: ["reader"], backgroundTasks: [task] };
@@ -78,18 +87,25 @@ test("Android media policy emits exact manifest and resource bytes only when dec
   assert.deepEqual(bundleFiles(media("local-network"), "ios", new Map()), bundleFiles(media(undefined), "ios", new Map()));
 });
 
+test("Android grants follow only the reached package entries", async () => {
+  assert.deepEqual((await androidNeeds("../../notifications/src/index.ts")).get("permissions"), ["android.permission.POST_NOTIFICATIONS"]);
+  assert.ok((await androidNeeds("../../notifications/src/alarm.ts")).get("permissions").includes("android.permission.SCHEDULE_EXACT_ALARM"));
+  assert.equal((await androidNeeds("../../device/src/power.ts")).has("permissions"), false);
+  assert.deepEqual((await androidNeeds("../../device/src/network.ts")).get("permissions"), ["android.permission.ACCESS_NETWORK_STATE"]);
+});
+
 test("Android URI schemes, permissions and components are escaped and deduplicated", () => {
-  const host = { join: (...p) => p.join("/"), exists: file => file === "/pkg/lith-native.json",
-    readFile: () => new TextEncoder().encode(JSON.stringify({ version: 1, modules: {
-      "src/gen/android.gen.ts": { platform: "android", requires: {
-        permissions: ["android.permission.CAMERA", "android.permission.CAMERA"], components: ["receiver:.Alarm"],
-      } },
-      "src/gen/other.gen.ts": { platform: "android", requires: { permissions: ["other"] } },
-    } })) };
-  const key = "camera:src/gen/android.gen.ts";
-  const files = new Map([[key, { file: "/pkg/src/gen/android.gen.ts", packageDir: "/pkg" }],
-    ["camera:src/gen/other.gen.ts", { file: "/pkg/src/gen/other.gen.ts", packageDir: "/pkg" }]]);
+  const manifest = { name: "camera", exports: { ".": { "lith-android": "./index.js", default: "./other.ts" }, "./other": "./other.ts" },
+    lith: { android: { ".": { permissions: ["android.permission.CAMERA"], components: ["receiver:.Alarm"] },
+      "./other": { permissions: ["other"] } } } };
+  const host = { frontendFs: { readFileUtf8: () => JSON.stringify(manifest), fileExists: file => file === "/pkg/index.ts", realpath: file => file } };
+  const android = { dir: "/pkg", entry: false, conditions: [] };
+  const key = "camera:index.ts";
+  const files = new Map([[key, { file: "/pkg/index.ts", android, native: { platform: "android", requires: { jvmClasses: ["Camera"] } } }],
+    ["camera:other.ts", { file: "/pkg/other.ts", android }]]);
   const needs = nativeRequirements(host, files, new Set([key]), "android", new Set());
+  assert.deepEqual(needs.get("jvmClasses"), ["Camera"]);
+  needs.get("permissions").push("android.permission.CAMERA");
   const xml = bundleFiles(app, "android", needs).get("AndroidManifest.xml");
   assert.match(xml, /A &amp; &quot;B&quot;/);
   assert.match(xml, /android:scheme="reader"/);
@@ -102,9 +118,8 @@ test("Android URI schemes, permissions and components are escaped and deduplicat
 });
 
 test("the optional Android job service gets a private process and the configured task table", async () => {
-  const { default: manifest } = await import("../../background/lith-native.json", { with: { type: "json" } });
+  const needs = await androidNeeds("../../background/src/index.ts");
   const { default: fw } = await import("../../../crates/lapis-host/android/firmware.json", { with: { type: "json" } });
-  const needs = new Map(Object.entries(manifest.modules["src/gen/android.gen.ts"].requires));
   assert.ok(fw.optional.includes("lith/lapis/LapisJobService"));
   assert.ok(needs.get("jvmClasses").includes("lith/lapis/LapisJobService"));
   const xml = bundleFiles(app, "android", needs, fw).get("AndroidManifest.xml");
@@ -133,16 +148,14 @@ test("Android package visibility queries become <queries>", () => {
 // Without the declaration Android 11 and later answer as if the other application were not installed.
 test("a capability that asks for another application declares it, and only programs that use the capability do", async () => {
   const declared = {
-    "browser/src/gen/android.gen.ts": '<intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>',
-    "passkeys/src/gen/android.gen.ts": '<intent><action android:name="android.service.credentials.CredentialProviderService"/></intent>',
-    "play-billing/src/gen/android.gen.ts": '<package android:name="com.android.vending"/>',
-    "speech/src/gen/android.gen.ts": '<intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>',
-    "speech/src/gen/android-recognize.gen.ts": '<intent><action android:name="android.speech.RecognitionService"/></intent>',
+    "../../browser/src/index.ts": '<intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>',
+    "../../passkeys/src/index.ts": '<intent><action android:name="android.service.credentials.CredentialProviderService"/></intent>',
+    "../../play-billing/src/index.ts": '<package android:name="com.android.vending"/>',
+    "../../speech/src/index.ts": '<intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>',
+    "../../speech/src/recognize.ts": '<intent><action android:name="android.speech.RecognitionService"/></intent>',
   };
   for (const [module, query] of Object.entries(declared)) {
-    const [name, ...file] = module.split("/");
-    const { default: manifest } = await import(`../../${name}/lith-native.json`, { with: { type: "json" } });
-    const xml = bundleFiles(app, "android", new Map(Object.entries(manifest.modules[file.join("/")].requires))).get("AndroidManifest.xml");
+    const xml = bundleFiles(app, "android", await androidNeeds(module)).get("AndroidManifest.xml");
     assert.equal(/<queries>\n([^]*)\n<\/queries>/.exec(xml)?.[1], query, module);
   }
   assert.doesNotMatch(bundleFiles(app, "android", new Map()).get("AndroidManifest.xml"), /<queries>/);
@@ -226,9 +239,9 @@ test("a foreground service declares the union of its types, only on services", (
 
 test("N-03 notification and geofence receivers stay private after merging", async () => {
   const components = [];
-  for (const pkg of ["notifications", "location"]) {
-    const { default: manifest } = await import("../../" + pkg + "/lith-native.json", { with: { type: "json" } });
-    for (const m of Object.values(manifest.modules)) components.push(...(m.requires.components ?? []));
+  for (const path of ["../../notifications/src/index.ts", "../../notifications/src/foreground.ts",
+    "../../notifications/src/alarm.ts", "../../location/src/background.ts"]) {
+    components.push(...(await androidNeeds(path)).get("components"));
   }
   const xml = bundleFiles(app, "android", new Map([["components", components]])).get("AndroidManifest.xml");
   assert.match(xml, /<receiver android:name="lith\.lapis\.LapisReceiver" android:exported="false">/);

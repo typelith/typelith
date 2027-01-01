@@ -42,3 +42,15 @@ export class LapisCredentials extends $Handle {
     return $binding.call("passkeys_android:LapisCredentials.getPasskey", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "passkeys_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisCredentials",
+    ],
+  },
+};

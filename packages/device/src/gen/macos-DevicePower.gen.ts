@@ -22,3 +22,12 @@ export class PowerUpdates extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "DevicePower",
+  "lith:requirements": {
+    "swiftSources": ["swift/DevicePower.gen.swift"],
+    "swiftModules": ["../host/power/DevicePower.swift"],
+  },
+};

@@ -1391,7 +1391,9 @@ export class FrontendSession {
       assets,
       sourceBytes,
       executedModules,
-      moduleFiles: new Map(initialUserModules.map(m => [m.moduleKey, { file: m.filePath, packageDir: pkgRes.keys.packageDirOf(m.filePath) }])),
+      moduleFiles: new Map(initialUserModules.map(m => [m.moduleKey, {
+        file: m.filePath, native: tir.tirByModule.get(m.moduleKey)?.native, android: pkgRes.keys.androidPackageOf(m.filePath),
+      }])),
       workerTargets: new Map(initialUserModules.filter(m => m.workerDeps.length).map(m => [m.moduleKey, m.workerDeps])),
 
 

@@ -5,7 +5,16 @@
   "type": "module",
   "description": "Text, HTML and images on the system clipboard, for Lapis UI programs",
   "files": ["src"],
-  "lith": { "ffi": true },
+  "lith": {
+    "ffi": true,
+    "android": {
+      ".": {
+        "components": [
+          "provider:lith.lapis.LapisFileProvider:authorities=@PACKAGE@.lith.fileprovider;grantUriPermissions=true"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts"
   },

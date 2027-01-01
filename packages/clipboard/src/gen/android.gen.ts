@@ -298,3 +298,29 @@ export class LapisFileProvider extends $Handle {
     return $binding.call("clipboard_android:LapisFileProvider.readChunk", $w, (($r: $b.Reader): Uint8Array | undefined => $b.readOpt($r, $b.readBytes)));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "clipboard_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/ClipData",
+      "android/content/ClipData$Item",
+      "android/content/ClipDescription",
+      "android/content/ClipboardManager",
+      "android/content/ContentResolver",
+      "android/content/Context",
+      "android/graphics/Bitmap",
+      "android/graphics/BitmapFactory",
+      "android/net/Uri",
+      "android/os/BaseBundle",
+      "android/os/Build$VERSION",
+      "android/os/PersistableBundle",
+      "java/io/ByteArrayOutputStream",
+      "java/io/InputStream",
+      "java/io/OutputStream",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisFileProvider",
+    ],
+  },
+};

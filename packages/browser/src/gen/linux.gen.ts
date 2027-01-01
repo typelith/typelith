@@ -76,3 +76,14 @@ export class Request extends $Handle {
     return $binding.callAsync("browser:Request.onResponse", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "browser",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.freedesktop.portal.OpenURI",
+      "org.freedesktop.portal.Request",
+    ],
+  },
+};

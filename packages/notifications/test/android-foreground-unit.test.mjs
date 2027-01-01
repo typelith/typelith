@@ -1,17 +1,14 @@
 // @lapisui/notifications on Android, what needs no device: see android-foreground.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import pkg from "../package.json" with { type: "json" };
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
-const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
 test("only /foreground declares the service and its permissions", () => {
-  const { modules } = JSON.parse(readFileSync(join(PKG, "lith-native.json"), "utf8"));
-  for (const [key, m] of Object.entries(modules)) {
-    assert.equal(/FOREGROUND_SERVICE|LapisService/.test(JSON.stringify(m.requires)), key === "src/gen/android-foreground.gen.ts", key);
+  assert.ok(pkg.lith.android["./foreground"]);
+  for (const [entry, { permissions = [], components = [] }] of Object.entries(pkg.lith.android)) {
+    assert.equal(permissions.includes("android.permission.FOREGROUND_SERVICE"), entry === "./foreground");
+    assert.equal(components.some(c => c.includes("LapisService")), entry === "./foreground");
   }
 });
 

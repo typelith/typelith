@@ -4,10 +4,11 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { nativeRequirements } from "../src/driver/project/app-modules.ts";
-import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
-import { LITH_TSCONFIG } from "./support/front-end.mjs";
+import { compileSource, LITH_TSCONFIG } from "./support/front-end.mjs";
 import { runLith } from "./support/lith.mjs";
+import { nativeAppModules } from "../../lapis-capability-types/test/support/native-modules.mjs";
+import { createNodeCliHost } from "../../host-node/src/cli-host.mjs";
+import { nativeRequirements } from "../src/driver/project/app-modules.ts";
 
 const app = { id: "dev.example.test", name: "Test & App", schemes: ["example"], permissions: { camera: "scan & read" },
   backgroundTasks: [{ id: "dev.example.sync", entry: "rss-sync", androidJobId: 1001, kind: "refresh" }] };
@@ -54,15 +55,16 @@ test("named entry thunks survive linking and only main is run at startup", async
   assert.doesNotMatch(nm, /lith_native_lapis|wgpu_/);
 });
 
+const native = (platform, requires, kind) => `const needs: { platform: string; "lith:requirements": Record<string, string[]>; kind?: string } =
+  ${JSON.stringify({ platform, "lith:requirements": requires, kind })};\n`;
+
 test("bundle uses reachable generated modules and rejects transitive foreground dependencies", async t => {
   const { build, path, write } = fixture(t);
-  write("unused.gen.ts", 'export class Marker {}');
+  write("unused.gen.ts", native("ios", { infoPlist: ["NSMicrophoneUsageDescription"] }) + "export class Marker {}");
   write("main.ts", 'import type { Marker } from "./unused.gen.js"; const value: Marker | null = null; import { camera } from "./camera.gen.js"; camera();');
-  write("camera.gen.ts", 'export function camera() { console.log("camera"); }');
-  write("lith-native.json", { version: 1, modules: {
-    "camera.gen.ts": { platform: "ios", module: "Capture", kind: "ui", requires: { frameworks: ["UIKit"], infoPlist: ["NSCameraUsageDescription"] } },
-    "unused.gen.ts": { platform: "ios", requires: { infoPlist: ["NSMicrophoneUsageDescription"] } },
-  } });
+  const camera = (kind, requires = {}) => write("camera.gen.ts", native("ios", requires, kind) + 'export function camera() { console.log("camera"); }');
+  const ui = { frameworks: ["UIKit"], infoPlist: ["NSCameraUsageDescription"] };
+  camera("ui", ui);
   const args = ["--project", path("tsconfig.json"), "--bundle-app", "--target", "aarch64-apple-ios-sim", "--emit", "hir", "-o", path("out")];
   await build(args);
   const plist = readFileSync(path("out/Info.plist"), "utf8");
@@ -74,17 +76,15 @@ test("bundle uses reachable generated modules and rejects transitive foreground 
   write("helper.ts", 'export { camera } from "./camera.gen.js";');
   write("task.ts", 'import { camera } from "./helper.js"; camera();');
   assert.match(await build(args, 1), /headless entry reaches example:camera\.gen\.ts \(ui\)/);
-  // The row's kind decides, not the frameworks it links or the package's name: a headless entry may reach a module
-  // that links UIKit without declaring a foreground kind, and a foreground row is refused whatever it links.
-  write("lith-native.json", { version: 1, modules: {
-    "camera.gen.ts": { platform: "ios", module: "Capture", requires: { frameworks: ["UIKit"], infoPlist: ["NSCameraUsageDescription"] } },
-  } });
+  // A headless task can link UIKit when the module has no foreground kind.
+  camera(undefined, ui);
   write("package.json", { name: "lapis", type: "module" });
   await build(args);
-  write("lith-native.json", { version: 1, modules: { "camera.gen.ts": { platform: "ios", module: "Capture", kind: "foreground", requires: {} } } });
+  camera("foreground");
   assert.match(await build(args, 1), /headless entry reaches lapis:camera\.gen\.ts \(foreground\)/);
-  write("lith-native.json", { version: 1, modules: { "camera.gen.ts": { platform: "ios", kind: "window", requires: {} } } });
+  camera("window");
   assert.match(await build(args, 1), /invalid native kind window/);
+  camera(undefined);
   write("lapis.app.json", { ...app, backgroundTasks: [{ ...app.backgroundTasks[0], entry: "missing" }] });
   assert.match(await build(args, 1), /unknown background entry/);
 });
@@ -96,6 +96,12 @@ test("an Android application holds INTERNET exactly when the program reaches a n
     await build(["--project", path("tsconfig.json"), "--bundle-app", "--target", "x86_64-linux-android", "--emit", "hir", "-o", path("out")]);
     return readFileSync(path("out/AndroidManifest.xml"), "utf8").match(/(?<=<uses-permission android:name=")[^"]+/g) ?? [];
   };
+  for (const name of ["CAMERA", "NFC", "NFC"]) {
+    const permission = "android.permission." + name;
+    write("package.json", { name: "example", type: "module", lith: { android: { ".": { permissions: [permission] } } } });
+    assert.deepEqual(await permissions("console.log(1);"), [permission]);
+  }
+  write("package.json", { name: "example", type: "module" });
   const internet = ["android.permission.INTERNET"];
   assert.deepEqual(await permissions('console.log(JSON.stringify([1]), new URL("https://a.example/").host, await new Response("x").text());'), []);
   // one `connect` serves paths and host names, and which of them a program passes is not known when it is built
@@ -105,13 +111,11 @@ test("an Android application holds INTERNET exactly when the program reaches a n
   assert.deepEqual(await permissions('import { connect } from "lith:sockets"; const s = connect({ hostname: "a.example", port: 1 }); await s.opened;'), internet);
 });
 
-test("SQLite does not need INTERNET on Android", () => {
-  const packageDir = join(import.meta.dirname, "../../db");
-  const file = "src/sqlite/native.ts";
-  const key = "@typelith/db:" + file;
-  readFileSync(join(packageDir, file));
-  const permissions = nativeRequirements(createNodeCliHost(process.env), new Map([[key, { file: join(packageDir, file), packageDir }]]), new Set([key]), "android", new Set()).get("permissions") ?? [];
-  assert.deepEqual(permissions, []);
+test("SQLite does not need INTERNET on Android", async () => {
+  const fe = await compileSource(new URL("../../db/src/sqlite/native.ts", import.meta.url), { stdClosure: true }, {}, undefined,
+    ["esnext", "lith.web", "lith"], nativeAppModules());
+  const needs = nativeRequirements(createNodeCliHost(process.env), fe.moduleFiles, new Set(fe.program.entryModules), "android", new Set());
+  assert.deepEqual(needs.get("permissions") ?? [], []);
 });
 
 test("the runner of background tasks that the Android firmware names is an entry of its package", () => {

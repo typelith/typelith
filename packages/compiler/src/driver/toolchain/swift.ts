@@ -1,4 +1,4 @@
-// The Swift of a program's `lith bindgen swift` modules (lith-native.json `swiftSources` / `swiftModules`), compiled by
+// The Swift of a program's `lith bindgen swift` modules (`swiftSources` / `swiftModules`), compiled by
 // swiftc into object files the link takes. All the generated glue is one Swift module with the toolchain's LithBindgen.swift, so the
 // program has one handle table; code a package writes itself (`swiftModules`, "Module=file") is a module of its own that
 // the glue imports. lith-core's dispatcher finds the glue's C entries by name, so each is named to the linker here.

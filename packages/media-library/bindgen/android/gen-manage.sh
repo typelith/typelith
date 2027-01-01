@@ -5,7 +5,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module media_library_manage_android --name android-manage ${1:+--dest "$1"} \
-  --require permissions=android.permission.ACCESS_MEDIA_LOCATION,android.permission.READ_MEDIA_IMAGES,android.permission.READ_MEDIA_VIDEO,android.permission.READ_MEDIA_VISUAL_USER_SELECTED,android.permission.READ_EXTERNAL_STORAGE \
   --classes 'lith/lapis/LapisContext lith/lapis/LapisHost lith/lapis/LapisHost$PermissionResultCallback lith/lapis/LapisDocument lith/lapis/LapisDocument$Callback lith/lapis/LapisMedia android/content/Context android/content/ContentResolver android/content/ContentUris android/net/Uri android/os/Build android/os/Build$VERSION' -- \
   --roots LapisContext,LapisHost,LapisDocument,LapisMedia,Context,ContentUris,Uri,Build_VERSION \
   --members LapisHost=requestRuntimePermissions,permissionAsked \

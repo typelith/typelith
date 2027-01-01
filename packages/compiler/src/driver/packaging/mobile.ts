@@ -1,4 +1,5 @@
 // Rust archive identity and LLVM deployment triple are distinct (notably iOS simulator).
+import { androidPermission, androidQuery, androidComponents } from "../project/android.ts";
 import { parseFirmware, type AppConfig } from "../project/lith-config.ts";
 import { encodeRequirements, type NativeRequirements } from "../project/app-modules.ts";
 import { parseMethodType, shimClassName, type JType } from "../../util/jvm-signature.ts";
@@ -159,8 +160,7 @@ const array = (values: readonly string[]): string => "<array>" + values.map(stri
 function usesPermissions(permissions: readonly string[]): string[] {
   const attributes = new Map<string, string>();
   for (const permission of permissions) {
-    const match = /^([\w.]+)(?::(maxSdkVersion|usesPermissionFlags)=(\w+))?$/.exec(permission);
-    if (!match) throw new Error("invalid permission " + permission);
+    const match = androidPermission(permission);
     const [, name, key, value] = match;
     const attribute = key === undefined ? "" : ` android:${key}="${value}"`;
     attributes.set(name!, attributes.has(name!) && attributes.get(name!) !== attribute ? "" : attribute);
@@ -222,8 +222,7 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
     if (queries.length) {
       lines.push("<queries>");
       for (const q of queries) {
-        const [kind, name, extra] = q.split(":");
-        if (!name || extra !== undefined || (kind !== "action" && kind !== "package")) throw new Error("invalid query " + q);
+        const { kind, name } = androidQuery(q);
         lines.push(kind === "action" ? '<intent><action android:name="' + xml(name) + '"/></intent>' : '<package android:name="' + xml(name) + '"/>');
       }
       lines.push("</queries>");
@@ -271,45 +270,9 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
       for (const scheme of app.schemes) lines.push('<data android:scheme="' + xml(scheme) + '"/>');
       lines.push("</intent-filter></activity>");
     }
-    // Components: `kind:name` or `kind:name:attr=val;...` (kinds: service, activity, receiver, provider).
-    // Entries sharing (kind, name) merge so subentries can add actions / exported without duplicate manifest tags.
-    const comps = new Map<string, { kind: string; name: string; exported: boolean; authorities?: string; permission?: string; process?: string; backgroundTasks?: boolean; grantUriPermissions: boolean; actions: string[]; foregroundTypes: string[] }>();
-    for (const component of needs.get("components") ?? []) {
-      const first = component.indexOf(":");
-      if (first <= 0) throw new Error("invalid component " + component);
-      const kind = component.slice(0, first);
-      if (!["service", "activity", "receiver", "provider"].includes(kind)) throw new Error("invalid component " + component);
-      const rest = component.slice(first + 1);
-      const second = rest.indexOf(":");
-      const name = second < 0 ? rest : rest.slice(0, second);
-      if (!name || !/^[\w.$]+$/.test(name)) throw new Error("invalid component " + component);
-      const key = `${kind}:${name}`;
-      const entry = comps.get(key) ?? { kind, name, exported: false, grantUriPermissions: false, actions: [], foregroundTypes: [] };
-      if (second >= 0) {
-        const opts = rest.slice(second + 1);
-        if (!opts) throw new Error("invalid component " + component);
-        for (const pair of opts.split(";")) {
-          const eq = pair.indexOf("=");
-          if (eq <= 0) throw new Error("invalid component " + component);
-          const k = pair.slice(0, eq);
-          const v = pair.slice(eq + 1);
-          if (k === "exported" && (v === "true" || v === "false")) entry.exported = entry.exported || v === "true";
-          else if (k === "authorities" && kind === "provider" && v) entry.authorities = v.replaceAll("@PACKAGE@", app.id);
-          else if (k === "permission" && v) entry.permission = v;
-          else if (k === "process" && /^:?[A-Za-z_]\w*(\.\w+)*$/.test(v) && (!entry.process || entry.process === v)) entry.process = v;
-          else if (k === "backgroundTasks" && kind === "service" && v === "true") entry.backgroundTasks = true;
-          else if (k === "grantUriPermissions" && kind === "provider" && (v === "true" || v === "false")) entry.grantUriPermissions = entry.grantUriPermissions || v === "true";
-          else if (k === "foregroundServiceType" && kind === "service" && /^\w+$/.test(v)) { if (!entry.foregroundTypes.includes(v)) entry.foregroundTypes.push(v); }
-          else if (k === "action" && v) { if (!entry.actions.includes(v)) entry.actions.push(v); }
-          else throw new Error("invalid component " + component);
-        }
-      }
-      if (kind === "provider" && !entry.authorities) throw new Error("provider component requires authorities: " + component);
-      comps.set(key, entry);
-    }
-    for (const c of comps.values()) {
+    for (const c of androidComponents(needs.get("components") ?? [])) {
       let attrs = ' android:name="' + xml(c.name) + '"';
-      if (c.authorities !== undefined) attrs += ' android:authorities="' + xml(c.authorities) + '"';
+      if (c.authorities !== undefined) attrs += ' android:authorities="' + xml(c.authorities.replaceAll("@PACKAGE@", app.id)) + '"';
       if (c.permission !== undefined) attrs += ' android:permission="' + xml(c.permission) + '"';
       if (c.process !== undefined) attrs += ' android:process="' + xml(c.process) + '"';
       attrs += ' android:exported="' + (c.exported ? "true" : "false") + '"';
@@ -317,7 +280,6 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
       if (c.grantUriPermissions) attrs += ' android:grantUriPermissions="true"';
       let body = c.actions.length ? "<intent-filter>" + c.actions.sort().map(a => '<action android:name="' + xml(a) + '"/>').join("") + "</intent-filter>" : "";
       if (c.backgroundTasks) {
-        if (c.permission !== "android.permission.BIND_JOB_SERVICE" || c.process !== ":task") throw new Error("invalid background task service");
         for (const task of tasks) {
           body += `<meta-data android:name="task.${xml(task.id)}" android:value="${task.androidJobId}"/>` +
             `<meta-data android:name="job.${task.androidJobId}" android:value="${xml(task.entry)}"/>`;

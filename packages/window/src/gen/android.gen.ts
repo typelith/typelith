@@ -38,3 +38,15 @@ export class LapisWindow extends $Handle {
     return $binding.call("window_android:LapisWindow.setCaptureProtection", $w, $b.readBool);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "window_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisWindow",
+    ],
+  },
+};

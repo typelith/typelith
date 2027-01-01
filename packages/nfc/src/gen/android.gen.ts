@@ -65,3 +65,15 @@ export class LapisNfc extends $Handle {
     return $binding.call("nfc_android:LapisNfc.closeSession", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "nfc_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisNfc",
+    ],
+  },
+};

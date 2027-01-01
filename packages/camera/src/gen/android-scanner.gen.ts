@@ -22,3 +22,11 @@ export class LapisScanner extends $Handle {
     return $binding.call("camera_scanner_android:LapisScanner.stop", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "camera_scanner_android",
+  "lith:requirements": {
+    "jvmClasses": ["lith/lapis/LapisScanner"],
+  },
+};

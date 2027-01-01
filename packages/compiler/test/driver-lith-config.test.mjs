@@ -265,3 +265,15 @@ test("packages that need a newer toolchain are named, through others and not by 
   assert.equal(publishedFor(fs, "/proj/node_modules/ui/src/index.ts"), "ui 2.0.0 was made for lith 0.1.0-main.8.gaaaaaaa");
   assert.equal(publishedFor(fs, "/proj/node_modules/plain/index.ts"), undefined);
 });
+
+test("Android requirements are checked at their package entry, including dependency entries", () => {
+  const file = "/pkg/package.json", exports = { ".": "./main.ts", "./alarm": { "lith-android": "./alarm.ts" } };
+  const read = android => parseLithConfig(file, { exports, lith: { android } }, false);
+  for (const entry of [{ permission: [] }, { permissions: "p" }, { permissions: [1] }, { permissions: ["p:bad"] },
+    { components: ["service:.Bad:exported=3"] }, { queries: ["service:x"] }, null]) {
+    assert.throws(() => read({ "./alarm": entry }), /\/pkg\/package.json.*lith.android.*\.\/alarm/);
+  }
+  assert.throws(() => read({ "./absent": {} }), /\/pkg\/package.json.*\.\/absent.*exports/);
+  assert.throws(() => read([]), /\/pkg\/package.json.*lith.android/);
+  assert.deepEqual(read({ "./alarm": { permissions: ["p:maxSdkVersion=30"] } }).android.get("./alarm").permissions, ["p:maxSdkVersion=30"]);
+});

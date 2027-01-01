@@ -233,3 +233,17 @@ export class Prompt extends $Handle {
     return $binding.callAsync("secrets:Prompt.onCompleted", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "secrets",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.freedesktop.DBus",
+      "org.freedesktop.Secret.Collection",
+      "org.freedesktop.Secret.Item",
+      "org.freedesktop.Secret.Prompt",
+      "org.freedesktop.Secret.Service",
+    ],
+  },
+};

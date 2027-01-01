@@ -7,3 +7,9 @@ export const SetWindowDisplayAffinity = $fn($lib0.getSymbol("SetWindowDisplayAff
 export const GetWindowDisplayAffinity = $fn($lib0.getSymbol("GetWindowDisplayAffinity"), {"arguments":["pointer","pointer"],"return":"int32"} as const);
 export const SetWindowTextW = $fn($lib0.getSymbol("SetWindowTextW"), {"arguments":["pointer","pointer"],"return":"int32"} as const);
 export const WINDOW_DISPLAY_AFFINITY = { WDA_NONE: 0, WDA_MONITOR: 1, WDA_EXCLUDEFROMCAPTURE: 17 } as const;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

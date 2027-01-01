@@ -248,3 +248,12 @@ export class CBCentralManager extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "CoreBluetooth",
+  "lith:requirements": {
+    "frameworks": ["CoreBluetooth"],
+    "swiftSources": ["swift/CoreBluetooth.gen.swift"],
+  },
+};

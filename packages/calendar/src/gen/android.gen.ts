@@ -68,3 +68,16 @@ export class LapisContext extends $Handle {
     return $binding.call("calendar_android:LapisContext.application", $w, (($r: $b.Reader): Context | undefined => $b.readOpt($r, (($r: $b.Reader): Context => new Context($readHandle($r))))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "calendar_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "android/content/Intent",
+      "android/net/Uri",
+      "lith/lapis/LapisContext",
+    ],
+  },
+};

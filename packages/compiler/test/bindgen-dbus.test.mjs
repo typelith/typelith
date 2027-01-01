@@ -1,3 +1,5 @@
+import { emitNative } from "../src/bindgen/cli.ts";
+import { binding } from "./support/native-binding.mjs";
 import { verify } from "../../../tests/bindgen/probes.mjs";
 // The Linux front of `lith bindgen` — the D-Bus Introspection XML reader (dbus-xml.ts), its lowering to the
 // declaration IR and the member table (dbus-lower.ts: interfaces → classes, methods / properties / signals → Promise,
@@ -221,7 +223,7 @@ function host(root) {
   return { lith, messages };
 }
 
-test("lith bindgen dbus writes the module, its member table, the runtime files and lith-native.json", async () => {
+test("lith bindgen dbus writes the module, its member table and the runtime files", async () => {
   using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-dbus-cli-"));
   const root = tmp.path;
   const gen = join(root, "portal");
@@ -229,13 +231,12 @@ test("lith bindgen dbus writes the module, its member table, the runtime files a
   const p = PROBES[0];
   assert.equal(await lith(["bindgen", "dbus", join(DBUS, p.file), "--module", p.module, "--roots", p.roots.join(","), "-o", gen]), 0, messages.join(""));
   const out = generateProbe(p);
-  assert.equal(readFileSync(join(gen, "linux.gen.ts"), "utf8"), out.ts);
+  const requires = { dbusInterfaces: ["org.freedesktop.portal.FileChooser", "org.freedesktop.portal.OpenURI", "org.freedesktop.portal.Request"] };
+  const code = out.ts + emitNative("linux", "portal", undefined, requires, false);
+  assert.equal(readFileSync(join(gen, "linux.gen.ts"), "utf8"), code);
   assert.equal(readFileSync(join(gen, "linux.dbus.gen.ts"), "utf8"), out.table);
   assert.ok(existsSync(join(gen, "runtime/bincode-le.ts")) && existsSync(join(gen, "runtime/transport.ts")));
-  assert.deepEqual(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules["linux.gen.ts"], {
-    platform: "linux", module: "portal",
-    requires: { dbusInterfaces: ["org.freedesktop.portal.FileChooser", "org.freedesktop.portal.OpenURI", "org.freedesktop.portal.Request"] },
-  });
+  assert.deepEqual(await binding(join(gen, "linux.gen.ts")), { platform: "linux", module: "portal", kind: undefined, requires });
   assert.doesNotMatch(messages.join(""), /not projected/);
 
   // one interface: the module defaults to its class name; --name picks the file (and its table's)
@@ -248,7 +249,8 @@ test("lith bindgen dbus writes the module, its member table, the runtime files a
   assert.equal(await lith(["bindgen", "dbus", one, "--roots", "org.example.Echo", "-o", gen, "--name", "echo.gen.ts"]), 0, messages.join(""));
   assert.match(readFileSync(join(gen, "echo.gen.ts"), "utf8"), /\$binding\.callAsync\("Echo:Echo\.echo"/);
   assert.match(readFileSync(join(gen, "echo.dbus.gen.ts"), "utf8"), /"Echo:Echo\.echo": \{"kind":"call"/);
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules), ["echo.gen.ts", "linux.gen.ts"]);
+  assert.deepEqual((await binding(join(gen, "echo.gen.ts"))).requires.dbusInterfaces, ["org.example.Echo"]);
+  assert.equal(readFileSync(join(gen, "linux.gen.ts"), "utf8"), code);
 
   // a refused root is an error with its reason; a malformed document names its line
   const bad = join(root, "bad.xml");

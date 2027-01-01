@@ -230,12 +230,9 @@ async function watchLoop(
       absent: reads.absent,
     });
     const parts: string[] = [];
-    for (const k of ["frameworks", "importLibraries", "swiftModules", "swiftSources"]) {
-      const vals = needs.get(k);
-      if (vals !== undefined && vals.length > 0) parts.push(k, String(vals.length), ...vals);
-    }
+    for (const [kind, values] of needs) parts.push(kind, String(values.length), ...values);
     for (const [f, d] of [...reads.files.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-      if (!f.endsWith("/lith-native.json")) parts.push("file:" + f, d ?? "");
+      parts.push("file:" + f, d ?? "");
     }
     return { needs, watched: new Set(reads.files.keys()), absent: new Set(reads.absent), key: encodePacket(parts) };
   };

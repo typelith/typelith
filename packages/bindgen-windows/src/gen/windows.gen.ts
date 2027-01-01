@@ -9,3 +9,9 @@ export const GetLastError = $fn($lib0.getSymbol("GetLastError"), {"arguments":[]
 export const lstrlenW = $fn($lib0.getSymbol("lstrlenW"), {"arguments":["pointer"],"return":"int32"} as const);
 export const GetModuleFileNameW = $fn($lib0.getSymbol("GetModuleFileNameW"), {"arguments":["pointer","pointer","uint32"],"return":"uint32"} as const);
 export const GMEM_ZEROINIT = 64;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

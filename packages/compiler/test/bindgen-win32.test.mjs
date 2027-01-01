@@ -1,3 +1,4 @@
+import { compileSource } from "./support/front-end.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { writeWinmd } from "../../../tests/bindgen/winmd/winmd-writer.mjs";
@@ -42,13 +43,15 @@ test("a 32-bit pointer width is refused for every kind of root, before anything 
   runBindgen(host, ["winmd", "x.winmd", "--pointer-width", "64", "--roots", "Write"]);
 });
 
-test("static DLL command emits only the selected package module and manifest", () => {
+test("static DLL command emits only the selected package module", async () => {
   const out = new Map();
   runBindgen({ join, mkdirp() {}, stdout() {}, exists: p => p === "x.winmd", resolvePath: p => p,
     readFile: () => writeWinmd(desc), writeFile: (p, data) => out.set(p, data) }, ["winmd", "x.winmd", "--roots", "Write"]);
-  assert.deepEqual([...out.keys()], ["src/gen/windows.gen.ts", "lith-native.json"]);
+  assert.deepEqual([...out.keys()], ["src/gen/windows.gen.ts"]);
   const code = out.get("src/gen/windows.gen.ts");
   assert.match(code, /getSymbol\("CredWriteW"\)/);
   assert.doesNotMatch(code, /Unused|slot|QueryInterface/);
-  assert.deepEqual(JSON.parse(out.get("lith-native.json")).modules["src/gen/windows.gen.ts"].requires.libraries, ["Advapi32.dll"]);
+  assert.equal(code.split("Advapi32.dll").length, 2);
+  const fe = await compileSource(code, { stdClosure: true }, {}, undefined, ["esnext", "lith.web", "lith", "lith.ffi"]);
+  assert.deepEqual(fe.moduleFiles.get(fe.program.entryModules[0]).native.requires.libraries, ["Advapi32.dll"]);
 });

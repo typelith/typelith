@@ -24,3 +24,9 @@ export const DispatchMessageW = $fn($lib3.getSymbol("DispatchMessageW"), {"argum
 export const GetTickCount64 = $fn($lib2.getSymbol("GetTickCount64"), {"arguments":[],"return":"uint64"} as const);
 export const WNDCLASSEXW = { size: 80, align: 8, fields: { cbSize: { offset: 0, size: 4, type: "uint32" }, style: { offset: 4, size: 4, type: "uint32" }, lpfnWndProc: { offset: 8, size: 8, type: "pointer" }, cbClsExtra: { offset: 16, size: 4, type: "int32" }, cbWndExtra: { offset: 20, size: 4, type: "int32" }, hInstance: { offset: 24, size: 8, type: "pointer" }, hIcon: { offset: 32, size: 8, type: "pointer" }, hCursor: { offset: 40, size: 8, type: "pointer" }, hbrBackground: { offset: 48, size: 8, type: "pointer" }, lpszMenuName: { offset: 56, size: 8, type: "pointer" }, lpszClassName: { offset: 64, size: 8, type: "pointer" }, hIconSm: { offset: 72, size: 8, type: "pointer" } } } as const;
 export const MSG = { size: 48, align: 8, fields: { hwnd: { offset: 0, size: 8, type: "pointer" }, message: { offset: 8, size: 4, type: "uint32" }, wParam: { offset: 16, size: 8, type: "uint64" }, lParam: { offset: 24, size: 8, type: "int64" }, time: { offset: 32, size: 4, type: "uint32" }, pt: { offset: 36, size: 8, type: "POINT" } } } as const;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

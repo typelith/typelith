@@ -160,3 +160,22 @@ export class LapisIntents extends $Handle {
     return $binding.call("browser_android:LapisIntents.removeListener", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "browser_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "android/content/Intent",
+      "android/content/pm/PackageManager",
+      "android/content/pm/ResolveInfo",
+      "android/net/Uri",
+      "android/os/Bundle",
+      "android/os/IBinder",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisHost",
+      "lith/lapis/LapisIntents",
+    ],
+  },
+};

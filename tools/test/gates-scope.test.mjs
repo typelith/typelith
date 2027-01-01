@@ -106,7 +106,7 @@ describe("what a changed file reaches", () => {
 
   it("an import that only names types loads its module, unless it is `import type`", () => {
     does(src + "fe/macro-worker.ts", test("driver-hot-channel")); // `import { type X } from` becomes `import {} from`
-    does("packages/location/lith-native.json", test("driver-app-manifest")); // `import("../../" + name + "/lith-native.json")`
+    does("packages/location/src/background.ts", test("driver-app-manifest"));
   });
 
   it("a constant of a module that is loaded late, and the paths of a shell script, are followed", () => {
@@ -133,7 +133,7 @@ describe("what a changed file reaches", () => {
 
   it("the Android bindings are compared when one, its script, its class or the generator changes", () => {
     const speech = "packages/speech/";
-    for (const path of [speech + "src/gen/android.gen.ts", speech + "bindgen/android/gen.sh", speech + "lith-native.json", "crates/lapis-host/android/lith/lapis/LapisSpeech.java",
+    for (const path of [speech + "src/gen/android.gen.ts", speech + "bindgen/android/gen.sh", "crates/lapis-host/android/lith/lapis/LapisSpeech.java",
       "packages/bindgen-android/bindgen/gen-module.sh", src + "bindgen/jvm/jvm-lower.ts"]) does(path, test("bindgen-android-packages"));
     doesNot(src + "bindgen/jvm/jvm-lower.ts", "compiler/corpus-dev", "rust/default");
   });

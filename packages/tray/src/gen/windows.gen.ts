@@ -35,3 +35,9 @@ export const NOTIFYICONDATAW = { size: 976, align: 8, fields: { cbSize: { offset
 export const NOTIFY_ICON_MESSAGE = { NIM_ADD: 0, NIM_MODIFY: 1, NIM_DELETE: 2, NIM_SETFOCUS: 3, NIM_SETVERSION: 4 } as const;
 export const NOTIFYICONIDENTIFIER = { size: 40, align: 8, fields: { cbSize: { offset: 0, size: 4, type: "uint32" }, hWnd: { offset: 8, size: 8, type: "pointer" }, uID: { offset: 16, size: 4, type: "uint32" }, guidItem: { offset: 20, size: 16, type: "GUID" } } } as const;
 export const RECT = { size: 16, align: 4, fields: { left: { offset: 0, size: 4, type: "int32" }, top: { offset: 4, size: 4, type: "int32" }, right: { offset: 8, size: 4, type: "int32" }, bottom: { offset: 12, size: 4, type: "int32" } } } as const;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

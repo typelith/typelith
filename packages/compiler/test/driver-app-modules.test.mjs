@@ -193,22 +193,19 @@ it("module ownership follows metadata in either order and participates in cache 
   assert.throws(() => appModulesOf([...ROWS, { ...row, owner: "" }]), /invalid native owner/);
 });
 
-it("the Swift glue of all modules is compiled with the one runtime of the toolchain, also where a manifest lists a copy", async () => {
+it("the Swift glue of all modules is compiled with the one runtime of the toolchain", async () => {
   const { nativeRequirements } = await import("../src/driver/project/app-modules.ts");
   const { buildSwift } = await import("../src/driver/toolchain/swift.ts");
-  const row = (module, swiftSources) => ({ version: 1, modules: { "x.gen.ts": { platform: "macos", module, requires: { swiftSources } } } });
-  const manifests = new Map([
-    ["/old/lith-native.json", row("Old", ["gen/LithBindgen.swift", "gen/Old.gen.swift"])], // of a published package
-    ["/new/lith-native.json", row("New", ["gen/another name.swift"])],
-    ["/bad/lith-native.json", row("Bad", ["a.swift", "b.swift", "c.swift"])],
-    ["/unnamed/lith-native.json", row(undefined, ["gen/New.gen.swift"])],
+  const row = (module, swiftSources) => ({ platform: "macos", module, requires: { swiftSources } });
+  const bindings = new Map([
+    ["old", row("Old", ["gen/Old.gen.swift"])], ["new", row("New", ["gen/another name.swift"])],
+    ["bad", row("Bad", ["a.swift", "b.swift"])], ["unnamed", row(undefined, ["gen/New.gen.swift"])],
   ]);
   const runs = [];
-  const host = { platform: "darwin", arch: "arm64", compilerSrc: "/toolchain", join: (...p) => p.join("/"), exists: (p) => manifests.has(p),
-    readFile: (p) => new TextEncoder().encode(JSON.stringify(manifests.get(p))),
+  const host = { platform: "darwin", arch: "arm64", compilerSrc: "/toolchain", join: (...p) => p.join("/"),
     runTool: (_, args) => { runs.push(args); return Promise.resolve({ status: 0, stdout: "/x/bin/swiftc", stderr: "" }); } };
   const needs = (...names) => {
-    const modules = new Map(names.map((n) => [makeModuleKey(n, "x.gen.ts"), { file: `/${n}/x.gen.ts`, packageDir: "/" + n }]));
+    const modules = new Map(names.map((n) => [makeModuleKey(n, "x.gen.ts"), { file: `/${n}/x.gen.ts`, native: bindings.get(n) }]));
     return nativeRequirements(host, modules, new Set(modules.keys()), "macos", new Set());
   };
   const { linkFlags } = await buildSwift(host, needs("old", "new"), undefined, "/work");
@@ -217,7 +214,7 @@ it("the Swift glue of all modules is compiled with the one runtime of the toolch
   for (const name of ["bad", "unnamed"]) assert.throws(() => needs(name), /Swift glue is one source of a named module/);
 });
 
-it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramGraph on manifest/Swift/asset changes", async () => {
+it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramGraph on binding/Swift/asset changes", async () => {
   const { nativeRequirements } = await import("../src/driver/project/app-modules.ts");
   const { digestReads, programSources, sourceReads } = await import("../src/driver/cache/program.ts");
   const { sha256Bytes } = await import("../src/hir/shared/hash.ts");
@@ -226,10 +223,6 @@ it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramG
     ["/app/src/main.ts", enc.encode("export const x = 1;\n")],
     ["/app/assets/icon.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1])],
     ["/app/node_modules/cap/index.ts", enc.encode("export const c = 1;\n")],
-    ["/app/node_modules/cap/lith-native.json", enc.encode(JSON.stringify({
-      version: 1,
-      modules: { "index.ts": { platform: "macos", module: "Bridge", requires: { frameworks: ["AppKit"], swiftSources: ["bridge.swift"] } } },
-    }))],
     ["/app/node_modules/cap/bridge.swift", enc.encode("public func ping() {}\n")],
   ]);
   const frontendFs = {
@@ -255,13 +248,12 @@ it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramG
   assert.equal(reads.files.get("/app/assets/icon.png"), sha256Bytes(files.get("/app/assets/icon.png")));
 
   const modules = new Map([
-    [makeModuleKey("app", "src/main.ts"), { file: "/app/src/main.ts", packageDir: "/app" }],
-    [makeModuleKey("cap", "index.ts"), { file: "/app/node_modules/cap/index.ts", packageDir: "/app/node_modules/cap" }],
+    [makeModuleKey("app", "src/main.ts"), { file: "/app/src/main.ts" }],
+    [makeModuleKey("cap", "index.ts"), { file: "/app/node_modules/cap/index.ts", native: { platform: "macos", module: "Bridge", requires: { frameworks: ["AppKit"], swiftSources: ["bridge.swift"] } } }],
   ]);
   const reachable = new Set([makeModuleKey("app", "src/main.ts"), makeModuleKey("cap", "index.ts")]);
   nativeRequirements(host, modules, reachable, "macos", new Set(), { fs: tracked, absent: reads.absent });
-  assert.ok(reads.absent.has("/app/lith-native.json"), "missing lith-native.json must be recorded as an absent probe");
-  assert.ok(reads.files.has("/app/node_modules/cap/lith-native.json"));
+  assert.ok(reads.files.has("/app/node_modules/cap/index.ts"));
   assert.ok(reads.files.has("/app/node_modules/cap/bridge.swift"));
 
   const ps = programSources(host, "/app", new Map([["@std", "/std"]]));
@@ -281,8 +273,7 @@ it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramG
   files.set("/app/node_modules/cap/bridge.swift", enc.encode("public func ping() {}\n"));
   assert.equal(ps.matches(graph), true);
 
-  // Creating previously absent /app/lith-native.json invalidates ProgramGraph
-  files.set("/app/lith-native.json", enc.encode(JSON.stringify({ version: 1, modules: {} })));
+  files.set("/app/node_modules/cap/index.ts", enc.encode("export const c = 2;\n"));
   assert.equal(ps.matches(graph), false);
 });
 

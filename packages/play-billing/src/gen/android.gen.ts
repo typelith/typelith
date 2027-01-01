@@ -32,3 +32,15 @@ export class LapisContext extends $Handle {
     return $binding.call("play_billing_android:LapisContext.application", $w, (($r: $b.Reader): Context | undefined => $b.readOpt($r, (($r: $b.Reader): Context => new Context($readHandle($r))))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "play_billing_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "lith/lapis/LapisBilling",
+      "lith/lapis/LapisContext",
+    ],
+  },
+};

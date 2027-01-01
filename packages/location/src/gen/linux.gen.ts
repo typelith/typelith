@@ -141,3 +141,15 @@ export class Location extends $Handle {
     return $binding.callAsync("geoclue:Location.getTimestamp", $w, $read_LocationTimestamp, false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "geoclue",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.freedesktop.GeoClue2.Client",
+      "org.freedesktop.GeoClue2.Location",
+      "org.freedesktop.GeoClue2.Manager",
+    ],
+  },
+};

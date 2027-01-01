@@ -6,8 +6,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module notifications_android ${1:+--dest "$1"} \
-  --require permissions=android.permission.POST_NOTIFICATIONS \
-  --require 'components=receiver:lith.lapis.LapisReceiver:exported=false' \
   --classes 'lith/lapis/LapisContext lith/lapis/LapisHost lith/lapis/LapisHost$PermissionResultCallback lith/lapis/LapisReceiver lith/lapis/LapisReceiver$InteractionListener android/content/Context android/app/NotificationManager android/app/NotificationChannel android/app/Notification android/app/Notification$Builder android/app/Notification$Action android/app/Notification$Action$Builder android/app/Notification$Style android/app/Notification$BigTextStyle android/app/PendingIntent android/app/RemoteInput android/app/RemoteInput$Builder android/os/Build android/os/Build$VERSION android/R android/R$drawable android/graphics/drawable/Icon' -- \
   --roots LapisContext,LapisHost,LapisReceiver,Context,NotificationManager,NotificationChannel,Notification_Builder,Notification_Action,Notification_Action_Builder,Notification_BigTextStyle,PendingIntent,RemoteInput,RemoteInput_Builder,Build_VERSION,R_drawable,Icon \
   --members LapisHost=requestRuntimePermissions,permissionAsked \

@@ -119,7 +119,7 @@ export function checkCleanup(root, files = tracked(root), modules = LITH_NODE_MO
       checkSource(file, read(), issues);
     } else if (posix.basename(file) === "package.json") {
       try {
-        const { lith } = JSON.parse(read());
+        const { lith, exports } = JSON.parse(read());
         if (lith === undefined) continue;
         if (!lith || typeof lith !== "object" || Array.isArray(lith)) throw Error("expected lith object");
         if (lith.i18n !== undefined && (!lith.i18n || typeof lith.i18n !== "object" || Array.isArray(lith.i18n)))
@@ -135,7 +135,7 @@ export function checkCleanup(root, files = tracked(root), modules = LITH_NODE_MO
             if (typeof (entry?.module ?? entry) !== "string") throw Error("invalid transform entry");
           delete driver.macros;
         }
-        parseLithConfig(file, { lith: driver });
+        parseLithConfig(file, { lith: driver, exports });
         if (!missingPolicy(driver.macros?.["@typelith/i18n"]?.missing)) throw Error("invalid @typelith/i18n missing policy");
       } catch (err) { config.push(file + ": " + err.message); }
     }

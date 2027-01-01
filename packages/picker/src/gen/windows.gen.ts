@@ -173,3 +173,14 @@ function $read_SIGDN($r: $b.Reader): SIGDN {
   }
   throw new RangeError("bincode: invalid SIGDN tag " + $tag);
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "windows",
+  module: "picker",
+  "lith:requirements": {
+    "comClasses": [
+      "Windows.Win32.UI.Shell.FileOpenDialog",
+      "Windows.Win32.UI.Shell.FileSaveDialog",
+    ],
+  },
+};

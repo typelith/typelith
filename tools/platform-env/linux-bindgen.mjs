@@ -3,8 +3,8 @@
 // concatenated into one <node> (comments and <doc:doc> blocks are dropped), then handed to `lith bindgen dbus`. An interface
 // several captures declare (the org.freedesktop.DBus.* standard ones) must be the same in each: bindgen checks it.
 //
-//   node tools/platform-env/linux-bindgen.mjs <package dir> --module <name> --roots <A,B,…> [--members-file <file>] [--no-batch] [--export-decls] <description.xml>…
-//   → <package dir>/src/gen/linux.gen.ts, linux.dbus.gen.ts, and its row in <package dir>/lith-native.json
+//   node tools/platform-env/linux-bindgen.mjs <package dir> --module <name> --roots <A,B,…> [--members-file <file>] [--kind foreground|ui|gpu] [--no-batch] [--export-decls] <description.xml>…
+//   → <package dir>/src/gen/linux.gen.ts and linux.dbus.gen.ts
 //
 // A description is what `busctl --xml-interface introspect <service> <path>` says of the real service, or written by hand from the
 // public documentation with the members we use; never a copy of the file a project ships (gate dbus-descriptions).
@@ -13,7 +13,6 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { mergeNative } from "./merge-native.mjs";
 import { nativeLith } from "../lib/native-lith.mjs";
 
 const args = process.argv.slice(2);
@@ -25,12 +24,13 @@ while (args.length > 0) {
   const a = args.shift();
   if (a === "--module") module = args.shift();
   else if (a === "--roots") roots = args.shift();
+  else if (a === "--kind") rest.push(a, args.shift());
   else if (a === "--members-file") rest.push(a, resolve(args.shift()));
   else if (a === "--no-batch" || a === "--export-decls") rest.push(a);
   else files.push(a);
 }
 if (pkg === undefined || module === undefined || roots === undefined || files.length === 0) {
-  console.error("usage: linux-bindgen.mjs <package dir> --module <name> --roots <A,B,…> [--members-file <file>] [--no-batch] [--export-decls] <description.xml>…");
+  console.error("usage: linux-bindgen.mjs <package dir> --module <name> --roots <A,B,…> [--members-file <file>] [--kind foreground|ui|gpu] [--no-batch] [--export-decls] <description.xml>…");
   process.exit(2);
 }
 const blocks = [];
@@ -46,6 +46,5 @@ writeFileSync(merged, `<node>\n${blocks.join("\n")}\n</node>\n`);
 const r = spawnSync(nativeLith(), ["bindgen", "dbus", merged, "--module", module, "--roots", roots, ...rest, "-o", join(resolve(pkg), "src/gen"), "--name", "linux.gen.ts"], { stdio: "inherit" });
 process.exitCode = r.status ?? 1;
 if (r.status === 0) {
-  mergeNative(pkg, join(pkg, "src/gen"));
   rmSync(tmp, { recursive: true, force: true });
 }

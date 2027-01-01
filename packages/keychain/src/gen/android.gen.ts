@@ -350,3 +350,30 @@ export class LapisContext extends $Handle {
     return $binding.call("keychain_android:LapisContext.application", $w, (($r: $b.Reader): Context | undefined => $b.readOpt($r, (($r: $b.Reader): Context => new Context($readHandle($r))))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "keychain_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "android/security/keystore/KeyGenParameterSpec",
+      "android/security/keystore/KeyGenParameterSpec$Builder",
+      "java/io/File",
+      "java/io/FileDescriptor",
+      "java/io/FileOutputStream",
+      "java/io/InputStream",
+      "java/nio/file/Files",
+      "java/nio/file/OpenOption",
+      "java/nio/file/Path",
+      "java/security/Key",
+      "java/security/KeyStore",
+      "java/security/spec/AlgorithmParameterSpec",
+      "javax/crypto/Cipher",
+      "javax/crypto/KeyGenerator",
+      "javax/crypto/SecretKey",
+      "javax/crypto/spec/GCMParameterSpec",
+      "lith/lapis/LapisContext",
+    ],
+  },
+};

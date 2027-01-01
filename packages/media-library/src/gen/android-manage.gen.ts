@@ -134,3 +134,20 @@ export class LapisMedia extends $Handle {
     return $binding.call("media_library_manage_android:LapisMedia.query", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "media_library_manage_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/ContentUris",
+      "android/content/Context",
+      "android/net/Uri",
+      "android/os/Build$VERSION",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisDocument",
+      "lith/lapis/LapisHost",
+      "lith/lapis/LapisMedia",
+    ],
+  },
+};

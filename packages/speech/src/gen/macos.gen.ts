@@ -111,3 +111,12 @@ export class AVSpeechSynthesizer extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "AVFAudio",
+  "lith:requirements": {
+    "frameworks": ["AVFAudio"],
+    "swiftSources": ["swift/AVFAudio.gen.swift"],
+  },
+};

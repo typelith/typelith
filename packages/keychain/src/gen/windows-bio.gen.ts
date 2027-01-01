@@ -96,3 +96,14 @@ function $read_UserConsentVerifierAvailability($r: $b.Reader): UserConsentVerifi
   }
   throw new RangeError("bincode: invalid UserConsentVerifierAvailability tag " + $tag);
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "windows",
+  module: "keychain_bio",
+  "lith:requirements": {
+    "winrtClasses": [
+      "Windows.Security.Credentials.KeyCredentialManager",
+      "Windows.Security.Credentials.UI.UserConsentVerifier",
+    ],
+  },
+};

@@ -44,3 +44,15 @@ export class Runnable extends $Handle {
     return $binding.call("android_testhandler:Runnable.run", $w, $readVoid);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "android_testhandler",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/os/Handler",
+      "android/os/Looper",
+      "java/lang/Runnable",
+    ],
+  },
+};

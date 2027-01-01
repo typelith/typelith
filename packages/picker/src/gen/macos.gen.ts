@@ -164,3 +164,15 @@ export class NSOpenPanel extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "AppKit",
+  "lith:requirements": {
+    "frameworks": [
+      "AppKit",
+      "UniformTypeIdentifiers",
+    ],
+    "swiftSources": ["swift/AppKit.gen.swift"],
+  },
+};

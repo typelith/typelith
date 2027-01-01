@@ -139,3 +139,12 @@ export class LaunchObserver extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "LapisAppServices",
+  "lith:requirements": {
+    "swiftSources": ["swift/LapisAppServices.gen.swift"],
+    "swiftModules": ["../../bindgen/darwin/AppServices.swift"],
+  },
+};

@@ -107,3 +107,14 @@ export class Uri extends $Handle {
     return $binding.call("share:Uri.createUri", $w, (($r: $b.Reader): Uri => new Uri($readHandle($r))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "windows",
+  module: "share",
+  "lith:requirements": {
+    "winrtClasses": [
+      "Windows.ApplicationModel.DataTransfer.DataTransferManager",
+      "Windows.Foundation.Uri",
+    ],
+  },
+};

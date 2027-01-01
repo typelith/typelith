@@ -4,8 +4,17 @@
   "license": "MPL-2.0",
   "type": "module",
   "description": "Battery, thermal and network status and wake locks for Lapis UI programs",
-  "files": ["src", "lith-native.json"],
-  "lith": { "ffi": true },
+  "files": ["src"],
+  "lith": {
+    "ffi": true,
+    "android": {
+      "./network": {
+        "permissions": [
+          "android.permission.ACCESS_NETWORK_STATE"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./power": "./src/power.ts",

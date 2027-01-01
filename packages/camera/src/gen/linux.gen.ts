@@ -85,3 +85,14 @@ export class Request extends $Handle {
     return $binding.callAsync("camera:Request.onResponse", $w, (($r: $b.Reader): DBusMatch => new DBusMatch($readHandle($r))), false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "camera",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.freedesktop.portal.Camera",
+      "org.freedesktop.portal.Request",
+    ],
+  },
+};

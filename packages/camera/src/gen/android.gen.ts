@@ -67,3 +67,17 @@ export class LapisHost extends $Handle {
     return $binding.call("camera_android:LapisHost.permissionAsked", $w, $b.readBool);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "camera_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/Context",
+      "lith/lapis/LapisCamera",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisFrames",
+      "lith/lapis/LapisHost",
+    ],
+  },
+};

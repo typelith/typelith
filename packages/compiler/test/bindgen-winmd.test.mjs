@@ -1,3 +1,5 @@
+import { emitNative } from "../src/bindgen/cli.ts";
+import { binding } from "./support/native-binding.mjs";
 import { verify, windowsProbes as PROBES, windowsProbe as generateProbe } from "../../../tests/bindgen/probes.mjs";
 // The Windows front of `lith bindgen` — the ECMA-335 `.winmd` reader (winmd-read.ts: PE/COFF, CLI header,
 // metadata root, #~ tables with narrow and wide heap indexes, signatures with GENERICINST, custom attributes), the WinRT
@@ -330,7 +332,7 @@ function host(root) {
   return { lith, messages };
 }
 
-test("lith bindgen winmd writes the module, its dispatch table, the runtime files and lith-native.json; errors", async () => {
+test("lith bindgen winmd writes the module, its dispatch table and the runtime files; errors", async () => {
   using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-winmd-cli-"));
   const root = tmp.path;
   const files = {};
@@ -340,25 +342,23 @@ test("lith bindgen winmd writes the module, its dispatch table, the runtime file
   const p = PROBES[0];
   assert.equal(await lith(["bindgen", "winmd", files.n, "--module", p.module, "--roots", p.roots.join(","), "-o", gen]), 0, messages.join(""));
   const out = generateProbe(p);
-  assert.equal(readFileSync(join(gen, "windows.gen.ts"), "utf8"), out.ts);
+  const requires = { winrtClasses: ["Windows.Data.Xml.Dom.XmlDocument", "Windows.UI.Notifications.ToastNotification", "Windows.UI.Notifications.ToastNotificationManager"] };
+  assert.equal(readFileSync(join(gen, "windows.gen.ts"), "utf8"), out.ts + emitNative("windows", "notifications", undefined, requires, false));
   assert.equal(readFileSync(join(gen, "windows.winrt.gen.ts"), "utf8"), out.table);
   assert.ok(existsSync(join(gen, "runtime/bincode-le.ts")) && existsSync(join(gen, "runtime/transport.ts")));
-  assert.deepEqual(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules["windows.gen.ts"], {
-    platform: "windows", module: "notifications",
-    requires: { winrtClasses: ["Windows.Data.Xml.Dom.XmlDocument", "Windows.UI.Notifications.ToastNotification", "Windows.UI.Notifications.ToastNotificationManager"] },
-  });
+  assert.deepEqual(await binding(join(gen, "windows.gen.ts")), { platform: "windows", module: "notifications", kind: undefined, requires });
   // several files, the default module, --name, refusals listed
   messages.length = 0;
   assert.equal(await lith(["bindgen", "winmd", files.s, files.o, "--roots", "FileOpenPicker,StringBag", "-o", gen, "--name", "pick.gen.ts"]), 0, messages.join(""));
   assert.match(readFileSync(join(gen, "pick.gen.ts"), "utf8"), /\$binding\.callAsync\("winrt:FileOpenPicker\.pickSingleFileAsync"/);
   assert.match(readFileSync(join(gen, "pick.winrt.gen.ts"), "utf8"), /"winrt:StringBag\.sum": \{"kind":"instance"/);
   assert.match(messages.join(""), /not projected: Lith\.Fixture\.IOdd\.TryGet: out-parameters are not projected/);
-  // Win32Metadata: a CLSID root naming its interface; lith-native.json lists the CLSIDs
+  // Win32Metadata: a CLSID root naming its interface. The binding lists the classes.
   writeFileSync(files.w = join(root, "Windows.Win32.winmd"), writeWinmd(WIN32_SHELL));
   messages.length = 0;
   assert.equal(await lith(["bindgen", "winmd", files.w, "--module", "shell", "--roots", "TaskbarList=ITaskbarList3,FileOpenDialog", "-o", gen, "--name", "shell.gen.ts"]), 0, messages.join(""));
   assert.match(readFileSync(join(gen, "shell.winrt.gen.ts"), "utf8"), /"shell:TaskbarList\.create": \{"kind":"cocreate","class":"\{56fdf344-fd6d-11d0-958a-006097c9a090\}"/);
-  assert.deepEqual(JSON.parse(readFileSync(join(gen, "lith-native.json"), "utf8")).modules["shell.gen.ts"].requires,
+  assert.deepEqual((await binding(join(gen, "shell.gen.ts"))).requires,
     { comClasses: ["Windows.Win32.UI.Shell.FileOpenDialog", "Windows.Win32.UI.Shell.TaskbarList"] });
   assert.match(messages.join(""), /not projected: Windows\.Win32\.UI\.Shell\.IFileDialog\.Advise: pfde: .* callback \/ sink interface/);
   writeFileSync(join(root, "shell.members"), "TaskbarList=setThumbnailClip\n");

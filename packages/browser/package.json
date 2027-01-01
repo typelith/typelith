@@ -4,7 +4,19 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
-  "lith": { "ffi": true },
+  "lith": {
+    "ffi": true,
+    "android": {
+      ".": {
+        "permissions": [
+          "android.permission.INTERNET"
+        ],
+        "queries": [
+          "action:android.support.customtabs.action.CustomTabsService"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts"
   },

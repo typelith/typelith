@@ -4,8 +4,43 @@
   "license": "MPL-2.0",
   "type": "module",
   "description": "Local notifications, action buttons and scheduled alarms for Lapis UI programs",
-  "files": ["src", "lith-native.json"],
-  "lith": { "ffi": true },
+  "files": ["src"],
+  "lith": {
+    "ffi": true,
+    "android": {
+      ".": {
+        "components": [
+          "receiver:lith.lapis.LapisReceiver:exported=false"
+        ],
+        "permissions": [
+          "android.permission.POST_NOTIFICATIONS"
+        ]
+      },
+      "./alarm": {
+        "components": [
+          "receiver:lith.lapis.LapisReceiver:exported=false;action=android.intent.action.BOOT_COMPLETED;action=android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
+        ],
+        "permissions": [
+          "android.permission.POST_NOTIFICATIONS",
+          "android.permission.RECEIVE_BOOT_COMPLETED",
+          "android.permission.SCHEDULE_EXACT_ALARM"
+        ]
+      },
+      "./foreground": {
+        "components": [
+          "receiver:lith.lapis.LapisReceiver:exported=false",
+          "service:lith.lapis.LapisService:exported=false;foregroundServiceType=dataSync;foregroundServiceType=connectedDevice"
+        ],
+        "permissions": [
+          "android.permission.CHANGE_NETWORK_STATE",
+          "android.permission.FOREGROUND_SERVICE",
+          "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+          "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+          "android.permission.POST_NOTIFICATIONS"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./alarm": "./src/alarm.ts",

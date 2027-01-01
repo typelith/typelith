@@ -53,3 +53,11 @@ export class DBus extends $Handle {
     return $binding.callAsync("keychain_signing_linux:DBus.releaseName", $w, $b.readU32, false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "keychain_signing_linux",
+  "lith:requirements": {
+    "dbusInterfaces": ["org.freedesktop.DBus"],
+  },
+};

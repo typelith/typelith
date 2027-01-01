@@ -123,3 +123,26 @@ export class Lith_android_location_LocationListener extends LocationListener {
     return $binding.call("location_android:Lith_android_location_LocationListener.from", $w, (($r: $b.Reader): Lith_android_location_LocationListener => new Lith_android_location_LocationListener($readHandle($r))));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "location_android",
+  "lith:requirements": {
+    "abstractCallbacks": [
+      "android/location/LocationListener@onLocationChanged(Landroid/location/Location;)V",
+      "android/location/LocationListener~onProviderDisabled(Ljava/lang/String;)V",
+      "android/location/LocationListener~onProviderEnabled(Ljava/lang/String;)V",
+      "android/location/LocationListener~onStatusChanged(Ljava/lang/String;ILandroid/os/Bundle;)V",
+    ],
+    "jvmClasses": [
+      "android/content/Context",
+      "android/location/Location",
+      "android/location/LocationListener",
+      "android/location/LocationManager",
+      "android/os/Looper",
+      "lith/callbacks/Lith_android_location_LocationListener",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisHost",
+    ],
+  },
+};

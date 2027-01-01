@@ -4,6 +4,26 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "android": {
+      ".": {
+        "permissions": [
+          "android.permission.ACCESS_COARSE_LOCATION",
+          "android.permission.ACCESS_FINE_LOCATION"
+        ]
+      },
+      "./background": {
+        "components": [
+          "receiver:lith.lapis.LapisReceiver:exported=false"
+        ],
+        "permissions": [
+          "android.permission.ACCESS_BACKGROUND_LOCATION",
+          "android.permission.ACCESS_COARSE_LOCATION",
+          "android.permission.ACCESS_FINE_LOCATION"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./background": "./src/background.ts"

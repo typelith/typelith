@@ -119,3 +119,16 @@ export class dbusmenu extends $Handle {
     return $binding.callAsync("tray:dbusmenu.event", $w, $readVoid, false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "tray",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "com.canonical.dbusmenu",
+      "org.freedesktop.DBus",
+      "org.kde.StatusNotifierItem",
+      "org.kde.StatusNotifierWatcher",
+    ],
+  },
+};

@@ -31,3 +31,11 @@ export class LapisJobService extends $Handle {
     return $binding.call("background_android:LapisJobService.begin", $w, (($r: $b.Reader): string | undefined => $b.readOpt($r, $b.readStr)));
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "background_android",
+  "lith:requirements": {
+    "jvmClasses": ["lith/lapis/LapisJobService"],
+  },
+};

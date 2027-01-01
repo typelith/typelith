@@ -171,3 +171,18 @@ export class Device extends $Handle {
     return $binding.callAsync("device:Device.getState", $w, $b.readU32, false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "device",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "net.hadess.PowerProfiles",
+      "org.freedesktop.DBus.Properties",
+      "org.freedesktop.NetworkManager",
+      "org.freedesktop.UPower.Device",
+      "org.freedesktop.portal.Inhibit",
+      "org.freedesktop.portal.Request",
+    ],
+  },
+};

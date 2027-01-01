@@ -288,3 +288,24 @@ export class LapisHost extends $Handle {
     return $binding.call("picker_android:LapisHost.launchIntentForResult", $w, $b.readBool);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "android",
+  module: "picker_android",
+  "lith:requirements": {
+    "jvmClasses": [
+      "android/content/ClipData",
+      "android/content/ClipData$Item",
+      "android/content/ContentResolver",
+      "android/content/Context",
+      "android/content/Intent",
+      "android/database/Cursor",
+      "android/net/Uri",
+      "android/os/Build$VERSION",
+      "android/provider/DocumentsContract",
+      "lith/lapis/LapisContext",
+      "lith/lapis/LapisDocument",
+      "lith/lapis/LapisHost",
+    ],
+  },
+};

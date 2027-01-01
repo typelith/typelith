@@ -6,8 +6,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module location_background_android --name android-background ${1:+--dest "$1"} \
-  --require permissions=android.permission.ACCESS_FINE_LOCATION,android.permission.ACCESS_COARSE_LOCATION,android.permission.ACCESS_BACKGROUND_LOCATION \
-  --require 'components=receiver:lith.lapis.LapisReceiver:exported=false' \
   --classes 'lith/lapis/LapisContext lith/lapis/LapisHost lith/lapis/LapisHost$PermissionResultCallback lith/lapis/LapisReceiver lith/lapis/LapisReceiver$CrossingListener android/content/Context' -- \
   --roots LapisContext,LapisHost,LapisReceiver,Context \
   --members LapisHost=requestRuntimePermissions,permissionAsked \

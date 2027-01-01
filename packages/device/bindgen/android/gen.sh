@@ -2,7 +2,7 @@
 # Regenerates src/gen/android.{gen,jni.gen}.ts of @lapisui/device (the package ships its pre-generated bindings) — module
 # device_android: power (battery sticky broadcast + a woven BroadcastReceiver for ACTION_BATTERY_CHANGED, PowerManager thermal status via
 # Context.getSystemService + --cast, LapisWindow's keep-screen-on flag) and network (ConnectivityManager: active network, its capabilities, a woven default-network callback). See packages/bindgen-android/bindgen/gen-module.sh.
-# The permission of the network part has a row of its own in lith-native.json (src/host/network/android.ts): /power needs none.
+# Only the ./network entry needs the network permission. The power API shares this binding.
 # Usage: gen.sh [<dest dir>]  (with a dest only the two .ts files are written there: the drift check in test/android.test.mjs)
 # Needs: JDK (javac, jar), ANDROID_HOME (android-29, and android-35 for compiling the firmware).
 set -euo pipefail

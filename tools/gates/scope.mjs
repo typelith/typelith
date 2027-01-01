@@ -28,7 +28,7 @@ const HARMLESS = new Set(["tools/gates/test-times.json"]);
 export const NOBODY = [/\.md$/, /^docs\//, /(?:^|\/)\.git(?:ignore|attributes)$/, /^\.oxlintrc\.json$/, /^\.github\/(?:ISSUE_TEMPLATE|workflows|actions\/runtime-list)\//,
   // tools that a person starts, most of them on a device or with sources from elsewhere
   /^tools\/(?:ext-source|ext-select|platform-env|ui-soak|bench\/operations|intl-dfz|regex-dfz|inspector)\//, /^tools\/(?:dfz|stress\/measure-resident-check|corpus\/corpus-fetch|fuzz\/fuzz-graph|fuzz\/fuzz-mutate|lapis\/gen-ui-(?:font|icons))\.mjs$/,
-  /^packages\/(?:lapis-editor\/test\/(?:web|native)\/|(?:i18n|lapis-compiler)\/test\/vite-build\.mjs|camera\/test\/android\/scene\.png|bindgen-android\/test-support\/(?:gen\.sh|lith-native\.json)|bindgen-windows\/bindgen\/windows\/win32\.roots$)/, /^tools\/darwin\/audit\.mjs$/, /^examples\/ios-todolist\//];
+  /^packages\/(?:lapis-editor\/test\/(?:web|native)\/|(?:i18n|lapis-compiler)\/test\/vite-build\.mjs|camera\/test\/android\/scene\.png|bindgen-android\/test-support\/gen\.sh|bindgen-windows\/bindgen\/windows\/win32\.roots$)/, /^tools\/darwin\/audit\.mjs$/, /^examples\/ios-todolist\//];
 /** The type check of every change reads these; suites that run code know no types. */
 const TYPE_CHECKED = /^packages\/[^/]+\/(?:src\/.*\.tsx?|tsconfig\.json)$/;
 /** What every import of every module is resolved with. */

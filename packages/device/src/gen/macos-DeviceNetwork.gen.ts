@@ -23,3 +23,12 @@ export class PathUpdates extends $Handle {
   }
 }
 export type { Lease, Source, Feed } from "@typelith/bindgen-runtime";
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "macos",
+  module: "DeviceNetwork",
+  "lith:requirements": {
+    "swiftSources": ["swift/DeviceNetwork.gen.swift"],
+    "swiftModules": ["../host/network/DeviceNetwork.swift"],
+  },
+};

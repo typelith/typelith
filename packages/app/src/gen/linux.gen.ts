@@ -255,3 +255,22 @@ export class timedate1 extends $Handle {
     return $binding.callAsync("app:timedate1.getTimezone", $w, $b.readStr, false);
   }
 }
+import type { NativeBinding as $NativeBinding } from "@typelith/bindgen-runtime";
+const $native: $NativeBinding = {
+  platform: "linux",
+  module: "app",
+  "lith:requirements": {
+    "dbusInterfaces": [
+      "org.freedesktop.Application",
+      "org.freedesktop.DBus",
+      "org.freedesktop.DBus.Properties",
+      "org.freedesktop.FileManager1",
+      "org.freedesktop.locale1",
+      "org.freedesktop.portal.OpenURI",
+      "org.freedesktop.portal.Request",
+      "org.freedesktop.portal.Settings",
+      "org.freedesktop.timedate1",
+      "org.lapis.Instance",
+    ],
+  },
+};
