@@ -607,8 +607,12 @@ test('asset-only edits notify the live process and subsequent fetch reads new by
   await waitForMatch(() => w.getStderr().slice(failed), /"decision":"error","code":"compile"/);
   const later = w.getStderr().length;
   writeFileSync(main, source);
-  await waitForMatch(() => w.getStderr().slice(later), /\[hot-revision\] .*\n/);
-  assert.match(w.getStderr().slice(later), /"code":"HOT_APPLIED"/);
+  // macOS can report one save of the image twice, and the second report may have its round before the one of main.ts: that one fails again
+  const text = await waitForMatch(() => w.getStderr().slice(later), /\[hot-revision\] .*"code":"HOT_APPLIED".*\n/);
+  const rounds = [...text.matchAll(/^\[hot-revision\] (.+)$/gm)].map(m => JSON.parse(m[1]));
+  const applied = rounds.findIndex(r => r.code === "HOT_APPLIED");
+  assert.ok(rounds.slice(0, applied).every(r => r.code === "compile" && r.files.every(file => file === realpathSync(image))), text);
+  assert.ok(rounds[applied].files.includes(realpathSync(main)), text);
   // The patched program goes on: its coroutines are instances of a subclass with internal fields of the library
   writeFileSync(image, 'last');
   await waitForMatch(w.getStderr, /asset=last/);
