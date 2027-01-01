@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
-import { openOsSession, osAccessHere, refusal, changedPixels, pixelDiff, decodePng, assertLatencyBudgetCheck } from "../src/index.ts";
+import { openOsSession, osAccess, refusal, changedPixels, pixelDiff, decodePng, assertLatencyBudgetCheck } from "../src/index.ts";
 
 const mac = process.platform === "darwin";
-const access = mac ? await osAccessHere() : null;
+const access = mac ? await osAccess() : null;
 const refused = access && refusal(access);
 const timing = { skip: access?.presents === false && "NOT RUN: no presented times: Metal reports every frame of a plain window as not shown" };
 const pinching = { skip: access?.pinch <= 0 && `NOT RUN: no posted pinch: it ${access.pinch < 0 ? "does not arrive in a plain window here" : "arrives here without its amount"}` };
@@ -114,11 +114,15 @@ describe("real-window OS input and presentation", {
     const before = await app.snapshot();
     await changing(scene, () => app.trackpadPinch(320, 240, Array(8).fill(0.05), 24));
     await delay(100);
-    const after = await app.snapshot();
-    // The host also receives zero-delta begin/end phase markers.
-    assert(after.osEventsReceived.magnify - before.osEventsReceived.magnify >= 8);
-    for (const [k, n] of [["pinch", 8], ["wheel", 0]]) assert.equal(after.tsEventsDelivered[k] - before.tsEventsDelivered[k], n);
-    assert(Math.abs(after.tsEventsDelivered.zoomScale - 1.05 ** 8) < 0.001);
+    const after = await waitFor(s => Math.abs(s.tsEventsDelivered.pinched - before.tsEventsDelivered.pinched - 8 * 0.05) < 0.001);
+    assert.equal(after.tsEventsDelivered.wheel, before.tsEventsDelivered.wheel);
+    // As for the wheel in A3: joined steps keep their sum, but make another scale
+    if (!timing.skip) {
+      // The host also receives zero-delta begin/end phase markers.
+      assert(after.osEventsReceived.magnify - before.osEventsReceived.magnify >= 8);
+      assert.equal(after.tsEventsDelivered.pinch - before.tsEventsDelivered.pinch, 8);
+      assert(Math.abs(after.tsEventsDelivered.zoomScale - 1.05 ** 8) < 0.001);
+    }
     assert(pixelDiff(png, await shot()) > 0);
   });
 

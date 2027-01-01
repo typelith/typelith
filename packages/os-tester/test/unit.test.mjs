@@ -113,6 +113,9 @@ test("non-click gestures wait for their matching osEventsReceived counter as wel
   assert.equal(pinchDone(unrelatedFrame, 100), false);
   assert.equal(pinchDone({ ...unrelatedFrame, osEventsReceived: { ...base.osEventsReceived, magnify: 3 } }, 100), false);
   assert.equal(pinchDone({ ...unrelatedFrame, osEventsReceived: { ...base.osEventsReceived, magnify: 4 } }, 100), true);
+  const joined = gestureCompletion("pinch", base, { magnifications: [0.05, 0.05] }, undefined, false);
+  assert.equal(joined(unrelatedFrame, 100), false);
+  assert.equal(joined({ ...unrelatedFrame, osEventsReceived: { ...base.osEventsReceived, magnify: 3 } }, 100), true);
 
   const dragDone = gestureCompletion("drag", base, {});
   assert.equal(dragDone(unrelatedFrame, 100), false);

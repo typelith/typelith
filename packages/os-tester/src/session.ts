@@ -48,23 +48,20 @@ export function gestureCompletion(
   timed = true,
 ) {
   if (cmd === "click") return clickCompletion(before, params.count ?? 1, expectFrame, timed);
-  if (cmd === "drag") {
-    return (after: TelemetrySnapshot) =>
-      after.osEventsReceived.click > before.osEventsReceived.click && after.framesDrawn > before.framesDrawn;
-  }
+  const drawn = (after: TelemetrySnapshot) => after.framesDrawn > before.framesDrawn;
+  if (cmd === "drag") return (after: TelemetrySnapshot) => after.osEventsReceived.click > before.osEventsReceived.click && drawn(after);
   if (cmd === "scroll") {
     const needWheel = !Array.isArray(params.steps) || params.steps.length > 0;
     return (after: TelemetrySnapshot) =>
-      (!needWheel || after.osEventsReceived.wheelTrackpad > before.osEventsReceived.wheelTrackpad) &&
-      after.framesDrawn > before.framesDrawn;
+      (!needWheel || after.osEventsReceived.wheelTrackpad > before.osEventsReceived.wheelTrackpad) && drawn(after);
   }
   if (cmd === "pinch") {
-    const minMagnify = Math.max(1, Array.isArray(params.magnifications) ? params.magnifications.length : 1);
+    // Without a display to keep up with the system joins steps that wait, and keeps their sum
+    const minMagnify = Math.max(1, timed && Array.isArray(params.magnifications) ? params.magnifications.length : 1);
     return (after: TelemetrySnapshot) =>
-      after.osEventsReceived.magnify - before.osEventsReceived.magnify >= minMagnify &&
-      after.framesDrawn > before.framesDrawn;
+      after.osEventsReceived.magnify - before.osEventsReceived.magnify >= minMagnify && drawn(after);
   }
-  return (after: TelemetrySnapshot) => after.framesDrawn > before.framesDrawn;
+  return drawn;
 }
 
 export function keyCompletion(before: TelemetrySnapshot, downCount: number, upCount = 0) {
@@ -88,17 +85,11 @@ export function changedPixels(a: Raster, b: Raster) {
   return changed;
 }
 
-/** What the system answered the injector about this login session. */
-export interface OsAccess {
-  readonly preflight: boolean;
-  readonly screenLocked?: boolean;
-  /** Metal gives the frames of a plain window a presented time. Only where it is false do the others count. */
-  readonly presents?: boolean | null;
-  /** A picture of the plain window has the color drawn into it: frames are shown, and Metal does not say so. */
-  readonly shown?: boolean;
-  /** With what amount a posted pinch arrives in it: 0 is a pinch that does nothing, below 0 is none. */
-  readonly pinch?: number;
-}
+/** What the system answered the injector about this login session. `presents`: Metal gives the frames of a plain window a presented
+ * time. Only where it is false do the others count. `shown`: a picture of that window has the color drawn into it. `pinch`: the
+ * amount with which a posted pinch arrives in it; 0 is a pinch that does nothing, below 0 is none. */
+export interface OsAccess { readonly preflight: boolean; readonly screenLocked?: boolean; readonly presents?: boolean | null;
+  readonly shown?: boolean; readonly pinch?: number }
 
 /** Why OS events and real frames cannot be had here, or null. */
 export function refusal(access: OsAccess): string | null {
@@ -136,15 +127,10 @@ async function ask(helper: string): Promise<OsAccess> {
 
 const answers = new Map<string, Promise<OsAccess>>();
 /** What the system says to `helper`, asked once: a loaded machine can answer differently the next time. */
-export function osAccess(helper: string): Promise<OsAccess> {
-  let answer = answers.get(helper);
-  if (!answer) answers.set(helper, answer = ask(helper));
+export function osAccess(helper = ensureOsTesterHelper(resolve(import.meta.dirname, "../../.."))): Promise<OsAccess> {
+  const answer = answers.get(helper) ?? ask(helper);
+  answers.set(helper, answer);
   return answer;
-}
-
-/** Asks the system, before anything is started. */
-export function osAccessHere(lithRoot = resolve(import.meta.dirname, "../../..")): Promise<OsAccess> {
-  return osAccess(ensureOsTesterHelper(lithRoot));
 }
 
 export async function openOsSession(options: OsSessionOptions): Promise<OsTestSession> {
@@ -235,7 +221,7 @@ export async function openOsSession(options: OsSessionOptions): Promise<OsTestSe
     });
     if (options.windowSize) assert.deepEqual({ width: window.contentW, height: window.contentH }, options.windowSize);
     const emptyDelivered: Delivered = {
-      click: 0, wheel: 0, pinch: 0, pointerDown: 0, pointerMove: 0, lastDx: 0, lastDy: 0, scrolledY: 0, zoomScale: 1,
+      click: 0, wheel: 0, pinch: 0, pinched: 0, pointerDown: 0, pointerMove: 0, lastDx: 0, lastDy: 0, scrolledY: 0, zoomScale: 1,
     };
     async function evaluate(expression: string) {
       const reply = await call<{ result: { value: unknown }; exceptionDetails?: unknown }>("Runtime.evaluate",

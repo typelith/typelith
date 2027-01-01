@@ -87,6 +87,8 @@ export interface Delivered {
   click: number;
   wheel: number;
   pinch: number;
+  /** The sum of the steps of all pinches: a step m makes the scale 1 + m times as large. */
+  pinched: number;
   pointerDown: number;
   pointerMove: number;
   lastDx: number;
