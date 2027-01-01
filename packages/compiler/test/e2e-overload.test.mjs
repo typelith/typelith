@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { compileSource } from "./support/front-end.mjs";
 import { buildDev } from "./support/build-dev.mjs";
 import { factoryArchive } from "./support/factory-archive.mjs";
+import { runningImage } from "./support/hot-image.mjs";
 import { readLiblithManifest, resolveToolchain } from "../src/driver/project/prefix.ts";
 import { openObjCache } from "../src/driver/codegen/llvm-task.ts";
 import { createNodeDriverHost } from "../../host-node/src/driver-host.mjs";
@@ -98,7 +99,7 @@ function wide(mode: string) { return pick(mode); }
 const value = pick;
 console.log(pick("a"), fs.pick("b"), wide("a"), value("b"), fs.list(), fs.list({ entries: true }), fs.read(), fs.read("utf8"), fs.choose("a"));
 `;
-    let image;
+    let image, known;
     async function buildOrder(order, name, release = false) {
       // Dev objects embed the line of each raise. Insert the third overload
       // into a blank line to vary signatures without moving executable code.
@@ -140,9 +141,11 @@ console.log(pick("a"), fs.pick("b"), wide("a"), value("b"), fs.list(), fs.list({
       }
       for (const key of [...keys, "lith:fs#pick"]) assert.ok(calls.includes(key), key);
       assert.ok(closures.includes("lith:fs#pick"));
-      if (!image) image = new HotImageState(ctx);
-      else {
-        const plan = image.plan(ctx, new Set(), 1);
+      if (!image) {
+        image = new HotImageState(ctx);
+        known = runningImage({ ...frontend, program }, manifest);
+      } else {
+        const plan = image.plan(ctx, new Set(), 1, known);
         assert.equal(plan.restart, undefined);
         assert.deepEqual(plan.added, []);
       }

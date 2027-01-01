@@ -5,6 +5,7 @@ import { InspectorGateway } from "../src/driver/inspector/gateway.ts";
 import { HotConnection, HotImageState } from "../src/driver/watch/watch.ts";
 import { devEmitContext } from "../src/driver/pipeline.ts";
 import { compileSource } from "./support/front-end.mjs";
+import { runningImage } from "./support/hot-image.mjs";
 import { checkoutAbi } from "./support/rt-table.mjs";
 
 const base = 1n << 60n, next = base + 4096n;
@@ -128,24 +129,26 @@ for (const applied of [true, false]) test("lost ACK replays only untouched data,
 });
 
 test("a resident mixed field reader permits a body edit but rejects moving its slot", async () => {
-  const context = async (n, extra = "") => devEmitContext(await compileSource(`
+  const manifest = { layoutHash: 1n, layoutSymbol: "lith_layout_v1", hot: true, abi: checkoutAbi };
+  const program = (n, extra = "") => compileSource(`
     class A { ${extra} x: number = 1; }
     class B extends A { override x: 1 = 1; }
     function read(a: A) { return a.x; }
     function edit() { return ${n}; }
-    console.log(read(new B()) + edit());`, { stdClosure: true }),
-    { layoutHash: 1n, layoutSymbol: "lith_layout_v1", hot: true, abi: checkoutAbi });
-  const image = new HotImageState(await context(1));
+    console.log(read(new B()) + edit());`, { stdClosure: true });
+  const old = await program(1);
+  const known = runningImage(old, manifest);
+  const image = new HotImageState(devEmitContext(old, manifest));
   image.inspectBodies(); // reads the whole image, for the looks at its state below
   const mod = image.modules.get("demo:main.ts");
   assert.ok([...mod.classes.values()].some(c => c.fields.some(f => f.name === "x" && f.mixed)));
   const reader = [...mod.instances.values()].find(i => i.inst.defKey.endsWith("#read"));
   assert.ok(reader);
-  const body = await context(2);
+  const body = devEmitContext(await program(2), manifest);
   const reused = new Set(body.view.initOrder.filter(k => k !== "demo:main.ts"));
-  const plan = image.plan(body, reused, 1);
+  const plan = image.plan(body, reused, 1, known);
   assert.equal(plan.restart, undefined);
   plan.accept();
   assert.ok([...image.modules.get("demo:main.ts").instances.values()].includes(reader));
-  assert.equal(image.plan(await context(2, "y = 0;"), reused, 2).issue.code, "fields");
+  assert.equal(image.plan(devEmitContext(await program(2, "y = 0;"), manifest), reused, 2, known).issue.code, "fields");
 });

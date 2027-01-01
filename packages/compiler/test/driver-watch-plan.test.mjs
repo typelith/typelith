@@ -6,11 +6,12 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { isIgnoredWatchPath, isMissingCandidateChange, isRelevantDependencyChange, isRelevantWatchChange, sourceDirsOf, watchedDirsOf } from '../src/driver/cli.ts';
-import { devEmitContext, emitDevUnits } from '../src/driver/pipeline.ts';
+import { devEmitContext } from '../src/driver/pipeline.ts';
 import { classifyWatchRestart, HotConnection, HotImageState } from '../src/driver/watch/watch.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { checkoutAbi } from './support/rt-table.mjs';
 import { compileSource } from './support/front-end.mjs';
+import { runningImage } from './support/hot-image.mjs';
 import { waitForMatch, watchDir } from './support/watch-process.mjs';
 
 const hotManifest = () => ({ layoutHash: 1n, layoutSymbol: 'lith_layout_v1', hot: true, abi: checkoutAbi });
@@ -22,8 +23,7 @@ function planFixture() {
   const manifest = hotManifest();
   async function prepare(source) {
     const fe = await compileSource(source, { stdClosure: true });
-    const root = emitDevUnits(fe, manifest).find(u => u.name === 'prog_root');
-    const image = new Set([...root.llText.matchAll(/lith_hot_name\.\d+" = private constant \[\d+ x i8\] c"([^"\n]+)"/g)].map(m => m[1]));
+    const image = runningImage(fe, manifest);
     const old = devEmitContext(fe, manifest);
     const reused = new Set(old.view.initOrder.filter(k => k !== 'demo:main.ts'));
     return { old, reused, image };
@@ -31,7 +31,7 @@ function planFixture() {
   return async (before, after) => {
     if (!images.has(before)) images.set(before, prepare(before));
     const [{ old, reused, image }, next] = await Promise.all([images.get(before), compileSource(after, { stdClosure: true })]);
-    return new HotImageState(old).plan(devEmitContext(next, manifest), reused, 1, name => image.has(name));
+    return new HotImageState(old).plan(devEmitContext(next, manifest), reused, 1, image);
   };
 }
 
@@ -39,15 +39,16 @@ test('a body edit legalizes only the changed function and retains the resident c
   const source = n => `function edit(): number { return ${n}; }
     function stable(): number { return edit() + 1; }
     console.log(stable());`;
-  const context = async n => devEmitContext(await compileSource(source(n), { stdClosure: true }), hotManifest());
-  const image = new HotImageState(await context(1));
-  const next = await context(2);
+  const manifest = hotManifest();
+  const [before, after] = await Promise.all([1, 2].map(n => compileSource(source(n), { stdClosure: true })));
+  const image = new HotImageState(devEmitContext(before, manifest));
+  const next = devEmitContext(after, manifest);
   const scratch = next.view.certScratch;
   const project = scratch.project.bind(scratch);
   const projected = [];
   scratch.project = fn => { projected.push(fn); return project(fn); };
   const reused = new Set(next.view.initOrder.filter(k => k !== 'demo:main.ts'));
-  const plan = image.plan(next, reused, 1);
+  const plan = image.plan(next, reused, 1, runningImage(before, manifest));
   assert.equal(plan.restart, undefined);
   assert.ok(plan.unit);
   assert.equal(projected.length, 1);
@@ -269,7 +270,7 @@ setInterval(() => { const n = value() + c.x; if (n !== last) { last = n; console
     { stdClosure: true },
   );
   const state = new HotImageState(devEmitContext(before, manifest));
-  const plan = state.plan(devEmitContext(after, manifest), new Set(), 1);
+  const plan = state.plan(devEmitContext(after, manifest), new Set(), 1, runningImage(before, manifest));
   const initOf = (fe) => {
     const mod = lowerModuleMir1(fe.hirModules.get('demo:main.ts'), devEmitContext(fe, manifest).view);
     return printBody(mod, mod.funcs.find((f) => f.kind === FK_INIT).body);
@@ -515,12 +516,14 @@ test('H4 replays only scalar const writes, preserving unrelated top-level effect
 });
 
 test('H4 rejects an already initialized importer snapshot', async () => {
-  const context = async n => devEmitContext(await compileSource(
+  const manifest = hotManifest();
+  const program = n => compileSource(
     'import { x } from "./config.js"; const snapshot = x; export function read() { return snapshot; } console.log(read());',
-    { stdClosure: true }, { 'config.ts': `export const x: number = ${n};` }), hotManifest());
-  const before = await context(1);
+    { stdClosure: true }, { 'config.ts': `export const x: number = ${n};` });
+  const old = await program(1);
+  const before = devEmitContext(old, manifest);
   const reused = new Set(before.view.initOrder.filter(k => k !== 'demo:config.ts'));
-  const plan = new HotImageState(before).plan(await context(2), reused, 1);
+  const plan = new HotImageState(before).plan(devEmitContext(await program(2), manifest), reused, 1, runningImage(old, manifest));
   assert.equal(plan.issue?.code, 'module_init');
   assert.equal(plan.issue.symbol, 'demo:main.ts#<init>');
 });
@@ -559,23 +562,26 @@ test('follows recursive interface expansions even when the field keeps its nomin
 });
 
 test('rejected plans do not spend generations, registered aborts do', async () => {
-  const context = async n => devEmitContext(await compileSource(`
+  const manifest = hotManifest();
+  const program = n => compileSource(`
     class A { x = 1; ${n ? 'y = 2;' : ''} }
     export function read() { return new A().x + ${n}; }
-    console.log(read());`, { stdClosure: true }), hotManifest());
-  const image = new HotImageState(await context(0));
+    console.log(read());`, { stdClosure: true });
+  const old = await program(0);
+  const known = runningImage(old, manifest);
+  const image = new HotImageState(devEmitContext(old, manifest));
   image.inspectBodies(); // reads the whole image, for the looks at its state below
-  const next = await context(1);
+  const next = devEmitContext(await program(1), manifest);
   const reused = new Set(next.view.initOrder.filter(k => k !== 'demo:main.ts'));
   const sig = image.modules.get('demo:main.ts').instances.get('demo:main.ts#read').signature;
   const row = sig.row;
-  const rejected = image.plan(next, reused, 1, undefined, phase => { if (phase === 'mir') sig.row = -1; });
+  const rejected = image.plan(next, reused, 1, known, phase => { if (phase === 'mir') sig.row = -1; });
   assert.equal(rejected.issue?.code, 'hot_certificate');
   sig.row = row;
-  const first = image.plan(next, reused, 1);
+  const first = image.plan(next, reused, 1, known);
   assert.ok(/lith_tyid\.[^"]+\$g1"/.test(first.unit.llText));
   first.reserve();
-  const retry = image.plan(next, reused, 2);
+  const retry = image.plan(next, reused, 2, known);
   assert.match(retry.unit.llText, /lith_tyid\.[^"]+\$g2"/);
 });
 
@@ -599,13 +605,14 @@ test('strict replay rejects a poisoned field tier on both sides', async () => {
 // A module of the image is read only when a plan needs it: across modules the plan must be the one over the whole image.
 async function planBothWays(before, after, edited) {
   const manifest = hotManifest();
-  const context = async ({ 'main.ts': main, ...rest }) => devEmitContext(await compileSource(main, { stdClosure: true }, rest), manifest);
+  const program = ({ 'main.ts': main, ...rest }) => compileSource(main, { stdClosure: true }, rest);
   const decide = async whole => {
-    const old = await context(before);
+    const fe = await program(before);
+    const old = devEmitContext(fe, manifest);
     const image = new HotImageState(old);
     if (whole) image.inspectBodies();
     const reused = new Set(old.view.initOrder.filter(k => k !== edited));
-    const plan = image.plan(await context({ ...before, ...after }), reused, 1);
+    const plan = image.plan(devEmitContext(await program({ ...before, ...after }), manifest), reused, 1, runningImage(fe, manifest));
     return { restart: plan.restart, code: plan.issue?.code, symbol: plan.issue?.symbol, added: [...plan.added ?? []].sort(),
       modules: [...plan.modules ?? []].sort(), text: plan.unit?.llText.split('\n').sort().join('\n') };
   };

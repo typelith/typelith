@@ -15,6 +15,7 @@ import { TY_FUNC, TY_NUMBER, TY_VOID } from '../src/hir/types/types.ts';
 import { DECL_FUNC } from '../src/hir/tree/segment.ts';
 import { openLlvm } from '../../host-node/src/libllvm.mjs';
 import { compileSource } from './support/front-end.mjs';
+import { offeredSymbols } from './support/hot-image.mjs';
 import { devEmitContext, emitDevUnits } from '../src/driver/pipeline.ts';
 import { lowerModuleMir1, instantiateModuleDev } from '../src/mir/pipeline/dev-pipeline.ts';
 import { releaseLowering } from '../src/mir/pipeline/release-pipeline.ts';
@@ -115,7 +116,7 @@ test('only an archive declaring hot enables the dev host table; release strips i
         assert.match(rootAll, /c"lithrt_types_register"/);
         assert.match(rootAll, /c"lithrt_image_register"/);
         assert.ok(units.filter(u => !u.root).some(u => u.symbols.definedFunctions.some(name => rootAll.includes(`c"${name}"`))), "host function addresses share the runtime table");
-        const names = [...root.llText.matchAll(/lith_hot_name\.\d+" = private constant \[\d+ x i8\] c"([^"\n]+)"/g)].map(m => m[1]);
+        const names = offeredSymbols(root);
         assert.ok(names.length > 100);
         assert.ok(names.some(n => n.startsWith("lithfn_")), "publish the callable trampoline for cross-module replacements");
         assert.deepEqual(names, [...new Set(names)].sort());
