@@ -1,3 +1,4 @@
+import { webElement } from "../preview.js";
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
 
@@ -9,8 +10,8 @@ export async function scan(session: Contract.CameraSession, formats?: readonly s
   const { BarcodeDetector } = globalThis as typeof globalThis & {
     BarcodeDetector?: new (options?: { formats: readonly string[] }) => Detector;
   };
-  if (!BarcodeDetector || session.preview.kind !== "web") unsupported();
-  const video = session.preview.element as HTMLVideoElement;
+  if (!BarcodeDetector) unsupported();
+  const video = webElement(session) as HTMLVideoElement;
   let detector: Detector;
   try { detector = new BarcodeDetector(formats ? { formats } : undefined); }
   catch (error) { throw webError(error); }

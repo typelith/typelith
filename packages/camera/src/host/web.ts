@@ -1,3 +1,4 @@
+import { WebPreview } from "./preview.js";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, unsupported, webError } from "@lapisui/capability-types";
 
@@ -26,7 +27,7 @@ export async function open(options?: { facing?: "user" | "environment" }): Promi
     await video.play();
   } catch (error) { await close(); throw webError(error); }
   return {
-    preview: { kind: "web", element: video },
+    preview: new WebPreview(video),
     close, [Symbol.asyncDispose]: close,
     async capture() {
       if (closed || video.srcObject !== stream || !video.videoWidth) throw new PlatformError("HARDWARE_UNAVAILABLE");

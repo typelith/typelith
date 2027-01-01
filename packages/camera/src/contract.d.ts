@@ -1,20 +1,20 @@
 import type { Feed, Lease, OwnedSource } from "@lapisui/capability-types";
 
-// Implemented on Android and the Web. iOS, macOS and Windows reject with NOT_IMPLEMENTED. Linux has getPermission only (it asks no
-// question); open, preview and scan are NOT_IMPLEMENTED there.
-// Show the preview with `showPreview` of `@lapisui/camera/preview`. A native one is an external texture of the interface, whose frames
-// do not pass through JS; the web one is the live video element.
+// Implemented on Android, macOS and the Web. iOS and Windows reject with NOT_IMPLEMENTED.
+// Linux has getPermission only. Use showPreview from @lapisui/camera/preview to display
+// the live image. Native frames go directly to an external texture.
 export interface CameraSession extends Lease {
-  readonly preview: { kind: "external-texture"; slot: number } | { kind: "web"; element: object };
+  readonly preview: { readonly kind: "external-texture" | "web" };
   capture(): Promise<OwnedSource>;
 }
 export declare function getPermission(): Promise<"prompt" | "granted" | "denied">;
 /**
- * Asks for the permission if need be: `PERMISSION_DENIED` when the user declines, and at once when the system no longer asks. Offer another
- * way then. On Android the camera is released while the application is in the background or the screen is locked, and the session goes on
- * when the user is back. Close it when its page goes.
+ * Asks for permission if needed. PERMISSION_DENIED means the user declined or the system no longer asks.
+ * On macOS, a missing NSCameraUsageDescription gives BUNDLE_REQUIRED. Interruption or disconnection ends
+ * the session with HARDWARE_UNAVAILABLE. Android releases the camera in the background or while the screen
+ * is locked, and resumes when the user returns. Close the session when its page goes.
+ * A device without the requested facing gives the camera it has. Linux rejects facing with UNSUPPORTED_OPTION.
  */
-/** `facing` is a wish: a device without that camera gives the one it has. Linux does not know which way a camera faces and refuses it (`UNSUPPORTED_OPTION`). */
 export declare function open(options?: { facing?: "user" | "environment" }): Promise<CameraSession>;
 
 /** `value` comes from whoever made the code: check it before use, and do not log it. */

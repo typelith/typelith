@@ -59,10 +59,24 @@ export function auditLibraries(otool, needs) {
   if (refused.length) throw Error("unauthorized linked dependency\n" + refused.join("\n"));
 }
 
-export function auditSymbols(output, target, uses, needs = {}) {
+// The optional camera archive offers video capture. The final program still
+// needs its own framework declaration, even if the archive passed inspection.
+const cameraImports = new Set([
+  "_AVCaptureDeviceTypeBuiltInWideAngleCamera", "_AVCaptureDeviceTypeContinuityCamera", "_AVCaptureDeviceTypeExternal",
+  "_AVCaptureDeviceWasDisconnectedNotification", "_AVCaptureSessionRuntimeErrorNotification",
+  "_AVCaptureSessionWasInterruptedNotification", "_AVMediaTypeVideo",
+  "_OBJC_CLASS_$_AVCaptureDevice", "_OBJC_CLASS_$_AVCaptureDeviceDiscoverySession", "_OBJC_CLASS_$_AVCaptureDeviceInput",
+  "_OBJC_CLASS_$_AVCaptureMetadataOutput", "_OBJC_CLASS_$_AVCapturePhotoOutput", "_OBJC_CLASS_$_AVCapturePhotoSettings",
+  "_OBJC_CLASS_$_AVCaptureSession", "_OBJC_CLASS_$_AVCaptureVideoDataOutput",
+]);
+
+export function auditSymbols(output, target, uses, needs = {}, providers = []) {
+  const camera = target === "aarch64-apple-darwin" && (needs.frameworks?.includes("AVFoundation")
+    || (providers.length === 1 && providers[0] === "lith:native:camera"));
   const declared = (needs.frameworks ?? []).filter(f => Object.hasOwn(frameworkClasses, f)).map(f => frameworkClasses[f]);
   const swift = !!needs.swiftSources?.length;
-  const allowed = symbol => (swift && /^(?:_swift_|_\$s|_?__swift)/.test(symbol))
+  const allowed = symbol => (camera && cameraImports.has(symbol))
+    || (swift && /^(?:_swift_|_\$s|_?__swift)/.test(symbol))
     || (/^_(?:OBJC_(?:META)?CLASS_\$_)/.test(symbol) && declared.some(classes => classes.test(symbol)));
   const explained = synthesize(target, uses).NSPrivacyAccessedAPITypes.map(v => v.NSPrivacyAccessedAPIType);
   const failures = new Set();

@@ -8,11 +8,14 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-lith = { path = "../lith", default-features = false, features = ["rt"] }
+lith = { path = "../lith", default-features = false, features = ["rt", "tokio"] }
 
-[target.'cfg(target_os = "android")'.dependencies]
+[target.'cfg(any(target_os = "android", target_os = "macos"))'.dependencies]
 lith-core = { path = "../lith-core", default-features = false }
 lapis-host = { path = "../lapis-host" }
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "macos")'.build-dependencies]
+cc = "1"

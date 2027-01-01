@@ -1,3 +1,4 @@
+import "../../host-node/src/ts-loader.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { open } from "../src/host/web.ts";
@@ -10,7 +11,7 @@ function setup(play) {
     assert.equal(options.audio, false);
     return { getTracks: () => [{ stop() { state.stops++; } }] };
   } };
-  globalThis.document = { createElement: tag => tag === "video" ? { play, videoWidth: 2, videoHeight: 2 } : {
+  globalThis.document = { createElement: tag => tag === "video" ? state.video = { play, videoWidth: 2, videoHeight: 2 } : {
     getContext: () => ({ drawImage() {} }),
     toBlob: (callback, type) => callback(new Blob(["png"], { type })),
   } };
@@ -26,9 +27,11 @@ test("failed preview startup releases the camera", async () => {
 test("scanner borrows preview and capture survives session disposal", async () => {
   const state = setup(() => {});
   const session = await open();
+  assert.equal(session.preview.kind, "web");
+  assert.ok(!("element" in session.preview));
   globalThis.BarcodeDetector = class {
     detect(element) {
-      assert.equal(element, session.preview.element);
+      assert.equal(element, state.video);
       return [{ format: "qr_code", rawValue: "ok" }];
     }
   };
@@ -46,9 +49,9 @@ test("scanner borrows preview and capture survives session disposal", async () =
 
 test("the preview fills its element until it is hidden, and mirrors a camera that looks at the user", async () => {
   for (const [facing, mirrored] of [["user", true], ["environment", false]]) {
-    setup(() => {});
+    const state = setup(() => {});
     const session = await open({ facing });
-    const video = session.preview.element, children = [];
+    const video = state.video, children = [];
     video.style = {};
     video.srcObject.getVideoTracks = () => [{ getSettings: () => ({ facingMode: facing }) }];
     video.remove = () => { children.length = 0; };

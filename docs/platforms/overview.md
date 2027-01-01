@@ -66,9 +66,9 @@ Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An
 | browser | yes | partial | partial | no | planned | partial |
 | calendar | yes | none | planned | no | planned | none |
 | calendar/full | yes | none | planned | yes | planned | none |
-| camera | yes | partial | planned | no | planned | yes |
-| camera/preview | yes | no | planned | no | planned | yes |
-| camera/scanner | yes | no | planned | no | planned | yes |
+| camera | yes | partial | planned | yes | planned | yes |
+| camera/preview | yes | no | planned | yes | planned | yes |
+| camera/scanner | yes | no | planned | yes | planned | yes |
 | clipboard | yes | yes | yes | yes | planned | yes |
 | contacts | yes | none | planned | no | planned | no |
 | contacts/full | yes | none | planned | yes | planned | none |
@@ -172,6 +172,7 @@ Also:
 - The clipboard on Wayland needs a compositor with data-control (Sway, KDE Plasma) or Xwayland (GNOME).
 - Passkeys on Android need Android 14 (API 34) and a credential provider.
 - On macOS, `picker` shows a sheet on the main or key window, falling back to another visible document window or a standalone panel. The panel combines file types into one filter. An unknown MIME type without extensions leaves the panel unfiltered. On Linux, macOS and Android, `pickMedia` rejects a selection over `maxItems` with `UNSUPPORTED_OPTION`.
+- On macOS, `camera.open` requires a nonempty `NSCameraUsageDescription` in Info.plist. Scanning supports the barcode formats offered by the camera. An interruption or disconnect ends the session with `HARDWARE_UNAVAILABLE`.
 - macOS `storekit`, `notifications` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
 - On macOS, `device/power` reports the internal battery as a fraction. External power counts as charging even at full charge. Both battery fields are `null` without an internal battery. `watchPower` follows Foundation thermal and power state notifications and IOKit power source notifications. If the latter cannot be registered it checks every 30 seconds until closed. `keepAwake` prevents idle display sleep.
 - On macOS, `device/network` reports a satisfied path as `unknown` because the system gives no internet validation result. An expensive or constrained path is metered. `watchDefaultNetwork` compares the first interface and the gateways without asking for location access. Two Wi-Fi networks with the same interface and gateways can look alike.

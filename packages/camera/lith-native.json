@@ -35,6 +35,18 @@
           "org.freedesktop.portal.Request"
         ]
       }
+    },
+    "src/gen/macos.gen.ts": {
+      "platform": "macos",
+      "module": "AVFoundation",
+      "requires": {
+        "frameworks": [
+          "AVFoundation"
+        ],
+        "swiftSources": [
+          "src/gen/swift/AVFoundation.gen.swift"
+        ]
+      }
     }
   }
 }

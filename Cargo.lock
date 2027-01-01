@@ -1797,6 +1797,7 @@ dependencies = [
 name = "lapis-camera"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "lapis-host",
  "lith",
  "lith-core",

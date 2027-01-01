@@ -30,10 +30,15 @@ export function standardSlots(platform, extensions = {}) {
       always: false,
       requires: ["runtime"],
       provides: [
-        "lith:native:lapis", "lith:native:camera", "lith:native:barcode",
+        "lith:native:lapis", "lith:native:barcode",
+        ...(platform === "macos" ? [] : ["lith:native:camera"]),
         ...(platform === "linux" ? ["lith:native:av"] : []),
       ],
     },
+  };
+  // Only camera programs link the AVFoundation producer and its framework.
+  if (platform === "macos") slots["runtime-camera"] = {
+    always: false, requires: ["runtime-lapis"], provides: ["lith:native:camera"],
   };
   for (const key of Object.keys(extensions)) {
     const slot = extensions[key];
@@ -157,7 +162,7 @@ function compile(target, testProbes, linux) {
 
 // Propagate ownership along normal dependency edges. A provider root stops
 // propagation from its users. Shared third-party dependencies live in runtime.
-export function packageSlots(metadata, _platform, extensions = {}) {
+export function packageSlots(metadata, platform, extensions = {}) {
   const roots = new Map();
   function own(slot, names) {
     for (const name of names) {
@@ -174,8 +179,9 @@ export function packageSlots(metadata, _platform, extensions = {}) {
   own("runtime-quickjs", ["lith-quickjs"]);
   own("runtime-lapis", [
     "lapis", "lapis-path", "lapis-edit", "lith-presentation", "lapis-host", "lapis-gpu",
-    "lapis-camera", "lapis-av", "lith-barcode", "harfrust", "fontique", "read-fonts", "skrifa", "zeno",
+    "lapis-av", "lith-barcode", "harfrust", "fontique", "read-fonts", "skrifa", "zeno",
   ]);
+  own(platform === "macos" ? "runtime-camera" : "runtime-lapis", ["lapis-camera"]);
   for (const [key, ext] of Object.entries(extensions)) own(key, ext.packages);
   const nodes = new Map(metadata.resolve.nodes.map(n => [n.id, n]));
   const reach = new Map();

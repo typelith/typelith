@@ -1,10 +1,8 @@
+import { webElement } from "../preview.js";
 import type * as Contract from "../../preview-contract.d.ts";
-import { unsupported } from "@lapisui/capability-types";
 
 export const showPreview: typeof Contract.showPreview = (session, element) => {
-  const preview = session.preview;
-  if (preview.kind !== "web") unsupported();
-  const video = preview.element as HTMLVideoElement;
+  const video = webElement(session) as HTMLVideoElement;
   const track = (video.srcObject as MediaStream | null)?.getVideoTracks()[0];
   // People expect a mirror of a camera that looks at them.
   const mirror = track?.getSettings().facingMode === "user" ? "transform:scaleX(-1);" : "";

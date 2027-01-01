@@ -60,7 +60,7 @@ extern "C" {
     fn ldp_present_cpu(layer: *mut c_void, pixels: *const u32, w: i32, h: i32) -> i32;
 }
 
-struct Context(*mut c_void);
+pub(crate) struct Context(*mut c_void);
 // Only the thread-safe snapshot accessors and display clock are invoked
 // outside Main. The last Arc release schedules destruction on Main.
 unsafe impl Send for Context {}
@@ -132,6 +132,21 @@ impl Drop for Context {
         };
     }
 }
+// A producer attaches to the window of the binding, even when another window has focus.
+#[cfg(target_os = "macos")]
+pub(crate) fn attach(session: &crate::session::WindowHostEndpoint, make: super::external::Attach) -> u32 {
+    let Some(context) = session.surface.lock().upgrade() else { return 0 };
+    crate::launcher::on_main(crate::launcher::Turn::Inside, move || {
+        // SAFETY: the context stays live through the call. lith_mac_layer transfers a retain.
+        let layer = unsafe { lith_mac_layer(context.0) };
+        if layer.is_null() { return 0; }
+        let slot = make(layer);
+        // SAFETY: the producer has taken its own reference if it needs one.
+        unsafe { ldp_release(layer) };
+        slot
+    })
+}
+
 pub struct Window {
     handle: Mutex<Option<Arc<Context>>>,
     // A concurrent caller skips, never waits on drawable acquisition.
@@ -190,8 +205,11 @@ impl Window {
                     _ => "unknown reason",
                 });
             }
+            let context = Arc::new(Context(h));
+            #[cfg(target_os = "macos")]
+            { *crate::session::current().surface.lock() = Arc::downgrade(&context); }
             Ok(Self {
-                handle: Mutex::new(Some(Arc::new(Context(h)))),
+                handle: Mutex::new(Some(context)),
                 encoding: AtomicBool::new(false),
             })
         };

@@ -21,6 +21,8 @@ pub struct WindowHostEndpoint {
     unbound: bool,
     pub window_key: AtomicBool,
     native_window: AtomicU64,
+    #[cfg(target_os = "macos")]
+    pub(crate) surface: Mutex<std::sync::Weak<crate::apple_window::Context>>,
     pub(crate) metrics: crate::metrics::Store,
     pub(crate) size: crate::size_sync::SizeSync,
     pub(crate) edit: crate::text_edit::SurfaceTextContext,
@@ -65,6 +67,8 @@ impl Default for WindowHostEndpoint {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
             window_key: AtomicBool::new(true),
             native_window: AtomicU64::new(0),
+            #[cfg(target_os = "macos")]
+            surface: Default::default(),
             metrics: Default::default(),
             size: Default::default(),
             edit: Default::default(),

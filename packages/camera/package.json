@@ -17,12 +17,13 @@
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
+    "@typelith/bindgen-darwin": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*"
   },
   "imports": {
     "#host": {
       "lith-ios": "./src/host/unimplemented.ts",
-      "lith-macos": "./src/host/unimplemented.ts",
+      "lith-macos": "./src/host/macos.ts",
       "lith-darwin": "./src/host/unimplemented.ts",
       "lith-android": "./src/host/android.ts",
       "lith-windows": "./src/host/unimplemented.ts",
@@ -32,7 +33,7 @@
     },
     "#host/preview": {
       "lith-ios": "./src/host/preview/unimplemented.ts",
-      "lith-macos": "./src/host/preview/unimplemented.ts",
+      "lith-macos": "./src/host/preview/macos.ts",
       "lith-darwin": "./src/host/preview/unimplemented.ts",
       "lith-android": "./src/host/preview/android.ts",
       "lith-windows": "./src/host/preview/unimplemented.ts",
@@ -42,7 +43,7 @@
     },
     "#host/scanner": {
       "lith-ios": "./src/host/scanner/unimplemented.ts",
-      "lith-macos": "./src/host/scanner/unimplemented.ts",
+      "lith-macos": "./src/host/scanner/macos.ts",
       "lith-darwin": "./src/host/scanner/unimplemented.ts",
       "lith-android": "./src/host/scanner/android.ts",
       "lith-windows": "./src/host/scanner/unimplemented.ts",
