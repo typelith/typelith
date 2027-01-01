@@ -829,6 +829,8 @@ pub use real::raise;
 pub use bridge::{NativeValue, PinLease, RuntimeBridge};
 #[doc(hidden)]
 pub mod class;
+mod codec;
+pub use codec::*;
 mod function;
 pub use function::*;
 #[cfg(feature = "tokio")]

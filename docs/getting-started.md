@@ -138,7 +138,7 @@ lith build --release --project tsconfig.json -o motion
 | `lith watch --run <entry>`, `lith dev [entry] [--inspect]` | Rebuild and hot swap |
 | `lith inspect <subcommand>` | Talk to a running dev session |
 | `lith init [dir] [--template name]` | Project skeleton |
-| `lith init [dir] --rust` | A [native module in Rust](toolchain/ffi-and-bindgen.md#native-modules-in-rust) for the project |
+| `lith init [dir] --rust` | [Rust code of your own](toolchain/ffi-and-bindgen.md#native-modules-in-rust) for the project |
 | `lith explain <CODE>` | Explain a diagnostic. Only `TSS1064`, `LITH-FFI-001` and `LITH-TC-002` have text |
 | `lith bindgen` | Generate bindings ([FFI and bindgen](toolchain/ffi-and-bindgen.md)) |
 | `lith toolchain`, `lith cache`, `lith doctor` | Manage installed toolchains and the build cache |

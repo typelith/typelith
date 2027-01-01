@@ -73,7 +73,7 @@ extern "C" {{
     fs::write(out.join("layout.json"), &layout).unwrap();
     // liblith.a: lith-runtime calls `manifest_runtime!()`, which writes this line into the manifest section of its object file.
     // The compiler reads the triple, rustc / LLVM versions and layout from there when reading the .a. lith-abi does not expand it itself (no symbols).
-    fs::write(out.join("manifest.rs"), manifest_runtime(&layout, &abi) + &manifest_library(hash)).unwrap();
+    fs::write(out.join("manifest.rs"), manifest_runtime(&layout, &abi) + manifest_library(hash).as_str()).unwrap();
 }
 
 /// What `rustc -vV` says after `key`.

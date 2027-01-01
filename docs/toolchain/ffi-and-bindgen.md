@@ -77,18 +77,19 @@ console.log(addon.xxh32("hello"));
 
 ### In your own project
 
-A native module is a crate that depends on [`typelith`](https://crates.io/crates/typelith), whose library is called `lith`. Nothing of this repository is needed. Most projects have no use for one; `lith init --rust` adds one to those that do:
+A project can build the runtime of its programs itself, with its own Rust code and crates in it. It is an ordinary Cargo project with one dependency, [`typelith`](https://crates.io/crates/typelith), which is the whole runtime; its library is called `lith`. Nothing of this repository is needed. Most projects have no use for it; `lith init --rust` sets it up for those that do:
 
 ```sh
-lith init my-app --rust    # a new project with a module, or the module for the project in that directory
+lith init my-app --rust    # a new project, or the project in that directory
 cd my-app
 cargo build --release      # repeat after every change to the Rust code
 ```
 
-`lith init --rust` sets up the module. You run `cargo build` yourself. To set up the module by hand, follow the same steps.
+The first build compiles the runtime, which takes minutes; after a change of your own code it takes seconds. You run `cargo build` yourself. To set the project up by hand, follow the same steps.
 
 - Run `cargo init --lib` if there is no `Cargo.toml`. Include `"staticlib"` in the `crate-type` list under `[lib]` and use `cargo add` to add the version of `typelith` that matches your toolchain.
 - Set `lith.lib` in `package.json` to the path of the archive and add `/target/` to `.gitignore`.
+- Copy `liblith.toml` of the crate `typelith` to `.cargo/config.toml`, and its `rust-toolchain.toml` beside `Cargo.toml`. They hold the processors that programs are built for and the version of Rust that the runtime needs.
 
 Use `--dry-run` to preview the changes. To apply changes to existing files, pass `--yes`. Without it, `lith init --rust` lists those files and exits with code 1. After a toolchain update, run the command again to update the dependency on `typelith`.
 
@@ -104,7 +105,8 @@ edition = "2021"
 crate-type = ["staticlib"]
 
 [dependencies]
-typelith = "0.1.0-main"
+typelith = "0.1.0-main"                                     # a runtime for command line programs
+# typelith = { version = "0.1.0-main", features = ["lapis"] }  # with Lapis UI
 ```
 
 ```rust
@@ -139,7 +141,7 @@ impl Counter {
 }
 ```
 
-`cargo build --release` writes `target/release/libgreeter.a`. The project named by `owner` links it and imports the module; the compiler writes the declarations:
+`cargo build --release` writes `target/release/libgreeter.a`, which takes the place of the runtime of the toolchain. The project named by `owner` imports the module; the compiler writes the declarations:
 
 ```json
 { "name": "my-app", "type": "module", "lith": { "lib": "../greeter/target/release/libgreeter.a" } }
@@ -151,19 +153,17 @@ import { Counter, double, greet } from "lith:native:greeter";
 console.log(greet("world"), await double(21), new Counter(40).add(2));
 ```
 
-- `lib` takes a path or a list, for several modules. `--lib <archive>` on the command line, which may repeat, takes its place. `${triple}` in a path is the Rust target.
-- The module is linked beside the runtime of the toolchain, so Lapis UI, databases and everything else work with it. A program that does not import it does not contain it.
-- An archive has its own copy of everything it depends on, the Rust standard library included. Its symbols are private, so two modules may contain different versions of the same crate or C library. Rust 1.88 or newer builds it.
-- For the same reason modules share no Rust statics. Strings, bytes, plain objects and functions pass from one module to another; a `#[lith::class]` is known to its own module only.
+- `--lib <archive>` on the command line takes the place of `lib`. `${triple}` in a path is the Rust target.
+- Add crates with `cargo add`. Further modules are crates of their own that depend on `typelith` too: depend on them and name each with `pub use`. Cargo compiles all of it together, so there is one Rust standard library, one Tokio and one copy of each crate.
+- A program contains only what it uses of the archive.
 - The archive has to have the ABI of the toolchain. Another one is refused with both versions named: build it again with the version of `typelith` that belongs to the toolchain.
 - A system library is named with `lith::manifest!(r#"{"k":"link","os":"linux","lib":"asound"}"#)`; `lith` does not see what a build script passes to Cargo.
 - An archive says nothing of the licences in it. Put them beside it as `LICENSES-<name>.txt`, in the [format](licenses.md#format) of the list; a release build warns when there is no such file.
 - `lith dev` reads the archive when it starts. After `cargo build`, start it again.
-- An Android program has its runtime in one archive, beside which no module can be linked.
 
 #### Tokio
 
-Cargo selects the version and features of Tokio from crates.io for each separately compiled Rust module. The first call to an `async` export or to `lith::spawn` starts the module's own runtime with two worker threads and a reactor. You can use `tokio::spawn`, timers and sockets inside the module. Tokio handles and channels stay within the module.
+The code runs in the Tokio of the runtime. Use `tokio::spawn`, timers and sockets in an `async` export; `cargo add tokio` with the features you call.
 
 If an earlier `lith init --rust` created `third_party/tokio`, remove the `[patch.crates-io.tokio]` table and its comment from the workspace's `Cargo.toml`, along with any `"third_party/tokio"` entry in `workspace.exclude`. Delete the folder and run `cargo build --release` in the module.
 

@@ -218,11 +218,11 @@ test("crates.io is asked for its newest version by number, and only what was tri
   assert.deepEqual(await registry.versions("typelith"), { newest: "0.1.0-main.10.gb", all: ["0.0.0", "0.1.0-main.9.ga", "0.1.0-main.10.gb"] });
   assert.equal(await registry.versions("another"), undefined);
   const put = set => { for (const { name, version, file } of set) had.set(`${name}-${version}.crate`, readFileSync(join(out("theirs"), file))); };
-  put(pack("0.1.0-main.10.gb", out("theirs"), false));
+  put(pack("0.1.0-main.10.gb", out("theirs")));
   assert.deepEqual(await prepare(registry, out(1), "0.1.0-main.11.gc", "lith"), []);
   // the crate of another version has other bytes
   had.set("typelith-0.1.0-main.10.gb.crate", had.get("typelith-macros-0.1.0-main.10.gb.crate"));
-  assert.ok((await prepare({ ...registry, pack: (directory, version) => pack(version, directory, false) }, out(2), "0.1.0-main.11.gc", "lith")).every(path => path.startsWith("typelith/")));
+  assert.ok((await prepare({ ...registry, pack: (directory, version) => pack(version, directory) }, out(2), "0.1.0-main.11.gc", "lith")).every(path => path.startsWith("typelith/")));
 
   const set = JSON.parse(readFileSync(join(out(2), "set.json"), "utf8"));
   registry.uploader(out(2), set)[Symbol.dispose]();

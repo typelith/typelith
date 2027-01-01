@@ -25,14 +25,14 @@ export function readStamp(host: DriverHost, path: string): { sources: string; gl
   }
 }
 
-function u32(d: Uint8Array, at: number): number {
+export function u32(d: Uint8Array, at: number): number {
   if (at < 0 || at + 4 > d.length) throw new Error(`truncated static library: read of u32 @${at} passes ${d.length} bytes`);
   return d[at]! + d[at + 1]! * 0x100 + d[at + 2]! * 0x10000 + d[at + 3]! * 0x1000000;
 }
-function u64(d: Uint8Array, at: number): number {
+export function u64(d: Uint8Array, at: number): number {
   return u32(d, at) + u32(d, at + 4) * 0x100000000;
 }
-function u16(d: Uint8Array, at: number): number {
+export function u16(d: Uint8Array, at: number): number {
   if (at < 0 || at + 2 > d.length) throw new Error(`truncated static library: read of u16 @${at} passes ${d.length} bytes`);
   return d[at]! + d[at + 1]! * 0x100;
 }

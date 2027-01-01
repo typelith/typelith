@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
-pub use {lapis, lapis_camera, lapis_host};
+pub use lapis;
+pub use lapis_camera;
+pub use lapis_host;
 #[cfg(target_os = "android")]
 pub use lith_jni;
 #[cfg(windows)]

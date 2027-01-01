@@ -8,11 +8,20 @@ use syn::punctuated::Punctuated;
 use syn::{FnArg, GenericArgument, ItemFn, Pat, PathArguments, ReturnType, Type};
 // Splitting a system provider into a separate codegen crate must not change
 // its module, class identities, or ABI symbol names.
+/// The crate that is compiled. In `typelith` the crates of this repository are directories of one package, which its build script names.
+pub(crate) fn package() -> Option<String> {
+    if let Ok(root) = std::env::var("CRATES_OF_TYPELITH") {
+        let file = std::path::PathBuf::from(proc_macro::Span::call_site().file()).canonicalize().ok()?;
+        let inside = file.strip_prefix(std::path::Path::new(&root).canonicalize().ok()?).ok()?;
+        return Some(inside.components().next()?.as_os_str().to_str()?.into());
+    }
+    std::env::var("CARGO_PKG_NAME").ok()
+}
 pub(crate) fn export_package() -> String {
-    match std::env::var("CARGO_PKG_NAME").as_deref() {
-        Ok("lith-intl-rt" | "lith-bytes-rt" | "lith-crypto-rt") => "lith".into(),
-        Ok(name) => name.into(),
-        Err(_) => "app".into(),
+    match package().as_deref() {
+        Some("lith-intl-rt" | "lith-bytes-rt" | "lith-crypto-rt") => "lith".into(),
+        Some(name) => name.into(),
+        None => "app".into(),
     }
 }
 

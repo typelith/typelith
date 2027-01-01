@@ -25,7 +25,7 @@ impl Handshake {
     /// Send the returned public value as the ay variant of OpenSession.
     pub fn start() -> Result<(Self, [u8; 128]), Error> {
         let mut bytes = Zeroizing::new([0u8; 128]);
-        getrandom::getrandom(&mut bytes[96..]).map_err(|_| Error::Random)?;
+        getrandom::fill(&mut bytes[96..]).map_err(|_| Error::Random)?;
         bytes[96] |= 0x80;
         let private = Zeroizing::new(U1024::from_be_slice(&bytes[..]));
         let public = Element::new(&U1024::from(2u8)).pow(&private).retrieve();
@@ -54,7 +54,7 @@ impl Session {
     /// Secret parameters and value, respectively. Use a fresh IV for each value.
     pub fn encrypt(&self, value: &[u8]) -> Result<([u8; 16], Vec<u8>), Error> {
         let mut iv = [0; 16];
-        getrandom::getrandom(&mut iv).map_err(|_| Error::Random)?;
+        getrandom::fill(&mut iv).map_err(|_| Error::Random)?;
         let mut buf = vec![0; value.len() + 16];
         buf[..value.len()].copy_from_slice(value);
         let n = cbc::Encryptor::<aes::Aes128>::new((&*self.0).into(), (&iv).into())

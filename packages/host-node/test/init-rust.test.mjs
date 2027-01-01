@@ -18,6 +18,8 @@ function machine() {
     const dir = `registry/typelith-${version}/`;
     put(dir + "Cargo.toml", crate("typelith", "", version));
     put(dir + "src/lib.rs", "");
+    put(dir + "liblith.toml", "# flags of " + version + "\n");
+    put(dir + "rust-toolchain.toml", "# Rust of " + version + "\n" + readFileSync(new URL("../../../rust-toolchain.toml", import.meta.url), "utf8"));
     put(dir + ".cargo-checksum.json", '{"files":{},"package":"' + "0".repeat(64) + '"}');
   }
   put(".cargo/config.toml", '[source.crates-io]\nreplace-with = "here"\n[source.here]\ndirectory = "registry"\n');
@@ -50,6 +52,8 @@ test("a new project, a second run, a new toolchain", async () => {
   assert.equal(JSON.parse(m.read("app/package.json")).lith.lib, "target/release/libapp.a");
   assert.equal(m.read("app/.gitignore"), "/target/\n");
   assert.ok(m.has("app/src/main.ts"));
+  assert.equal(m.read("app/.cargo/config.toml"), "# flags of 0.2.0\n");
+  assert.match(m.read("app/rust-toolchain.toml"), /^# Rust of 0\.2\.0\n/);
   assert.match(m.read("app/Cargo.toml"), /\[dependencies\]\ntypelith = "0\.2\.0"\n\n\[lib\]\ncrate-type = \["staticlib"\]\n$/);
   assert.equal(m.built("app"), "app 0.1.0,typelith 0.2.0");
   const files = ["Cargo.toml", "Cargo.lock", "package.json", ".gitignore"].map(file => "app/" + file), before = files.map(m.read);

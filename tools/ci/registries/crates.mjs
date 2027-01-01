@@ -25,7 +25,7 @@ export function crates({ index = "https://index.crates.io", files = "https://sta
       writeFileSync(join(dir.path, "crate"), await bytesOf(response));
       return contents(join(dir.path, "crate"));
     },
-    pack: (directory, version, { toolchain }) => pack(version, directory, toolchain !== undefined),
+    pack: (directory, version) => pack(version, directory),
     read: contents,
     needs: () => [], // `cargo publish` ends when the index shows the crate
     /** Cargo takes no packed crate, only sources; so they are made again and have to give the crates that were tried. */
@@ -33,7 +33,7 @@ export function crates({ index = "https://index.crates.io", files = "https://sta
       const sources = mkdtempDisposableSync(join(tmpdir(), "crates-"));
       try {
         using again = mkdtempDisposableSync(join(tmpdir(), "crates-"));
-        for (const { name, file } of pack(set[0].version, again.path, false)) {
+        for (const { name, file } of pack(set[0].version, again.path)) {
           const other = differences(contents(join(again.path, file)), contents(join(directory, file)));
           if (other.length) throw Error(`${name} is not what was tried: ${other.join(", ")}`);
         }

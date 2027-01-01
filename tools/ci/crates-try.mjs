@@ -1,4 +1,4 @@
-// Writes native modules as a user does, with the packed crates, and builds a program that uses them: `cargo build`, `lith build`.
+// Builds a runtime with Rust code of its own as a user does, with the packed crates, and a program on it: `cargo build`, `lith build`.
 //
 //   node tools/ci/crates-try.mjs [--packed <directory of crates.mjs>] [--toolchain <prefix>] [--rust <toolchain of rustup>]
 //
@@ -30,14 +30,14 @@ for (const { file } of set) execFileSync("tar", ["-xzf", join(packed, file), "-C
 // The requirement that the README tells a user. It has to find what main publishes, which is a version before a release
 const [, requirement] = readFileSync(join(temp.path, "crates", `typelith-${version}`, "README.md"), "utf8").match(/^typelith = "(.+)"$/m);
 // What a user writes; only the place of the crates is another, since they are not published yet
-const crate = (name, source, dependencies = "") => {
+const crate = (name, kind, source, dependencies = "") => {
   put(name + "/Cargo.toml", `[package]
 name = "${name}"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-crate-type = ["staticlib"]
+crate-type = ${kind}
 
 [dependencies]
 typelith = "${requirement}"
@@ -48,7 +48,9 @@ ${CRATES.map(crate => `${crate} = { path = "../crates/${crate}-${version}" }`).j
 `);
   put(name + "/src/lib.rs", source);
 };
-crate("greeter", `lith::native_module!(name = "greeter", owner = "my-app");
+crate("greeter", '["staticlib"]', `lith::native_module!(name = "greeter", owner = "my-app");
+// Another crate with a module of its own
+pub use second;
 
 #[lith::export]
 pub fn greet(name: String) -> lith::Result<String> {
@@ -63,12 +65,9 @@ pub async fn double(n: f64) -> lith::Result<f64> {
     Ok(n * 2.0)
 }
 
-/// The program uses its own network stack between calls.
+/// In the Tokio of the runtime, which also serves the program between the calls.
 #[lith::export]
 pub async fn dial() -> lith::Result<String> {
-    if tokio::runtime::Handle::current().metrics().num_workers() != 2 {
-        return Err("expected two workers".into());
-    }
     async fn run() -> std::io::Result<String> {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
@@ -105,9 +104,8 @@ impl Counter {
         self.n
     }
 }
-`, 'tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }\n');
-// The same Rust, the same dependencies: every symbol of these is in the other archive too
-crate("second", `lith::native_module!(name = "second", owner = "my-app");
+`, 'tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }\nsecond = { path = "../second" }\n');
+crate("second", '["lib"]', `lith::native_module!(name = "second", owner = "my-app");
 
 #[lith::export]
 pub fn greet(name: String) -> String {
@@ -140,16 +138,14 @@ const original = readFileSync(join(temp.path, "greeter/Cargo.toml"), "utf8");
 run("greeter", lith, "init", "--rust", "--yes");
 if (readFileSync(join(temp.path, "greeter/Cargo.toml"), "utf8") !== original) throw Error("lith init --rust changed Cargo.toml");
 if (JSON.parse(readFileSync(join(temp.path, "greeter/package.json"), "utf8")).lith?.lib !== "target/release/libgreeter.a") throw Error("lith init --rust did not name the archive");
-for (const name of ["greeter", "second"]) {
-  run(name, "cargo", "build", "--release");
-  // with a source it would be a published one, and the packed crates were not tried
-  const lock = readFileSync(join(temp.path, name, "Cargo.lock"), "utf8");
-  for (const crate of CRATES) if (!lock.includes(`name = "${crate}"\nversion = "${version}"\n`) || lock.includes(`name = "${crate}"\nversion = "${version}"\nsource`)) throw Error(`Cargo did not take the packed ${crate} ${version} for "${requirement}"`);
-}
+run("greeter", "cargo", "build", "--release");
+// with a source it would be a published one, and the packed crates were not tried
+const lock = readFileSync(join(temp.path, "greeter/Cargo.lock"), "utf8");
+for (const crate of CRATES) if (!lock.includes(`name = "${crate}"\nversion = "${version}"\n`) || lock.includes(`name = "${crate}"\nversion = "${version}"\nsource`)) throw Error(`Cargo did not take the packed ${crate} ${version} for "${requirement}"`);
 
 run(".", lith, "init", "my-app", "--template", "cli");
 const manifest = JSON.parse(readFileSync(join(temp.path, "my-app/package.json"), "utf8"));
-put("my-app/package.json", JSON.stringify({ ...manifest, lith: { ...manifest.lith, lib: ["greeter", "second"].map(name => `../target/release/lib${name}.a`) } }, null, 2));
+put("my-app/package.json", JSON.stringify({ ...manifest, lith: { ...manifest.lith, lib: "../target/release/libgreeter.a" } }, null, 2));
 cpSync(join(ROOT, "packages/db"), join(temp.path, "my-app/node_modules/@typelith/db"), { recursive: true, filter: path => !/[\\/](?:node_modules|test)$/.test(path) });
 put("my-app/src/main.ts", `import { adder, Counter, dial, double, greet } from "lith:native:greeter";
 import { apply, greet as leave, half, sum } from "lith:native:second";
@@ -165,14 +161,14 @@ console.log(counter.add(1), apply(adder(5), 1), apply(n => n * 3, 2));
 try { greet(""); } catch (error) { console.log(error instanceof Error ? error.message : "no Error"); }
 const schema = defineSchema({ dialect: "sqlite", migrations: [{ version: 1, name: "init", sql: "create table notes (id integer primary key);\\n" }] });
 openSync("./notes.sqlite", { schema }).close();
-console.log("a database beside them", new Intl.NumberFormat("en").format(1234.5));
+console.log("a database in it", new Intl.NumberFormat("en").format(1234.5));
 console.log(await dial());
 const server = await serve({ port: 0, fetch: () => new Response("fetched") });
 console.log(await (await fetch("http://127.0.0.1:" + server.port + "/")).text());
 console.log(await dial());
 await server.close();
 `);
-const wanted = "hello world bye world\n42 10.5 36\n42 6 6\nnobody to greet\na database beside them 1,234.5\ndialled\nfetched\ndialled\n";
+const wanted = "hello world bye world\n42 10.5 36\n42 6 6\nnobody to greet\na database in it 1,234.5\ndialled\nfetched\ndialled\n";
 run("my-app", lith, "check");
 for (const mode of ["--dev", "--release"]) {
   run("my-app", lith, "build", mode, "-o", "program");

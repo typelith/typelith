@@ -149,7 +149,7 @@ export const SUITES = [
     { needs: BUILT, cores: 8 }),
 
   row("product/npm-packages", "product", "the packed npm packages install into an empty project, and programs with them build", { script: "tools/ci/npm-try.mjs" }, { needs: BUILT }),
-  row("product/crates", "product", "a native module built with the packed crates links into a program", { script: "tools/ci/crates-try.mjs" }, { needs: BUILT }),
+  row("product/crates", "product", "a runtime with native modules of its own, built with the packed crates, links into a program", { script: "tools/ci/crates-try.mjs" }, { needs: BUILT }),
 
   // ---- Daily ----
   row("packages/platform", "platform packages", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",

@@ -7,6 +7,7 @@ import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
 import { tripleOs } from "../../util/target.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { ShardIndex } from "../toolchain/archive.ts";
+import { linkUnwindTables } from "../toolchain/unwind-tables.ts";
 import { FfiSurface } from "../commands/surface.ts";
 import { hashParts } from "../cache/keys.ts";
 import { ensureShards } from "./fetch-shards.ts";
@@ -131,7 +132,12 @@ export async function preflight(host: CliHost, plan: Plan, fe: BackendInput): Pr
 export async function runtimeLink(host: CliHost, tc: Toolchain, plan: Plan,
   fe: BackendInput, objects: readonly string[], workDir: string) {
   const index = plan.index;
-  if (!index) return { tc, links: plan.codegen.links, slots: plan.roots, members: undefined };
+  if (!index) {
+    // Cargo built it. The archives of a toolchain have this done to them when they are packed
+    const bytes = host.readFile(tc.liblith).slice(), file = host.join(workDir, "runtime.a"), own = linkUnwindTables(bytes, true) > 0;
+    if (own) host.writeFile(file, bytes);
+    return { tc: own ? { ...tc, liblith: file } : tc, links: plan.codegen.links, slots: plan.roots, members: undefined };
+  }
   const refs = objectReferences(objects.map(file => host.readFile(file)));
   refs.undefined.push(...plan.anchors);
   const members = new Map<string, Set<number>>();

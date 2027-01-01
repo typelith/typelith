@@ -46,7 +46,7 @@ pub fn native_module(input: TokenStream) -> TokenStream {
     if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) {
         return err(Ts::new(), "invalid native module name");
     }
-    let source = native::module_specifier(&std::env::var("CARGO_PKG_NAME").unwrap());
+    let source = native::module_specifier(&native::package().unwrap());
     let module = format!("lith:native:{name}");
     let owner = owner.as_deref().unwrap_or(&name);
     asm(&[format!(r#"{{"k":"module","m":{},"owner":{},"source":{}}}"#, js(&module), js(owner), js(&source))]).into()

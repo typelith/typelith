@@ -1,4 +1,4 @@
-// `lith init --rust`: a native module in Rust for a project, once. Cargo stays the owner of its files: it makes the package, adds the dependency
+// `lith init --rust`: a runtime of the project's own, with its code in Rust, once. Cargo stays the owner of its files: it makes the package, adds the dependency
 // and resolves. What it has no command for is appended to its manifest, and put back if Cargo does not understand the project afterwards.
 import { decodePacket, encodePacket } from "../../host/cdp.ts";
 import type { CliHost } from "../cli-host.ts";
@@ -104,6 +104,18 @@ pub fn greet(name: String) -> String {
     if (version === undefined) throw Error("This lith is that of a checkout, to which no version of the crate typelith belongs. Add the dependency yourself, then run the command again");
     step("cargo add typelith@" + version, toml, () => cargo(host, dir, "add", "typelith@" + version));
   }
+
+  // The runtime is compiled with the project, by the compiler and for the processors that programs are built for. The crate says which: they
+  // belong to its version
+  const settings = [host.join(root, ".cargo", "config.toml"), host.join(root, "rust-toolchain.toml")], given = settings.filter(file => host.exists(file));
+  if (given.length < settings.length) step("write " + settings.filter(file => !host.exists(file)).map(file => suite.relative(root, file)).join(" and "), undefined, async () => {
+    const all = decodePacket(await cargo(host, dir, "metadata", "--format-version", "1")) as { readonly packages: readonly { readonly name: string; readonly manifest_path: string }[] };
+    const source = suite.dirname(all.packages.find(p => p.name === "typelith")!.manifest_path);
+    for (const [i, from] of ["liblith.toml", "rust-toolchain.toml"].entries()) if (!host.exists(settings[i]!)) {
+      host.mkdirp(suite.dirname(settings[i]!));
+      host.writeFile(settings[i]!, read(host, host.join(source, from)));
+    }
+  });
 
   const archive = async (): Promise<string> => {
     const m = await metadata(), target = suite.relative(m.workspace_root, m.target_directory);

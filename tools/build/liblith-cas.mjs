@@ -12,7 +12,7 @@ import { darwinTarget } from "../../packages/compiler/src/driver/packaging/mobil
 import { carriedLicenses, licenseCatalog, licenseInputs, memberPackages, STD } from "./licenses.mjs";
 import { contentHash, sourceFiles } from "./native-stamp.mjs";
 import { prepareQuickjs } from "./quickjs.mjs";
-import { linkUnwindTables } from "./unwind-tables.mjs";
+import { linkUnwindTables } from "../../packages/compiler/src/driver/toolchain/unwind-tables.ts";
 import { archiveIndex, archiveMembers, archiveStampPath, decodeSymbolIndex, encodeSymbolIndex, memberManifest, objectSection, objectSymbols, SHARDS_STAMP as stampName } from "../../packages/compiler/src/driver/toolchain/archive.ts";
 
 export function standardSlots(platform, extensions = {}) {
@@ -51,7 +51,7 @@ export function standardSlots(platform, extensions = {}) {
 const hash = data => createHash("sha256").update(data).digest("hex");
 export const fileHash = file => hash(readFileSync(file));
 
-const packer = ["toolchain/archive.ts", "packaging/mobile.ts", "toolchain/toolchain.ts", "toolchain/cas/napi-tables.ts", "toolchain/cas/slots.ts", "../util/licenses.ts"].map(file => "packages/compiler/src/driver/" + file).concat("tools/build/unwind-tables.mjs");
+const packer = ["toolchain/archive.ts", "toolchain/unwind-tables.ts", "packaging/mobile.ts", "toolchain/toolchain.ts", "toolchain/cas/napi-tables.ts", "toolchain/cas/slots.ts", "../util/licenses.ts"].map(file => "packages/compiler/src/driver/" + file);
 /** The part of the native compiler that is no part of the runtime (tools/build/checker-archive.mjs). */
 export const CHECKER_CRATE = "crates/lith-checker";
 /** What `archiveSources` hashes; `others`: see `sourceFiles`. */

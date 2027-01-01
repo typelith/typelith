@@ -1,6 +1,6 @@
 # typelith
 
-Write native modules in Rust for programs compiled with [Typelith](https://github.com/typelith/typelith), an ahead-of-time compiler for TypeScript.
+The runtime of [Typelith](https://github.com/typelith/typelith), an ahead-of-time compiler for TypeScript, to build with your own Rust code and crates in it.
 
 `lith init --rust` sets up what follows, in a new project or in yours.
 
@@ -16,6 +16,8 @@ crate-type = ["staticlib"]
 [dependencies]
 typelith = "0.1.0-main"
 ```
+
+The feature `lapis` adds Lapis UI; without it the runtime is for command line programs.
 
 Until 0.1.0 is released every version is one of `main`, which Cargo takes only when the requirement names it as above. The library is called `lith`:
 
@@ -33,7 +35,7 @@ pub async fn double(n: f64) -> lith::Result<f64> {
 }
 ```
 
-`cargo build --release` makes the archive. The project names it in its `package.json`, and imports the module; the compiler writes the declarations.
+`cargo build --release` makes the archive that takes the place of the runtime of the toolchain. Copy `liblith.toml` of this crate to `.cargo/config.toml` and `rust-toolchain.toml` beside your `Cargo.toml` first, which `lith init --rust` does for you. The project names the archive in its `package.json`, and imports the module; the compiler writes the declarations.
 
 ```json
 { "name": "my-app", "type": "module", "lith": { "lib": "../greeter/target/release/libgreeter.a" } }

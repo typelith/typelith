@@ -102,7 +102,11 @@ export function programLicenses(host: LicenseHost, program: LinkedProgram): Prog
   else if (listed !== undefined) out.push(...archiveComponents(host, catalog, symbols, program));
   // An archive nothing is known of: at most the whole runtime
   else out.push(...catalog.packages.map((_, n) => component(catalog, n)));
-  if (index === undefined && listed === undefined) out.push(...noticesBeside(host, archive));
+  if (index === undefined && listed === undefined) {
+    const own = noticesBeside(host, archive);
+    if (own.length === 0) problems.push("the licences of what you added to " + archive + " are not known: put them beside it as LICENSES-<name>.txt");
+    out.push(...own);
+  }
   const reached = fe.program.reachableDefs;
   const executed: ReadonlySet<string> = fe.executedModules ?? runtimeNeeds(fe);
   const used = (key: ModuleKey, file: string) => ({

@@ -520,7 +520,7 @@ async function backEnd(
     let licenses: string | undefined;
     let programAssets = fe.assets;
     if (reads || beside || apk !== undefined) {
-      const found = programLicenses(host, { fe, objects, shared, links, archive: tc.liblith, index: overrides.index, members: resolved.members, prefixDir: prefixTarget(host, overrides, manifest.triple) });
+      const found = programLicenses(host, { fe, objects, shared, links, archive: toolchain.liblith, index: overrides.index, members: resolved.members, prefixDir: prefixTarget(host, overrides, manifest.triple) });
       licenses = found.text;
       if (runDir === undefined) for (const problem of found.problems) host.stderr(`warning: ${problem}\n`);
       // A dev program reads the list at its last place, so it has to be there before the link.
@@ -535,7 +535,7 @@ async function backEnd(
     if (beside && !devAssets) host.writeFileAtomic(output + ".licenses.txt", new TextEncoder().encode(licenses!));
     timing.set("link", host.now() - t);
     if (apk !== undefined) {
-      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", tc.liblith), licenses);
+      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", toolchain.liblith), licenses);
       return 0;
     }
     if (runDir === undefined) { if (p.result) p.result.output = output; return 0; }
