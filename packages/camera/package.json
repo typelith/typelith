@@ -2,8 +2,9 @@
   "name": "@lapisui/camera",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
+  "description": "Camera capture, live previews and barcode scanning for Lapis UI programs",
+  "files": ["src", "types", "lith-native.json"],
   "exports": {
     ".": "./src/index.ts",
     "./preview": "./src/preview.ts",

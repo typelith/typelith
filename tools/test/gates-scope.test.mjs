@@ -154,7 +154,8 @@ describe("what a changed file reaches", () => {
 
   it("what is published runs the packing, and its programs", () => {
     for (const path of ["packages/db/src/index.ts", "packages/i18n/compiler/cli.mjs", "packages/image/package.json"]) does(path, "product/npm-packages", "tools/test/npm-pack.test.mjs");
-    doesNot("packages/app/src/dialog.ts", "product/npm-packages"); // private
+    does("packages/app/src/dialog.ts", "product/npm-packages", "tools/test/npm-pack.test.mjs");
+    doesNot("packages/browser/src/index.ts", "product/npm-packages"); // private
     does("packages/app/src/dialog.ts", "packages/lapis-compiler/test/packed-contracts.test.mjs");
     does("crates/lith-image/src/resize.rs", "product/npm-packages"); // its readme has a program
     doesNot("crates/lith-image/src/resize.rs", "tools/test/npm-pack.test.mjs");

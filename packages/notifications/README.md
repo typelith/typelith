@@ -30,10 +30,17 @@ Use the same id to replace the notice. To receive clicks, open `interactions()` 
 
 ## Platforms
 
-Local notifications work on Android, Linux, macOS and Windows. On the Web a service worker handles clicks. iOS support is planned. The toolchain installer does not yet support Windows.
+Local notifications work on Android, Linux, macOS and Windows. On the Web a service worker handles clicks. iOS support is planned. The installed toolchain builds for Linux, macOS and the Web. Android needs a [toolchain built from source](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#building-from-source), and there is none for Windows yet.
+
+| Entry | Platform | Missing |
+| --- | --- | --- |
+| notifications/alarm | Linux | Scheduled alarms |
+| notifications/push | Android, macOS | Push notifications are available only on the Web |
 
 `@lapisui/notifications/alarm` schedules a notice on Android and macOS. Call `canScheduleExactAlarms()` before `scheduleExact(notice, epochMs)`. Use `cancelExact(notice.id)` to cancel it before delivery.
 
 On macOS, [package the application](https://github.com/typelith/typelith/blob/main/docs/platforms/apple.md#packaging) and ask for notification permission. An alarm keeps its target instant across time zones. It does not wake a sleeping Mac. The notice arrives when the Mac wakes.
 
 The `/foreground` entry is for Android services. The `/push` entry supports Web Push only. See [Platforms](https://github.com/typelith/typelith/blob/main/docs/platforms/overview.md#capability-packages) for details.
+
+Automated macOS tests cover requests and refusals, and delivery of notices, alarms and button presses still needs manual testing.

@@ -13,6 +13,8 @@ This document lists what works on each platform, and how capability packages cho
 | Windows x86-64 MSVC | Windows, with a toolchain built there | not supported yet, planned | checking only from other hosts |
 | Cortex-M33 (`thumbv8m.main-none-eabihf`) | | simulator only | [embedded32.md](embedded32.md) |
 
+The published toolchain includes the Android host sources but does not yet include the Android runtime needed to build an APK.
+
 No toolchain for Windows is published. Macros have not run there, and typed calls of `JSON`, `lith:serde` and `lith:ffi` are macros.
 
 The web is not a compile target. A web build is ordinary JavaScript in a browser; the same application sources use the `browser` package condition.
@@ -104,9 +106,11 @@ Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An
 
 ### What may be published
 
-A package goes to npm only when each of its entries works on Linux, macOS and Android, or the platform has no such facility ("none"). A function that rejects with `NOT_IMPLEMENTED` on one of the three keeps the whole package back. Until then it has `"private": true`.
+A capability package may go to npm with missing features. For Linux, macOS and Android, a package without `"private": true` must list every entry that rejects with `NOT_IMPLEMENTED`, even for just one function or option. A facility the platform lacks (`UNSUPPORTED_OS`) does not count.
 
-The check `capability-platforms` reads the maps by platform in each `package.json` and the host files behind them. It is red when a package without `"private": true` breaks this rule, and when the table differs from the code. It cannot see everything that an implementation leaves out, so "partial" may also stand where the code shows no stub; the notes below have to say why.
+Use a Markdown table in the package's README with the columns `Entry | Platform | Missing`. Copy entry names from the table above, separate platforms with a comma and a space, and say what is missing. Omit the table when there are no gaps.
+
+The `capability-platforms` check compares the platform maps and hosts with the table above and the notes below. It also checks that each published package's README lists all the gaps it finds and no others. A limitation visible only to a person may also appear in the README if the table says "partial" and the notes explain it.
 
 ### What "partial" leaves out
 

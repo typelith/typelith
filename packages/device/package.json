@@ -1,9 +1,10 @@
 {
   "name": "@lapisui/device",
-  "private": true,
   "version": "0.0.0",
   "license": "MPL-2.0",
   "type": "module",
+  "description": "Battery, thermal and network status and wake locks for Lapis UI programs",
+  "files": ["src", "lith-native.json"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts",

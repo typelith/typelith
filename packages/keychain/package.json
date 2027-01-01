@@ -1,9 +1,10 @@
 {
   "name": "@lapisui/keychain",
-  "private": true,
   "version": "0.0.0",
   "license": "MPL-2.0",
   "type": "module",
+  "description": "Password storage, biometric access and signing keys for Lapis UI programs",
+  "files": ["src", "lith-native.json"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts",

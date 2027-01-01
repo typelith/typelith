@@ -1,6 +1,35 @@
 # @lapisui/keychain
 
-The entry `@lapisui/keychain` stores secrets, `@lapisui/keychain/biometric` stores items that need the user's presence, and `@lapisui/keychain/signing` signs with a key of the device. The [platform table](../../docs/platforms/overview.md) lists where each works. All three entries report failures as `PlatformError`.
+Store passwords and bytes, require biometric authentication or sign messages with a device key.
+
+## Install
+
+```sh
+npm install @lapisui/keychain@latest @lapisui/core@latest @lapisui/compiler@latest
+```
+
+Follow [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) to install the Typelith toolchain, `lith`.
+
+## Example
+
+```tsx
+// src/main.tsx
+import { render, Text } from "@lapisui/core";
+import { getPassword } from "@lapisui/keychain";
+
+async function checkAccount(): Promise<void> {
+  const password = await getPassword("work", { interaction: "deny" });
+  console.log(password === null ? "No saved password" : "Password saved");
+}
+const app = render(() => <Text onClick={() => { void checkAccount(); }}>Check account</Text>, { width: 480, height: 320 });
+await app.closed;
+```
+
+## Platforms
+
+Password storage works on Android, Linux, macOS and Windows. The `/biometric` entry works on Android, macOS and Windows. The `/signing` entry also works on Linux and the Web. iOS support is planned. The installed toolchain builds for Linux, macOS and the Web. Android needs a [toolchain built from source](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#building-from-source), and there is none for Windows yet. See [Platforms](https://github.com/typelith/typelith/blob/main/docs/platforms/overview.md#capability-packages) for details.
+
+All three entries report failures as `PlatformError`. Automated macOS tests use a temporary keychain, and Touch ID and access prompts after an application update still need manual testing.
 
 ## Passwords and bytes
 

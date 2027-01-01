@@ -2,8 +2,9 @@
   "name": "@lapisui/app",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
+  "description": "Application information, launch events and desktop integration for Lapis UI programs",
+  "files": ["src", "bindgen/darwin/AppServices.swift", "lith-native.json"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts",

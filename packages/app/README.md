@@ -1,0 +1,36 @@
+# @lapisui/app
+
+Read application information, handle links and files at launch, and manage login items and single instances.
+
+## Install
+
+```sh
+npm install @lapisui/app@latest @lapisui/core@latest @lapisui/compiler@latest
+```
+
+Follow [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) to install the Typelith toolchain, `lith`.
+
+## Example
+
+```tsx
+// src/main.tsx
+import { render, Text } from "@lapisui/core";
+import { info } from "@lapisui/app";
+
+const application = await info();
+const app = render(() => <Text>{application.packaging}</Text>, { width: 480, height: 320 });
+await app.closed;
+```
+
+## Platforms
+
+Features vary across Android, Linux, macOS, Windows and the Web. iOS support is planned. The installed toolchain builds for Linux, macOS and the Web. Android needs a [toolchain built from source](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#building-from-source), and there is none for Windows yet. See [Platforms](https://github.com/typelith/typelith/blob/main/docs/platforms/overview.md#capability-packages) for details.
+
+| Entry | Platform | Missing |
+| --- | --- | --- |
+| app | Android | In-app review (`requestReview`) and completion tasks (`beginCompletion`) |
+| app | Linux | Launcher badges (`setBadge`) |
+
+On macOS, login items need an application bundle. Review requests also need an App Store receipt. On Windows, badges, reviews, deep links and opening items at launch are still planned.
+
+On macOS, tests run automatically without a desktop session, and the Dock, login items, dialogs and review prompts still need manual testing.

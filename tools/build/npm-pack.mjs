@@ -127,7 +127,18 @@ const packageOf = text => /^(?:\.|#|\/|[a-z]+:)/.test(text) ? undefined : text.s
 /** What is wrong with the files of a package: a map path -> bytes. */
 export function packageProblems(manifest, files, names = machineNames([], WRITTEN)) {
   const problems = [], declared = new Set([PROVIDED, ...["dependencies", "peerDependencies", "optionalDependencies"].flatMap(field => Object.keys(manifest[field] ?? {}))]);
-  for (const path of files.keys()) if (UNWANTED.test(path)) problems.push(`${path} is not for users`);
+  const native = files.get("lith-native.json"), swift = new Set();
+  if (native) for (const [path, { requires }] of Object.entries(JSON.parse(native).modules)) {
+    if (!files.has(path)) problems.push(`lith-native.json names ${path}, which is not there`);
+    for (const source of requires.swiftSources ?? []) swift.add(source);
+    for (const spec of requires.swiftModules ?? []) swift.add(spec.slice(spec.indexOf("=") + 1));
+  }
+  for (const path of swift) if (!files.has(path)) problems.push(`lith-native.json names ${path}, which is not there`);
+  for (const path of files.keys()) {
+    // A Swift module compiled with the program may live beside its generator.
+    if (swift.has(path) && /^bindgen\/darwin\/[^/.]+\.swift$/.test(path)) continue;
+    if (UNWANTED.test(path)) problems.push(`${path} is not for users`);
+  }
   for (const wanted of ["package.json", "README.md", "LICENSE"]) if (!files.has(wanted)) problems.push(`no ${wanted}`);
   // A pattern such as ./src/* stands for files that nothing here can name
   for (const target of targets([manifest.exports, manifest.imports, manifest.bin, manifest.lith?.macro?.entry, manifest.lith?.commands]))
@@ -163,6 +174,8 @@ export function packAll(root, options) {
     if (existsSync(join(one.dir, "README.md"))) files.set("README.md", readFileSync(join(one.dir, "README.md")));
     // LICENSING.md: a package can have another license than the repository
     files.set("LICENSE", readFileSync(join(root, manifest.license === "MPL-2.0" ? "LICENSE" : `LICENSES/${manifest.license}.txt`)));
+    if (manifest.license !== "MIT" && [...files.values()].some(data => data.toString("utf8").startsWith("// SPDX-License-Identifier: MIT\n")))
+      files.set("LICENSE-MIT", readFileSync(join(root, "LICENSES/MIT.txt")));
     if (existsSync(join(one.dir, "lith-native.json"))) files.set("lith-native.json", readFileSync(join(one.dir, "lith-native.json")));
     problems.push(...packageProblems(manifest, files, machine).map(problem => `${one.name}: ${problem}`));
     return { name: one.name, version: options.version, manifest, files };

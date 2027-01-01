@@ -2,10 +2,9 @@
   "name": "@lapisui/notifications",
   "version": "0.0.0",
   "license": "MPL-2.0",
-  "private": true,
   "type": "module",
   "description": "Local notifications, action buttons and scheduled alarms for Lapis UI programs",
-  "files": ["src"],
+  "files": ["src", "lith-native.json"],
   "lith": { "ffi": true },
   "exports": {
     ".": "./src/index.ts",
