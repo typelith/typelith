@@ -17,7 +17,46 @@
 //
 // and the Java sources that carry it (`@kotlin.Metadata` on Kotlin-shaped classes), which build-fixtures.mjs compiles
 // with javac. The test re-derives the sources from this module and compares them with the checked-in ones.
-import { encodeD1, encodeD1Legacy, PbWriter } from "../../../packages/compiler/src/bindgen/jvm/kotlin-metadata.ts";
+
+/** A writer of protobuf messages. */
+class PbWriter {
+  out = [];
+  varint(v) {
+    let x = v < 0 ? BigInt.asUintN(64, BigInt(v)) : BigInt(v);
+    do {
+      const b = Number(x & 0x7fn);
+      x >>= 7n;
+      this.out.push(x === 0n ? b : b | 0x80);
+    } while (x !== 0n);
+    return this;
+  }
+  int(field, v) { return this.varint(field << 3).varint(v); }
+  msg(field, m) {
+    const bytes = m instanceof PbWriter ? m.out : [...m];
+    this.varint((field << 3) | 2).varint(bytes.length);
+    this.out.push(...bytes);
+    return this;
+  }
+  str(field, s) { return this.msg(field, new TextEncoder().encode(s)); }
+  bytes() { return new Uint8Array(this.out); }
+}
+
+/** `d1` in UTF-8 mode (what current kotlinc writes): U+0000 then one char per byte. */
+export const encodeD1 = bytes => ["\u0000" + String.fromCharCode(...bytes)];
+
+/** The legacy 7-to-8 packing (BitEncoding.encode8to7 + addModuloByte(…, 1)): the bit stream of the bytes, LSB first, in 7-bit groups. */
+export function encodeD1Legacy(bytes) {
+  let s = "";
+  for (let g = 0; g < Math.ceil((bytes.length * 8) / 7); g++) {
+    let v = 0;
+    for (let k = 0; k < 7; k++) {
+      const bit = g * 7 + k;
+      if ((((bytes[bit >>> 3] ?? 0) >>> (bit & 7)) & 1) !== 0) v |= 1 << k;
+    }
+    s += String.fromCharCode((v + 1) & 0x7f);
+  }
+  return s;
+}
 
 export const W = () => new PbWriter();
 const PUBLIC = 6; // visibility public << 1

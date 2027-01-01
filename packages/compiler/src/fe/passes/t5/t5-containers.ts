@@ -11,7 +11,7 @@ import {
 import { emitHeadSlice, withNodeOrigin, inferExprType, readLitNum, readLitStr, readSliceAt, readSliceLen } from "../../../hir/tree/ops.ts";
 import {
   BOP_EQ, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY, FLAG_OBJECT_DICT, FLAG_PROP_SET_SUPER, FLAG_PROP_SET_STATIC_DATA, HK_LIT_NUM, HK_LIT_STR, HK_ARRAY_LIT, HK_TUPLE_LIT, TK_CLASS_DECL, TK_OBJ_COMPUTED, TK_OBJ_METHOD, TK_OBJ_SPREAD, TK_SPREAD, VAR_CONST, HK_OBJ_ACCESSOR,
-  HK_OBJ_PROP,
+  HK_OBJ_PROP, HK_OBJECT_LIT,
 } from "../../../hir/schema.ts";
 import { defRefIndex, isImportDefRef, DECL_CLASS, DECL_ENUM, DECL_FLAG_ANONYMOUS, DECL_FLAG_ENUMERABLE, DECL_FLAG_LITERAL, DECL_FUNC, DECL_GETTER, DECL_GLOBAL, DECL_METHOD, isLocalDefRef, DECL_IFACE } from "../../../hir/tree/segment.ts";
 import {
@@ -29,7 +29,7 @@ import {
 } from "../../shared/typemodel.ts";
 import { isEffectFreeToDrop } from "../../shared/eval-order.ts";
 import { langConcat, langSlice } from "./t5-lang.ts";
-import { resolveMember, type MemberResolution } from "./t5-members.ts";
+import { type MemberResolution } from "./t5-members.ts";
 import { synthDeclPath } from "../../shared/function-decl.ts";
 import { T5Base, type SynthLocal } from "./t5-base.ts";
 
@@ -524,9 +524,8 @@ export abstract class T5Containers extends T5Base {
       }
       if (rawArgs.length === 1) return this.visitExpr(rawArgs[0]!);
 
+      const fresh = work.kindOf(rawArgs[0]!) === HK_OBJECT_LIT;
       const visitedTarget = this.visitExpr(rawArgs[0]!);
-      const visitedSources: ExprId[] = [];
-      for (let i = 1; i < rawArgs.length; i++) visitedSources.push(this.visitExpr(rawArgs[i]!));
 
       const targetTy = inferExprType(work, visitedTarget);
       const effectiveResTy = resTy !== NO_TYPE ? resTy : targetTy !== NO_TYPE ? targetTy : this.typeTable.internObject({ members: [] });
@@ -535,21 +534,30 @@ export abstract class T5Containers extends T5Base {
       const targetTmp = this.work.allocTemp("t5_assignTarget", this.tempSeq++, effectiveResTy);
       stmts.push(this.ed.letStmt(targetTmp.bind, visitedTarget, VAR_CONST));
 
-      const srcTmps: SynthLocal[] = [];
-      for (let i = 0; i < visitedSources.length; i++) {
-        const sExpr = visitedSources[i]!;
-        const sTy = inferExprType(work, sExpr);
-        const sTmp = this.work.allocTemp("t5_assignSrc", this.tempSeq++, sTy !== NO_TYPE ? sTy : this.typeTable.internUnknown());
-        stmts.push(this.ed.letStmt(sTmp.bind, sExpr, VAR_CONST));
-        srcTmps.push(sTmp);
+      const copies: StmtId[] = [];
+      for (let i = 1; i < rawArgs.length; i++) {
+        const source = rawArgs[i]!;
+        // The keys of a literal that is written out are exact: a write by name each, so no other name counts as written (assemble/shadow-writes.ts).
+        if (!fresh && this.namesItsKeys(source)) {
+          for (let k = 0; k < readSliceLen(work, source); k++) {
+            const entry = readSliceAt(work, source, k), value = this.snapshot(this.visitExpr(asExprId(work.slotA(entry))), stmts);
+            copies.push(this.ed.exprStmt(this.ed.propSet(value.typeId, this.readTemp(targetTmp, this.typeTable.internUnknown()), asStrId(work.slotB(entry)), this.readTemp(value))));
+          }
+        } else this.emitCopySourceMembersIntoTarget(targetTmp, this.readTemp(this.snapshot(this.visitExpr(source), stmts)), copies);
       }
-      for (let i = 0; i < srcTmps.length; i++) {
-        this.emitCopySourceMembersIntoTarget(targetTmp, this.readTemp(srcTmps[i]!), stmts);
-      }
+      stmts.push(...copies);
       return this.ed.blockExpr(effectiveResTy, stmts, this.readTemp(targetTmp, effectiveResTy));
     });
   }
 
+
+  /** An object literal with plain members only: no spread, computed key, method or accessor. */
+  private namesItsKeys(source: ExprId): boolean {
+    const work = this.work;
+    if (work.kindOf(source) !== HK_OBJECT_LIT || (work.flagsOf(source) & FLAG_OBJECT_DICT) !== 0) return false;
+    for (let i = 0; i < readSliceLen(work, source); i++) if (work.kindOf(readSliceAt(work, source, i)) !== HK_OBJ_PROP) return false;
+    return true;
+  }
 
   // ---- 3.x `o[k]` that is not the element access of a static array, tuple or string ----
 

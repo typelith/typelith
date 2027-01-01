@@ -73,7 +73,7 @@ These constructs are accepted, under the condition named.
 - A class cannot extend `Promise`, `Array` (`TSS1065`) or `RegExp` (`TSS1036`).
 - Methods cannot be assigned, and `prototype` is not available (`TSS8001`).
 - A static member receiver must be a plain class, enum or built-in name, and a computed key must be constant (`TSS1055`).
-- `Object.assign` needs statically typed arguments, must be called directly, and copies own properties only (`TSS1067`, `TSS1068`).
+- `Object.assign` needs statically typed arguments, must be called directly, and copies own properties only (`TSS1067`, `TSS1068`). An error also takes members that its type lacks, as in `Object.assign(new Error(text), { code })`. The result keeps the type of the error.
 - A definite assignment assertion `!` is rejected on fields and locals whose type lacks `undefined` (`TSS1034`). A module-level `let x!: T` is allowed for `number` and for non-nullish reference types.
 
 ### Functions and `this`
@@ -184,6 +184,7 @@ See [macros](macros.md).
 | `TSS1095` | A named or namespace import of a JSON file. It has one export, its default. TypeScript types the namespace as the data, which Node does not give it; `await import` answers `{ default }` as Node does. |
 | `TSS1096` | A JSON file that `JSON.parse` does not read: comments, trailing commas. |
 | `TSS1097` | A function that is only a macro, such as `dlopen` of `lith:ffi`, used as a value. The compiler expands it where it is called: call it directly. |
+| `TSS1098` | A member of an error that its type does not declare. Read it through an interface that extends `Error`. |
 | `TSS8001` | A construct or type that the compiler does not support. The message names it. |
 
 Examples of `TSS8001`: `instanceof` with a non-class right side, access to `prototype`, a computed member access that needs a literal key, an enum object used as a value, an enum member that is not constant or is a number but no safe integer, `using` directly in a `switch` case, and a type that expands without bound.

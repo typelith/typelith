@@ -323,9 +323,10 @@ export function __rt_getProperty(o: unknown, key: string): unknown {
 export function __rt_setProperty(o: unknown, key: string, value: unknown): unknown {
   // A string-indexed dictionary can also be a class instance. Its own data
   // slots and extension keys use the checked data write (readonly, freeze,
-  // and slot-type checks). Keep methods, accessors and statics on the checked trampolines.
+  // and slot-type checks), a field that still has its default as well (`name` of an error). Keep methods, accessors and
+  // statics on the checked trampolines.
   if (__isPlainObject(o) || is.array(o) || (!is.function(o) &&
-      (objectOwnKind(o, key) === abi.OWN_DATA || !objectHasProperty(o, key)))) __objSet(o, key, value);
+      ((objectOwnKind(o, key) & (abi.OWN_DATA | abi.OWN_INHERITED)) !== 0 || !objectHasProperty(o, key)))) __objSet(o, key, value);
   else if (!reflectSet(o, key, value)) throw new TypeError(str.concat("Cannot assign to property ", key));
   return value;
 }
@@ -417,14 +418,61 @@ function hasOwnProperty(this: unknown, key: unknown): boolean {
   return Object$hasOwn(this, key);
 }
 
+// There is no prototype chain, so only the end of every chain can be asked. An object of `Object.create(null)` is not told from `{}`.
+function isPrototypeOf(this: unknown, value: unknown): boolean {
+  if (__isPrimitive(value)) return false;
+  if (this !== objectPrototype) throw new TypeError("isPrototypeOf works only as a method of Object.prototype");
+  return true;
+}
+function propertyIsEnumerable(this: unknown, key: unknown): boolean {
+  return Object$isEnumerable(this, key);
+}
+function Object$isEnumerable(self: unknown, key: unknown): boolean {
+  return Object$hasOwn(self, key) && ObjectCtor$keys(self).includes(__rt_toString(key));
+}
+
+/** `this` of a method that Object.prototype has for every object. */
+function objectReceiver(value: unknown, name: string): unknown {
+  if (__isPrimitive(value)) throw new TypeError("Object.prototype." + name + " of a primitive value is not supported");
+  return value;
+}
+
+function valueOf(this: unknown): unknown {
+  return objectReceiver(this, "valueOf");
+}
+
+function toLocaleString(this: unknown): string {
+  const value = objectReceiver(this, "toLocaleString"), own = objectGetProperty(value, "toString");
+  return __rt_toString(is.function(own) ? (own as AnyFunction).call(value) : value);
+}
+// One object, which isPrototypeOf knows again
+const objectPrototype = ObjectCtor$freeze({ isPrototypeOf, propertyIsEnumerable, toString, toLocaleString, valueOf, hasOwnProperty });
+
 export function __lib_get_Object$prototype(): {
+  readonly isPrototypeOf: (this: unknown, value: unknown) => boolean;
+  readonly propertyIsEnumerable: (this: unknown, key: unknown) => boolean;
+  readonly toLocaleString: (this: unknown) => string;
+  readonly valueOf: (this: unknown) => unknown;
   readonly toString: (this: unknown) => string;
   readonly hasOwnProperty: (this: unknown, key: unknown) => boolean;
 } {
-  return { toString, hasOwnProperty };
+  return objectPrototype;
 }
 
+// The same methods for the tables, which find them for an object at the end of its chain and pass it first.
+function Object$hasOwnProperty(self: unknown, key: unknown): boolean { return Object$hasOwn(self, key); }
+function Object$toString(self: unknown): string { return __objectToString(self); }
+function Object$isPrototypeOf(self: unknown, value: unknown): boolean { return isPrototypeOf.call(self, value); }
+function Object$toLocaleString(self: unknown): string { return toLocaleString.call(self); }
+function Object$valueOf(self: unknown): unknown { return self; }
+
 export {
+  Object$hasOwnProperty as __lib_Object$prototype$hasOwnProperty,
+  Object$isEnumerable as __lib_Object$prototype$propertyIsEnumerable,
+  Object$isPrototypeOf as __lib_Object$prototype$isPrototypeOf,
+  Object$toLocaleString as __lib_Object$prototype$toLocaleString,
+  Object$valueOf as __lib_Object$prototype$valueOf,
+  Object$toString as __lib_Object$prototype$toString,
   ObjectCtor$call as __lib_Object,
   ObjectCtor$create as __lib_Object$create,
   ObjectCtor$entries as __lib_Object$entries,

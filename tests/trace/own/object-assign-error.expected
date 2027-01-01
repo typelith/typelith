@@ -1,0 +1,13 @@
+Error Error a E_A 404 Error: a true false false
+code,status {"code":"E_A","status":404} { code: 'E_A', status: 404 }
+TypeError TypeError b E_B 1 TypeError: b true true false
+code,status {"code":"E_B","status":1} { code: 'E_B', status: 1 }
+subclass Missing c E_C undefined Missing: c true false true
+path,name,code {"path":"/c","name":"Missing","code":"E_C"} { path: '/c', name: 'Missing', code: 'E_C' }
+name Named d E_D undefined Named: d true false false
+name,code {"name":"Named","code":"E_D"} { name: 'Named', code: 'E_D' }
+later source wins RangeError e last undefined RangeError: e true false false
+code {"code":"last"} { code: 'last' }
+true E_F true false
+false
+no frames 7 Error 0

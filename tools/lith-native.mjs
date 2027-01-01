@@ -41,6 +41,7 @@ import { remoteShim } from "../packages/host-node/src/remote-shim.mjs";
 import { generate } from "./gen.mjs";
 import { holdLock } from "./lib/file-lock.mjs";
 import { checkerArchive, prepareChecker, stage1Archive } from "./build/checker-archive.mjs";
+import { SHARED } from "./build/component-inputs.mjs";
 import { archiveSources, CHECKER_CRATE, linuxArchive, shardsProblem } from "./build/liblith-cas.mjs";
 import { nativeBuildInputs, nativeIsCurrent, nativeStampProblem, stampNativeBuild } from "./build/native-stamp.mjs";
 import { abiOf, checkoutRelease, NoPrevious, previousGeneration } from "./build/previous.mjs";
@@ -94,7 +95,7 @@ function assemblePrefix() {
   }
   const rt = rustTriple(process.platform, process.arch);
   const prefix = prefixDir(rt);
-  link(join(LITH, "share/lith/lith_format.py"), join(prefix, "share/lith/lith_format.py"));
+  for (const file of SHARED) link(join(LITH, file), join(prefix, file));
   link(join(LITH, "packages/std"), join(prefix, "lib/lith/std"));
   link(join(LITH, "packages/tsconfig"), join(prefix, "lib/lith/tsconfig"));
   // the compiler sources a MacroWorker program imports, and the toolchain's LLVM package (the prefix is self-contained)
@@ -366,6 +367,9 @@ async function release() {
   const prefix = await installShards(opts.version);
   const code = steps([["build", "--release", "--fresh"], ["stage", "2", "--release"], ["stage", "3", "--release"]], process.env);
   if (code !== 0) { process.exitCode = code; return; }
+  // The compile cache of the toolchain has macros of the npm packages, which are packed with what they build
+  const outputs = spawnSync(process.execPath, [join(LITH, "tools/build/package-outputs.mjs")], { cwd: LITH, stdio: "inherit" });
+  if (outputs.status !== 0) { process.exitCode = 1; return; }
   const { builtBy } = await previousOrExit(prefix);
   await releaseToolchain({ root: LITH, prefix, compiler: stagePath(prefix, 2), version: opts.version, builtBy, llvm: resolve(opts.llvm), dir: resolve(dir) });
 }

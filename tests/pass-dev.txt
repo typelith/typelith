@@ -180,6 +180,7 @@ own/class-static-super
 own/class-static-this
 own/class-static-this-inherited
 own/class-structure
+own/class-super-again
 own/class-super-arrow
 own/class-super-computed
 own/class-super-getter
@@ -373,11 +374,15 @@ own/dev-weakref-release
 own/deviation-abort-timeout-release
 own/deviation-boundary-records
 own/deviation-class-new-key
+own/deviation-super-returns-other
+own/deviation-error-message-field
 own/deviation-computed-method
 own/deviation-collation-locale
 own/deviation-console-web
 own/deviation-day-period
 own/deviation-duration-nanosecond
+own/deviation-early-fields
+own/deviation-error-member-type
 own/deviation-form-data-limits
 own/deviation-intl-collator
 own/deviation-intl-datetime-format
@@ -388,6 +393,7 @@ own/deviation-intl-relative-time-format
 own/deviation-let-before-write
 own/deviation-lith-crypto-digest
 own/deviation-numbering-system
+own/deviation-plain-constructor
 own/deviation-private-early
 own/deviation-regexp-syntax-error-text
 own/deviation-reserved-keys
@@ -441,6 +447,7 @@ own/enum-flags
 own/enum-member-shape-fold
 own/enum-receiver-methods
 own/equality-same-kind
+own/error-computed-key
 own/error-message-ownness
 own/error-stack
 own/error-stack-differences
@@ -792,6 +799,7 @@ own/nonnull-method-call
 own/ns-import-enum
 own/ns-reexport
 own/ns-value
+own/null-receiver-of-value
 own/nullish-of-void
 own/num-arith
 own/num-bitwise
@@ -846,6 +854,8 @@ own/obj-spread-presence
 own/obj-width
 own/object-assign
 own/object-assign-accessors
+own/object-assign-error
+own/object-assign-literal
 own/object-assign-optional
 own/object-assign-private
 own/object-assign-throw
@@ -860,6 +870,7 @@ own/object-keyword
 own/object-literal-generic-member
 own/object-member-write-guards
 own/object-own-names
+own/object-prototype-methods
 own/object-record-unified
 own/object-reflect-members
 own/object-rest-excluded-getter
@@ -877,6 +888,7 @@ own/optional-chain-on-undefined
 own/optional-member-call-parens
 own/optional-method-call-receiver
 own/own-added-keys
+own/overridden-field-order
 own/own-dunder-members
 own/own-entries-contextual-delete
 own/own-entries-getter-delete
@@ -886,11 +898,14 @@ own/params-headers-live-iteration
 own/parse-args-inline-negative
 own/parse-args-negation
 own/path-to-file-url-escapes
+own/pattern-positions
 own/perf-bool-array
 own/perf-int32-typed
 own/perf-narrow-int
 own/perf-strict-eq
 own/perf-toplevel-locals
+own/plain-object-constructor
+own/plain-object-methods
 own/primitive-admission
 own/primitive-receiver-dispatch
 own/private-field-reflect
@@ -1115,8 +1130,13 @@ own/structured-clone-platform
 own/structured-clone-platform-objects
 own/subtle-jwk-member-order
 own/super-constructor
+own/super-in-try-unknown-key
+own/super-of-library-class
 own/super-optional-call
 own/super-surface
+own/super-this-in-arrow
+own/super-this-in-loop
+own/super-this-in-parameter
 own/sweep-array-bounds
 own/sweep-string-number-bounds
 own/sweep-typedarray-bounds
@@ -1201,6 +1221,7 @@ own/typed-element-direct
 own/typed-length-internal
 own/typed-missing-member
 own/typed-u8-hot
+own/typed-view-window
 own/typedarray-arraylike-ctor
 own/typedarray-b1
 own/typedarray-bulk

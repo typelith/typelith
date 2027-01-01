@@ -1,7 +1,8 @@
 import { decodePacket, encodePacket } from "../../host/cdp.ts";
 import type { CliHost, CommandServices } from "../cli-host.ts";
 import { Args, UsageError } from "./args.ts";
-import { packagesOf, scaffold, type Template } from "./project.ts";
+import { packagesOf, scaffold, upward, type Template } from "./project.ts";
+import { planRust, TOKIO_VERSION } from "./rust.ts";
 import { Tier0Store } from "../cache/store.ts";
 import { writeEditorTypes } from "../project/editor-types.ts";
 import { rustTriple } from "../project/prefix.ts";
@@ -45,24 +46,57 @@ async function npmVersions(host: CliHost, names: readonly string[]): Promise<{ v
   return { versions: all(version) };
 }
 
-async function init(host: CliHost, argv: string[]) {
-  const io = host.commands;
-  const { resolve, basename, dirname, join, existsSync } = io.suite;
-  const a = new Args(argv, [], ["--template"]);
+interface InitResult {
+  readonly dir: string;
+  readonly template?: string;
+  /** The files it made, or would make. */
+  readonly files: string[];
+  readonly steps?: readonly string[];
+  readonly skipped?: string;
+  readonly next?: string;
+  readonly note?: string;
+  readonly status?: number;
+}
+
+async function init(host: CliHost, argv: string[]): Promise<InitResult> {
+  const io = host.commands, { resolve, join, existsSync } = io.suite;
+  const a = new Args(argv, ["--rust", "--dry-run", "--yes"], ["--template"]);
   a.count(0, 1);
-  const dir = resolve(host.cwd(), a.words[0] ?? ".");
+  const dir = resolve(host.cwd(), a.words[0] ?? "."), dry = a.has("--dry-run");
+  if (!a.has("--rust")) return newProject(host, a, dir, dry);
+  const version = toolchainVersion(host), prefix = io.prefix ?? host.env("LITH_HOME");
+  const patch = prefix === undefined ? undefined : host.readFileIfExists(join(prefix, "share/lith/tokio-" + TOKIO_VERSION + ".patch"));
+  const isNew = !existsSync(join(dir, "package.json"));
+  const { steps, changes, run } = await planRust(host, dir, version === "dev" ? undefined : version, patch && new TextDecoder().decode(patch));
+  const project = isNew ? await newProject(host, a, dir, true) : { dir, files: [] };
+  if (dry) return { ...project, steps, note: "Nothing was changed" };
+  if (changes.length > 0 && !a.has("--yes")) {
+    return { ...project, steps, status: 1, note: "Nothing was changed. These files are there already and would be changed: " + changes.join(", ") + ". Run the command again with --yes" };
+  }
+  if (isNew) await newProject(host, a, dir, false);
+  const { skipped, next } = await run();
+  const after = [...(project.next === undefined ? [] : [project.next]), ...next].join("\n");
+  return { ...project, steps, ...(skipped === undefined ? {} : { skipped }), ...(after === "" ? {} : { next: after }) };
+}
+
+/** For people. With --json the result itself is the output. */
+function initText({ dir, template, files, steps = [], skipped, next, note }: InitResult): string {
+  const block = (title: string, lines: readonly string[]): string => lines.length === 0 ? "" : title + "\n" + lines.map(line => "  " + line + "\n").join("");
+  return block(dir + (template === undefined ? "" : " (template " + template + ")"), files) + block("Rust", steps)
+    + (files.length + steps.length === 0 ? "Nothing to do\n" : "") + block("Next", next?.split("\n") ?? [])
+    + (note === undefined ? "" : note + "\n") + (skipped === undefined ? "" : "Skipped: " + skipped + "\n");
+}
+
+/** The npm project, or in one that is there the debug configuration alone. */
+async function newProject(host: CliHost, a: Args, dir: string, dry: boolean): Promise<InitResult> {
+  const io = host.commands, { basename, dirname, join, existsSync } = io.suite;
   const template = a.get("--template") ?? "cli";
   const templates = io.templates();
   if (!Object.hasOwn(templates, template)) throw Error("Unknown template " + template);
   const chosen = templates[template]!;
   const generated = scaffold(basename(dir).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "app", chosen);
   const editorOnly = !a.has("--template") && existsSync(join(dir, "package.json"));
-  const installed = (name: string): boolean => {
-    for (let at = dir; ; at = dirname(at)) {
-      if (existsSync(join(at, "node_modules", name, "package.json"))) return true;
-      if (at === dirname(at)) return false;
-    }
-  };
+  const installed = (name: string): boolean => upward(dirname, dir).some(at => existsSync(join(at, "node_modules", name, "package.json")));
   const lacking = editorOnly ? [] : packagesOf(chosen).filter(name => !installed(name));
   const { versions, note } = await npmVersions(host, lacking);
   if (lacking.length > 0) {
@@ -73,6 +107,8 @@ async function init(host: CliHost, argv: string[]) {
   for (const name of Object.keys(files)) {
     if (io.lstat(join(dir, name))) throw Error("Already exists " + name);
   }
+  const result = { dir, template, files: Object.keys(files), ...(lacking.length > 0 ? { next: "npm install" } : {}), ...(note === undefined ? {} : { note }) };
+  if (dry) return result;
   for (const folder of ["src", ".vscode"]) {
     const path = join(dir, folder);
     if (io.lstat(path)?.isSymbolicLink()) throw Error("Refusing symlink " + folder);
@@ -84,7 +120,7 @@ async function init(host: CliHost, argv: string[]) {
     io.create(join(dir, name), text);
   }
   if (!editorOnly) writeEditorTypes(host, dir, host.stdRoot);
-  return { dir, template, files: Object.keys(files), ...(lacking.length > 0 ? { next: "npm install" } : {}), ...(note === undefined ? {} : { note }) };
+  return result;
 }
 
 async function manage(host: CliHost, command: string, argv: string[], services: CommandServices): Promise<object> {
@@ -144,7 +180,7 @@ export async function runCommand(host: CliHost, command: string, rest: string[],
     const data = result as { status?: number; ok?: boolean };
     const status = data.status ?? (data.ok === false ? 1 : 0);
     if (json) host.stdout(resultPacket(command, status, result) + "\n");
-    else host.stdout(encodePacket(result, 2) + "\n");
+    else host.stdout(command === "init" ? initText(result as InitResult) : encodePacket(result, 2) + "\n");
     return status;
   } catch (e) {
     if (json) throw e;

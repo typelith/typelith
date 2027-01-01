@@ -1,7 +1,7 @@
 import { parentPort, workerData } from "lith:worker";
 import { parseEndpoint, tcpEndpoint } from "../../compiler/src/driver/inspector/endpoint.ts";
 import { serve, upgradeWebSocket } from "lith:http";
-import { listenTcp, type SocketStream } from "lith:net";
+import { listen, type Socket } from "lith:sockets";
 import type { Delivery, Notice } from "./inspector.ts";
 
 import { randomBytes, sha256, timingSafeEqual } from "lith:crypto";
@@ -18,17 +18,19 @@ parentPort!.on("message", data => {
 async function start(): Promise<void> {
   const { port, endpoint } = workerData as { port: number; endpoint: string };
   const address = parseEndpoint(endpoint);
-  const listener = await listenTcp(address);
+  const listener = listen({ hostname: address.host, port: address.port });
   const crypto = { randomBytes, timingSafeEqual, hmac: (key: Uint8Array, data: Uint8Array) => sha256.hmac(key, data) };
   const key = devKey(crypto);
   const controlToken = devKey(crypto);
 
-  const receive = async (stream: SocketStream): Promise<void> => {
+  const receive = async (socket: Socket): Promise<void> => {
     const id = ++sequence;
-    const close = (): void => { peers.delete(id); void stream.close().catch(() => {}); };
+    const reader = socket.readable.getReader(), writer = socket.writable.getWriter();
+    // `close` of a socket ends no read that waits
+    const close = (): void => { peers.delete(id); void reader.cancel().catch(() => {}); void socket.close(); };
     let writes = Promise.resolve();
     const write = (bytes: Uint8Array): void => {
-      writes = writes.then(async () => { await stream.write(bytes); }).catch(close);
+      writes = writes.then(() => writer.write(bytes)).catch(close);
     };
     const wire = new DevWire(key, crypto, write, packet => send({ id, packet }), close);
     const deadline = setTimeout(() => { if (!wire.authenticated) close(); }, 5000);
@@ -42,11 +44,10 @@ async function start(): Promise<void> {
       }
     });
     try {
-      const buffer = new Uint8Array(65536);
       while (peers.has(id)) {
-        const n = await stream.read(buffer);
-        if (n === null) break;
-        wire.receive(buffer.subarray(0, n));
+        const { done, value } = await reader.read();
+        if (done) break;
+        wire.receive(value);
       }
     } finally {
       clearTimeout(deadline);
@@ -56,8 +57,7 @@ async function start(): Promise<void> {
   };
   const accept = async (): Promise<void> => {
     for (;;) {
-      const stream = await listener.accept();
-      void receive(stream).catch(() => {});
+      void receive(await listener.accept()).catch(() => {});
     }
   };
   const server = await serve({ host: "127.0.0.1", port, maxBody: 1048576 }, async request => {

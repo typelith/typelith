@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -12,6 +12,14 @@ const bash = which("bash");
 test("embedded32 reports exactly the missing prerequisites before building offline", t => {
   const dir = mkdtempSync(join(tmpdir(), "embedded32-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // The script finds what `setup` staged in the cache next to its checkout, which no variable turns off. It runs from a
+  // copy of its files in the shape of a checkout, so that cache is empty on every host.
+  const repo = join(dir, "repo");
+  for (const file of ["tests/embedded32/run.sh", "tools/embedded32/embedded32.mjs", "tools/embedded32/embedded32.json",
+    "packages/host-node/src/cache-root.mjs", "packages/compiler/src/driver/project/host-support.ts", "packages/compiler/package.json"]) {
+    cpSync(new URL("../../" + file, import.meta.url), join(repo, file));
+  }
+  mkdirSync(join(repo, ".git"));
   const lib = join(dir, "lib/rustlib", target, "lib");
   mkdirSync(lib, { recursive: true });
   symlinkSync(process.execPath, join(dir, "node"));
@@ -23,7 +31,7 @@ test("embedded32 reports exactly the missing prerequisites before building offli
   }
   function run() {
     return spawnSync(bash, ["tests/embedded32/run.sh"], {
-      cwd: new URL("../../", import.meta.url), encoding: "utf8",
+      cwd: repo, encoding: "utf8",
       env: { PATH: dir, LITH_CACHE_DIR: dir },
     });
   }

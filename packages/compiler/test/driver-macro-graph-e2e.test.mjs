@@ -2,15 +2,15 @@
 // run time changes the macro: the compiler keys its cached expansions on the files the entry imports (transitively), the
 // native host's bundle manifest records the files of the program it compiled and rebuilds when one changed.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { factoryArchive } from './support/factory-archive.mjs';
+import { DEPENDENCY_TABLES, MANIFEST_FIELDS } from '../src/fe/spec/package-manifest.ts';
 import { digestReads, loadProgram, programSources, saveProgram, sourceReads } from '../src/driver/cache/program.ts';
 import { openTier0 } from '../src/driver/cache/store.ts';
-import { macroGraphHash } from '../src/driver/workers/macro-worker-program.ts';
 import { createNodeCliHost } from '../../host-node/src/cli-host.mjs';
 import { nativeLith } from '../../../tools/lib/native-lith.mjs';
 
@@ -19,32 +19,47 @@ import { nativeLith } from '../../../tools/lib/native-lith.mjs';
 const cacheDir = mkdtempSync(join(tmpdir(), 'lith-macro-graph-cache-'));
 after(() => rmSync(cacheDir, { recursive: true, force: true }));
 
-test('macroGraphHash covers content and absence of every file; the bundle manifest round-trips the graph', () => {
+test('a program graph covers content and absence of every file; the cache round-trips it', () => {
   const host = createNodeCliHost();
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-graph-'));
-  const dir = tmp.path;
+  const dir = realpathSync(tmp.path);
   const a = join(dir, 'a.ts');
   const b = join(dir, 'b.ts');
   writeFileSync(a, 'one');
   writeFileSync(b, 'two');
-  const h0 = macroGraphHash(host, [a, b]);
-  assert.equal(macroGraphHash(host, [b, a]), h0, 'order does not matter');
+  const sources = programSources(host, dir, new Map());
+  const graphOf = (...files) => {
+    const reads = sourceReads(), fs = digestReads(host.frontendFs, reads);
+    for (const file of files) fs.readFileUtf8(file);
+    return sources.capture(reads, []);
+  };
+  const first = graphOf(a, b), h0 = first.hash;
+  assert.deepEqual(graphOf(b, a), first, 'order does not matter');
   writeFileSync(b, 'three');
-  const h1 = macroGraphHash(host, [a, b]);
+  const second = graphOf(a, b), h1 = second.hash;
   assert.notEqual(h1, h0, 'a changed file changes the hash');
+  assert.equal(sources.matches(first), false);
   rmSync(b);
-  assert.notEqual(macroGraphHash(host, [a, b]), h1, 'a removed file changes the hash');
+  assert.equal(sources.matches(second), false, 'a removed file changes the hash');
 
   const cache = openTier0(host, join(dir, 'cache'));
-  saveProgram(cache, 'k', { hasFinalizers: false, library: 'ab'.repeat(32), graph: { files: ["@app/a.ts", "@app/b.ts"], hash: h1 } }, () => true);
-  assert.deepEqual(loadProgram(cache, 'k').graph, { files: ["@app/a.ts", "@app/b.ts"], hash: h1 });
+  saveProgram(cache, 'k', { hasFinalizers: false, library: 'ab'.repeat(32), graph: second });
+  assert.deepEqual(loadProgram(cache, 'k', () => true).graph, second);
+  assert.deepEqual(second.rows, ["@app/a.ts", "@app/b.ts"].map(path => ({ kind: "file", path })));
 
   // VERIFY compares programs of the same sources; the entry of sources edited since is replaced
   const verify = openTier0({ ...host, env: name => name === 'LITH_VERIFY' ? 'cache' : host.env(name) }, join(dir, 'cache'));
-  const program = (hasFinalizers, hash) => ({ hasFinalizers, library: 'ab'.repeat(32), graph: { files: ["@app/a.ts"], hash } });
-  saveProgram(verify, 'k', program(false, h0), graph => graph.hash === h0);
-  assert.equal(loadProgram(cache, 'k').graph.hash, h0);
-  assert.throws(() => saveProgram(verify, 'k', program(true, h0), graph => graph.hash === h0), /first difference/);
+  const program = (hasFinalizers, hash) => ({ hasFinalizers, library: 'ab'.repeat(32), graph: { rows: [{ kind: "file", path: "@app/a.ts" }], hash } });
+  saveProgram(verify, 'k', program(false, h0));
+  assert.equal(loadProgram(cache, 'k', () => true).graph.hash, h0);
+  assert.throws(() => saveProgram(verify, 'k', program(true, h0)), /first difference/);
+  // four programs share a key, the newest first, and each serves its own sources
+  const digest = n => String(n).repeat(64), found = hash => loadProgram(cache, 'k', graph => graph.hash === hash)?.graph.hash;
+  for (const n of [1, 2, 3]) saveProgram(cache, 'k', program(false, digest(n)));
+  assert.deepEqual([h1, h0, digest(1), digest(2), digest(3)].map(found), [undefined, h0, digest(1), digest(2), digest(3)]);
+  saveProgram(cache, 'k', program(true, digest(1)));
+  assert.equal(loadProgram(cache, 'k', graph => graph.hash === digest(1)).hasFinalizers, true, 'made again: in its place');
+  assert.equal(found(h0), h0);
 });
 
 test('a program graph holds the text that was compiled, and every nearer source that did not exist', () => {
@@ -118,6 +133,26 @@ test('a program graph holds what each link led to; a link moved during the build
     link(at, join(dir, one));
     assert.equal(sources.matches(graph), true, one);
   }
+  // a nearer package of the name that is not taken counts too, and so does one that comes later
+  mkdirSync(join(dir, 'app/src/node_modules/dep'), { recursive: true });
+  assert.equal(sources.matches(graph), true, 'not on the way up from the importer');
+  mkdirSync(join(dir, 'app/deep/node_modules/dep'), { recursive: true });
+  const below = sourceReads();
+  const fs = digestReads(host.frontendFs, below);
+  for (const f of [join(dir, 'v1/index.ts'), join(dir, 'v1/package.json')]) fs.readFileUtf8(f);
+  fs.resolvedPackage(join(dir, 'app/deep/b.ts'), 'dep', join(dir, 'v1/index.ts'), false);
+  const passed = sources.capture(below, []);
+  assert.equal(sources.matches(passed), true);
+  writeFileSync(join(dir, 'app/deep/node_modules/dep/package.json'), '{}');
+  assert.equal(sources.matches(passed), false, 'the nearer one can have the module now');
+  rmSync(join(dir, 'app/deep'), { recursive: true });
+  assert.equal(sources.matches(passed), false, 'the nearer one is gone');
+  // where the import looks, which is not where the link leads
+  writeFileSync(dep + '.ts', 'nearer');
+  assert.equal(sources.matches(graph), false, 'a source beside the link comes first');
+  rmSync(dep + '.ts');
+  assert.equal(sources.matches(graph), true);
+  rmSync(join(dir, 'app/src'), { recursive: true });
   // not found by its name: the config's paths may name any file, a package may import itself, anything else is not known
   assert.ok(sources.capture(read('alias', undefined, true), []));
   writeFileSync(join(dir, 'app/package.json'), '{"name":"app"}');
@@ -145,7 +180,7 @@ test('a program graph holds what each link led to; a link moved during the build
   // No manifest on the way up: no lexical package, unless a directory above the temporary one holds a package.json.
   // Then the snapshot must still name the missing manifest, so that its return invalidates it.
   const without = sources.capture(readLinked(), []);
-  if (without !== undefined) assert.ok(without.files.some(file => file.endsWith('toolchain/package.json')), 'no lexical package');
+  if (without !== undefined) assert.ok(without.rows.some(({ path }) => path.endsWith('toolchain/package.json')), 'no lexical package');
   const mapping = file => JSON.stringify({ imports: { '#digest': './src/' + file } });
   writeFileSync(manifest, mapping('digest.ts'));
   if (without !== undefined) assert.equal(sources.matches(without), false, 'the missing manifest came back');
@@ -159,6 +194,59 @@ test('a program graph holds what each link led to; a link moved during the build
   writeFileSync(join(dir, 'app/package.json'), mapping('digest.ts'));
   link(manifest, join(dir, 'app/package.json'));
   assert.equal(sources.matches(selected), false, 'same map reached through another manifest');
+});
+
+test('of a package.json what decides how the package is compiled counts', () => {
+  const host = createNodeCliHost();
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-program-manifest-'));
+  const dir = realpathSync(tmp.path), pkg = join(dir, 'node_modules/dep'), manifest = join(pkg, 'package.json');
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, 'index.ts'), 'dep');
+  const plain = {
+    name: 'dep', type: 'module', lith: {}, sideEffects: false, workspaces: [], exports: { a: './a.ts', b: './b.ts' }, imports: {}, main: 'a', types: 'a', typings: 'a',
+    typesVersions: {}, tsconfig: 'a', typescript: {}, version: '1.0.0', description: 'a', license: 'MIT', engines: { lith: '>=1' }, lithInterface: 'a',
+    dependencies: { other: '^1.0.0', near: 'file:../near' }, devDependencies: {}, peerDependencies: {},
+  };
+  const write = change => writeFileSync(manifest, JSON.stringify({ ...plain, ...change }));
+  const capture = (modules, sources = programSources(host, dir, new Map())) => {
+    const reads = sourceReads(), fs = digestReads(host.frontendFs, reads);
+    for (const file of [manifest, join(pkg, 'index.ts'), ...modules ?? []]) fs.readFileUtf8(file);
+    const graph = sources.capture(reads, [], modules);
+    return () => sources.matches(graph);
+  };
+  write({});
+  const same = capture([]), whole = capture([manifest]), command = capture(undefined);
+  const counts = (change, expected) => {
+    write(change);
+    const what = JSON.stringify(change);
+    assert.equal(same(), expected, what);
+    assert.equal(whole(), false, 'imported as JSON: ' + what);
+    assert.equal(command(), false, 'the modules are not known: ' + what);
+    write({});
+    assert.ok(same() && whole() && command());
+  };
+  assert.deepEqual(MANIFEST_FIELDS.filter(field => !(field in plain)), []);
+  for (const field of MANIFEST_FIELDS) {
+    counts({ [field]: 'changed' }, false);
+    counts({ [field]: undefined }, false);
+  }
+  counts({ exports: { b: './b.ts', a: './a.ts' } }, false); // conditions are tried in their order
+  for (const table of DEPENDENCY_TABLES) counts({ [table]: { ...plain[table], near: 'link:../elsewhere' } }, false);
+  for (const change of [{ version: '2.0.0' }, { description: 'b' }, { license: 'ISC' }, { engines: { lith: '>=2' } }, { lithInterface: 'b' },
+    { dependencies: { other: '^2.0.0', near: 'file:../near' } }, { peerDependencies: { peer: '1' } }]) counts(change, true);
+
+  // the checker takes two copies for one package if their names and versions agree, whatever else they say: then the version counts
+  const copy = join(dir, 'copy/package.json');
+  mkdirSync(join(dir, 'copy'));
+  for (const other of [{}, { version: '2.0.0' }, { main: 'b' }, { name: 'other' }]) {
+    writeFileSync(copy, JSON.stringify({ ...plain, ...other }));
+    const reads = sourceReads(), fs = digestReads(host.frontendFs, reads), sources = programSources(host, dir, new Map());
+    for (const file of [manifest, copy]) fs.readFileUtf8(file);
+    const both = sources.capture(reads, [], []);
+    assert.equal(sources.matches(both), true);
+    writeFileSync(copy, JSON.stringify({ ...plain, ...other, version: '3.0.0' }));
+    assert.equal(sources.matches(both), 'name' in other, JSON.stringify(other));
+  }
 });
 
 test('a package the macro imports is part of its fingerprint: editing it re-expands', { timeout: 120000 }, async () => {
@@ -248,7 +336,7 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
   write('app/part/index.ts', 'export const part: string = "other";\n');
   assert.deepEqual(build(), ['cold', 'other lib two 2\n'], 'a file that it is made of');
   write('app/part/index.ts', 'export const part: string = "part";\n');
-  assert.deepEqual(build(), ['cold', 'part lib two 2\n'], 'as it was before: never the one built last, which has the same key');
+  assert.deepEqual(build(), ['warm', 'part lib two 2\n'], 'as it was before: its own program, not the one built last under the same key');
   write('app/part.ts', 'export const part: string = "nearer";\n');
   assert.deepEqual(build(), ['cold', 'nearer lib two 2\n'], 'a file that comes before the one that was found');
   lib('app', 'own');
@@ -285,7 +373,7 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
 });
 
 for (const layout of ['linked from a workspace', 'copied into node_modules']) {
-  test(`one macro program serves projects at every depth: packages ${layout}`, { timeout: 300000 }, () => {
+  test(`one macro program serves projects at every depth: packages ${layout}`, { timeout: 600000 }, t => {
     const host = createNodeCliHost();
     using tmp = mkdtempDisposableSync(join(tmpdir(), 'lith-macro-depth-'));
     const root = realpathSync(tmp.path);
@@ -308,11 +396,33 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
 `);
     };
     /** A project in `at` that gets version `version` of the packages; what its build says of the macro program, and what it prints. */
-    const run = (at, version) => {
+    const run = (at, version, install = layout) => {
       const app = join(root, at), modules = join(app, 'node_modules');
       if (!existsSync(app)) {
         mkdirSync(modules, { recursive: true });
-        if (layout.startsWith('copied')) write(modules, version);
+        if (install.startsWith('copied')) write(modules, version);
+        else if (install === 'pnpm') {
+          // each package in a directory of its own, with links to what it needs beside it
+          write(join(root, 'store'), version);
+          const pnpm = spawnSync('pnpm', ['--version'], { encoding: 'utf8', cwd: root, shell: process.platform === 'win32' });
+          t.diagnostic(pnpm.status === 0 ? `linked by pnpm ${pnpm.stdout.trim()}` : 'linked by hand: there is no pnpm here');
+          if (pnpm.status === 0) {
+            for (const name of ['tag-macro', 'tag-lib']) execFileSync('tar', ['-czf', join(root, name + '.tgz'), '-C', join(root, 'store'), name]);
+            const file = name => 'file:' + join(root, name + '.tgz');
+            writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'tag-app', dependencies: { 'tag-macro': file('tag-macro') } }));
+            writeFileSync(join(app, 'pnpm-workspace.yaml'), `packages: ['.']\noverrides:\n  tag-lib: ${file('tag-lib')}\nstoreDir: ${join(root, 'pnpm-store')}\npackageImportMethod: copy\n`);
+            const done = spawnSync('pnpm', ['install', '--offline', '--ignore-scripts'], { encoding: 'utf8', cwd: app, shell: process.platform === 'win32' });
+            assert.equal(done.status, 0, done.stdout + done.stderr);
+          } else {
+            const place = name => join(modules, '.pnpm', name + '@1', 'node_modules');
+            for (const name of ['tag-macro', 'tag-lib']) {
+              mkdirSync(place(name), { recursive: true });
+              renameSync(join(root, 'store', name), join(place(name), name));
+            }
+            symlinkSync(join(place('tag-lib'), 'tag-lib'), join(place('tag-macro'), 'tag-lib'), 'junction');
+            symlinkSync(join(place('tag-macro'), 'tag-macro'), join(modules, 'tag-macro'), 'junction');
+          }
+        }
         else {
           const workspace = join(root, 'workspace', version);
           write(workspace, version);
@@ -335,7 +445,32 @@ import { TY_STRING, defineMacro, type TirMacroContext } from "@typelith/compiler
     assert.deepEqual(run('one', v1), ['cold', `lib ${v1}\n`]);
     assert.deepEqual(run('a/b/two', v1), ['warm', `lib ${v1}\n`], 'a deeper project');
     assert.deepEqual(run('one', v1), ['warm', `lib ${v1}\n`], 'the first project after it');
+    assert.deepEqual(run('pnpm', v1, 'pnpm'), ['warm', `lib ${v1}\n`], 'the same packages, linked');
+    writeFileSync(join(realpathSync(join(root, 'pnpm/node_modules/tag-macro')), '../tag-lib/index.ts'), 'export function tag(): string { return "mine"; }\n');
+    assert.deepEqual(run('pnpm', v1), ['cold', `mine ${v1}\n`], 'one of them changed');
+    assert.deepEqual(run('one', v1), ['warm', `lib ${v1}\n`], 'and the other keeps its program under the same key');
+    const republish = (at, version) => {
+      for (const name of ['tag-macro', 'tag-lib']) {
+        const file = join(root, at, 'node_modules', name, 'package.json');
+        if (existsSync(file)) writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), version }));
+      }
+    };
+    republish('one', '9.9.9');
+    writeFileSync(join(root, 'one/node_modules/tag-macro/README.md'), 'text');
+    assert.deepEqual(run('one', v1), ['warm', `lib ${v1}\n`], 'published again with another version and a file that is not compiled');
+    const macro = join(root, 'one/node_modules/tag-macro/macro.ts');
+    const plain = readFileSync(macro, 'utf8');
+    writeFileSync(macro, plain.replace('tag() +', `tag() + /"version":"([^"]+)/.exec(readFileSync(ctx.packageDir + "/package.json", "utf8"))![1]! +`)
+      .replace('import', 'import { readFileSync } from "lith:fs";\nimport'));
+    assert.deepEqual(run('one', v1), ['cold', `lib9.9.9 ${v1}\n`], 'a macro that reads its package.json when it runs');
+    republish('one', '9.9.8');
+    assert.deepEqual(run('one', v1), ['warm', `lib9.9.8 ${v1}\n`], 'is the same program, and its modules are expanded again');
+    republish('one', '9.9.9');
+    writeFileSync(macro, plain.replace('tag() +', 'tag() + manifest.version +').replace('import', 'import manifest from "./package.json" with { type: "json" };\nimport'));
+    assert.deepEqual(run('one', v1), ['cold', `lib9.9.9 ${v1}\n`], 'a macro that imports its package.json');
+    republish('one', '9.9.10');
+    assert.deepEqual(run('one', v1), ['cold', `lib9.9.10 ${v1}\n`], 'has all of it in the program');
     assert.deepEqual(run('new', v2), ['cold', `lib ${v2}\n`], 'another version of the packages');
-    assert.deepEqual(run('one', v1), ['warm', `lib ${v1}\n`], 'both versions are kept');
+    assert.deepEqual(run('one', v1), ['warm', `lib9.9.10 ${v1}\n`], 'both versions are kept');
   });
 }

@@ -4,10 +4,11 @@
 //     `<declaration path>@step` is the code of the frame's closure, with the signature `(co, mode, value)`; std calls it for every resumption.
 //   - A suspension point returns at once and registers the block to resume at. m1-corosplit builds the dispatch at the entry and moves values
 //     that are live across a suspension into the frame.
-// The frame (the environment of the step closure, all SlotKind::Value): [captures 0..nc), self (methods), parameters…, locals of parameter
-// initializers…, state, local slots…, values live across a suspension…]. Captures come first, so the slots of HK_CAPTURE_GET stay valid.
+// The frame (the environment of the step closure, all SlotKind::Value): [state, captures 0..nc), self (methods), parameters…, locals of parameter
+// initializers…, local slots…, values live across a suspension…]. The state is in slot 0 of every step, where the runtime reads it for the
+// `stack` of an error (lith-runtime `lithrt_error_frames_awaiting`); a step reads capture k of the function at slot 1 + k (`envBase`).
 
-import { INTERNAL_KEY_PREFIX, asBindingId, asNodeId, makeDefKey, type NodeId } from "../../hir/ids.ts";
+import { INTERNAL_KEY_PREFIX, asBindingId, asNodeId, isLibraryModule, makeDefKey, type ModuleKey, type NodeId } from "../../hir/ids.ts";
 import { forEachChild, splitF64 } from "../../hir/tree/ops.ts";
 import { FLAG_YIELD_DELEGATE, HK_CAPTURE_GET, HK_LET } from "../../hir/schema.ts";
 import { FK_INIT, FK_NORMAL, type FuncKind, type MirFunc } from "../ir/body.ts";
@@ -33,6 +34,8 @@ export type CoroKind = typeof CORO_ASYNC | typeof CORO_GEN | typeof CORO_AGEN;
 export interface CoroCtx {
   readonly kind: CoroKind;
   readonly stateSlot: number;
+  /** Of the `await`s outside the standard library: the state each suspends in and its source position. */
+  readonly awaits: { state: number; site: number }[];
   readonly suspends: { stateId: number; resumeBlock: number; from: number }[];
   readonly co: number;
   readonly mode: number;
@@ -95,8 +98,8 @@ export function lowerCoroutine(make: (kind: FuncKind) => FuncLowerer, declIdx: n
   };
   if (ck !== CORO_ASYNC) visitInit(decl.parameterInit);
   const np = stepFl.scan.params.get(declIdx)?.length ?? 0;
-  const paramBase = nc + (hasSelf ? 1 : 0);
-  const layout: FrameLayout = { captures: nc, selfSlot: hasSelf ? nc : -1, paramBase, initBinds, stateSlot: paramBase + np + initBinds.length, frameBase: paramBase + np + initBinds.length + 1 };
+  const paramBase = 1 + nc + (hasSelf ? 1 : 0);
+  const layout: FrameLayout = { captures: nc, selfSlot: hasSelf ? 1 + nc : -1, paramBase, initBinds, stateSlot: 0, frameBase: paramBase + np + initBinds.length };
   const stepIdx = stepFl.mod.internDef(makeDefKey(seg.moduleKey, `${decl.declPath}${CORO_STEP_SUFFIX}`));
   const { func: step, frameSize } = lowerStep(stepFl, stepIdx, declIdx, hasSelf, ck === CORO_ASYNC && decl.parameterInit !== 0 ? [decl.parameterInit, decl.bodyNode] : [decl.bodyNode], ck, layout);
   const startFl = make(kind);
@@ -110,7 +113,7 @@ export function lowerAsyncInit(make: (kind: FuncKind) => FuncLowerer, initIdx: n
   const fl = make(FK_NORMAL);
   const roots = Array.from(fl.seg.roots, asNodeId);
   const stepIdx = fl.mod.internDef(makeDefKey(fl.seg.moduleKey, path + CORO_STEP_SUFFIX));
-  const layout: FrameLayout = { captures: 0, selfSlot: -1, paramBase: 0, stateSlot: 0, frameBase: 1 };
+  const layout: FrameLayout = { captures: 0, selfSlot: -1, paramBase: 1, stateSlot: 0, frameBase: 1 };
   const { func, frameSize } = lowerStep(fl, stepIdx, -1, false, roots, CORO_ASYNC, layout);
   return [lowerStart(make(FK_INIT), initIdx, -1, false, MTY_VOID, CORO_ASYNC, layout, frameSize, stepIdx), func];
 }
@@ -122,10 +125,11 @@ function lowerStep(fl: FuncLowerer, defIdx: number, declIdx: number, hasSelf: bo
   fl.b.newEntryBlock();
   fl.allocEhSlots(roots);
   fl.env = body.newValue(VK_PARAM, MTY_UNKNOWN, -1);
+  fl.envBase = 1;
   const co = body.newValue(VK_PARAM, MTY_UNKNOWN, 0);
   const mode = body.newValue(VK_PARAM, MTY_NUMBER, 1);
   const value = body.newValue(VK_PARAM, MTY_UNKNOWN, 2);
-  fl.coro = { kind, co, mode, value, stateSlot: layout.stateSlot, suspends: [] };
+  fl.coro = { kind, co, mode, value, stateSlot: layout.stateSlot, awaits: [], suspends: [] };
   if (hasSelf) fl.self = fl.emit(OP_ENV_GET, fl.selfType, fl.env, layout.selfSlot);
   const sigParams = fl.makeParamTypes(declIdx);
   const given = [
@@ -149,18 +153,18 @@ function lowerStep(fl: FuncLowerer, defIdx: number, declIdx: number, hasSelf: bo
   fl.finalizeReads();
   const fn: MirFunc = {
     defIdx, kind: FK_NORMAL, params: [co, mode, value], hasSelf: false, env: fl.env, localSlots: fl.localSlots,
-    declType: 0, retType: MTY_VOID, body, coroStep: true,
+    declType: 0, retType: MTY_VOID, body, coroStep: true, awaits: fl.coro.awaits,
   };
   return coroSplit(fl.mod, fn, fl.coro, layout);
 }
 
-/** The start function, with the original signature: makes the frame closure (captures, self, parameters, state = 0, the rest undefined) and calls the language item. */
+/** The start function, with the original signature: makes the frame closure (state = 0, captures, self, parameters, the rest undefined) and calls the language item. */
 function lowerStart(fl: FuncLowerer, defIdx: number, declIdx: number, hasSelf: boolean, retType: number, kind: CoroKind, layout: FrameLayout, frameSize: number, stepIdx: number): MirFunc {
   const body = fl.body;
   fl.retType = retType;
   fl.b.newEntryBlock();
   const params = fl.makeParams(declIdx, hasSelf, true);
-  const slots: number[] = [];
+  const slots: number[] = [fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0)];
   if (layout.captures > 0) {
     fl.env = body.newValue(VK_PARAM, MTY_UNKNOWN, -1);
     for (let k = 0; k < layout.captures; k++) slots.push(fl.emit(OP_ENV_GET, MTY_UNKNOWN, fl.env, k));
@@ -173,7 +177,6 @@ function lowerStart(fl: FuncLowerer, defIdx: number, declIdx: number, hasSelf: b
   if (hasSelf) slots.push(fl.self);
   for (const { bind, type } of fl.makeParamTypes(declIdx)) slots.push(fl.readLocal(bind, type));
   for (const bind of layout.initBinds ?? []) slots.push(fl.readLocal(bind, fl.seg.getBind(asBindingId(bind)).typeId as number));
-  slots.push(fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0));
   while (slots.length < frameSize) slots.push(fl.emit(OP_CONST_UNDEF, MTY_UNDEFINED, 0, 0));
   const frame = fl.emit(OP_CLOSURE_MAKE, MTY_UNKNOWN, stepIdx, fl.list(slots, [fl.birth]));
   const result = fl.emit(OP_INTRINSIC, retType, fl.kind === FK_INIT ? IN_CORO_MODULE_START : START_INTRINSIC[kind], fl.list([frame]));
@@ -200,6 +203,8 @@ function emitSuspendSplit(fl: FuncLowerer, lang?: number, operand?: number): [nu
   const stateId = c.suspends.length + 1;
   const from = fl.b.cur;
   const state = numberConst(fl, stateId);
+  // `stack` lists no caller that is in the library, so an `await` there has no place
+  if (lang === IN_CORO_ASYNC_AWAIT && !isLibraryModule(fl.seg.moduleKey as ModuleKey)) c.awaits.push({ state: stateId, site: fl.b.site });
   fl.body.appendInst(from, packWord0(OP_CORO_SAVE), -1, fl.env, fl.body.allocExtra([c.stateSlot, state]), fl.b.site);
   if (lang !== undefined) fl.emit(OP_INTRINSIC, MTY_UNKNOWN, lang, fl.list([c.co, operand!]));
   const resumeBlock = fl.newBlock();
@@ -243,7 +248,10 @@ export function awaitValue(fl: FuncLowerer, v: number): number {
 export function lowerAwait(fl: FuncLowerer, n: NodeId, ty: number): number {
   const c = coroOf(fl, n, "await");
   if (c.kind === CORO_GEN) throw fl.ice(n, "await in a (sync) generator");
-  const r = awaitValue(fl, fl.expr(asNodeId(fl.seg.slotA(n))));
+  const operand = fl.expr(asNodeId(fl.seg.slotA(n)));
+  // the place of the `await` is the one Node gives for a suspended caller
+  fl.b.site = fl.seg.posOf(n);
+  const r = awaitValue(fl, operand);
   // Checked here once and as a whole, like a type that the source asserts: a value of a wrong type throws at the await, not at a later use.
   return fl.check(r, ty, true);
 }
@@ -264,6 +272,17 @@ export function lowerYield(fl: FuncLowerer, n: NodeId, ty: number): number {
   return narrow(fl, r, ty);
 }
 
+/** The head of the loop of a `yield*`, with how it was resumed (`pm`) and with what (`pv`): at first (0, undefined). */
+function delegateLoop(fl: FuncLowerer): { readonly head: number; readonly pm: number; readonly pv: number } {
+  const head = fl.newBlock();
+  const pm = fl.b.addExplicitParam(head, MTY_NUMBER);
+  const pv = fl.b.addExplicitParam(head, MTY_UNKNOWN);
+  fl.b.jump(head, [fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0), fl.emit(OP_CONST_UNDEF, MTY_UNDEFINED, 0, 0)]);
+  fl.b.cur = head;
+  fl.poll();
+  return { head, pm, pv };
+}
+
 /**
  * `yield* x` of a synchronous generator (the protocol of genDelegate in std's iter.ts):
  *   it = iterOpen(x); (mode, v) = (0, undefined)
@@ -272,12 +291,7 @@ export function lowerYield(fl: FuncLowerer, n: NodeId, ty: number): number {
  */
 function yieldStar(fl: FuncLowerer, c: CoroCtx, operand: NodeId): number {
   const it = fl.emit(OP_INTRINSIC, MTY_UNKNOWN, IN_CORO_ITER_OPEN, fl.list([fl.expr(operand)]));
-  const head = fl.newBlock();
-  const pm = fl.b.addExplicitParam(head, MTY_NUMBER);
-  const pv = fl.b.addExplicitParam(head, MTY_UNKNOWN);
-  fl.b.jump(head, [fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0), fl.emit(OP_CONST_UNDEF, MTY_UNDEFINED, 0, 0)]);
-  fl.b.cur = head;
-  fl.poll();
+  const { head, pm, pv } = delegateLoop(fl);
   const d = fl.emit(OP_INTRINSIC, MTY_NUMBER, IN_CORO_GEN_DELEGATE, fl.list([c.co, it, pm, pv]));
   const di = fl.emit(OP_NUM_TO_I32, MTY_I32, d, 0);
   const done = fl.newBlock();
@@ -313,12 +327,7 @@ function yieldStar(fl: FuncLowerer, c: CoroCtx, operand: NodeId): number {
 function asyncYieldStar(fl: FuncLowerer, operand: NodeId): number {
   const it = fl.emit(OP_INTRINSIC, MTY_UNKNOWN, IN_CORO_ASYNC_ITER_OPEN, fl.list([fl.expr(operand)]));
   const value = fl.mod.internString(INTERNAL_KEY_PREFIX + "value");
-  const head = fl.newBlock();
-  const pm = fl.b.addExplicitParam(head, MTY_NUMBER);
-  const pv = fl.b.addExplicitParam(head, MTY_UNKNOWN);
-  fl.b.jump(head, [fl.emit(OP_CONST_NUM, MTY_NUMBER, 0, 0), fl.emit(OP_CONST_UNDEF, MTY_UNDEFINED, 0, 0)]);
-  fl.b.cur = head;
-  fl.poll();
+  const { head, pm, pv } = delegateLoop(fl);
   const k = fl.emit(OP_NUM_TO_I32, MTY_I32, fl.emit(OP_INTRINSIC, MTY_NUMBER, IN_CORO_AG_DELEGATE_CALL, fl.list([it, pm, pv])), 0);
   const call = fl.newBlock();
   const noReturn = fl.newBlock();

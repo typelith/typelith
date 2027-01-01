@@ -48,6 +48,7 @@ import {
 import { i64Lit, CodeGen, TBAA_ELEMS, TBAA_SLOT, TYPE_MISMATCH_REASON, f64Hex } from "./m5-codegen.ts";
 import { inspectEntry } from "../hot-reload/m5-hot-entries.ts";
 import { makeDefKey, makeModuleKey, splitDefKey, type DefKey } from "../../hir/ids.ts";
+import { CORO_STEP_SUFFIX } from "../../mir/lowering/m1-lower-coro.ts";
 import { DebugInfo, NO_SITE, withLocation, type DebugParam } from "../debug/m5-debug.ts";
 import { emitIntrinsic } from "../ir/m5-registry.ts";
 import { RT_BINDINGS_MODULE, emitRtCall } from "../runtime/m5-rt-bindings.ts";
@@ -60,7 +61,7 @@ import {
 } from "../ir/m5-mangle.ts";
 import { RAISE_RANGE_ERROR, RAISE_REFERENCE_ERROR } from "../ir/m5-support.ts";
 import { NUM_GOFF, NUM_GOFF_TDZ, NUM_PRE, NUM_PRE_END, NUM_SLOT, NUM_TYID, type UnitBuilder } from "../ir/m5-unit.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 
 const BINOP: ReadonlyMap<number, string> = new Map([[BOP_ADD, "fadd"], [BOP_SUB, "fsub"], [BOP_MUL, "fmul"]]);
 const RELATION: ReadonlyMap<number, string> = new Map([[BOP_LT, "lt"], [BOP_LE, "le"], [BOP_GT, "gt"], [BOP_GE, "ge"]]);
@@ -372,7 +373,11 @@ export class FuncEmitter {
     }
     const signature = args.length ? dbg!.signature(debugType(this.sig.ret, ret), args) : undefined;
     const makesErrors = this.view.makesErrors(this.inst.defKey);
-    const scope = dbg?.subprogram(this.inst.defKey, symbol, dbg.lineOf(firstSite), signature, makesErrors);
+    // a coroutine step is shown under the name of the function it was made from
+    const declared = splitDefKey(this.inst.defKey as DefKey).declPath;
+    const shown = fn.coroStep === true ? declared.slice(0, -CORO_STEP_SUFFIX.length) : declared;
+    const scope = dbg?.subprogram(this.inst.defKey, symbol, dbg.lineOf(firstSite), signature, makesErrors, shown);
+    if (dbg && fn.awaits?.length) dbg.adapter(cg.unit.sym.cthunk(this.view.canonical(this.inst.defKey), this.inst.repKey), this.inst.defKey, shown, fn.awaits);
     if (dbg && scope !== undefined && signature !== undefined) {
       this.dwarf = { scope, bindings: new Map() };
       args.forEach((param, k) => {
@@ -444,9 +449,7 @@ export class FuncEmitter {
         for (let k = 0; k < outEdges.length; k++) {
           const e = outEdges[k]!;
           if (body.blockParams(e.target).length === 0 || (via[k]! >= 0 && via[k] !== k)) continue;
-          let list = incomingByTarget.get(e.target);
-          if (list === undefined) incomingByTarget.set(e.target, (list = []));
-          list.push({ label: via[k] === k ? `bb${b}.e${k}` : endLbl, rawArgs: e.args, versioned });
+          pushTo(incomingByTarget, e.target, { label: via[k] === k ? `bb${b}.e${k}` : endLbl, rawArgs: e.args, versioned });
         }
       }
     }
@@ -455,9 +458,7 @@ export class FuncEmitter {
     const landingPads = order.filter(b => cg.excTargets.has(`lp${b}`));
     for (const b of landingPads) {
       if (body.blockParams(b).length > 0) {
-        let list = incomingByTarget.get(b);
-        if (list === undefined) incomingByTarget.set(b, (list = []));
-        list.push({ label: `catch${b}`, catchVal: `%ex${b}` });
+        pushTo(incomingByTarget, b, { label: `catch${b}`, catchVal: `%ex${b}` });
       }
     }
     const out: string[] = [];

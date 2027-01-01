@@ -124,6 +124,8 @@ export class MirBody {
   private headBlock = -1;
   private tailBlock = -1;
   cfgEpoch = 0;
+  /** Counts the edits of the tables and the layout: what was computed from the body holds while the number stays. */
+  editEpoch = 0;
 
   /** Copies the body with all IDs (m3-instantiate clones generic MIR); the debug maps are copied one level deep. */
   clone(): MirBody {
@@ -203,6 +205,7 @@ export class MirBody {
   // ---- values ----
   newValue(kind: number, type: number, def: number, aux = 0): number {
     const id = this.valueCount;
+    this.editEpoch++;
     this.values.push(kind & 0xff);
     this.values.push(type);
     this.values.push(def);
@@ -214,16 +217,18 @@ export class MirBody {
   valueFlags(v: number): number { return this.values.get(v * VALUE_W) >>> 16; }
   setValueRep(v: number, rep: number): void {
     const w = this.values.get(v * VALUE_W);
+    this.editEpoch++;
     this.values.set(v * VALUE_W, (w & ~0xff00) | ((rep & 0xff) << 8));
   }
   setValueKind(v: number, kind: number): void {
     const w = this.values.get(v * VALUE_W);
+    this.editEpoch++;
     this.values.set(v * VALUE_W, (w & ~0xff) | (kind & 0xff));
   }
   valueType(v: number): number { return this.values.get(v * VALUE_W + 1); }
-  setValueType(v: number, t: number): void { this.values.set(v * VALUE_W + 1, t); }
+  setValueType(v: number, t: number): void { this.editEpoch++; this.values.set(v * VALUE_W + 1, t); }
   valueDef(v: number): number { return this.values.get(v * VALUE_W + 2); }
-  setValueDef(v: number, d: number): void { this.values.set(v * VALUE_W + 2, d); }
+  setValueDef(v: number, d: number): void { this.editEpoch++; this.values.set(v * VALUE_W + 2, d); }
   valueAux(v: number): number { return this.values.get(v * VALUE_W + 3); }
 
   /**
@@ -253,7 +258,7 @@ export class MirBody {
       cur = this.valueDef(cur);
       if (++guard > this.valueCount) throw new Error(`alias cycle at v${v}`);
     }
-    if (cur !== v && v >= 0 && this.valueKind(v) === VK_ALIAS) this.setValueDef(v, cur);
+    if (cur !== v && v >= 0 && this.valueKind(v) === VK_ALIAS) this.values.set(v * VALUE_W + 2, cur);
     return cur;
   }
 
@@ -289,18 +294,6 @@ export class MirBody {
     return this.newBlockIn(this.unwindBlock(template));
   }
 
-  /** Split one normal edge. Keep the original arguments on the jump out. */
-  splitEdge(from: number, edgeIdx: number): number {
-    const edges = this.edges(from);
-    const edge = edges[edgeIdx];
-    if (edge === undefined) throw new RangeError(`missing edge ${edgeIdx} from b${from}`);
-    const mid = this.newBlockLike(from);
-    edges[edgeIdx] = { target: mid, args: [] };
-    this.setEdges(from, edges);
-    this.setTerm(mid, T_JUMP, -1, this.encodeEdge(edge), -1);
-    return mid;
-  }
-
   newBlockIn(unwindBlock: number): number {
     const id = this.blockCount;
     for (let i = 0; i < BLOCK_W; i++) this.blocks.push(0);
@@ -318,6 +311,7 @@ export class MirBody {
     else this.headBlock = id;
     this.tailBlock = id;
     this.cfgEpoch++;
+    this.editEpoch++;
     return id;
   }
 
@@ -363,6 +357,7 @@ export class MirBody {
     this.blockNextOf.set(b, -1);
     this.blockPrevOf.set(b, -1);
     this.cfgEpoch++;
+    this.editEpoch++;
   }
 
   /**
@@ -381,15 +376,16 @@ export class MirBody {
     this.headBlock = order[0] ?? -1;
     this.tailBlock = order[order.length - 1] ?? -1;
     this.cfgEpoch++;
+    this.editEpoch++;
   }
 
   get entryBlock(): number { return this.headBlock; }
 
   termOp(b: number): number { return this.blocks.get(b * BLOCK_W) & 0xffff; }
   termVal(b: number): number { return this.blocks.get(b * BLOCK_W + 3); }
-  setTermVal(b: number, v: number): void { this.blocks.set(b * BLOCK_W + 3, v); }
+  setTermVal(b: number, v: number): void { this.blocks.set(b * BLOCK_W + 3, v); this.editEpoch++; }
   unwindBlock(b: number): number { return this.blocks.get(b * BLOCK_W + 2); }
-  setUnwindBlock(b: number, u: number): void { this.blocks.set(b * BLOCK_W + 2, u); this.cfgEpoch++; }
+  setUnwindBlock(b: number, u: number): void { this.blocks.set(b * BLOCK_W + 2, u); this.cfgEpoch++; this.editEpoch++; }
 
   setTerm(b: number, op: number, val: number, succA: number, succB: number): void {
     this.blocks.set(b * BLOCK_W, op & 0xffff);
@@ -397,6 +393,7 @@ export class MirBody {
     this.blocks.set(b * BLOCK_W + 4, succA);
     this.blocks.set(b * BLOCK_W + 5, succB);
     this.cfgEpoch++;
+    this.editEpoch++;
   }
 
   blockParams(b: number): readonly number[] {
@@ -418,6 +415,7 @@ export class MirBody {
   }
 
   setBlockParams(b: number, params: readonly number[]): void {
+    this.editEpoch++;
     this.blocks.set(b * BLOCK_W + 1, params.length === 0 ? -1 : this.allocExtra([params.length, ...params]));
   }
 
@@ -437,21 +435,19 @@ export class MirBody {
     return { target, args };
   }
 
-  /** All outgoing edges of a block (SWITCH: the default edge first, then the cases in order). */
-  edges(b: number): Edge[] {
+  /** The encoded outgoing edges of a block (SWITCH: the default edge first, then the cases in order). */
+  private encodedEdges(b: number): number[] {
     const op = this.termOp(b);
     const a = this.blocks.get(b * BLOCK_W + 4);
-    const c = this.blocks.get(b * BLOCK_W + 5);
-    if (op === T_JUMP) return [this.decodeEdge(a)];
-    if (op === T_BR) return [this.decodeEdge(a), this.decodeEdge(c)];
-    if (op === T_SWITCH) {
-      const n = this.extra.get(a);
-      const out = [this.decodeEdge(this.extra.get(a + 1))];
-      for (let i = 0; i < n; i++) out.push(this.decodeEdge(this.extra.get(a + 3 + i * 2)));
-      return out;
-    }
-    return [];
+    if (op === T_JUMP) return [a];
+    if (op === T_BR) return [a, this.blocks.get(b * BLOCK_W + 5)];
+    if (op !== T_SWITCH) return [];
+    const out = [this.extra.get(a + 1)];
+    for (let i = 0, n = this.extra.get(a); i < n; i++) out.push(this.extra.get(a + 3 + i * 2));
+    return out;
   }
+
+  edges(b: number): Edge[] { return this.encodedEdges(b).map((e) => this.decodeEdge(e)); }
 
   /** The case values of a SWITCH (one for each of edges(b).slice(1)). */
   switchCases(b: number): number[] {
@@ -500,21 +496,9 @@ export class MirBody {
 
   /** The targets of the normal outgoing edges, in the order of edges(b), without decoding arguments. */
   edgeTargets(b: number): number[] {
-    const op = this.termOp(b);
-    const a = this.blocks.get(b * BLOCK_W + 4);
-    if (op === T_JUMP) return [this.edgeTarget(a)];
-    if (op === T_BR) return [this.edgeTarget(a), this.edgeTarget(this.blocks.get(b * BLOCK_W + 5))];
-    if (op === T_SWITCH) {
-      const n = this.extra.get(a);
-      const out = [this.edgeTarget(this.extra.get(a + 1))];
-      for (let i = 0; i < n; i++) out.push(this.edgeTarget(this.extra.get(a + 3 + i * 2)));
-      return out;
-    }
-    return [];
-  }
-
-  private edgeTarget(enc: number): number {
-    return enc >= 0 ? enc : this.extra.get(-1 - enc);
+    const out = this.encodedEdges(b);
+    for (let k = 0; k < out.length; k++) if (out[k]! < 0) out[k] = this.extra.get(-1 - out[k]!);
+    return out;
   }
 
   successors(b: number): number[] {
@@ -530,17 +514,19 @@ export class MirBody {
   subop(i: number): number { return subopOfWord(this.word0(i)); }
   flags(i: number): number { return flagsOfWord(this.word0(i)); }
   setFlags(i: number, flags: number): void {
+    this.editEpoch++;
     this.insts.set(i * INST_W, packWord0(this.op(i), this.subop(i), flags));
   }
   setOp(i: number, code: number, subop = this.subop(i)): void {
+    this.editEpoch++;
     this.insts.set(i * INST_W, packWord0(code, subop, this.flags(i)));
   }
   result(i: number): number { return this.insts.get(i * INST_W + 1); }
-  setResult(i: number, v: number): void { this.insts.set(i * INST_W + 1, v); }
+  setResult(i: number, v: number): void { this.editEpoch++; this.insts.set(i * INST_W + 1, v); }
   a(i: number): number { return this.insts.get(i * INST_W + 2); }
   b(i: number): number { return this.insts.get(i * INST_W + 3); }
-  setA(i: number, v: number): void { this.insts.set(i * INST_W + 2, v); }
-  setB(i: number, v: number): void { this.insts.set(i * INST_W + 3, v); }
+  setA(i: number, v: number): void { this.editEpoch++; this.insts.set(i * INST_W + 2, v); }
+  setB(i: number, v: number): void { this.editEpoch++; this.insts.set(i * INST_W + 3, v); }
   instBlock(i: number): number { return this.instBlockOf.get(i); }
   nextInst(i: number): number { return this.instNext.get(i); }
   prevInst(i: number): number { return this.instPrev.get(i); }
@@ -549,6 +535,7 @@ export class MirBody {
 
   private newInstRow(word0: number, result: number, a: number, b: number, site: number): number {
     const id = this.instCount;
+    this.editEpoch++;
     this.insts.push(word0);
     this.insts.push(result);
     this.insts.push(a);
@@ -631,6 +618,7 @@ export class MirBody {
   removeInst(i: number): void {
     const block = this.instBlockOf.get(i);
     if (block < 0) return;
+    this.editEpoch++;
     const prev = this.instPrev.get(i);
     const next = this.instNext.get(i);
     if (prev >= 0) this.instNext.set(prev, next); else this.blockFirst.set(block, next);
@@ -700,7 +688,10 @@ export class MirBody {
   writeSlot(i: number, pos: number, v: number): void {
     if (pos === POS_A) this.setA(i, v);
     else if (pos === POS_B) this.setB(i, v);
-    else this.extra.set(pos, v);
+    else {
+      this.extra.set(pos, v);
+      this.editEpoch++;
+    }
   }
 
   /** The value operands of an instruction, with aliases resolved. */
@@ -784,6 +775,8 @@ export interface MirFunc {
    * recognizes by this flag), and its environment is the coroutine frame.
    */
   readonly coroStep?: boolean;
+  /** Of a coroutine step: the states that `stack` names, each with the source position of its `await`. */
+  readonly awaits?: readonly { readonly state: number; readonly site: number }[];
   /** A `void` function proven to return nothing (m2-void-returns.ts): its direct entry has no result. Release only. */
   readonly returnsNothing?: boolean;
 }

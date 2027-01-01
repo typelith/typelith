@@ -32,13 +32,18 @@ export class IntVec {
   }
 
   get(i: number): number {
-    if (i < 0 || i >= this.len) throw new RangeError(`IntVec index ${i} out of bounds ${this.len}`);
+    if (i < 0 || i >= this.len) this.outOfBounds(i);
     return this.buf[i]!;
   }
 
   set(i: number, v: number): void {
-    if (i < 0 || i >= this.len) throw new RangeError(`IntVec index ${i} out of bounds ${this.len}`);
+    if (i < 0 || i >= this.len) this.outOfBounds(i);
     this.buf[i] = v | 0;
+  }
+
+  /** Apart from get and set, which stay small enough to inline. */
+  private outOfBounds(i: number): never {
+    throw new RangeError(`IntVec index ${i} out of bounds ${this.len}`);
   }
 
   pushF64(val: number): void {

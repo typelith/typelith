@@ -1,0 +1,34 @@
+name Named Named Named: text Named: text
+name {"name":"Named"}
+message changed Error Error: changed Error: changed
+stack no frames Error Error: text Error: text
+ {}
+cause 7 Error Error: text Error: text
+code E_X Error Error: text Error: text
+code {"code":"E_X"}
+name Named Named Named: text Named: text
+name {"name":"Named"}
+message changed TypeError TypeError: changed TypeError: changed
+stack no frames TypeError TypeError: text TypeError: text
+ {}
+cause 7 TypeError TypeError: text TypeError: text
+code E_X TypeError TypeError: text TypeError: text
+code {"code":"E_X"}
+name Named Named Named: text Named: text
+path,name {"path":"/","name":"Named"}
+message changed Error Error: changed Error: changed
+stack no frames Error Error: text Error: text
+path {"path":"/"}
+cause 7 Error Error: text Error: text
+code E_X Error Error: text Error: text
+path,code {"path":"/","code":"E_X"}
+name Named Named Named Named
+name {"name":"Named"}
+message changed Error Error: changed Error: changed
+stack no frames Error Error Error
+ {}
+cause 7 Error Error Error
+code E_X Error Error Error
+code {"code":"E_X"}
+Copied gone 404 Copied: text RangeError
+Second! true false

@@ -2,6 +2,7 @@
 //!
 //! - [`kernel`] (feature `rt`, on by default): the Native AOT runtime backend (bound to `lith-abi`).
 //! - [`exec`] (feature `tokio`): the shared Tokio runtime (used by `lith` and `lith-io`).
+//! - `tokio_host` (feature `tokio-host`): the shared runtime as the host of the Tokio in a native module.
 //! - [`process`] (feature `process`, Unix): POSIX calls for child processes and signals (kill, fd mapping and setsid, signal handlers), for lith-io's child processes.
 //! - [`process_table`] (feature `process`, Unix): the process table (parent, process group, start time), for lith-io's process trees.
 //! - [`pty`] (feature `process`, Unix): pseudo-terminal system calls.
@@ -16,6 +17,8 @@
 pub mod embed;
 #[cfg(feature = "tokio")]
 pub mod exec;
+#[cfg(feature = "tokio-host")]
+mod tokio_host;
 #[cfg(feature = "rt")]
 pub mod kernel;
 #[cfg(all(feature = "process", unix))]

@@ -345,5 +345,40 @@ pub const fn hash_layouts(rows: LayoutRows) -> u64 {
 
 /// Compiler-generated direct entries. Both pointers belong to the calling image.
 /// Completion(undefined, _, _) creates a Promise. Otherwise it settles that Promise.
+/// The version of the three types below and of what their functions promise. The other declaration is `tokio::runtime::hosted` in the patch of
+/// Tokio for native modules; the build of a module compares the two.
+pub const TOKIO_HOST_VERSION: u32 = 1;
+/// Work of a module's Tokio for a thread of the runtime. `call` is called exactly once: with `true` to do it, with `false` if it never will be.
+#[repr(C)]
+pub struct TokioJob {
+    pub a: *mut c_void,
+    pub b: *mut c_void,
+    pub call: unsafe extern "C" fn(a: *mut c_void, b: *mut c_void, run: bool),
+}
+/// The driver of a module's Tokio. `turn` never waits, and returns the nanoseconds until the next turn is due: 0 for at once,
+/// `TOKIO_TURN_NEVER` if only the descriptor tells, `TOKIO_TURN_STOP` after the end. `release` is called once, last.
+#[repr(C)]
+pub struct TokioPump {
+    pub data: *mut c_void,
+    pub turn: unsafe extern "C" fn(data: *mut c_void) -> u64,
+    pub release: unsafe extern "C" fn(data: *mut c_void),
+}
+pub const TOKIO_TURN_NEVER: u64 = u64::MAX;
+pub const TOKIO_TURN_STOP: u64 = u64::MAX - 1;
+/// What the runtime does for the Tokio of a module. Any thread may call each function.
+#[repr(C)]
+pub struct TokioHost {
+    pub version: u32,
+    /// How many threads poll tasks.
+    pub workers: u32,
+    /// A short job on a thread that polls tasks. `later`: after what waits there already, sockets and timers included.
+    pub run: extern "C" fn(TokioJob, later: bool),
+    pub run_blocking: extern "C" fn(TokioJob),
+    /// Here and now, on a thread that polls tasks and that the job may block.
+    pub block_in_place: extern "C" fn(TokioJob),
+    /// Turns the pump when the descriptor (epoll, kqueue) is readable or the next turn is due. `false` if it cannot.
+    pub drive: extern "C" fn(fd: i32, TokioPump) -> bool,
+}
+
 pub type NativeCompletion = unsafe extern "C" fn(*mut Isolate, Value, Value, Value) -> Value;
 pub type NativeProjection = unsafe extern "C" fn(*mut Isolate, *const u8) -> Value;

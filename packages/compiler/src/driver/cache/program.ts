@@ -1,15 +1,17 @@
 // Linked command and macro programs depend on the entire compiler stack and archive.
 import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
 import { isPathUnderDir, posixDirname, posixNormalize, posixRelative, posixResolve } from "../../fe/spec/module-keys.ts";
+import { parseManifest } from "../../fe/spec/package-manifest.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { sha256Bytes, sha256Utf8 } from "../../hir/shared/hash.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { DriverHost } from "../host.ts";
 import { nearestPackageDir, owningPackageDir } from "../project/lith-config.ts";
 import { graphHash } from "../workers/macro-worker-program.ts";
-import { allocAligned8, type Sha256Hex } from "../../hir/ids.ts";
+import { allocAligned8, compareLex, type Sha256Hex } from "../../hir/ids.ts";
 import { hashParts, type CacheVersions } from "./keys.ts";
 import { encodeFrontendEntry, decodeFrontendEntry } from "./frontend-store.ts";
+import { manifestDigest } from "./manifest.ts";
 import { recordCursor, recordRows } from "./record-reader.ts";
 import type { Tier0Store } from "./store.ts";
 
@@ -20,15 +22,58 @@ export function programKey(bucket: "macro" | "cmd", v: CacheVersions, archive: s
   ]);
 }
 
+/** What a program was made of: a file by its text, a package.json by the fields that are read while compiling, and an import by the first `count`
+ * packages with one of `names` on its way up from the directory `path`, the last being the one it took. That names no place above the importer, so
+ * installers may copy or link packages as they like. */
+type GraphRow = { readonly kind: "file" | "manifest"; readonly path: string }
+  | { readonly kind: "import"; readonly path: string; readonly count: number; readonly names: readonly string[] };
+
 export interface ProgramGraph {
-  readonly files: readonly string[];
+  readonly rows: readonly GraphRow[];
   readonly hash: string;
 }
 
-/** A directory as resolved, or a missing directory or manifest. Manifests found go into `files`. */
+function encodeRow(row: GraphRow): string[] {
+  return [row.kind, row.path, ...row.kind === "import" ? [String(row.count), String(row.names.length), ...row.names] : []];
+}
+
+export function encodeGraph({ hash, rows }: ProgramGraph): string[] {
+  return [hash, String(rows.length), ...rows.flatMap(encodeRow)];
+}
+
+export function decodeGraph({ string, uint, count, digest, invalid }: ReturnType<typeof recordCursor>): ProgramGraph {
+  const hash = digest(true);
+  const rows = recordRows(count(2), (): GraphRow => {
+    const kind = string(), path = string();
+    if (kind === "import") return { kind, path, count: uint(), names: recordRows(count(1), string) };
+    return kind === "file" || kind === "manifest" ? { kind, path } : invalid();
+  });
+  if (!hash && rows.length !== 0) invalid();
+  return { rows, hash };
+}
+
+/** A missing manifest, or an import with the packages it `met`. Manifests found go into `files`. */
 interface PackageProbe {
-  readonly path: string;
-  readonly directory: string | undefined;
+  readonly row: GraphRow;
+  readonly met?: readonly string[];
+}
+
+/** A source beside a directory comes before the directory. */
+const BESIDE: ReadonlySet<string> = new Set([".ts", ".tsx", ".d.ts"]);
+
+/** The packages with one of `names` in the directory `from` and above it, the nearest first, up to the one that is `last`. */
+function packagesAbove(fs: ReadonlyFileSystem, from: string, names: readonly string[], last: (directory: string, count: number) => boolean): string[] {
+  const met: string[] = [];
+  for (let dir = from; ; dir = posixDirname(dir)) {
+    if (!dir.endsWith("/node_modules")) for (const name of names) {
+      const path = posixResolve(dir, `node_modules/${name}`);
+      for (const ext of BESIDE) if (fs.fileExists(path + ext)) met.push(path + ext);
+      if (!fs.directoryExists(path)) continue;
+      met.push(posixNormalize(fs.realpath(path)));
+      if (last(met.at(-1)!, met.length)) return met;
+    }
+    if (posixDirname(dir) === dir) return met;
+  }
 }
 
 /** What a compile read: `files`, the digest of each path as it was asked for and of the file it is (undefined: two reads
@@ -115,23 +160,20 @@ function earlierSources(host: SourceHost, files: readonly string[]): string[] {
   return earlier;
 }
 
+const missing = (path: string): PackageProbe => ({ row: { kind: "file", path } });
+
 /** Record the search when the front end reports the import. A nearer package may already exist by codegen's end. */
 function packagePaths(fs: ReadonlyFileSystem, from: string, name: string, file: string, mapped: boolean): PackageProbe[] | undefined {
   const target = posixNormalize(fs.realpath(file));
   const names = [name];
   if (target.includes("/@types/")) names.push("@types/" + name.replace("@", "").replace("/", "__"));
-  const paths: PackageProbe[] = [];
-  if (!name.startsWith("#")) for (let dir = from; ; dir = posixDirname(dir)) {
-    if (!dir.endsWith("/node_modules")) for (const candidate of names) {
-      const path = posixResolve(dir, `node_modules/${candidate}`);
-      const directory = fs.directoryExists(path) ? posixNormalize(fs.realpath(path)) : undefined;
-      paths.push({ path, directory });
-      if (directory === undefined) continue;
-      if (isPathUnderDir(directory, target)) return paths;
-      const manifest = path + "/package.json";
-      if (fs.readFileUtf8(manifest) === undefined) paths.push({ path: manifest, directory: undefined });
+  if (!name.startsWith("#")) {
+    const met = packagesAbove(fs, from, names, directory => isPathUnderDir(directory, target));
+    if (met.some(directory => isPathUnderDir(directory, target))) {
+      // Why a nearer one was not taken stands in its manifest
+      const bare = met.map(directory => directory + "/package.json").filter(manifest => fs.readFileUtf8(manifest) === undefined);
+      return [{ row: { kind: "import", path: from, count: met.length, names }, met }, ...bare.map(missing)];
     }
-    if (posixDirname(dir) === dir) break;
   }
   // A checkout may link just the sources. Prove self-import on disk, but track the manifest selected
   // from the importing path (including nearer misses). stateOf records both its contents and link target.
@@ -144,7 +186,7 @@ function packagePaths(fs: ReadonlyFileSystem, from: string, name: string, file: 
     if (!name.startsWith("#") || lexical === undefined) return [];
   }
   if (lexical === undefined || fs.readFileUtf8(manifests.pop()!) === undefined) return undefined;
-  return manifests.map(path => ({ path, directory: undefined }));
+  return manifests.map(missing);
 }
 
 /** Directories whose files a program's graph leaves out: the build's generated project, and @typelith/tsconfig, which
@@ -159,16 +201,23 @@ export function keyedDirs(host: { frontendFs: ReadonlyFileSystem; baseTsconfig: 
 export function programSources(host: SourceHost, root: string, roots: ReadonlyMap<string, string>) {
   const normRoot = posixNormalize(root);
   const normRoots = [...roots].map(([name, dir]) => [name, posixNormalize(dir)] as const);
+  /** What follows a root: nothing, a path in it, or a source beside it. */
+  const ofRoot = (rest: string): boolean => rest === "" || rest.startsWith("/") || BESIDE.has(rest);
   const logical = (file: string): string => {
     const norm = posixNormalize(file);
     for (const [name, dir] of normRoots) {
-      if (isPathUnderDir(dir, norm)) return name + "/" + posixRelative(dir, norm);
+      if (norm.startsWith(dir) && ofRoot(norm.slice(dir.length))) return name + norm.slice(dir.length);
     }
     return appKey(normRoot, norm);
   };
+  const logicalRow = (row: GraphRow): GraphRow => ({ ...row, path: logical(row.path) });
+  const nameOf = (row: GraphRow): string => encodeRow(logicalRow(row)).join("\0");
   const physical = (path: string): string => {
     if (path.startsWith("@app/")) return appPath(normRoot, path);
-    for (const [name, dir] of normRoots) if (path.startsWith(name + "/")) return posixResolve(dir, path.slice(name.length + 1));
+    for (const [name, dir] of normRoots) if (path.startsWith(name)) {
+      const rest = path.slice(name.length);
+      if (ofRoot(rest)) return posixNormalize(dir + rest);
+    }
     return "";
   };
   const real = (path: string): string => posixNormalize(host.frontendFs.realpath(path));
@@ -176,7 +225,14 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
   const isStd = (path: string): boolean => logical(path).startsWith("@std/");
   /** What a path is: the file or directory it leads to (another one is another program, whatever it holds) and the text. */
   const stateOf = (path: string, digest: string | undefined, resolved?: string): string => `${isStd(path) ? "" : logical(resolved ?? real(path))}\0${digest ?? ""}`;
-  const stateNow = (path: string): string => {
+  const stateOfMet = (met: readonly string[]): string => met.map(logical).join("\0");
+  const stateNow = (row: GraphRow): string => {
+    const { path } = row;
+    if (row.kind === "import") return stateOfMet(packagesAbove(host.frontendFs, path, row.names, (_, met) => met === row.count));
+    if (row.kind === "manifest") {
+      const text = host.frontendFs.readFileUtf8(path);
+      return text === undefined ? "absent" : stateOf(path, manifestDigest(text));
+    }
     if (!isStd(path) && host.frontendFs.directoryExists(path)) return stateOf(path, undefined);
     const bytes = host.readFileIfExists(path);
     return bytes === undefined ? "absent" : stateOf(path, sha256Bytes(bytes));
@@ -184,43 +240,58 @@ export function programSources(host: SourceHost, root: string, roots: ReadonlyMa
   return {
     logical,
     /** Where the files of a graph are here. */
-    files: (graph: ProgramGraph): string[] => graph.files.map(physical).filter(file => file !== ""),
+    files: (graph: ProgramGraph): string[] => graph.rows.map(({ path }) => physical(path)).filter(file => file !== ""),
     /** The graph of what the front end read. Undefined, so nothing may be cached, when it cannot be told: a file without a
      * digest, a link that no longer leads to what was compiled. `keyed`: directories that need no digest, the generated
-     * project and what the program's key already covers. */
-    capture(reads: SourceReads, keyed: readonly string[]): ProgramGraph | undefined {
+     * project and what the program's key already covers. `modules`: the files that are compiled. A package.json that is none of them counts
+     * only as far as it decides how others are compiled; without `modules`, whole. */
+    capture(reads: SourceReads, keyed: readonly string[], modules?: Iterable<string>): ProgramGraph | undefined {
       const skip = keyed.map(posixNormalize);
       const files = [...reads.files.keys()].filter(f => !skip.some(dir => isPathUnderDir(dir, posixNormalize(f))));
-      const states = new Map<string, string>();
+      // The checker takes two copies of a package for one if their versions agree: of a name with several, all counts
+      const manifests = new Map<string, { digest: string; name: string }>(), copies = new Map<string, Set<string>>(), compiled = new Set([...modules ?? []].map(real));
+      if (modules !== undefined) for (const file of files) if (file.endsWith("/package.json") && !compiled.has(real(file))) {
+        const text = host.frontendFs.readFileUtf8(file);
+        if (text === undefined || sha256Utf8(text) !== reads.files.get(file)) continue;
+        const name = String(parseManifest(text)?.name);
+        manifests.set(file, { digest: manifestDigest(text), name });
+        copies.set(name, (copies.get(name) ?? new Set()).add(real(file)));
+      }
+      const states = new Map<string, { row: GraphRow; state: string }>();
+      const put = (row: GraphRow, state: string): void => { states.set(nameOf(row), { row, state }); };
       for (const file of files) {
         const digest = reads.files.get(file);
         if (digest === undefined || (!isStd(file) && reads.files.get(real(file)) !== digest)) return undefined;
-        states.set(file, stateOf(file, digest));
+        const manifest = manifests.get(file);
+        if (manifest !== undefined && copies.get(manifest.name)!.size === 1) put({ kind: "manifest", path: file }, stateOf(file, manifest.digest));
+        else put({ kind: "file", path: file }, stateOf(file, digest));
       }
       for (const paths of reads.packages.values()) {
         if (paths === undefined) return undefined;
-        for (const { path, directory } of paths) {
-          const expected = directory === undefined ? "absent" : stateOf(path, undefined, directory);
-          if ((states.get(path) ?? stateNow(path)) !== expected) return undefined;
-          states.set(path, expected);
+        for (const { row, met } of paths) {
+          const expected = met === undefined ? "absent" : stateOfMet(met);
+          if ((states.get(nameOf(row))?.state ?? stateNow(row)) !== expected) return undefined;
+          put(row, expected);
         }
       }
       if (reads.absent !== undefined) {
         for (const path of reads.absent) {
-          const norm = posixNormalize(path);
-          if (skip.some(dir => isPathUnderDir(dir, norm)) || states.has(norm)) continue;
-          if (stateNow(norm) !== "absent") return undefined;
-          states.set(norm, "absent");
+          const row: GraphRow = { kind: "file", path: posixNormalize(path) };
+          if (skip.some(dir => isPathUnderDir(dir, row.path)) || states.has(nameOf(row))) continue;
+          if (stateNow(row) !== "absent") return undefined;
+          put(row, "absent");
         }
       }
-      const found = earlierSources(host, files.filter(f => !isStd(f)));
-      for (const path of found) if (!states.has(path)) states.set(path, stateNow(path));
-      const all = [...states.keys()];
-      return { files: all.map(logical).sort(), hash: graphHash(all, f => states.get(f)!, logical) };
+      for (const path of earlierSources(host, files.filter(f => !isStd(f)))) {
+        const row: GraphRow = { kind: "file", path };
+        if (!states.has(nameOf(row))) put(row, stateNow(row));
+      }
+      const all = [...states].sort(([a], [b]) => compareLex(a, b)).map(([, entry]) => entry);
+      return { rows: all.map(({ row }) => logicalRow(row)), hash: graphHash(all, ({ state }) => state, ({ row }) => nameOf(row)) };
     },
     matches(graph: ProgramGraph): boolean {
-      const files = graph.files.map(physical);
-      return !files.includes("") && graphHash(files, stateNow, logical) === graph.hash;
+      const rows = graph.rows.map((row): GraphRow => ({ ...row, path: physical(row.path) }));
+      return rows.every(({ path }) => path !== "") && graphHash(rows, stateNow, nameOf) === graph.hash;
     },
   };
 }
@@ -297,17 +368,19 @@ export function saveLinked(host: CliHost, store: Tier0Store, bucket: LinkedBucke
   }
 }
 
-function decodeProgram(bytes: Uint8Array): MacroProgram {
+/** An entry holds the last programs that were made under its key: two worktrees, or versions of a package, can have the same macro file. */
+const PROGRAMS = 4;
+
+function decodePrograms(bytes: Uint8Array): MacroProgram[] {
   const { strings, seg } = decodeFrontendEntry(bytes);
-  const { string, count, digest, boolean, finish, invalid } = recordCursor(strings);
+  const cursor = recordCursor(strings), { count, digest, boolean, finish, invalid } = cursor;
   if (seg.byteLength !== 0) invalid();
-  const hasFinalizers = boolean(true);
-  const hash = digest(true);
-  const files = recordRows(count(1), string);
-  if (!hash && files.length !== 0) invalid();
-  const library = digest();
+  const programs = recordRows(count(4), (): MacroProgram => {
+    const hasFinalizers = boolean(true), graph = decodeGraph(cursor);
+    return { hasFinalizers, library: digest(), graph };
+  });
   finish();
-  return { hasFinalizers, library, graph: { files, hash } };
+  return programs;
 }
 
 /** After this a build goes on by itself: whoever holds the turn may hang. */
@@ -341,9 +414,14 @@ export async function programTurn(host: CliHost, store: Tier0Store, key: Sha256H
   return none;
 }
 
-export function loadProgram(store: Tier0Store, key: Sha256Hex): MacroProgram | undefined {
+/** The program under `key` that was made from the sources there are now. */
+export function loadProgram(store: Tier0Store, key: Sha256Hex, matches: (graph: ProgramGraph) => boolean): MacroProgram | undefined {
   if (store.verify) return undefined;
-  return store.getWith("macro", key, decodeProgram);
+  return store.getWith("macro", key, bytes => {
+    const program = decodePrograms(bytes).find(({ graph }) => matches(graph));
+    if (program === undefined) throw new Error("made from other sources");
+    return program;
+  });
 }
 
 /** Whether the entry `bytes` was made from the sources there are now; one that does not decode was not. */
@@ -355,9 +433,11 @@ export function madeFrom(matches: (graph: ProgramGraph) => boolean, graphOf: (by
   };
 }
 
-export function saveProgram(store: Tier0Store, key: Sha256Hex, entry: MacroProgram, matches: (graph: ProgramGraph) => boolean): void {
-  const { files, hash } = entry.graph;
-  const bytes = encodeFrontendEntry([entry.hasFinalizers ? "1" : "0", hash, String(files.length), ...files, entry.library], allocAligned8(0));
-  if (store.verify) store.check("macro", key, bytes, () => "macro program", madeFrom(matches, old => decodeProgram(old).graph));
+export function saveProgram(store: Tier0Store, key: Sha256Hex, entry: MacroProgram): void {
+  const old = store.getWith("macro", key, decodePrograms) ?? [], known = old.some(({ graph }) => graph.hash === entry.graph.hash);
+  const programs = known ? old.map(program => program.graph.hash === entry.graph.hash ? entry : program) : [entry, ...old.slice(0, PROGRAMS - 1)];
+  const bytes = encodeFrontendEntry([String(programs.length), ...programs.flatMap(({ hasFinalizers, library, graph }) =>
+    [hasFinalizers ? "1" : "0", ...encodeGraph(graph), library])], allocAligned8(0));
+  if (store.verify) store.check("macro", key, bytes, () => "macro program", () => known);
   else store.write("macro", key, bytes);
 }

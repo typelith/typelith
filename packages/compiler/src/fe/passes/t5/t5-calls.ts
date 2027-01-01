@@ -28,7 +28,6 @@ import {
   HK_OBJECT_LIT, HK_PROP, HK_SUPER_CTOR, HK_THIS, NK_NONE, TK_ARROW_FN, TK_ASSIGN, TK_CALL, TK_CLASS_DECL,
   TK_CLASS_EXPR, TK_DELETE, TK_DYNAMIC_IMPORT, TK_FN_EXPR, TK_FUNC_DECL, TK_IDENT, TK_NEW, TK_OBJ_METHOD,
   TK_OBJ_SPREAD, TK_PRIVATE_NAME, TK_REGEX, TK_SPREAD, TK_SUPER_PROP, VAR_CONST, type ConvKind,
-  type NodeKind,
 } from "../../../hir/schema.ts";
 import {
   DECL_FLAG_AMBIENT, BIND_CLASS, BIND_FUNC, BIND_IMPORT, BIND_PARAM, DECL_FUNC, DECL_GETTER, DECL_METHOD, IMP_NAMESPACE, defRefIndex, isImportDefRef, isLocalDefRef,
@@ -68,12 +67,6 @@ import { OBJECT_PART, StdBinder, type StdImpl } from "./t5-stdbind.ts";
 import { pushAll } from "../../../hir/tree/arrays.ts";
 
 export type { T5BindOptions, T5BindStats } from "./t5-base.ts";
-
-/** The 9 TIR-only node kinds `t5-bind` must eliminate completely (tagged templates were rewritten into ordinary calls in t4, t4-template.ts) */
-export const T5_ELIMINATED_KINDS: readonly NodeKind[] = [
-  TK_REGEX, TK_PRIVATE_NAME, TK_SUPER_PROP, TK_DELETE,
-  TK_DYNAMIC_IMPORT, TK_OBJ_SPREAD, TK_OBJ_METHOD, TK_SPREAD, TK_CALL,
-] as const;
 
 
 // ---- 3. T5Binder, the core resolver (instance state only, no mutable module state) ----
@@ -921,8 +914,9 @@ class T5Binder extends T5Containers {
     const work = this.work;
     if (!isNullishOrVoidThisArgInSeg(work, rawThisArg)) return false;
     if (work.kindOf(skipWiden(work, rawThisArg)) !== HK_LIT_NULL) return true;
-    // a literal `null` is a real receiver when the callee (or any member of a union of callees) declares `this: T`
-    return !this.declaresThis(inferExprType(work, rawFn), 0);
+    // A literal `null` is a real receiver when the callee (or any member of a union of callees) declares `this: T`. The type of a function
+    // value need not say so, thus only a function that is known by its name can be called without it.
+    return !this.declaresThis(inferExprType(work, rawFn), 0) && this.resolveDirectStaticFuncTarget(rawFn) !== undefined;
   }
 
   /** the function type t, or a member of the union t, has a signature with thisType */

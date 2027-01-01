@@ -1,3 +1,4 @@
+import { pushTo } from "../hir/tree/arrays.ts";
 import type { HirMetadata } from "./base.ts";
 // Part of FrontendSession: early-cutoff statistics and failure output helpers.
 
@@ -127,9 +128,7 @@ export function countEarlyCutoffSavedModules(
   const dependents = new Map<ModuleKey, ModuleKey[]>();
   for (const [mod, deps] of depsByModule) {
     for (const dep of deps) {
-      const of = dependents.get(dep);
-      if (of === undefined) dependents.set(dep, [mod]);
-      else of.push(mod);
+      pushTo(dependents, dep, mod);
     }
   }
   const reached = new Set<ModuleKey>();

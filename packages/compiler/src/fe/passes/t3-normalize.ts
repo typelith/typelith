@@ -2,7 +2,7 @@
 // No node:* dependency, no TS enum, no constructor parameter properties, no mutable module state.
 
 import { NO_BIND, NO_DEF, NO_NODE, NO_STR, NO_TYPE, asBindingId, asDefRef, asExprId, asLocalTypeId, asNodeId, asStmtId, asStrId, makeDefKey, type DefKey, type ExprId, type LocalTypeId, type NodeId, type StrId } from "../../hir/ids.ts";
-import { createHirEditor, mapChildrenInPlace, readBinaryLeft, readBinaryOp, readBinaryRight, readCondElse, readCondTest, readCondThen, readConvertExpr, readConvertKind, readGlobalGetDef, readIfCond, readIfElse, readIfThen, readLitBool, readLitStr, readLogicalOp, readPropNameId, readPropObject, readSliceAt, readSliceLen, readUnaryOp, readUnaryOperand, type HirEditor } from "../../hir/tree/ops.ts";
+import { copyNodes, createHirEditor, mapChildrenInPlace, readBinaryLeft, readBinaryOp, readBinaryRight, readCondElse, readCondTest, readCondThen, readConvertExpr, readConvertKind, readGlobalGetDef, readIfCond, readIfElse, readIfThen, readLitBool, readLitStr, readLogicalOp, readPropNameId, readPropObject, readUnaryOp, readUnaryOperand, type HirEditor } from "../../hir/tree/ops.ts";
 import {
   ASSERT_NON_NULL,
   ASSERT_SATISFIES,
@@ -43,7 +43,6 @@ import {
   TK_TYPE_ASSERT,
   TK_WHILE,
   UOP_NOT,
-  type NodeKind,
   type TypeAssertKind,
 } from "../../hir/schema.ts";
 import {
@@ -82,15 +81,6 @@ export interface T3NormalizeOptions {
    */
   readonly platformConsts?: ReadonlyMap<DefKey | string, boolean> | undefined;
 }
-
-/** The 5 TIR-only node kinds that `t3-normalize` eliminates completely */
-export const T3_ELIMINATED_TIR_KINDS: readonly NodeKind[] = [
-  TK_NO_SUB_TEMPLATE,
-  TK_TEMPLATE,
-  TK_OBJ_SHORTHAND,
-  TK_LABELED,
-  TK_TYPE_ASSERT,
-] as const;
 
 // ---- 2. Internal helpers and context management ----
 
@@ -316,14 +306,7 @@ export function runT3Normalize(work: WorkSeg, opts?: T3NormalizeOptions): void {
     const target = cached !== undefined ? asExprId(cached) : partNode;
 
     if (work.is(target, TK_TEMPLATE)) {
-      const len = readSliceLen(work, target);
-      const children: ExprId[] = [];
-      for (let i = 0; i < len; i++) {
-        children.push(asExprId(readSliceAt(work, target, i)));
-      }
-      for (let i = 0; i < children.length; i++) {
-        collectJoinParts(children[i]!, CONV_COERCE, out);
-      }
+      for (const child of copyNodes<ExprId>(work, target)) collectJoinParts(child, CONV_COERCE, out);
       return;
     }
 
@@ -340,14 +323,7 @@ export function runT3Normalize(work: WorkSeg, opts?: T3NormalizeOptions): void {
 
     const norm = asExprId(normalizeNode(target));
     if (work.is(norm, HK_STR_JOIN) && work.flagsOf(norm) === 0) {
-      const len = readSliceLen(work, norm);
-      const joinChildren: ExprId[] = [];
-      for (let i = 0; i < len; i++) {
-        joinChildren.push(asExprId(readSliceAt(work, norm, i)));
-      }
-      for (let i = 0; i < joinChildren.length; i++) {
-        appendNormalizedJoinLeaf(joinChildren[i]!, conversion, out);
-      }
+      for (const child of copyNodes<ExprId>(work, norm)) appendNormalizedJoinLeaf(child, conversion, out);
       return;
     }
 

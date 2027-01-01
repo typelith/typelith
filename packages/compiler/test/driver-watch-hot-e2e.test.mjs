@@ -275,6 +275,7 @@ const timer = setInterval(() => {
   catch { console.error("rejected", key); }
   console.log(o);
   console.error("json=" + JSON.stringify(o));
+  console.error("constructor", key, (o as unknown as { constructor: unknown }).constructor === Object);
   // This watch host admits patches only while the main isolate is alone.
   if (key !== "original") {
     clearInterval(timer);
@@ -291,6 +292,8 @@ const timer = setInterval(() => {
     const log = await waitForMatch(w.getStderr, /echo=\{"patchedField":/);
     assert.doesNotMatch(log, /\[hot-(restart|rollback)\]/);
     assert.match(log, /plain patchedField true/);
+    assert.match(log, /constructor original true/);
+    assert.match(log, /constructor patchedField true/);
     assert.match(log, /json=\{"patchedField":42\}/);
     assert.deepEqual(JSON.parse(log.match(/echo=(\{"patchedField":.*\})/)[1]), { patchedField: 42 });
     await waitForMatch(w.getStdout, /\{ patchedField: 42 \}/);
@@ -604,8 +607,12 @@ test('asset-only edits notify the live process and subsequent fetch reads new by
   await waitForMatch(() => w.getStderr().slice(failed), /"decision":"error","code":"compile"/);
   const later = w.getStderr().length;
   writeFileSync(main, source);
-  await waitForMatch(() => w.getStderr().slice(later), /\[hot-revision\] .*\n/);
-  assert.match(w.getStderr().slice(later), /"code":"HOT_APPLIED"/);
+  // macOS can report one save of the image twice, and the second report may have its round before the one of main.ts: that one fails again
+  const text = await waitForMatch(() => w.getStderr().slice(later), /\[hot-revision\] .*"code":"HOT_APPLIED".*\n/);
+  const rounds = [...text.matchAll(/^\[hot-revision\] (.+)$/gm)].map(m => JSON.parse(m[1]));
+  const applied = rounds.findIndex(r => r.code === "HOT_APPLIED");
+  assert.ok(rounds.slice(0, applied).every(r => r.code === "compile" && r.files.every(file => file === realpathSync(image))), text);
+  assert.ok(rounds[applied].files.includes(realpathSync(main)), text);
   // The patched program goes on: its coroutines are instances of a subclass with internal fields of the library
   writeFileSync(image, 'last');
   await waitForMatch(w.getStderr, /asset=last/);

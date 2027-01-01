@@ -27,7 +27,7 @@ The reference is Node 26.12.1. "Node" below means that version.
 - A generic interface whose members accept a primitive in one instance and not in another is checked as well.
 - Arithmetic is checked with the type of the checker. After `x !== null` it takes a value of `T extends number | null | undefined` for a number, so `y + 1` throws for `undefined`, where JavaScript gives `NaN`.
 
-Programs: `tests/trace/own/actual-argv-registers.ts`, `tests/trace/own/bigint-union-casts.ts`, `tests/trace/own/dev-as-cast.ts`, `tests/trace/own/deviation-boundary-records.ts`, `tests/trace/own/deviation-intl-collator.ts`, `tests/trace/own/deviation-intl-datetime-format.ts`, `tests/trace/own/deviation-intl-display-segmenter.ts`, `tests/trace/own/deviation-intl-number-format.ts`, `tests/trace/own/deviation-intl-plural-rules.ts`, `tests/trace/own/deviation-intl-relative-time-format.ts`, `tests/trace/own/deviation-lith-crypto-digest.ts`, `tests/trace/own/deviation-typedarray-nonnull.ts`, `tests/trace/own/devirt-unproven-receiver.ts`, `tests/trace/own/enum-checks-kept.ts`, `tests/trace/own/flow-let-closure-write.ts`, `tests/trace/own/formal-exact-literals.ts`, `tests/trace/own/formal-function-return.ts`, `tests/trace/own/formal-tuple-membership.ts`, `tests/trace/own/generic-nullish-operand.ts`, `tests/trace/own/getter-call-order-casts.ts`, `tests/trace/own/guard-hot-paths-casts.ts`, `tests/trace/own/iface-as-primitive.ts`, `tests/trace/own/object-keyword.ts`, `tests/trace/own/r1-bigint.ts`, `tests/trace/own/reachable-tuple-class.ts`, `tests/trace/own/sccp-failed-cast.ts`, `tests/trace/own/structural-array-method-void-union.ts`, `tests/trace/own/unit-migrations/nullish-call.ts`, `tests/trace/own/unit-migrations/nullish-get-casts.ts`, `tests/trace/own/unit-migrations/nullish-get-this-probe.ts`, `tests/trace/own/unit-migrations/this-nullish-facts.ts`, `tests/trace/own/unit-migrations/this-read-facts.ts`, `tests/trace/own/using-basic.ts`, `tests/trace/own/using-stacks.ts`, `tests/trace/own/visible-rewrites/checks-kept.ts`, `tests/trace/own/visible-rewrites/void-union-checked.ts`, `tests/trace/own/weakmap-errors-iter-casts.ts`.
+Programs: `tests/trace/own/actual-argv-registers.ts`, `tests/trace/own/bigint-union-casts.ts`, `tests/trace/own/dev-as-cast.ts`, `tests/trace/own/deviation-boundary-records.ts`, `tests/trace/own/deviation-error-member-type.ts`, `tests/trace/own/deviation-intl-collator.ts`, `tests/trace/own/deviation-intl-datetime-format.ts`, `tests/trace/own/deviation-intl-display-segmenter.ts`, `tests/trace/own/deviation-intl-number-format.ts`, `tests/trace/own/deviation-intl-plural-rules.ts`, `tests/trace/own/deviation-intl-relative-time-format.ts`, `tests/trace/own/deviation-lith-crypto-digest.ts`, `tests/trace/own/deviation-typedarray-nonnull.ts`, `tests/trace/own/devirt-unproven-receiver.ts`, `tests/trace/own/enum-checks-kept.ts`, `tests/trace/own/flow-let-closure-write.ts`, `tests/trace/own/formal-exact-literals.ts`, `tests/trace/own/formal-function-return.ts`, `tests/trace/own/formal-tuple-membership.ts`, `tests/trace/own/generic-nullish-operand.ts`, `tests/trace/own/getter-call-order-casts.ts`, `tests/trace/own/guard-hot-paths-casts.ts`, `tests/trace/own/iface-as-primitive.ts`, `tests/trace/own/object-keyword.ts`, `tests/trace/own/r1-bigint.ts`, `tests/trace/own/reachable-tuple-class.ts`, `tests/trace/own/sccp-failed-cast.ts`, `tests/trace/own/structural-array-method-void-union.ts`, `tests/trace/own/unit-migrations/nullish-call.ts`, `tests/trace/own/unit-migrations/nullish-get-casts.ts`, `tests/trace/own/unit-migrations/nullish-get-this-probe.ts`, `tests/trace/own/unit-migrations/this-nullish-facts.ts`, `tests/trace/own/unit-migrations/this-read-facts.ts`, `tests/trace/own/using-basic.ts`, `tests/trace/own/using-stacks.ts`, `tests/trace/own/visible-rewrites/checks-kept.ts`, `tests/trace/own/visible-rewrites/void-union-checked.ts`, `tests/trace/own/weakmap-errors-iter-casts.ts`.
 
 ### #71 `await` checks the length of a tuple
 
@@ -103,6 +103,18 @@ JavaScript throws a `TypeError` when a private instance field is used before its
 
 Programs: `tests/trace/own/deviation-private-early.ts`.
 
+### #78 The fields of a derived class are there from the start
+
+While the constructor of a base class runs, `Object.keys(this)`, `Object.hasOwn` and `in` already see the fields that the class below declares. JavaScript adds each of them when its initializer runs. An object whose constructor threw keeps this state. Such a field reads as `undefined`, as in JavaScript, also when its type does not accept that: to print it, to compare it or to pass it on as `unknown` gives the same as Node, and a use that needs the declared type throws a `TypeError`.
+
+Programs: `tests/trace/own/deviation-early-fields.ts`.
+
+### #79 A constructor that returns an object of another class
+
+A constructor may return an object in place of the one it was called for: an object of its class or of one below it. For any other object the `return` throws a `TypeError`, because an object that lacks the fields and methods of the class would come out of `new` with its type. JavaScript gives that object to the caller, and a class below goes on with it as `this` and adds its own fields to it.
+
+Programs: `tests/trace/own/deviation-super-returns-other.ts`.
+
 ### #49 Methods of an object literal are shared
 
 Two objects made by the same object literal share their method values: `o1.m === o2.m` is `true`.
@@ -125,7 +137,9 @@ No program: `tests/trace/own/object-own-names.ts` compares all other values with
 
 A class field whose declared type excludes `undefined` is not configurable. `Reflect.deleteProperty` returns `false` and `delete` throws a `TypeError`, as strict mode does for such a property. A read therefore keeps its declared type.
 
-Programs: `tests/trace/own/field-delete-nullable.ts`.
+After a property is deleted, neither a method of a base class nor one of `Object.prototype` under that name is found: a read gives `undefined`, and a call throws a `TypeError`.
+
+Programs: `tests/trace/own/field-delete-nullable.ts`, `tests/trace/own/deviation-plain-constructor.ts`.
 
 ### #57 Methods cannot be replaced
 
@@ -138,6 +152,12 @@ Programs: `tests/trace/own/method-assign-rejected.ts`.
 An object of a static type lists its keys in the order of its declared slots. After `delete o.x; o.x = v`, JavaScript lists `x` last and Typelith lists it at its declared place. The order of keys is otherwise the order of creation, but Typelith gives no general guarantee for it.
 
 Programs: `tests/trace/own/object-delete-readd.ts`.
+
+### #80 `message` and `cause` as fields of an error class
+
+A class below `Error` can declare `message` or `cause` as a field with a value. The keys of its objects then have the property at the place of that declaration. This is the order of JavaScript when `super()` was not given a message or a cause. When it was, the constructor of `Error` made the property, and JavaScript lists it before the fields of the class. The value is the one of the field in both cases.
+
+Programs: `tests/trace/own/deviation-error-message-field.ts`.
 
 ### #62 `new` on a class taken from `constructor`
 
@@ -155,7 +175,9 @@ No program: no test program covers it.
 
 `x[key]` and `Reflect.get(x, key)` on a class instance, an array or a class throw a `TypeError` when `key` is `constructor` and the compiler cannot know it. `x.constructor` and a key of a finite literal type give the class.
 
-No program: no test program covers it.
+On a plain object, where `x.constructor` gives `Object`, such a key finds only what the object itself holds, else `undefined`. So a table of words does not contain `constructor` before somebody writes it, which JavaScript gets wrong for `counts[word]`.
+
+Programs: `tests/trace/own/deviation-plain-constructor.ts` for the plain object. No program covers the `TypeError`.
 
 ### #65 No type of the same shape becomes a class
 
@@ -184,7 +206,7 @@ There is no `Proxy`, and `Reflect` has no `defineProperty`, `getPrototypeOf`, `s
 
 - `Reflect.get` and `Reflect.apply` need the type of their result, as `Reflect.get<T>(o, k)` or `Reflect.get(o, k) as T` (diagnostic TSS1063). The result is checked against it.
 - With a constant key, `Reflect.set` acts like the typed write `(o as { k?: unknown }).k = v`. A key that a class instance or an object literal does not have, and an accessor without a setter, throw a `TypeError`.
-- With a computed key, data fields can be read. Writing a field, calling an accessor and taking a method value need a member marked `@reflect` (from `lith:reflect`), for instances of built-in classes too. Otherwise a `TypeError` is thrown, as for a method of an array, a function or an object such as `Math` (`xs[key]` where `key` is `"push"`). Written values are checked against the declared type. An object literal cannot be written through a computed key; arrays, typed arrays and dictionaries can.
+- With a computed key, `o[key]` reads and writes data fields, those of an error too. Calling an accessor, taking a method value and writing a field with `Reflect.set(o, key, v)` need a member marked `@reflect` (from `lith:reflect`), for instances of built-in classes too. Otherwise a `TypeError` is thrown, as for a method of an array, a function or an object such as `Math` (`xs[key]` where `key` is `"push"`). Written values are checked against the declared type. An object literal cannot be written through a computed key; arrays, typed arrays and dictionaries can.
 - `Reflect.ownKeys` of a class leaves out its static methods and accessors.
 
 Programs: `tests/trace/own/dev-reflect-annot.ts`, `tests/trace/own/dev-reflect-as.ts`, `tests/trace/own/dev-reflect.ts`, `tests/trace/own/deviation-class-new-key.ts`, `tests/trace/own/deviation-computed-method.ts`, `tests/trace/own/jsongap-computed.ts`, `tests/trace/own/okread-denied.ts`, `tests/trace/own/reflect-get-unannotated.ts`, `tests/trace/own/reflect-pair-unannotated.ts`, `tests/trace/own/reflect-trampoline.ts`, `tests/trace/own/unit-migrations/native-only/reflection-abi.ts`.
@@ -254,7 +276,8 @@ Programs: `tests/trace/own/async-unhandled-value.ts`, `tests/trace/own/io-unhand
 `stack` begins with the error as text and then names the functions that led to `new`, ten at most, as in Node. What differs:
 
 - `delete e.stack` throws a `TypeError`.
-- After an `await` the callers of an async function are missing; Node lists them as `at async f`. Behind the last function of the program nothing is listed: Node names its own timers and task queues there.
+- After an `await` the callers that wait for an async function follow as `at async f`, as in Node, where one of them waits for each result: through `await`, `then` and `Promise.all`. Node also goes on through `Promise.allSettled`, `Promise.any` and `Promise.race`; here the list ends there. Of a `for await` the column is that of the statement.
+- Behind the last function of the program nothing is listed: Node names its own timers and task queues there.
 - A program that is built with `--no-line-tables` has only the first line.
 - On Windows `stack` has only the first line: the runtime reads the line tables of ELF and Mach-O executables only.
 - `Error.captureStackTrace` and `Error.stackTraceLimit` do not exist, so using them is a compile error.
@@ -429,6 +452,16 @@ Node adds a `code` such as `ERR_INVALID_URL` or `ERR_ENCODING_INVALID_ENCODED_DA
 The number that a `DOMException` has as its `code` is there, and errors of the system keep their codes, such as `ENOENT`.
 
 Programs: `tests/trace/own/deviation-web-error-codes.ts`.
+
+### #81 `constructor` of a function and of `Object.create(null)`
+
+`constructor` of a function or a class, read from a value of an open type such as `unknown`, is `undefined`, where JavaScript gives `Function`. `Function` is not a value here.
+
+An object of `Object.create(null)` is the same as `{}`, so its `constructor` is `Object` and not `undefined`, it has the methods of `Object.prototype`, which it lacks in JavaScript, and `Object.prototype.isPrototypeOf` is `true` for it. `isPrototypeOf` with any other receiver than `Object.prototype` throws a `TypeError`, since there is no prototype chain to follow.
+
+`Object.prototype` is read-only: a write to it throws a `TypeError`, where JavaScript stores the property and every object inherits it. `valueOf` and `toLocaleString` of it throw a `TypeError` for a primitive value.
+
+Programs: `tests/trace/own/deviation-plain-constructor.ts`.
 
 ## Where Node differs from the specification
 

@@ -1,7 +1,8 @@
 // The macros of a build. Loading a macro program costs seconds, so it is made of the macro files that the modules of the program import,
 // and a program without any loads nothing.
 
-import { compareLex, splitModuleKey, type DefKey } from "../hir/ids.ts";
+import { compareLex, makeModuleKey, splitModuleKey, type DefKey } from "../hir/ids.ts";
+import { posixJoin } from "../fe/spec/module-keys.ts";
 import type { MacroEnvironment, MacroSource } from "../fe/index.ts";
 import type { MacroFile } from "../fe/session-types.ts";
 import type { MacroExpander, MacroExpandTask } from "../fe/macro-worker.ts";
@@ -13,6 +14,19 @@ import { hashParts } from "./cache/keys.ts";
 import { macroOptionsJson } from "./workers/macro-worker-program.ts";
 import type { PreparedMacros } from "./frontend.ts";
 import type { WatchInputs } from "./watch/watch-paths.ts";
+
+/** The macro files of the library, below its root, and their macros. A compiled macro program has all of them: so what a program uses of the
+ * library makes no other macro program, and those that a toolchain brings serve every mix. */
+export const LIBRARY_MACROS: Readonly<Record<string, readonly string[]>> = {
+  "macros/ffi.ts": ["callbackSlot", "dlopen", "fromPointer"],
+  "macros/quickjs.ts": ["evaluate", "set"],
+  "macros/serde.ts": ["codec", "decode", "encode", "parse", "safeDecode", "stringify"],
+};
+
+/** `stdRoot` is its real path, by which the front end names files too. */
+export function libraryMacroFiles(stdRoot: string): MacroFile[] {
+  return Object.keys(LIBRARY_MACROS).map((path) => ({ moduleKey: makeModuleKey("std", path), file: posixJoin(stdRoot, path), exports: LIBRARY_MACROS[path]! }));
+}
 
 /** Loads the macro program of these packages. */
 export type MacroBuild = (packages: readonly MacroPackage[], failedReads: WatchInputs[]) => Promise<PreparedMacros | undefined>;
@@ -34,8 +48,11 @@ export class ProjectMacros implements MacroSource, MacroExpander {
   spent = 0;
 
   private readonly now: () => number;
+  private readonly always: readonly MacroFile[];
 
-  constructor(packageOfFile: (file: MacroFile) => MacroPackage, build: MacroBuild, now: () => number) {
+  /** `always`: the files that every macro program has, used or not. */
+  constructor(packageOfFile: (file: MacroFile) => MacroPackage, build: MacroBuild, now: () => number, always: readonly MacroFile[] = []) {
+    this.always = always;
     this.packageOfFile = packageOfFile;
     this.now = now;
     this.build = build;
@@ -46,7 +63,8 @@ export class ProjectMacros implements MacroSource, MacroExpander {
 
   async environment(macroFiles: readonly MacroFile[]): Promise<MacroEnvironment> {
     this.failedReads.length = 0;
-    const used = macroFiles.map(this.packageOfFile).sort((a, b) => compareLex(a.name, b.name));
+    const files = macroFiles.length === 0 ? [] : [...macroFiles.filter((f) => !this.always.some((a) => a.moduleKey === f.moduleKey)), ...this.always];
+    const used = files.map(this.packageOfFile).sort((a, b) => compareLex(a.name, b.name));
     this.live = used.length === 0 ? undefined : await this.load(used);
     const live = this.live;
     if (live === undefined) return {};

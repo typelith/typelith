@@ -51,6 +51,8 @@ const packer = ["toolchain/archive.ts", "packaging/mobile.ts", "toolchain/toolch
 export const CHECKER_CRATE = "crates/lith-checker";
 /** What `archiveSources` hashes; `others`: see `sourceFiles`. */
 export const archiveSourceFiles = (root, others) => sourceFiles(root, ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "tools/build/liblith-cas.mjs", "tools/build/licenses.mjs", ...packer], ["crates", ".cargo"], others, [CHECKER_CRATE]);
+const checkout = resolve(import.meta.dirname, "../..");
+
 /** Everything of the checkout `root` that decides the bytes of its archives: the crates, how they are built, and this packer. */
 export function archiveSources(root) {
   return contentHash(root, archiveSourceFiles(root));
@@ -650,8 +652,6 @@ export function archiveMetadataArgs(cargoArgs) {
   });
   return { pkg, args: features.length ? ["--features", features.join(",")] : [] };
 }
-
-const checkout = resolve(import.meta.dirname, "../..");
 
 /** licenses.json, the symbol index and the stamp beside `archive`, one that is not split into shards: Android's, and those for `lith build --lib`.
  * `cargoArgs` and `env`: those it was built with; Cargo has nothing left to build. */

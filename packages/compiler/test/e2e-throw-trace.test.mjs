@@ -148,7 +148,7 @@ test("dev retains the thrower and resumed step through an unhandled rejection", 
   assert.match(withSource.stderr, /^Uncaught Error: conflict$/m);
   if (process.platform === "linux" || process.platform === "darwin") {
     assert.match(withSource.stderr, /    at conflict \(main\.ts:1:\d+\)/);
-    assert.match(withSource.stderr, /    at save@step \(main\.ts:4:\d+\)/);
+    assert.match(withSource.stderr, /    at save \(main\.ts:4:\d+\)/);
   } else if (process.platform === "win32") {
     assert.deepEqual(frames(withSource.stderr), []);
   }

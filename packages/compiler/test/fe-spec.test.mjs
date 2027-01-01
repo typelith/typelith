@@ -527,7 +527,7 @@ describe("logical-path host parity (POSIX vs path.win32 host paths)", () => {
     const posixGraph = runProgramSources("/repo", posix);
     const winGraph = runProgramSources("C:\\repo", win32);
     assert.deepEqual(winGraph, posixGraph);
-    assert.deepEqual(winGraph.files, [
+    assert.deepEqual(winGraph.rows.map(row => row.path), [
       "@app/src/main.ts",
       "@pkg/lapis-compiler@0123456789abcdef/src/lith-macro.ts",
       "@std/src/index.ts",

@@ -1,0 +1,11 @@
+a,b,count,on,list true true false
+undefined undefined undefined undefined undefined true false
+TypeError
+TypeError
+a,b,count,on,list b 2 true [ 1 ]
+a,b,count,on,list true true false
+undefined undefined undefined undefined undefined true false
+TypeError
+TypeError
+stop
+a,b,count,on,list true undefined

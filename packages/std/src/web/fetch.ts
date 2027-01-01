@@ -631,7 +631,9 @@ export function __serve(options: unknown, handler?: unknown): Promise<Server> {
     try {
       const ids = __acquireStreamPairHandoffs(pair.readable as ReadableStream<unknown>, pair.writable as WritableStream<unknown>);
       const listener = Http.serveStream(ids.readId, ids.writeId, body, cert, key, protocol === "" ? "auto" : protocol);
-      return __sResolved(__startServerFromListener(listener, fn as __ServeHandler, tls !== undefined));
+      const server = __startServerFromListener(listener, fn as __ServeHandler, tls !== undefined);
+      server.__single = true;
+      return __sResolved(server);
     } catch (e) {
       return __sRejected(e);
     }

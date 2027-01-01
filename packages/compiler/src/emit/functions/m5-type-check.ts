@@ -19,7 +19,7 @@ import { HASH_DISPATCH_MIN_KEYS, stringHashI32 } from "../../mir/lowering/switch
 import { type GuardAtoms, type GuardCtx, guardRestriction, guardStorageAtoms } from "../../mir/analysis/type-guards.gen.ts";
 import { splitF64 } from "../../hir/tree/ops.ts";
 import { NUM_PRE, NUM_PRE_END } from "../ir/m5-unit.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 
 /** Tuple guard: at least `required` elements, fixed slots (optional ones also take undefined), rest elements. */
 export interface TupleGuard<A> { required: number; fixed: A[]; rest?: A }
@@ -540,9 +540,7 @@ function stringMember(cg: CodeGen, s: string, keys: readonly string[]): string {
   const groups = new Map<number, string[]>();
   for (const key of keys) {
     const h = stringHashI32(key);
-    const list = groups.get(h);
-    if (list === undefined) groups.set(h, [key]);
-    else list.push(key);
+    pushTo(groups, h, key);
   }
   const h = emitStringHash(cg, s);
   const no = cg.newLabel("strset.no"), confirm = cg.newLabel("strset.eq"), done = cg.newLabel("strset.end");

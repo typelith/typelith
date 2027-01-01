@@ -8,8 +8,9 @@ import { MACOS_MINIMUM_FLAG } from "../../packages/compiler/src/util/target.ts";
 import { remoteShim } from "../../packages/host-node/src/remote-shim.mjs";
 import { archiveBuild, linuxArchive } from "./liblith-cas.mjs";
 import { checkMacosMinimum, machineNames, machineTraces, readable, SYSTEM_LIBRARIES } from "./portable.mjs";
-import { componentInputs } from "./component-inputs.mjs";
+import { componentInputs, SHARED } from "./component-inputs.mjs";
 import { npmInterface } from "./npm-interface.mjs";
+import { packInto } from "./npm-pack.mjs";
 import { filesOf, release, REPOSITORY, runtimeOf } from "./release-oci.mjs";
 import { shippedCache } from "./shipped-cache.mjs";
 import { tar } from "./tar.mjs";
@@ -32,8 +33,10 @@ function checkPortable(file, own) {
     if (newer.length) throw Error(`${file} needs glibc 2.${Math.max(...newer)}, and 2.31 is what a release may need`);
   }
   if (process.platform === "darwin") {
-    const wrong = execFileSync("otool", ["-L", file], { encoding: "utf8" }).split("\n").slice(1).map(line => line.trim())
-      .filter(line => line && !/^(@rpath|@loader_path|@executable_path|\/usr\/lib|\/System\/Library)\//.test(line));
+    const lines = option => execFileSync("otool", [option, file], { encoding: "utf8" }).split("\n").slice(1).map(line => line.trim());
+    // A library stands in its own list. Without a directory its name leads nowhere: that of a macro program is `macro.dylib`
+    const name = lines("-D")[0], itself = name && !name.includes("/") ? name + " (" : undefined;
+    const wrong = lines("-L").filter(line => line && !(itself && line.startsWith(itself)) && !/^(@rpath|@loader_path|@executable_path|\/usr\/lib|\/System\/Library)\//.test(line));
     if (wrong.length) throw Error(`${file} is tied to this machine:\n${wrong.join("\n")}`);
   }
 }
@@ -84,16 +87,20 @@ export async function releaseToolchain({ root, prefix, compiler, version, builtB
     const std = join(root, "packages/std");
     for (const name of ["internal-runtime.d.ts", "lith-modules.d.ts"])
       if (!existsSync(join(std, name))) throw Error(join(std, name) + " is missing: it is generated, and has to be there before the library is copied");
-    add("sdk", "share/lith/lith_format.py", join(root, "share/lith/lith_format.py"), [OURS]);
+    for (const file of SHARED) add("sdk", file, join(root, file), [OURS]);
     // The catalogues name what they have no text for, and a program's notices are made from them. bin/lith has those of the checker
     for (const file of [join(prefix, catalog), join(root, "out/checker", target, "licenses.json")]) {
       const lacking = JSON.parse(readFileSync(file, "utf8")).packages.filter(p => !p.texts.length).map(p => p.name + " " + p.version);
       if (lacking.length) throw Error(`${file}: no license text for ${lacking.join(", ")} (crates/lith-prebuild/licenses/sources.json)`);
     }
-    for (const { path, from, executable } of files) if (executable || /\.(so|dylib)(\.|$)/.test(basename(path))) checkPortable(from, libraries);
+    const checked = list => { for (const { path, from, executable } of list) if (executable || /\.(so|dylib)(\.|$)/.test(basename(path))) checkPortable(from, libraries); };
+    checked(files); // before they run
     // In "lith", not in "sdk": it is machine code, and serves this binary alone. The loader of the system never looks for it
     const catalogue = `lib/lith/${target}/manifest.json`, installed = [...files, ...runtime.files, ...[...runtime.shards.values()].flat(), { path: catalogue, from: join(prefix, catalogue) }];
-    for (const { path, from } of shippedCache(installed, llvm, join(temp, "cache"))) add("lith", path, from, [OURS]);
+    const packed = join(temp, "packages"), tarballs = new Map(packInto(root, packed, { version, lith: version }).map(({ name, file }) => [name, join(packed, file)]));
+    const cache = shippedCache(installed, llvm, join(temp, "cache"), tarballs);
+    checked(cache);
+    for (const { path, from } of cache) add("lith", path, from, [OURS]);
     const all = [...files, ...[...runtime.files, ...[...runtime.shards.values()].flat()].map(file => ({ ...file, notices: [catalog] }))];
     const paths = new Map(all.map(file => [file.path, file]));
     if (paths.size !== all.length) throw Error("a path is twice in the release");

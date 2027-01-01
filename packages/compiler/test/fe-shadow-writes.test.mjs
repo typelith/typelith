@@ -76,7 +76,7 @@ test("a super write defines the name on the receiver (objectSpreadSet, unflagged
 });
 
 test("Object.assign onto a class object (std copies whatever keys the source has) keeps every probe", async () => {
-  const r = await probes(CLASS + `Object.assign(c, { n: 3 });\nconsole.log(c.n, c.bump());\n`);
+  const r = await probes(CLASS + `Object.assign(c, (() => ({ n: 3 }))());\nconsole.log(c.n, c.bump());\n`);
   assert.equal(r.bump, true);
   assert.ok(r.probes.length > 0, r.text);
 });
@@ -117,6 +117,18 @@ test("a constructor that returns another object, which can be of a derived class
   assert.equal(await hides("new Even(1)", "class Even { m = 5; constructor(n: number) { if (n > 0) return; this.m = n; } }\n"), false);
 });
 
+test("Object.assign of a literal that is written out counts only its keys", async () => {
+  const onto = async (target, source) => (await probes(CLASS + `Object.assign(${target}, ${source});\nconsole.log(c.bump());\n`)).bump;
+  assert.equal(await onto('new Error("m")', '{ code: "E", status: 4 }'), false);
+  assert.equal(await onto("c", "{ n: 3 }"), false);
+  assert.equal(await onto('new Error("m")', "{ bump: 1 }"), true);
+  assert.equal(await onto('new Error("m")', '{ code: "E" }, { bump: 1 }'), true);
+  // the static type does not bound the keys of any other source
+  assert.equal(await onto('new Error("m")', "(() => ({ code: 1 }))()"), true);
+  assert.equal(await onto('new Error("m")', '{ code: "E" }, (() => ({ status: 1 }))()'), true);
+  assert.equal(await onto('new Error("m")', "{ ...{ code: 1 } }"), true);
+});
+
 test("a spread copies any key, but into a fresh literal: no probe stays for it", async () => {
   const r = await probes(CLASS + `const copy = { ...{ a: 1, b: 2 } };\nconsole.log(copy.a);\n`);
   assert.equal(r.bump, false);
@@ -142,11 +154,11 @@ export function localRead(bx: number, by: number): number {
 }
 export function escapedRead(bx: number): number {
   const b = { x: bx };
-  Object.assign(b, { x: 9 });
+  Object.assign(b, (() => ({ x: 9 }))());
   return b.x;
 }
 const h = new Holder(1);
-Object.assign(h, { x: 2 });
+Object.assign(h, (() => ({ x: 2 }))());
 console.log(localRead(3, 4), escapedRead(5));
 `;
   for (const hotLayout of [false, true]) {
@@ -180,7 +192,7 @@ export function shadowedAfterEscape(x: number, y: number): number {
   return a.patch();
 }
 const opener = new Vec2(0, 0);
-Object.assign(opener, { x: 1 });
+Object.assign(opener, (() => ({ x: 1 }))());
 console.log(dotAndMag(1, 2, 3, 4), shadowedAfterEscape(1, 2), opener.x);
 `;
   const fast = await releaseMir(src, "#dotAndMag");
@@ -207,7 +219,7 @@ function run(): void {
   console.log(read(open), read({ n: 3, extra: 4 }));
 }
 const opener = new Opener(0);
-Object.assign(opener, { n: 1 });
+Object.assign(opener, (() => ({ n: 1 }))());
 run();
 `;
   const out = await compileSource(src, { stdClosure: true });

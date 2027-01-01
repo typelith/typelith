@@ -55,6 +55,10 @@ interface PassCtx {
   readonly copied: ((caller: MirInstance, copy: number, callee: MirInstance, src: number) => void) | undefined;
   /** m2-frozen-globals.ts: canonical DefKeys of never-written constant-array globals. */
   readonly frozen: ReadonlySet<string>;
+  /** The narrow facts last asked for, kept until their body is edited. */
+  narrow?: { readonly body: MirBody; readonly epoch: number; readonly narrow: ProvenNarrow };
+  /** ReleaseOptions.verifyEachPass: a kept answer is compared with a new one. */
+  readonly verify: boolean;
 }
 
 interface OptPass {
@@ -72,18 +76,18 @@ interface OptPass {
  */
 const PASSES: readonly OptPass[] = [
   { name: "m3-specialize-access", run: (ctx, inst) => specializeAccess(ctx.view, ctx.plan, inst, ctx.specialize) },
-  { name: "m3-inline-hof", run: (ctx, inst) => inlineSmall(ctx.view, inst, ctx.funcs, narrowOf(ctx.view, inst), { hof: ctx.plan, copied: ctx.copied }) },
+  { name: "m3-inline-hof", run: (ctx, inst) => inlineSmall(ctx.view, inst, ctx.funcs, () => narrowOf(ctx, inst), { hof: ctx.plan, copied: ctx.copied }) },
   // Inline copies (from m3-inline-hof and this pass) have concrete receivers: the same pass re-runs the access rewrite and
   // inlines the direct calls it makes there (there is no separate second pass)
   // A capture instance (m3-capture-shapes) also knows what the hidden fields of its captures hold: an inlined getter of one
   // exposes a read the binding resolves, so it repeats the rewrite on the getters it inlined (bounded).
   { name: "m3-inline-small", run: (ctx, inst) => {
-    let n = inlineSmall(ctx.view, inst, ctx.funcs, narrowOf(ctx.view, inst), { inlineCallbacks: ctx.inlineCallbacks, copied: ctx.copied });
+    let n = inlineSmall(ctx.view, inst, ctx.funcs, () => narrowOf(ctx, inst), { inlineCallbacks: ctx.inlineCallbacks, copied: ctx.copied });
     for (let round = 0; round <= (inst.captures ? CAPTURE_ROUNDS : 0); round++) {
       const calls: number[] = [];
       n += specializeAccess(ctx.view, ctx.plan, inst, ctx.specialize, calls);
       if (calls.length === 0) break;
-      n += inlineSmall(ctx.view, inst, ctx.funcs, narrowOf(ctx.view, inst), { only: new Set(calls), inlineCallbacks: ctx.inlineCallbacks, copied: ctx.copied });
+      n += inlineSmall(ctx.view, inst, ctx.funcs, () => narrowOf(ctx, inst), { only: new Set(calls), inlineCallbacks: ctx.inlineCallbacks, copied: ctx.copied });
     }
     return n;
   } },
@@ -96,24 +100,41 @@ const PASSES: readonly OptPass[] = [
     for (const b of body.blockOrder()) for (const i of body.instsOf(b)) if (lowerStaticAccess(ctx.view, inst.module, body, i, fixed)) n++;
     return n;
   } },
-  { name: "m3-sroa-array", run: (ctx, inst) => scalarReplaceArrays(inst.func.body, ctx.view, narrowOf(ctx.view, inst), ctx.fates(inst),
+  { name: "m3-sroa-array", run: (ctx, inst) => scalarReplaceArrays(inst.func.body, ctx.view, () => narrowOf(ctx, inst), ctx.fates(inst),
     receiverIgnored(ctx.view, inst.module, inst.func.body)) },
-  { name: "m3-gvn-fold", binary64Only: true, run: (ctx, inst) => gvnFold(inst.func.body, ctx.view, narrowOf(ctx.view, inst),
+  { name: "m3-gvn-fold", binary64Only: true, run: (ctx, inst) => gvnFold(inst.func.body, ctx.view, narrowOf(ctx, inst),
     (i) => ctx.frozen.has(ctx.view.canonical(inst.module.def(inst.func.body.a(i))))) },
   // After gvn (one check per value left); simplify-cfg then drops what the redirected edges made unreachable or uniform
-  { name: "m3-thread-guards", run: (ctx, inst) => threadGuards(inst.func.body, ctx.view, () => narrowOf(ctx.view, inst)) },
+  { name: "m3-thread-guards", run: (ctx, inst) => threadGuards(inst.func.body, ctx.view, () => narrowOf(ctx, inst)) },
   { name: "m3-simplify-cfg", run: (_ctx, inst) => simplifyCfg(inst.func.body) },
   { name: "m3-narrow-int", binary64Only: true, run: (ctx, inst) => {
     const { body } = inst.func;
     const mod = inst.module;
     return narrowInts(body, ctx.view, (i) => body.fixOperand(i, 0) < 0 ? undefined : ctx.plan.fieldIntRange(mod.def(body.fixOperand(i, 0)), mod.string(body.fixOperand(i, 1))));
   } },
-  { name: "m3-licm-bce", binary64Only: true, run: (ctx, inst) => licm(inst.func.body, ctx.view, narrowOf(ctx.view, inst)) },
-  { name: "m3-string-builder", run: (ctx, inst) => stringBuilders(inst.func.body, () => narrowOf(ctx.view, inst)) },
+  { name: "m3-licm-bce", binary64Only: true, run: (ctx, inst) => licm(inst.func.body, ctx.view, () => narrowOf(ctx, inst)) },
+  { name: "m3-string-builder", run: (ctx, inst) => stringBuilders(inst.func.body, () => narrowOf(ctx, inst)) },
 ];
 
 /** Narrow-representation facts of the current body of this instance (release-facts.ts); parameter representations come from the direct entry signature (the same calleeSig as m4-legalize-rep). */
-function narrowOf(view: ProgramView, inst: MirInstance): ProvenNarrow {
+function narrowOf(ctx: PassCtx, inst: MirInstance): ProvenNarrow {
+  const { body } = inst.func;
+  const last = ctx.narrow;
+  const held = last !== undefined && last.body === body && last.epoch === body.editEpoch ? last.narrow : undefined;
+  if (held !== undefined && !ctx.verify) return held;
+  const narrow = computeNarrow(ctx.view, inst);
+  if (held !== undefined) {
+    // A missed edit shows as an answer that differs; the running pass gets facts nothing has asked yet, as without the slot
+    for (let v = 0; v < body.valueCount; v++) {
+      if (held(v) !== narrow(v)) throw new Error(`stale narrow facts of ${inst.defKey}: v${v}`);
+    }
+  }
+  const fresh = held === undefined ? narrow : computeNarrow(ctx.view, inst);
+  ctx.narrow = { body, epoch: body.editEpoch, narrow: fresh };
+  return fresh;
+}
+
+function computeNarrow(view: ProgramView, inst: MirInstance): ProvenNarrow {
   const fn = inst.func;
   const body = fn.body;
   const mod = inst.module;
@@ -136,9 +157,9 @@ const LATE_PASSES: readonly OptPass[] = [
   // Finish specialization and getter inlining in *every* closure before
   // changing shared environments. Finish drilling before promoting parents.
   { name: "m3-drill-captures", run: (ctx, inst) =>
-    (ctx.drill ??= planDrilling(ctx.view, ctx.funcs, ctx.bases, i => narrowOf(ctx.view, i)))(inst) },
+    (ctx.drill ??= planDrilling(ctx.view, ctx.funcs, ctx.bases, i => narrowOf(ctx, i)))(inst) },
   { name: "m3-sroa-object", run: (ctx, inst) =>
-    scalarReplaceObjects(ctx.view, inst, ctx.bases, () => narrowOf(ctx.view, inst), ctx.fates(inst)) },
+    scalarReplaceObjects(ctx.view, inst, ctx.bases, () => narrowOf(ctx, inst), ctx.fates(inst)) },
   { name: "m3-stack-reuse", run: (ctx, inst) => stackAllocate(ctx.view, inst, ctx.fates(inst), ctx.escape) },
 ];
 
@@ -257,7 +278,7 @@ export function runReleasePasses(view: ProgramView, mods: readonly MirModule[], 
   const ctx: PassCtx = {
     bases: new Set(view.allClasses().flatMap(c => c.superDef ? [c.superDef] : [])),
     view, funcs, inlineCallbacks: options.disabled?.has("m3-inline-hof") !== true, plan, specialize: { flow: 0 }, frozen: frozenConstArrays(view, mods),
-    fates: (inst) => log?.sink(inst), copied: log === undefined ? undefined : (caller, copy, callee, src) => log.copied(caller, copy, callee, src),
+    fates: (inst) => log?.sink(inst), verify: options.verifyEachPass ?? false, copied: log === undefined ? undefined : (caller, copy, callee, src) => log.copied(caller, copy, callee, src),
   };
   const stats = new Map<string, PassStat>(RELEASE_PASSES.map((name) => [name, { applied: 0, skipped: 0, rewrites: 0 }]));
   let counter = 0;

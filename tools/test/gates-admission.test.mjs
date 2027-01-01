@@ -5,14 +5,14 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { leaseOf } from "../gates/admission.mjs";
 import { SUITES, suiteById } from "../gates/catalogue.mjs";
-import { capacity, shownCommand } from "../lib/joblock.mjs";
+import { queued, shownCommand } from "../lib/joblock.mjs";
 
 const GATES = fileURLToPath(new URL("../gates.mjs", import.meta.url));
 const JOBLOCK = new URL("../lib/joblock.mjs", import.meta.url).href;
@@ -29,7 +29,7 @@ const allowedCpus = (() => {
   }
 })();
 
-const skip = !capacity || process.platform !== "linux"
+const skip = !queued
   ? "Linux only: joblock"
   : false;
 const skipConcurrent = skip
@@ -69,6 +69,16 @@ test("the history shows a command without what may be a secret", () => {
     [["bash", "-c", "export apiToken=abc; run"], "bash -c export apiToken=…; run"],
   ]) assert.equal(shownCommand(command), shown);
   assert.equal(shownCommand(["a".repeat(300)]).length, 200);
+});
+
+test("without the queue a request still sets how wide each worker may be", () => {
+  const said = spawnSync(process.execPath, ["--input-type=module", "-e", `Object.defineProperty(process, "platform", { value: "darwin" });
+    const { admit, capacity, nativeBuildThreads } = await import(${JSON.stringify(JOBLOCK)}), widths = () => [process.env.LITH_MAX_JOBS, process.env.CARGO_BUILD_JOBS, process.env.LITH_LEASE];
+    const free = nativeBuildThreads(), { workers, threads, release } = admit({ workers: 3, threads: 2 }), held = widths();
+    release();
+    console.log(JSON.stringify({ capacity, free, workers, threads, held, after: widths() }));`], { env: privateEnv(tmpdir(), { CARGO_BUILD_JOBS: undefined }), encoding: "utf8" });
+  const cores = cpus().length, none = [null, null, null];
+  assert.deepEqual(JSON.parse(said.stdout || said.stderr), { capacity: cores, free: Math.min(8, cores), workers: 3, threads: 2, held: ["2", "2", null], after: none });
 });
 
 test("a granted lease leaves who held it and how it ended", { skip }, (t) => {

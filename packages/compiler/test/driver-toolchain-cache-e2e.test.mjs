@@ -43,6 +43,7 @@ async function build(prefix, home, project, jobs, text) {
 }
 const JSON_TEXT = 'interface P { name: string }\nconsole.log(JSON.parse<P>(\'{"name":"json"}\').name);\n';
 const SERDE_TEXT = 'import { decode, json } from "lith:serde";\ninterface Q { size: number }\nconsole.log(decode<Q>(json, \'{"size":3}\').size);\n';
+const FFI_TEXT = 'import { dlopen } from "lith:ffi";\nconst open = (path: string): number => dlopen(path, { f: { arguments: ["int32"], return: "int32" } }).functions.f(1);\nconsole.log(Math.random() > 2 ? open("") : "ffi");\n';
 const files = dir => readdirSync(dir, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => join(e.parentPath, e.name)).sort();
 const contents = dir => files(dir).map(file => [file, readFileSync(file).toString('latin1')]);
 
@@ -55,11 +56,12 @@ describe('the macro programs of a toolchain', { skip: process.platform === 'win3
     assert.deepEqual(await build(first, maker, join(root, 'made'), 4, JSON_TEXT), { stdout: 'json\n', macros: ['cold'] });
   });
 
-  test('another installation, user, project and number of jobs load them, and write none', { timeout: COLD_START_MS }, async () => {
+  test('another installation, user, project and number of jobs load them, and write none', { timeout: COLD_START_MS * 2 }, async () => {
     install(second);
     cpSync(join(maker, 'cache', MACROS), shipped, { recursive: true });
     const before = contents(shipped), user = join(root, 'homes/user');
     assert.deepEqual(await build(second, user, join(root, 'homes/user/work/of/mine'), 1, SERDE_TEXT), { stdout: '3\n', macros: ['warm'] });
+    assert.deepEqual(await build(second, user, join(root, 'homes/user/work/ffi'), 1, FFI_TEXT + JSON_TEXT), { stdout: 'ffi\njson\n', macros: ['warm'] }, 'each has all macros of the library');
     assert.ok(!readdirSync(join(user, 'cache/lith-tier0/v3/cur')).includes('macro'), 'the cache of the user has no copy');
     assert.deepEqual(contents(shipped), before);
   });

@@ -14,6 +14,9 @@ import {
   type BindingId, type DefKey, type DefRef, type ExprId, type LocalTypeId, type NodeId, type StmtId,
 } from "../../../hir/ids.ts";
 import {
+  copyNodes,
+  copyCallArgs,
+  copyCallTypeArgs,
   withNodeOrigin,
   cloneHirSubtree,
   createHirEditor,
@@ -21,33 +24,27 @@ import {
   inferExprType,
   mapChildrenInPlace,
   createTirBuilder,
-  readCallArgAt,
-  readCallArgCount,
   readCallRecvMember,
-  readCallTypeArgAt,
-  readCallTypeArgCount,
   readHeadSliceAt,
   readHeadSliceLen,
-  readSliceAt,
-  readSliceLen,
   type HirEditor,
   type TirNodeBuilder,
 } from "../../../hir/tree/ops.ts";
 import {
   AOP_ASSIGN,
   BOP_INSTANCEOF,
-  FLAG_SUPER_FRESH, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY,
+  FLAG_SUPER_FRESH, FLAG_THIS_CLASS, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY,
   HK_BINARY,
   HK_BLOCK, HK_BLOCK_EXPR, HK_CASE, HK_CATCH,
   HK_EXPR_STMT,
   HK_CALL_DIRECT, HK_GLOBAL_SET, HK_NEW_DIRECT, TK_VAR_STMT,
   HK_GLOBAL_GET, HK_RETURN, HK_BREAK, HK_LIT_UNDEF, UOP_NOT,
-  HK_LOOP,
+  HK_COND, HK_IF, HK_LOOP,
   HK_OBJ_ACCESSOR,
   HK_OBJ_PROP,
   HK_SEQ,
   HK_SUPER_CTOR,
-  HK_THIS,
+  HK_THIS, HK_TRY,
   NK_NONE,
   FLAG_CALL_SPREAD,
   TK_ARROW_FN, TK_CLASS_DECL,
@@ -103,7 +100,7 @@ import { stdLibKey, type StdIndex } from "../../assemble/stdlib.ts";
 import { ForeignTypeImporter } from "../../assemble/type-import.ts";
 import { canDelayRead } from "../../shared/eval-order.ts";
 import { makeLangCall, type LangCall, type LangItemLookup } from "../t5/t5-lang.ts";
-import { LANG_THROW_REFERENCE_ERROR } from "../t5/t5-libbind.ts";
+import { INTR_SAME_CLASS, LANG_THROW_REFERENCE_ERROR } from "../t5/t5-libbind.ts";
 
 // ---- 1. Public options and statistics interfaces ----
 
@@ -135,7 +132,6 @@ interface LocalClassMeta {
   ctorDefRef: DefRef;
   staticInitDefRef: DefRef;
   inlineStatic?: StmtId;
-  processedClassNode: boolean;
   readonly staticFieldsByName: Map<string, DefRef>;
   /** Instance field name → its DECL_FIELD */
   readonly instanceFieldsByName: Map<string, DefRef>;
@@ -146,6 +142,15 @@ type SynthBind = ReturnType<WorkSeg["allocTemp"]>;
 
 /** Loops: a super(...) in one may run more than once and needs the `this` bound guard (TS2337 keeps super(...) out of nested arrow functions). */
 const REPEATING_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>([HK_LOOP, TK_WHILE, TK_DO_WHILE, TK_FOR, TK_FOR_OF, TK_FOR_IN]);
+
+interface SuperScan {
+  returns: boolean;
+  /** A super(...) is in a try statement. */
+  tried: boolean;
+  /** The arrow functions so far that read `this`, and those of them before the end of the last super(...). */
+  readonly arrows: NodeId[];
+  early: readonly NodeId[];
+}
 
 interface CtorSignaturePlan {
   readonly typeParams: readonly FuncTypeParam<LocalTypeId>[];
@@ -175,9 +180,6 @@ class T6ClassesPass {
   private readonly newFactoryByClass = new Map<DefKey, DefRef>(); // detour-ok: a class may be reached through two import rows
 
   private synthSeq = 0;
-  private cachedVoidTy: LocalTypeId = NO_TYPE;
-  private cachedUnknownTy: LocalTypeId = NO_TYPE;
-
 
   constructor(work: WorkSeg, opts: T6ClassesOptions) {
     this.work = work;
@@ -231,7 +233,7 @@ class T6ClassesPass {
       if ((work.getDecl(meta.declIndex).flags & DECL_FLAG_LITERAL) !== 0) continue;
       if (ran || early) {
         this.tdzClasses.set(meta.declIndex, { root: i, flags: ran ? FLAG_TDZ_CHECK : FLAG_TDZ_CHECK | FLAG_TDZ_EARLY });
-        meta.ready ??= work.addDecl(classReadyPath(meta.declPath), meta.name, DECL_GLOBAL, this.unknownTy(), DECL_FLAG_HIDDEN);
+        this.addReady(meta);
       }
       ran ||= meta.inlineStatic !== undefined || meta.staticInitDefRef !== NO_DEF;
     }
@@ -243,7 +245,7 @@ class T6ClassesPass {
         if (isLocalDefRef(ref)) {
           const meta = this.classMetaByDef.get(ref);
           if (meta !== undefined && (work.getDecl(meta.declIndex).flags & DECL_FLAG_AMBIENT) === 0) {
-            meta.ready ??= work.addDecl(classReadyPath(meta.declPath), meta.name, DECL_GLOBAL, this.unknownTy(), DECL_FLAG_HIDDEN);
+            this.addReady(meta);
           }
         }
       }
@@ -401,15 +403,16 @@ class T6ClassesPass {
     return p.optional === true && p.rest !== true ? this.typeTable.internUnion([declared, this.typeTable.internUndefined()]) : declared;
   }
 
-  private voidTy(): LocalTypeId {
-    if (this.cachedVoidTy === NO_TYPE) this.cachedVoidTy = this.typeTable.internVoid();
-    return this.cachedVoidTy;
+  /** Gives `def` the parameters of the constructor it forwards to, and reads them as its arguments. */
+  private forwardParams(def: DefRef, params: readonly FuncParamInput<LocalTypeId>[]): ExprId[] {
+    const types = params.map((p) => this.paramBindType(p));
+    const binds = params.map((p, i) => this.work.addBind(p.name || `$arg${i}`, types[i]!, BIND_PARAM, def as number));
+    writeDeclParams(this.work, def, binds);
+    return binds.map((bind, i) => this.ed.localGet(types[i]!, bind));
   }
 
-  private unknownTy(): LocalTypeId {
-    if (this.cachedUnknownTy === NO_TYPE) this.cachedUnknownTy = this.typeTable.internUnknown();
-    return this.cachedUnknownTy;
-  }
+  private voidTy(): LocalTypeId { return this.typeTable.internVoid(); }
+  private unknownTy(): LocalTypeId { return this.typeTable.internUnknown(); }
 
   private ensureValidExprType(candidate: LocalTypeId): LocalTypeId {
     return candidate !== NO_TYPE ? candidate : this.unknownTy();
@@ -438,7 +441,6 @@ class T6ClassesPass {
         superDefRef: NO_DEF,
         ctorDefRef: NO_DEF,
         staticInitDefRef: NO_DEF,
-        processedClassNode: false,
         staticFieldsByName: new Map<string, DefRef>(),
         instanceFieldsByName: new Map<string, DefRef>(), // detour-ok: field name to its row, per class
       };
@@ -447,9 +449,9 @@ class T6ClassesPass {
 
     for (let i = 0; i < work.exportCount; i++) {
       const meta = this.classMetaByDef.get(work.getExport(i).targetDef);
-      if (meta !== undefined && meta.ready === undefined && (work.getDecl(meta.declIndex).flags & DECL_FLAG_AMBIENT) === 0) {
+      if (meta !== undefined && (work.getDecl(meta.declIndex).flags & DECL_FLAG_AMBIENT) === 0) {
         // Only whole-program reachability knows whether another module reads this hidden binding.
-        meta.ready = work.addDecl(classReadyPath(meta.declPath), meta.name, DECL_GLOBAL, this.unknownTy(), DECL_FLAG_HIDDEN);
+        this.addReady(meta);
       }
     }
 
@@ -478,25 +480,7 @@ class T6ClassesPass {
       const b = work.getBind(bId);
       if (b.ownerOrDef <= 0) continue;
       const ref = asDefRef(b.ownerOrDef);
-      const lowKind = b.kindAndFlags & 0xff;
-      if (lowKind === BIND_CLASS) {
-        this.classBindToDef.set(bId, ref);
-        continue;
-      }
-      if (isLocalDefRef(ref)) {
-        const dIdx = defRefIndex(ref);
-        if (dIdx >= 0 && dIdx < work.declCount && work.getDecl(dIdx).kind === DECL_CLASS) {
-          this.classBindToDef.set(bId, ref);
-        }
-      } else if (isImportDefRef(ref)) {
-        const iIdx = defRefIndex(ref);
-        if (iIdx >= 0 && iIdx < work.importCount) {
-          const imp = work.getImport(iIdx);
-          if (imp.kind === IMP_CLASS || this.program?.classes.hasClass(imp.defKey) === true) {
-            this.classBindToDef.set(bId, ref);
-          }
-        }
-      }
+      if ((b.kindAndFlags & 0xff) === BIND_CLASS || this.classOf(ref) !== NO_DEF) this.classBindToDef.set(bId, ref);
     }
   }
 
@@ -520,6 +504,13 @@ class T6ClassesPass {
     return NO_DEF;
   }
 
+  /** The reference itself when it names a class, NO_DEF for any other declaration. */
+  private classOf(ref: DefRef): DefRef {
+    if (!isImportDefRef(ref)) return this.classMetaByDef.has(ref) ? ref : NO_DEF;
+    const imp = this.work.getImport(defRefIndex(ref));
+    return imp.kind === IMP_CLASS || this.program?.classes.hasClass(imp.defKey) === true ? ref : NO_DEF;
+  }
+
   private staticClassDefOfExpr(exprId: NodeId): DefRef {
     if (exprId === NO_NODE) return NO_DEF;
     const k = this.work.kindOf(exprId);
@@ -527,20 +518,7 @@ class T6ClassesPass {
       const bindId = asBindingId(this.work.slotA(exprId));
       return this.classBindToDef.get(bindId) ?? NO_DEF;
     }
-    if (k === HK_GLOBAL_GET) {
-      const ref = asDefRef(this.work.slotA(exprId));
-      if (isLocalDefRef(ref)) {
-        const idx = defRefIndex(ref);
-        if (idx >= 0 && idx < this.work.declCount && this.work.getDecl(idx).kind === DECL_CLASS) return ref;
-      } else if (isImportDefRef(ref)) {
-        const idx = defRefIndex(ref);
-        if (idx >= 0 && idx < this.work.importCount) {
-          const imp = this.work.getImport(idx);
-          if (imp.kind === IMP_CLASS || this.program?.classes.hasClass(imp.defKey) === true) return ref;
-        }
-      }
-    }
-    return NO_DEF;
+    return k === HK_GLOBAL_GET ? this.classOf(asDefRef(this.work.slotA(exprId))) : NO_DEF;
   }
 
   // ---- 3.2 First pass: scan all TK_CLASS_DECL / TK_CLASS_EXPR, merge instance fields into constructors and static fields and blocks into @static_init ----
@@ -577,6 +555,11 @@ class T6ClassesPass {
     }
   }
 
+  /** Declares the slot that says whether the declaration of a class has completed. */
+  private addReady(meta: LocalClassMeta): void {
+    meta.ready ??= this.work.addDecl(classReadyPath(meta.declPath), meta.name, DECL_GLOBAL, this.unknownTy(), DECL_FLAG_HIDDEN);
+  }
+
   private metaOfNode(classNode: NodeId): LocalClassMeta {
     const meta = this.classMetaByDef.get(asDefRef(this.work.slotA(classNode)));
     if (meta === undefined) throw new Error(`t6-classes: class node #${classNode as number} has no declaration in ${this.work.moduleKey}`);
@@ -595,8 +578,6 @@ class T6ClassesPass {
   private prepareClassAstNode(classNode: NodeId, inBlock = false): void {
     const work = this.work;
     const meta = this.metaOfNode(classNode);
-    if (meta.processedClassNode) return;
-    meta.processedClassNode = true;
 
     // If SEC_DECLS[classIdx].bodyNode still points back at TK_CLASS_*, clear it so nothing remains or is shared in the HIR output.
     if (work.getDecl(meta.declIndex).bodyNode === classNode) {
@@ -659,30 +640,14 @@ class T6ClassesPass {
       const fieldName = work.strings.get(propStr);
       const isStatic = (work.flagsOf(memberId) & DECL_FLAG_STATIC) !== 0;
       const initExpr = asExprId(work.slotA(memberId));
+      const staticDef = isStatic ? meta.staticFieldsByName.get(fieldName) : undefined;
+      if (isStatic && staticDef === undefined) throw new Error(`t6-classes: static field ${fieldName} of ${meta.declPath} has no declaration`);
       if (!isStatic) this.recordFieldLiteral(meta.instanceFieldsByName.get(fieldName), initExpr);
-
-      if (isStatic) {
-        const hintTy = initExpr !== NO_NODE && work.typeOf(initExpr) !== NO_TYPE
-          ? work.typeOf(initExpr)
-          : work.typeOf(memberId);
-        const staticDef = meta.staticFieldsByName.get(fieldName);
-        if (staticDef === undefined) throw new Error(`t6-classes: static field ${fieldName} of ${meta.declPath} has no declaration`);
-        if (initExpr !== NO_NODE) {
-          const valTy = this.ensureValidExprType(hintTy);
-          const setStmt = withNodeOrigin(work, memberId, () =>
-            this.ed.exprStmt(this.ed.globalSet(valTy, staticDef, initExpr)),
-          );
-          staticInitStmts.push(setStmt);
-        }
-      } else if (initExpr !== NO_NODE) {
-        const valTy = this.ensureValidExprType(
-          work.typeOf(initExpr) !== NO_TYPE ? work.typeOf(initExpr) : work.typeOf(memberId),
-        );
-        const setStmt = withNodeOrigin(work, memberId, () => {
-          const thisNode = this.ed.thisExpr(meta.instanceTypeId);
-          return this.ed.exprStmt(this.ed.propSet(valTy, thisNode, propStr, initExpr));
-        });
-        instanceInitStmts.push(setStmt);
+      if (initExpr !== NO_NODE) {
+        const type = this.ensureValidExprType(work.typeOf(initExpr) !== NO_TYPE ? work.typeOf(initExpr) : work.typeOf(memberId));
+        (isStatic ? staticInitStmts : instanceInitStmts).push(withNodeOrigin(work, memberId, () => this.ed.exprStmt(staticDef !== undefined
+          ? this.ed.globalSet(type, staticDef, initExpr)
+          : this.ed.propSet(type, this.ed.thisExpr(meta.instanceTypeId), propStr, initExpr))));
       }
       work.freeNode(memberId);
       return;
@@ -736,11 +701,10 @@ class T6ClassesPass {
       let ctorBody = work.getDecl(ctorIdx).bodyNode;
 
       const parameterInit = work.getDecl(ctorIdx).parameterInit;
+      if (parameterInit !== NO_NODE && meta.hasSuper) this.classBeforeSuper(parameterInit);
       if (parameterInit !== NO_NODE && !meta.hasSuper) {
         // Base instance fields initialize before parameter defaults; derived fields follow super().
-        const merged: NodeId[] = [...instanceInitStmts];
-        for (let i = 0; i < readSliceLen(work, parameterInit); i++) merged.push(readSliceAt(work, parameterInit, i));
-        work.replaceSliceNodes(parameterInit, merged);
+        work.replaceSliceNodes(parameterInit, [...instanceInitStmts, ...copyNodes(work, parameterInit)]);
         return;
       }
 
@@ -758,14 +722,11 @@ class T6ClassesPass {
 
       if (!meta.hasSuper) {
         // Base class: inject at constructor entry in declaration order.
-        const existingLen = readSliceLen(work, ctorBody);
-        const merged: NodeId[] = [...instanceInitStmts];
-        for (let i = 0; i < existingLen; i++) merged.push(readSliceAt(work, ctorBody, i));
-        work.replaceSliceNodes(ctorBody, merged);
+        work.replaceSliceNodes(ctorBody, [...instanceInitStmts, ...copyNodes(work, ctorBody)]);
         return;
       }
 
-      this.lowerDerivedBody(ctorBody, instanceInitStmts);
+      this.lowerDerivedBody(ctorBody, instanceInitStmts, parameterInit);
       return;
     }
 
@@ -815,17 +776,7 @@ class T6ClassesPass {
       );
       meta.ctorDefRef = ctorDef;
 
-      const forwardedArgs: ExprId[] = [];
-      const paramBinds: BindingId[] = [];
-      for (let i = 0; i < params.length; i++) {
-        const p = params[i]!;
-        const pTy = this.paramBindType(p);
-        const pName = p.name !== undefined && p.name !== "" ? p.name : `$arg${i}`;
-        const pBind = work.addBind(pName, pTy, BIND_PARAM, ctorDef as number);
-        paramBinds.push(pBind);
-        forwardedArgs.push(this.ed.localGet(pTy, pBind));
-      }
-      writeDeclParams(work, ctorDef, paramBinds);
+      const forwardedArgs = this.forwardParams(ctorDef, params);
 
       // The target is the superclass DefRef (as the checker writes for super(...) and HK_NEW_DIRECT).
       const superCall = this.ed.superCtor(
@@ -843,33 +794,88 @@ class T6ClassesPass {
     return kind === TK_CLASS_DECL || kind === TK_CLASS_EXPR || kind === TK_FUNC_DECL || kind === TK_FN_EXPR || kind === TK_ARROW_FN;
   }
 
-  private lowerDerivedBody(body: NodeId, fields: readonly StmtId[]): void {
+  private isSuperStatement(stmt: NodeId): boolean {
+    return this.work.kindOf(stmt) === HK_EXPR_STMT && this.work.kindOf(asNodeId(this.work.slotA(stmt))) === HK_SUPER_CTOR;
+  }
+
+  /**
+   * `new.target` where super(...) may not have returned: there is no `this` yet, and nothing may use the object that is going to be it.
+   * Another object of its class answers; an arrow function captures that one. `root` is the block of the constructor or of its parameters.
+   */
+  private classBeforeSuper(root: NodeId): void {
     const w = this.work, ed = this.ed;
-    const acc = { sites: 0, repeated: false, returns: false };
-    this.countSuperSites(body, false, acc);
-    if (acc.sites === 1 && !acc.returns) {
-      const out: NodeId[] = [];
-      let direct = false;
-      for (let i = 0; i < readSliceLen(w, body); i++) {
-        const stmt = readSliceAt(w, body, i);
-        out.push(stmt);
-        if (w.kindOf(stmt) === HK_EXPR_STMT && w.kindOf(asNodeId(w.slotA(stmt))) === HK_SUPER_CTOR) {
-          direct = true;
-          out.push(...fields);
-        }
+    let held: SynthBind | undefined;
+    const another = (type: LocalTypeId): ExprId => ed.intrinsic(type, INTR_SAME_CLASS, [ed.thisExpr(type)]);
+    const visitor = (inArrow: boolean) => (n: NodeId): NodeId => {
+      if (!n) return n;
+      const kind = w.kindOf(n);
+      if (kind === HK_THIS && (w.flagsOf(n) & FLAG_THIS_CLASS) !== 0) return withNodeOrigin(w, n, () => {
+        const type = this.ensureValidExprType(w.typeOf(n));
+        w.freeNode(n);
+        if (!inArrow) return another(type);
+        held ??= w.allocTemp("newTarget", this.synthSeq++, type, BIND_TEMP);
+        return this.tb.ident(type, held.bind, held.nameStr);
+      });
+      if (kind === TK_ARROW_FN) mapChildrenInPlace(w, n, inside);
+      else if (!this.isNestedThisBoundary(kind)) mapChildrenInPlace(w, n, inArrow ? inside : outside);
+      return n;
+    };
+    const inside = visitor(true), outside = visitor(false);
+    const stmts = copyNodes(w, root);
+    for (const stmt of stmts) {
+      outside(stmt);
+      if (this.isSuperStatement(stmt)) break;
+    }
+    if (held !== undefined) {
+      const { bind, typeId } = held as SynthBind;
+      w.replaceSliceNodes(root, [withNodeOrigin(w, root, () => ed.letStmt(bind, another(typeId), VAR_CONST)), ...stmts]);
+    }
+  }
+
+  private lowerDerivedBody(body: NodeId, fields: readonly StmtId[], parameterInit: NodeId): void {
+    const w = this.work, ed = this.ed;
+    this.classBeforeSuper(body);
+    const acc: SuperScan = { returns: false, tried: false, arrows: [], early: [] };
+    this.superRuns(parameterInit, acc); // only for the arrow functions: TypeScript refuses super() in there (TS2336)
+    const runs = this.superRuns(body, acc);
+    const out: NodeId[] = [];
+    let direct = false;
+    for (const stmt of copyNodes(w, body)) {
+      out.push(stmt);
+      if (this.isSuperStatement(stmt)) {
+        direct = true;
+        out.push(...fields);
       }
-      if (direct) {
-        if (fields.length) w.replaceSliceNodes(body, out);
-        return;
-      }
+    }
+    direct &&= runs === 1;
+    if (direct && !acc.returns && acc.early.length === 0) {
+      if (fields.length) w.replaceSliceNodes(body, out);
+      return;
     }
 
     const bool = this.typeTable.internBoolean();
     const bound = w.allocTemp("thisBound", this.synthSeq++, bool, BIND_TEMP);
     const flag = () => this.tb.ident(bool, bound.bind, bound.nameStr);
+    const fail = () => ed.ifStmt(ed.unary(bool, UOP_NOT, flag()), this.referenceError(ed.litStr(this.typeTable.internString(),
+      "Must call super constructor in derived class before accessing 'this' or returning from derived constructor")));
+    // What an arrow function captures that may be made before super(...) has returned: a variable that every super(...) fills.
+    // `thisIn` finds a `this` in each of them, because superRuns lists no other ones; that of `new.target` is one too, of the same type.
+    const early = new Set(direct ? acc.early : acc.arrows);
+    const later = early.size > 0 ? w.allocTemp("this", this.synthSeq++, this.ensureValidExprType(w.typeOf(this.thisIn([...early][0]!))), BIND_TEMP) : undefined;
+    const readLater = (n: NodeId): NodeId => {
+      if (w.kindOf(n) !== HK_THIS) {
+        if (n && (w.kindOf(n) === TK_ARROW_FN || !this.isNestedThisBoundary(w.kindOf(n)))) mapChildrenInPlace(w, n, readLater);
+        return n;
+      }
+      return withNodeOrigin(w, n, () => {
+        w.freeNode(n);
+        return ed.blockExpr(later!.typeId, [fail()], this.tb.ident(later!.typeId, later!.bind, later!.nameStr));
+      });
+    };
     let placed = false;
     let exit = 0;
     const visit = (n: NodeId): NodeId => {
+      if (early.has(n)) return readLater(n);
       if (!n || this.isNestedThisBoundary(w.kindOf(n))) return n;
       // Bare returns reach the shared check *after* intervening finally blocks.
       // Object returns bypass it. The label cannot be a source identifier.
@@ -886,29 +892,32 @@ class T6ClassesPass {
         const tmp = w.addBind(`$super${this.synthSeq++}`, ty, BIND_TEMP);
         const stmts: StmtId[] = [];
         let call = asExprId(n);
-        if (acc.sites > 1 || acc.repeated) {
-          const plan = this.guardedSuperCall(n, bound);
+        if (runs > 1 || acc.tried) {
+          const plan = this.guardedSuperCall(n, runs > 1 ? bound : undefined);
           stmts.push(...plan.stmts);
           call = plan.call;
         }
         stmts.push(ed.letStmt(tmp, call, VAR_CONST), ed.exprStmt(this.tb.assign(bool, AOP_ASSIGN, flag(), ed.litBool(bool, true))));
+        if (later !== undefined) stmts.push(ed.exprStmt(this.tb.assign(later.typeId, AOP_ASSIGN, this.tb.ident(later.typeId, later.bind, later.nameStr), ed.thisExpr(later.typeId))));
         for (const f of fields) stmts.push(placed ? asStmtId(cloneHirSubtree(w, f)) : f);
         placed = true;
         return ed.blockExpr(ty, stmts, ed.localGet(ty, tmp));
       });
     };
+    visit(parameterInit);
     visit(body);
     withNodeOrigin(w, body, () => {
       const head = ed.letStmt(bound.bind, ed.litBool(bool, false), VAR_LET);
-      const stmts: StmtId[] = [];
-      for (let i = 0; i < readSliceLen(w, body); i++) stmts.push(asStmtId(readSliceAt(w, body, i)));
-      const message = ed.litStr(this.typeTable.internString(), "Must call super constructor in derived class before returning");
-      const fail = this.referenceError(message);
+      const vars = later === undefined ? [head] : [head, ed.letStmt(later.bind, undefined, VAR_LET)];
+      const stmts = copyNodes<StmtId>(w, body);
       if (exit) {
         const block = ed.block(stmts, asStrId(exit));
         stmts.splice(0, stmts.length, block);
       }
-      w.replaceSliceNodes(body, [head, ...stmts, ed.ifStmt(ed.unary(bool, UOP_NOT, flag()), fail)]);
+      // An arrow function in the default of a parameter captures them as well.
+      if (parameterInit === NO_NODE) stmts.unshift(...vars);
+      else w.replaceSliceNodes(parameterInit, [...vars, ...copyNodes(w, parameterInit)]);
+      w.replaceSliceNodes(body, [...stmts, fail()]);
     });
   }
 
@@ -918,27 +927,46 @@ class T6ClassesPass {
       : this.ed.throwStmt(message);
   }
 
-  private countSuperSites(n: NodeId, repeated: boolean, acc: { sites: number; repeated: boolean; returns: boolean }): void {
-    if (n === NO_NODE) return;
+  /** How many super(...) can run one after the other: one of the branches of a condition, and in a loop more than there are. */
+  private superRuns(n: NodeId, acc: SuperScan): number {
+    if (n === NO_NODE) return 0;
     const kind = this.work.kindOf(n);
-    if (kind === NK_NONE || this.isNestedThisBoundary(kind)) return;
+    if (kind === TK_ARROW_FN && this.thisIn(n) !== NO_NODE) acc.arrows.push(n);
+    if (kind === NK_NONE || this.isNestedThisBoundary(kind)) return 0;
     if (kind === HK_RETURN) acc.returns = true;
     if (kind === HK_SUPER_CTOR) {
-      acc.sites++;
-      if (repeated) acc.repeated = true;
-      return;
+      forEachChild(this.work, n, (c) => { this.superRuns(c, acc); });
+      acc.early = [...acc.arrows];
+      return 1;
     }
-    const inner = repeated || REPEATING_KINDS.has(kind);
-    forEachChild(this.work, n, (c) => this.countSuperSites(c, inner, acc));
+    const parts: number[] = [];
+    forEachChild(this.work, n, (c) => { parts.push(this.superRuns(c, acc)); });
+    const [test = 0, ...branches] = parts;
+    const runs = kind === HK_IF || kind === HK_COND ? test + Math.max(0, ...branches) : parts.reduce((sum, part) => sum + part, 0);
+    if (kind === HK_TRY && runs > 0) acc.tried = true;
+    return REPEATING_KINDS.has(kind) ? 2 * runs : runs;
+  }
+
+  /** Where an arrow function first reads the `this` around it. */
+  private thisIn(n: NodeId): NodeId {
+    let found: NodeId = NO_NODE;
+    forEachChild(this.work, n, (c) => {
+      if (found !== NO_NODE) return;
+      const kind = this.work.kindOf(c);
+      if (kind === HK_THIS) found = c;
+      else if (kind === TK_ARROW_FN || !this.isNestedThisBoundary(kind)) found = this.thisIn(c);
+    });
+    return found;
   }
 
   /**
-   * One guarded super(...) site (ECMA-262 SuperCall): the arguments are evaluated once into temps; when `this` is
-   * already bound the parent constructor still runs completely (Construct, on a new instance: FLAG_SUPER_FRESH) and then
-   * BindThisValue throws ReferenceError, before the field initializers; otherwise the call initializes `this` and sets the
-   * flag. `stmts` precede the real call. Consumes `call`'s node.
+   * One super(...) of a constructor in which another can come before or after it, or which goes on after it threw (ECMA-262 SuperCall):
+   * the arguments are evaluated once into temps; when `this` is already bound (`bound`, where that can be) the parent constructor still runs completely (Construct, FLAG_SUPER_FRESH) and
+   * then BindThisValue throws ReferenceError, before the field initializers; otherwise the call initializes `this` and sets the
+   * flag. Each Construct makes its own object, because an earlier one that threw may have left its object to others. The one that
+   * `new` made only gives the class. `stmts` precede the real call. Consumes `call`'s node.
    */
-  private guardedSuperCall(call: NodeId, bound: SynthBind): { stmts: StmtId[]; call: ExprId } {
+  private guardedSuperCall(call: NodeId, bound: SynthBind | undefined): { stmts: StmtId[]; call: ExprId } {
     const work = this.work;
     const ed = this.ed;
     const tb = this.tb;
@@ -947,24 +975,25 @@ class T6ClassesPass {
       const resTy = this.ensureValidExprType(work.typeOf(call));
       const recv = asNodeId(work.slotA(call));
       const parent = asDefRef(readCallRecvMember(work, call));
-      const targs: LocalTypeId[] = [];
-      for (let j = 0; j < readCallTypeArgCount(work, call); j++) targs.push(readCallTypeArgAt(work, call, j));
+      const targs = copyCallTypeArgs(work, call);
       const stmts: StmtId[] = [];
       const temps: SynthBind[] = [];
-      for (let i = 0; i < readCallArgCount(work, call); i++) {
-        const arg = readCallArgAt(work, call, i);
+      for (const arg of copyCallArgs(work, call)) {
         const t = work.allocTemp("superArg", this.synthSeq++, this.ensureValidExprType(work.typeOf(arg)), BIND_TEMP);
         stmts.push(ed.letStmt(t.bind, arg, VAR_CONST));
         temps.push(t);
       }
       const args = (): ExprId[] => temps.map((t) => tb.ident(t.typeId, t.bind, t.nameStr));
-      const flag = (): ExprId => tb.ident(boolTy, bound.bind, bound.nameStr);
       work.freeNode(call);
-      const fresh = ed.superCtor(resTy, asExprId(cloneHirSubtree(work, recv)), parent, args(), targs);
-      work.setFlags(fresh, FLAG_SUPER_FRESH);
-      const message = ed.litStr(this.typeTable.internString(), "Super constructor may only be called once");
-      stmts.push(ed.ifStmt(flag(), ed.block([ed.exprStmt(fresh), this.referenceError(message)])));
-      return { stmts, call: ed.superCtor(resTy, asExprId(recv), parent, args(), targs) };
+      const self = this.ensureValidExprType(work.typeOf(recv));
+      const another = (): ExprId => ed.intrinsic(self, INTR_SAME_CLASS, [asExprId(cloneHirSubtree(work, recv))]);
+      if (bound !== undefined) {
+        const fresh = ed.superCtor(resTy, another(), parent, args(), targs);
+        work.setFlags(fresh, FLAG_SUPER_FRESH);
+        const message = ed.litStr(this.typeTable.internString(), "Super constructor may only be called once");
+        stmts.push(ed.ifStmt(tb.ident(boolTy, bound.bind, bound.nameStr), ed.block([ed.exprStmt(fresh), this.referenceError(message)])));
+      }
+      return { stmts, call: ed.superCtor(resTy, another(), parent, args(), targs) };
     });
   }
 
@@ -1157,22 +1186,8 @@ class T6ClassesPass {
     this.newFactoryByClass.set(classKey, factoryDefRef);
 
     withNodeOrigin(this.work, siteNode, () => {
-      const argExprs: ExprId[] = [];
-      const paramBinds: BindingId[] = [];
-      for (let i = 0; i < plan.params.length; i++) {
-        const p = plan.params[i]!;
-        const pTy = this.paramBindType(p);
-        const pName = p.name !== undefined && p.name !== "" ? p.name : `$arg${i}`;
-        const pBind = this.work.addBind(pName, pTy, BIND_PARAM, factoryDefRef as number);
-        paramBinds.push(pBind);
-        argExprs.push(this.ed.localGet(pTy, pBind));
-      }
-      writeDeclParams(this.work, factoryDefRef, paramBinds);
-      const newTargs: LocalTypeId[] = [];
-      for (let j = 0; j < plan.typeParams.length; j++) {
-        const tpId = plan.typeParams[j]!.paramId;
-        if (tpId !== NO_TYPE) newTargs.push(tpId);
-      }
+      const argExprs = this.forwardParams(factoryDefRef, plan.params);
+      const newTargs = plan.typeParams.map((p) => p.paramId).filter((id) => id !== NO_TYPE);
       const newCall = this.ed.newDirect(plan.instanceTypeId, classDefRef, argExprs, newTargs);
       const bodyBlk = this.ed.block([this.ed.returnStmt(newCall)]);
       this.work.setDeclBody(factoryDefRef, bodyBlk);
@@ -1255,7 +1270,6 @@ class T6ClassesPass {
     switch (kind) {
       case TK_CLASS_DECL: {
         const meta = this.metaOfNode(id);
-        if (!meta.processedClassNode) this.prepareClassAstNode(id);
         const replacement = withNodeOrigin(work, id, () => {
           const steps: StmtId[] = [];
           const base = this.earlyClass(meta.superDefRef);
@@ -1274,7 +1288,6 @@ class T6ClassesPass {
 
       case TK_CLASS_EXPR: {
         const meta = this.metaOfNode(id);
-        if (!meta.processedClassNode) this.prepareClassAstNode(id);
         const replacement = this.emitClassValueClosure(meta.classDefRef, id, meta);
         work.freeNode(id);
         return replacement;
@@ -1282,16 +1295,8 @@ class T6ClassesPass {
 
       case TK_NEW: {
         const rawCallee = asExprId(work.slotA(id));
-        const argc = readCallArgCount(work, id);
-        const args: ExprId[] = [];
-        for (let i = 0; i < argc; i++) {
-          args.push(asExprId(this.rewriteNode(readCallArgAt(work, id, i))));
-        }
-        const targc = readCallTypeArgCount(work, id);
-        const targs: LocalTypeId[] = [];
-        for (let j = 0; j < targc; j++) {
-          targs.push(readCallTypeArgAt(work, id, j));
-        }
+        const args = copyCallArgs(work, id).map((arg) => asExprId(this.rewriteNode(arg)));
+        const targs = copyCallTypeArgs(work, id);
 
         // Dynamic class value expression `new C(args)` -> HK_CALL_CLOSURE(calleeExpr, args, targs) calling its @new factory closure.
         const loweredCallee = asExprId(this.rewriteNode(rawCallee));

@@ -1,5 +1,5 @@
-import { is, str, internal, nonEnumerable } from "lith:internal:core";
-import { objectGetOwn } from "lith:internal:runtime";
+import { is, str, internal, nonEnumerable, ref } from "lith:internal:core";
+import { objectGetOwn, errorFramesAwaiting, valueAt } from "lith:internal:runtime";
 // Promise, the microtask queue and the async-function driver (ECMAScript §27.2).
 //
 // The job and reaction structure follows the specification step by step so that the
@@ -17,7 +17,7 @@ import { objectGetOwn } from "lith:internal:runtime";
 //
 
 import { reflect } from "lith:reflect";
-import { Error, TypeError, type ErrorOptions } from "../values/errors.js";
+import { Error, TypeError, __setAwaitingCallers, type ErrorOptions } from "../values/errors.js";
 import { __isPrimitive } from "../values/core.js";
 import { __errorMessage } from "../values/core.js";
 import { __iterate } from "../collections/collections.js";
@@ -52,12 +52,49 @@ export class __Job extends __PlatformObject {
     this.__qreject = false;
     this.__qarg = undefined;
   }
+
+  @internal
+  /** What settles when this job is done with what it does now. */
+  __result(): Promise<unknown> | null {
+    return null;
+  }
+
+  @internal
+  // The frames of `stack` behind those on the stack, as V8 finds them: a caller is followed while exactly one reaction
+  // waits, through `await`, `then` and `Promise.all`.
+  __callers(frames: unknown): unknown {
+    let p = this.__result();
+    // bounded: promises can wait for one another in a ring
+    for (let links = 0; links < 64 && p !== null; links++) {
+      const r = p.__first;
+      if (r === null || r !== p.__last) break;
+      if (r.__qkind === JOB_AWAIT) {
+        const co = r as __AsyncCo;
+        frames = errorFramesAwaiting(frames, co.step, 0);
+        p = co.__result();
+      } else if (r.__qkind === JOB_REACTION) {
+        const reaction = r as __Reaction;
+        const all = reaction.__allOf;
+        if (all !== null) frames = errorFramesAwaiting(frames, undefined, reaction.__element);
+        p = all !== null ? all : reaction.cap;
+      } else {
+        break;
+      }
+    }
+    return frames;
+  }
 }
 
 export class __Reaction extends __Job {
   cap: Promise<unknown> | null;
   onFulfilled: ((value: unknown) => unknown) | null;
   onRejected: ((reason: unknown) => unknown) | null;
+  @internal
+  // For the reaction of `Promise.all` to one of its values: the promise of `all` and the place of the value. The names are
+  // private: by a public one (`all`, `index`) reflection would keep whatever a program may look up under it.
+  __allOf: Promise<unknown> | null;
+  @internal
+  __element: number;
   constructor(
     cap: Promise<unknown> | null,
     onFulfilled: ((value: unknown) => unknown) | null,
@@ -67,6 +104,13 @@ export class __Reaction extends __Job {
     this.cap = cap;
     this.onFulfilled = onFulfilled;
     this.onRejected = onRejected;
+    this.__allOf = null;
+    this.__element = 0;
+  }
+
+  @internal
+  override __result(): Promise<unknown> | null {
+    return this.cap;
   }
 }
 
@@ -211,7 +255,15 @@ export class Promise<T> extends __PlatformObject {
   static all(values: unknown): Promise<unknown> {
     const c = new __Combination(false);
     return c.end(__promiseEach(values, c.r, (value: unknown, i: number): void => {
-      c.add(value).then((v: unknown): unknown => c.put(i, v), c.r.reject as (reason: unknown) => unknown);
+      const next = c.add(value);
+      next.then((v: unknown): unknown => c.put(i, v), c.r.reject as (reason: unknown) => unknown);
+      // the reaction that `then` just added, while it still waits
+      const added = next.__last;
+      if (added !== null && added.__qkind === JOB_REACTION) {
+        const reaction = added as __Reaction;
+        reaction.__allOf = c.promise;
+        reaction.__element = i;
+      }
     }));
   }
 
@@ -545,15 +597,30 @@ function __runReaction(r: __Reaction, isReject: boolean, arg: unknown): void {
   if (cap !== null) __resolvePromise(cap, result);
 }
 
+// The job that runs, as its address (ref.address), 0 between drains. A module variable: one for each isolate, so a worker
+// has its own. The job runner writes it and keeps the job alive; the number does not.
+let __running: number = 0;
+
+__setAwaitingCallers((frames) => __running === 0 ? frames : (valueAt(__running) as __Job).__callers(frames));
+
 function __runMicrotasks(): void {
-  for (;;) {
-    const j = __qfirst;
-    if (j === null) return;
-    const next = j.__qnext;
-    __qfirst = next;
-    if (next === null) __qlast = null;
-    j.__qnext = null;
-    __runJobIn(j);
+  // a job can drain the queue itself: it is the one that runs again afterwards
+  const outer = __running;
+  try {
+    for (;;) {
+      const j = __qfirst;
+      if (j === null) return;
+      const next = j.__qnext;
+      __qfirst = next;
+      if (next === null) __qlast = null;
+      j.__qnext = null;
+      __running = ref.address(j);
+      __runJobIn(j);
+      // The queue has let go of j, so only this local owns it while `__running` has its address, and without this a local ends at its last use.
+      ref.keep(j);
+    }
+  } finally {
+    __running = outer;
   }
 }
 
@@ -691,6 +758,11 @@ export class __AsyncCo extends __Job {
     super(JOB_AWAIT);
     this.step = step;
     this.promise = promise;
+  }
+
+  @internal
+  override __result(): Promise<unknown> | null {
+    return this.promise;
   }
 
   // One step of the state machine. Async generators (packages/std/src/async/async-iter.ts) override this

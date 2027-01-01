@@ -9,19 +9,18 @@ import { verifyHirSeg } from "../hir/index.ts";
 import { InMemoryFrontendCacheStore, InlineSerialWorkerPool, NoopMacroRunner, createFrontendSession, type FrontendDiag, type FrontendSession, type FrontendSessionOptions, type FrontendSuccessOutput } from "../fe/index.ts";
 import { InProcessMacroExpander, fileEntry, macroRegistryOf, type MacroEntry, type MacroExpander, type MacroProjectInfo } from "../fe/macro-worker.ts";
 import { isPathUnderDir, packageRootKey, posixDirname, posixNormalize, posixRelative } from "../fe/spec/module-keys.ts";
-import { encodeWtf8 } from "../hir/wire/wtf8.ts";
-import { cacheVersions, objKey, hashParts, type CacheVersions } from "./cache/keys.ts";
+import { cacheVersions, hashParts, type CacheVersions } from "./cache/keys.ts";
 import { digestReads, keyedDirs, loadProgram, macroProgramHash, saveProgram, programKey, programSources, sourceReads, findLinked, saveLinked, programTurn, type MacroProgram, type ProgramGraph, type SourceReads } from "./cache/program.ts";
 import type { WatchInputs } from "./watch/watch-paths.ts";
 import { openTier0 } from "./cache/store.ts";
 import { ENTRY_PROJECT_DESCRIBE, writeEntryProject } from "./project/entry-project.ts";
 import { Tier0FrontendCacheStore, sessionOptionsFingerprint, withTier0Versions } from "./cache/frontend-store.ts";
 import { openObjCache } from "./codegen/llvm-task.ts";
-import { type AppConfig, nearerManifests, projectDirOf, publishedFor, type MacroPackage } from "./project/lith-config.ts";
+import { type AppConfig, installedPackages, nearerManifests, projectDirOf, publishedFor, readPackage, type MacroPackage } from "./project/lith-config.ts";
 import { FINALIZE } from "../hir/macro/define.ts";
 import { MacroWorkerPool } from "./workers/macro-worker-pool.ts";
 import { graphHash, macroSourcesFingerprint, writeMacroWorkerProject } from "./workers/macro-worker-program.ts";
-import { compileDevObjects, llvmPipeline, nativeReachability, type DriverPool } from "./pipeline.ts";
+import { compileDevObjects, nativeReachability, type DriverPool } from "./pipeline.ts";
 import type { AppModuleFile } from "../fe/spec/module-keys.ts";
 import { primaryRuntimeShard } from "./toolchain/archive.ts";
 import { targetDescription } from "./toolchain/toolchain.ts";
@@ -124,6 +123,11 @@ export async function prepareMacros(
   // project has all of the project for its package, and most of that is no part of the program
   const entryHashes = packages.map(pkg => host.fileSha256(pkg.entry)), trees = packages.map(pkg => host.treeHash(pkg.dir));
   packages.forEach((pkg, i) => roots.set(packageRootKey(pkg.name, entryHashes[i]!), pkg.dir));
+  // What they depend on is named by who needs it: npm puts it beside them, pnpm and workspaces link to another place
+  for (const [i, { dir }] of packages.entries()) {
+    const pkg = readPackage(host.frontendFs, dir);
+    for (const needed of pkg === undefined ? [] : installedPackages(host.frontendFs, pkg).reverse()) roots.set(`@dep/${i}/${needed.name}`, needed.dir);
+  }
   const base = packages.reduce((a, b) => b.name < a.name ? b : a);
   const sources = programSources(host, base.dir, roots);
   const optionsByMacro = new Map<string, unknown>(packages.map((p) => [p.name, p.options]));
@@ -166,6 +170,8 @@ export async function prepareMacros(
     laps.push(`${name} ${Math.round(now - last)}ms`);
     last = now;
   };
+  const manifests = (): string => packages.map(pkg => host.join(pkg.dir, "package.json")).map(file => host.exists(file) ? host.fileSha256(file) : "").join();
+  const manifestsThen = manifests();
   const llvm = host.openLlvm();
   lap("openLlvm");
   let release = (): void => {};
@@ -191,9 +197,8 @@ export async function prepareMacros(
     let cached: Omit<MacroProgram, "graph"> | undefined;
     let graph: ProgramGraph | undefined;
     const lookUp = (): void => {
-      const saved = bundleCache === undefined ? undefined : loadProgram(bundleCache, bKey);
-      // made of the files there are now, those of the packages it imports included?
-      if (bundleCache === undefined || saved === undefined || !sources.matches(saved.graph)) return;
+      const saved = bundleCache === undefined ? undefined : loadProgram(bundleCache, bKey, sources.matches);
+      if (bundleCache === undefined || saved === undefined) return;
       // The library is code: it is loaded only if the file still is what was linked, from a directory that is ours
       const file = findLinked(host, bundleCache, "macro", saved.library);
       if (file !== undefined) program = loadLibrary(host, path => native.load(path), file, saved.library);
@@ -267,11 +272,11 @@ export async function prepareMacros(
         const hasFinalizers = packages.some((p) => p.exports.includes(FINALIZE));
         // the generated project (`macro_worker_main.ts`) is not a source of the program, and `versions` has the base config
         const keyed = keyedDirs(host, workDir);
-        graph = sources.capture(reads, keyed);
+        graph = sources.capture(reads, keyed, [...macroFe.moduleFiles!.values()].map(({ file }) => file));
         if (graph === undefined) untold = [...reads.files.keys()].filter(file => !keyed.some(dir => isPathUnderDir(posixNormalize(dir), posixNormalize(file))));
         cached = { hasFinalizers, library: digest };
         if (bundleCache !== undefined && graph !== undefined) {
-          if (saveLinked(host, bundleCache, "macro", "cur", digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph }, sources.matches);
+          if (saveLinked(host, bundleCache, "macro", "cur", digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph });
         }
       } finally {
         host.removeDir(workDir);
@@ -290,7 +295,7 @@ export async function prepareMacros(
       macroImplHash: macroEnvHash(macroProgramHash(bKey, cached.library, trees), project),
       packages,
       sources: ownFiles(graph === undefined ? untold : sources.files(graph)),
-      current: () => graph !== undefined && sources.matches(graph),
+      current: () => graph !== undefined && sources.matches(graph) && manifests() === manifestsThen,
       dispose: async () => {
         // If this fails, a MacroWorker may still be running the program's code: leaking them is the safe outcome.
         await ownPool.close();

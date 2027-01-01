@@ -9,7 +9,8 @@
 import { allocAligned8 } from "../../hir/ids.ts";
 import { decodeFrontendEntry, encodeFrontendEntry } from "../cache/frontend-store.ts";
 import { cacheVersions } from "../cache/keys.ts";
-import { findLinked, installExecutable, keyedDirs, madeFrom, saveLinked, programKey, programSources, sourceReads, type ProgramGraph, type SourceReads } from "../cache/program.ts";
+import { decodeGraph, encodeGraph, findLinked, installExecutable, keyedDirs, madeFrom, saveLinked, programKey, programSources, sourceReads, type SourceReads } from "../cache/program.ts";
+import { recordCursor } from "../cache/record-reader.ts";
 import { openTier0, usableCacheDir } from "../cache/store.ts";
 import { packageRootKey, posixRelative } from "../../fe/spec/module-keys.ts";
 import { primaryRuntimeShard } from "../toolchain/archive.ts";
@@ -72,15 +73,18 @@ export async function dispatchPluginCommand(
   const store = root === undefined ? undefined : openTier0(host, root, text => host.stderr(text));
   const graph = programSources(host, cmd.packageDir, new Map([["@std", host.frontendFs.realpath(host.stdRoot)]]));
   const args = [cmd.root, cmd.packageJson, ...argv.slice(1)];
-  const graphOf = (strings: readonly string[]): ProgramGraph => ({ hash: strings[0]!, files: strings.slice(2) });
-  const cached = store?.verify === false ? store.getWith("cmd", key, decodeFrontendEntry) : undefined;
+  const decode = (bytes: Uint8Array) => {
+    const cursor = recordCursor(decodeFrontendEntry(bytes).strings), entry = { digest: cursor.digest(), graph: decodeGraph(cursor) };
+    cursor.finish();
+    return entry;
+  };
+  const cached = store?.verify === false ? store.getWith("cmd", key, decode) : undefined;
   const suffix = host.platform === "win32" ? ".exe" : "";
   if (store !== undefined && cached !== undefined) {
-    const { strings } = cached;
-    const digest = strings[1];
+    const { digest } = cached;
     // Different dependency graphs can share a program key. The file is named by its own digest, so a concurrent rebuild
     // cannot substitute another graph's code.
-    if (digest && /^[a-f0-9]{64}$/.test(digest) && graph.matches(graphOf(strings))) {
+    if (graph.matches(cached.graph)) {
       // Twice: a rollover can move the file between finding and starting it
       for (let attempt = 0; attempt < 2; attempt++) {
         const exe = findLinked(host, store, "cmd", digest);
@@ -119,12 +123,10 @@ export async function dispatchPluginCommand(
     const captured = graph.capture(sources, keyedDirs(host, dir));
     // A source without the digest of what was compiled: run the program, but leave no entry that could match later.
     if (store === undefined || captured === undefined) return await execute(host, exe, args);
-    const { hash, files } = captured;
     const digest = host.fileSha256(exe);
-    const fields = [hash, digest, ...files];
     const program = host.readFile(exe);
-    const bytes = encodeFrontendEntry(fields, allocAligned8(0));
-    if (store.verify) store.check("cmd", key, bytes, () => entry, madeFrom(graph.matches, old => graphOf(decodeFrontendEntry(old).strings)));
+    const bytes = encodeFrontendEntry([digest, ...encodeGraph(captured)], allocAligned8(0));
+    if (store.verify) store.check("cmd", key, bytes, () => entry, madeFrom(graph.matches, old => decode(old).graph));
     else store.write("cmd", key, bytes);
     // The entry names the program by its digest. Publish the runnable file only in the generation that holds the entry,
     // so an unwritable or unindexed cold miss never leaves an orphan binary in cur/cmd/<digest>.

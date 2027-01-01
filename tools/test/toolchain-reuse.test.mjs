@@ -1,9 +1,10 @@
 // The two content stamps that let a gate run keep the toolchain it already built: the shard set (liblith-cas.mjs) and the
 // native lith (native-stamp.mjs). Each input that can change the product must end the reuse.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 import { shardsCurrent, stampShards } from "../build/liblith-cas.mjs";
 import { nativeBuildInputs, nativeIsCurrent, stampNativeBuild } from "../build/native-stamp.mjs";
@@ -58,4 +59,15 @@ test("the native lith is kept only for the same toolchain, profile and binary", 
   }
   rmSync(at("bin/lith"));
   assert.equal(nativeIsCurrent(root, dir.path, false), false, "no binary");
+});
+
+test("the archive script started by itself, as for Android, comes as far as its first tool", { skip: process.platform === "win32" && "NOT RUN: the tools of this test are shell scripts" }, () => {
+  const stop = "#!/bin/sh\necho \"stopped at $0 $1\" >&2\nexit 1\n";
+  using dir = tree({ "bin/cargo": stop, "bin/git": stop });
+  for (const name of ["cargo", "git"]) chmodSync(join(dir.path, "bin", name), 0o755);
+  const root = join(import.meta.dirname, "../..");
+  const r = spawnSync(process.execPath, ["tools/build/liblith-cas.mjs", "aarch64-linux-android", join(dir.path, "prefix")],
+    { cwd: root, encoding: "utf8", env: { ...process.env, PATH: join(dir.path, "bin") + delimiter + process.env.PATH } });
+  assert.match(r.stdout, /shards: Cargo builds the runtime/, r.stderr);
+  assert.match(r.stderr, /^stopped at \S+\/(?:git|cargo) /m); // git fetches QuickJS when it is not there yet
 });

@@ -150,6 +150,8 @@ declare module "lith:internal:core" {
     isPlainObject(o: unknown): boolean;
     // Static standard-library class brand
     stdBrand(o: unknown): i32;
+    // for an instance of a class, a new object of that class, as its constructor gets it
+    sameClass(o: object): object;
   };
 
   export const i32: {
@@ -315,6 +317,13 @@ declare module "lith:internal:core" {
     callback(signature: string, fn: unknown): number;
     // calls the function at pointer with the C ABI of signature; pointer is a non-zero bigint, and std has checked args by the rules of node:ffi
     callPointer(signature: string, pointer: unknown, args: readonly unknown[]): unknown;
+  };
+
+  export const ref: {
+    // the address of x, to keep in a number without keeping x alive; the number means nothing but where ref.keep still follows
+    address(x: unknown): number;
+    // no code; x is alive up to here
+    keep(x: unknown): void;
   };
 
   // On a std class: the fields it declares are internal. On a member of one: that member is. No program finds an internal member by its name.

@@ -161,8 +161,11 @@ export class ValueCodec {
     return out;
   }
 
-  // The guard has already excluded specials and non-numeric heap objects.
-  unboxNumber32(cg: CodeGen, v: string, rep: number): string {
+  /**
+   * A word of a number as both of what it can be: `f` when `isFloat`, and otherwise the integer `n`, from the word or from its box. The
+   * guard has already excluded specials and non-numeric heap objects.
+   */
+  private openNumber32(cg: CodeGen, v: string): { readonly f: string; readonly isFloat: string; readonly n: string } {
     const bits = cg.assign(`and i32 ${v}, ${~VAL32_FLOAT_TAG}`);
     const f = cg.assign(`bitcast i32 ${bits} to float`);
     const low = cg.assign(`and i32 ${v}, ${VAL32_FLOAT_TAG}`);
@@ -179,6 +182,11 @@ export class ValueCodec {
     cg.line(`${payload} = load i32, ptr ${slot}, align 4`);
     cg.continueAt(done);
     cg.line(`${n} = phi i32 [ ${smi}, %${start} ], [ ${payload}, %${slow} ]`);
+    return { f, isFloat, n };
+  }
+
+  unboxNumber32(cg: CodeGen, v: string, rep: number): string {
+    const { f, isFloat, n } = this.openNumber32(cg, v);
     const converted = cg.tmp(), result = cg.tmp();
     if (rep === REP_I32) {
       const sat = cg.unit.useExternFn("llvm.fptosi.sat.i32.f32", "i32", ["float"]);
@@ -200,23 +208,8 @@ export class ValueCodec {
   /** Unboxes a checked JS number directly to `double` without losing 32-bit integer precision on `Val32`. */
   unboxNumberAsDouble(cg: CodeGen, v: string): string {
     if (!this.narrow) return cg.unboxNumber(v);
-    const bits = cg.assign(`and i32 ${v}, ${~VAL32_FLOAT_TAG}`);
-    const f = cg.assign(`bitcast i32 ${bits} to float`);
+    const { f, isFloat, n } = this.openNumber32(cg, v);
     const fd = cg.assign(`fpext float ${f} to double`);
-    const low = cg.assign(`and i32 ${v}, ${VAL32_FLOAT_TAG}`);
-    const isFloat = cg.assign(`icmp ne i32 ${low}, 0`);
-    const tag = cg.tmp(), isBox = cg.tmp(), smi = cg.tmp();
-    const start = cg.curLabel, slow = cg.newLabel("unbox.f64.i32"), done = cg.newLabel("unbox.f64.done");
-    cg.line(`${tag} = and i32 ${v}, ${VAL32_TAG_MASK}`);
-    cg.line(`${isBox} = icmp eq i32 ${tag}, 0`);
-    cg.line(`${smi} = ashr i32 ${v}, ${VAL32_SMI_SHIFT}`);
-    cg.enterIf(isBox, slow, done);
-    const p = cg.tmp(), slot = cg.tmp(), payload = cg.tmp(), n = cg.tmp();
-    cg.line(`${p} = inttoptr i32 ${v} to ptr`);
-    cg.line(`${slot} = getelementptr inbounds i8, ptr ${p}, i32 ${ABI32.OFF_BOX_VALUE}`);
-    cg.line(`${payload} = load i32, ptr ${slot}, align 4`);
-    cg.continueAt(done);
-    cg.line(`${n} = phi i32 [ ${smi}, %${start} ], [ ${payload}, %${slow} ]`);
     const nd = cg.assign(`sitofp i32 ${n} to double`);
     return cg.assign(`select i1 ${isFloat}, double ${fd}, double ${nd}`);
   }

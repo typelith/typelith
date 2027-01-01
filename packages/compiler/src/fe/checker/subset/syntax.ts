@@ -10,8 +10,8 @@ import {
   K_AmpersandAmpersandToken, K_AnyKeyword, K_ArrayLiteralExpression, K_ArrowFunction, K_AsExpression, K_AwaitExpression, K_BarBarToken, K_BinaryExpression, K_BindingElement, K_CallExpression, K_ClassDeclaration,
   K_ClassExpression, K_CommaToken, K_ComputedPropertyName, K_ConditionalExpression, K_Constructor, K_Decorator, K_DoStatement, K_ElementAccessExpression, K_EnumDeclaration, K_EnumMember, K_EqualsEqualsToken, K_EqualsToken,
   K_ExclamationEqualsToken, K_ExportDeclaration, K_ExportSpecifier, K_ExpressionStatement, K_ExpressionWithTypeArguments, K_ExtendsKeyword, K_ForInStatement, K_ForOfStatement, K_ForStatement, K_FunctionDeclaration,
-  K_FunctionExpression, K_GetAccessor, K_HeritageClause, K_Identifier, K_IfStatement, K_ImportClause, K_ImportDeclaration, K_ImportAttributes, K_ImportEqualsDeclaration, K_ImportKeyword, K_ImportSpecifier, K_InterfaceDeclaration, K_LabeledStatement, K_MetaProperty,
-  K_MethodDeclaration, K_MethodSignature, K_MinusToken, K_ModuleBlock, K_ModuleDeclaration, K_NamedExports, K_NamedImports, K_NamespaceExport, K_NamespaceImport, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NullKeyword, K_NumericLiteral,
+  K_FunctionExpression, K_GetAccessor, K_HeritageClause, K_Identifier, K_IfStatement, K_ImportClause, K_ImportDeclaration, K_ImportEqualsDeclaration, K_ImportKeyword, K_ImportSpecifier, K_InterfaceDeclaration, K_LabeledStatement, K_MetaProperty,
+  K_MethodDeclaration, K_MethodSignature, K_MinusToken, K_ModuleBlock, K_ModuleDeclaration, K_NamespaceExport, K_NamespaceImport, K_NewExpression, K_NoSubstitutionTemplateLiteral, K_NullKeyword, K_NumericLiteral,
   K_ObjectBindingPattern, K_ObjectLiteralExpression, K_OmittedExpression, K_Parameter, K_ParenthesizedType, K_PlusToken, K_PrefixUnaryExpression, K_PrivateIdentifier, K_PropertyAccessExpression, K_PropertyAssignment,
   K_PropertyDeclaration, K_PropertySignature, K_QualifiedName, K_QuestionQuestionToken, K_RegularExpressionLiteral, K_SatisfiesExpression, K_SetAccessor, K_ShorthandPropertyAssignment, K_SourceFile, K_SpreadAssignment,
   K_StringLiteral, K_SuperKeyword, K_SwitchStatement, K_TemplateExpression, K_ThisType, K_TypeAliasDeclaration, K_TypeParameter, K_UnionType, K_VariableDeclaration, K_VariableDeclarationList, K_VariableStatement,
@@ -22,7 +22,7 @@ import { brandPrimitive, primitiveAdmissions, primitiveMember } from "../brand.t
 import { isLibraryMark } from "../decorators.ts";
 import { isMacroDecorator } from "../macros.ts";
 import {
-  WELL_KNOWN_SYMBOLS, aliasedClass, children, isAmbientModule, isClassLike, isComputedDataKey, isForInOrOf, isLocalTo, isStdKey, isStringDictKey, isStringLiteral, isWorkerClass, literalKey, skipParens, someNode, unalias, unionMembers, workerUrl,
+  WELL_KNOWN_SYMBOLS, aliasedClass, isAmbientModule, isClassLike, isComputedDataKey, isForInOrOf, isLocalTo, isStdKey, isStringDictKey, isStringLiteral, isWorkerClass, literalKey, skipParens, someNode, unalias, unionMembers, workerUrl,
   attributeType,
 } from "../nodes.ts";
 import { isStaticSide } from "../this.ts";

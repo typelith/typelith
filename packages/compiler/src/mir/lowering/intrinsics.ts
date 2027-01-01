@@ -5,7 +5,7 @@
 // Run-time operations that only std implements are no primitives: the front end calls std's language items directly (t5-lang.ts).
 
 import {
-  INTRINSICS as REGISTRY, ST_BYTES, ST_BIGINT, ST_BOOLEAN, ST_BOOLEAN_ARRAY, ST_F32,
+  INTRINSICS as REGISTRY, ST_BYTES, ST_BIGINT, ST_OBJECT, ST_BOOLEAN, ST_BOOLEAN_ARRAY, ST_F32,
   ST_F64, ST_I32, ST_I64, ST_INDEX, ST_NEVER, ST_NUMBER, ST_NUMBER_ARRAY, ST_READONLY_UNKNOWN_ARRAY, ST_STRING, ST_STRING_ARRAY, ST_THIS_FN,
   ST_UNKNOWN, ST_UNKNOWN_ARRAY, ST_VOID, sigText, type IntrinsicDef, type IntrinsicSig,
 } from "../../hir/intrinsics/registry-defs.ts";
@@ -97,7 +97,7 @@ function sigTypeRep(t: number): number {
     case ST_I64: return REP_I64;
     case ST_F32: return REP_F32;
     case ST_BOOLEAN: return REP_BOOL;
-    case ST_BYTES: case ST_STRING:
+    case ST_BYTES: case ST_STRING: case ST_OBJECT:
     case ST_NUMBER_ARRAY: case ST_BOOLEAN_ARRAY: case ST_STRING_ARRAY: case ST_UNKNOWN_ARRAY: case ST_READONLY_UNKNOWN_ARRAY:
       return REP_REF;
     case ST_UNKNOWN: case ST_BIGINT: case ST_THIS_FN: return REP_VALUE;

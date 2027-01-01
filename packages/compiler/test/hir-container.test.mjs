@@ -14,7 +14,6 @@ import {
 } from "../src/hir/ids.ts";
 import {
   ALLOW_BOTH,
-  ALL_SHAPES,
   BOP_ADD,
   BOP_MUL,
   CAT_CLAUSE,
@@ -28,7 +27,7 @@ import {
   HK_LIT_NUM,
   HK_LIT_STR,
   LOP_NULLISH,
-  NODE_KIND_COUNT,
+  MAX_NODE_KIND,
   SCHEMA_LIST,
   SH_BINARY,
   SH_BITS64,
@@ -46,12 +45,10 @@ import {
   UOP_NEG,
   VAR_CONST,
   VAR_LET,
-  isAllowedInHir,
   isAllowedInTir,
-  isHirOnlyKind,
-  isSharedKind,
-  isTirOnlyKind,
   schemaOf,
+  ALLOW_HIR,
+  ALLOW_TIR,
 } from "../src/hir/schema.ts";
 import {
   BIND_CONST,
@@ -70,7 +67,6 @@ import {
   createTirBuilder,
   emitHeadSlice,
   forEachChild,
-  isNode,
   joinF64,
   mapChildrenInPlace,
   readBinaryLeft,
@@ -89,8 +85,6 @@ import {
   readLitBigInt,
   readLitBool,
   readLitNum,
-  readLitNumHi,
-  readLitNumLo,
   readLitStr,
   readPropNameId,
   readPropObject,
@@ -164,7 +158,7 @@ it("preserves expansion and binding types when rebuilding a synthetic subtree", 
 
 describe("@typelith/compiler/hir SSOT Schema Verification", () => {
   it("strictly defines 102 unique node kinds (47 TIR-only + 31 Shared + 24 HIR-only, ALLOW_TIR=78, ALLOW_HIR=55)", () => {
-    assert.equal(NODE_KIND_COUNT, 102);
+    assert.equal(MAX_NODE_KIND, 102);
     assert.equal(SCHEMA_LIST.length, 102);
     assert.equal(EXPECTED_TIR_ONLY.length, 47);
     assert.equal(EXPECTED_SHARED.length, 31);
@@ -199,21 +193,20 @@ describe("@typelith/compiler/hir SSOT Schema Verification", () => {
       shapesUsed.add(entry.shape);
 
       if (isAllowedInTir(entry.kind)) allowTirCount++;
-      if (isAllowedInHir(entry.kind)) allowHirCount++;
+      if ((entry.stageMask & ALLOW_HIR) !== 0) allowHirCount++;
 
-      if (isTirOnlyKind(entry.kind)) {
+      if (entry.stageMask === ALLOW_TIR) {
         assert.equal(entry.name.startsWith("TK_"), entry.name !== "HK_OBJ_ACCESSOR");
         tirOnlyNames.push(entry.name);
         if ((entry.category & (CAT_EXPR | CAT_OBJ_ENTRY)) !== 0) tirExprEntry++;
         else if (entry.category === CAT_PAT) tirPat++;
         else if (entry.category === CAT_STMT) tirStmt++;
-      } else if (isSharedKind(entry.kind)) {
-        assert.equal(entry.stageMask, ALLOW_BOTH);
+      } else if (entry.stageMask === ALLOW_BOTH) {
         assert.ok(entry.name.startsWith("HK_"));
         sharedNames.push(entry.name);
         if ((entry.category & (CAT_EXPR | CAT_OBJ_ENTRY)) !== 0) sharedExprEntry++;
         else if ((entry.category & (CAT_STMT | CAT_CLAUSE)) !== 0) sharedStmtClause++;
-      } else if (isHirOnlyKind(entry.kind)) {
+      } else if (entry.stageMask === ALLOW_HIR) {
         assert.ok(entry.name.startsWith("HK_"));
         hirOnlyNames.push(entry.name);
         if (entry.category === CAT_STMT) hirStmt++;
@@ -246,10 +239,7 @@ describe("@typelith/compiler/hir SSOT Schema Verification", () => {
     assert.equal(hirStmt, 2);
     assert.equal(hirExpr, 22);
 
-    assert.equal(ALL_SHAPES.length, 11);
-    for (const sh of ALL_SHAPES) {
-      assert.ok(shapesUsed.has(sh), `Shape ${sh} should be used by at least one node`);
-    }
+    assert.equal(shapesUsed.size, 11);
   });
 
   it("enforces stage boundaries on TirNodeBuilder (forbids class creation) and HirEditor (only 55 ALLOW_HIR nodes)", () => {
@@ -289,8 +279,8 @@ describe("All 11 Shapes, f64/BigInt Precision, forEachChild & mapChildrenInPlace
     assert.ok(!Object.is(readLitNum(work, nNegZero), +0));
     assert.ok(Object.is(readLitNum(work, nPosZero), +0));
     assert.ok(Number.isNaN(readLitNum(work, nNan)));
-    assert.equal(readLitNumLo(work, nCustomNan), 0x12345678);
-    assert.equal(readLitNumHi(work, nCustomNan), 0x7ff80042);
+    assert.equal(work.slotA(nCustomNan), 0x12345678);
+    assert.equal(work.slotB(nCustomNan), 0x7ff80042);
     assert.ok(Number.isNaN(readLitNum(work, nCustomNan)));
     assert.equal(readLitNum(work, nPi), Math.PI);
     assert.equal(readLitNum(work, nSubnormal), Number.MIN_VALUE);
@@ -357,8 +347,8 @@ describe("All 11 Shapes, f64/BigInt Precision, forEachChild & mapChildrenInPlace
     assert.equal(schemaOf(work.kindOf(nCallRecv)).shape, SH_CALL_RECV);
     assert.equal(schemaOf(work.kindOf(nStructNodeHead)).shape, SH_STRUCT);
 
-    assert.equal(isNode(work, nScalar1, HK_LIT_STR), true);
-    assert.equal(isNode(work, nScalar1, HK_LIT_NUM), false);
+    assert.equal(work.is(nScalar1, HK_LIT_STR), true);
+    assert.equal(work.is(nScalar1, HK_LIT_NUM), false);
     assert.equal(atNode(work, nScalar1, HK_LIT_STR), nScalar1);
     assert.throws(() => atNode(work, nScalar1, HK_LIT_NUM), TypeError);
 

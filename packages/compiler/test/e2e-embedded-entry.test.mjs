@@ -53,6 +53,31 @@ console.log("after");
   }
 });
 
+test("the errors of a library in a foreign host have their frames", () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-frames-"));
+  const dir = tmp.path, source = join(dir, "app.ts"), out = join(dir, "library");
+  writeFileSync(source, `function inner(): Error { return new Error("sync"); }
+async function later(): Promise<Error> {
+  await 1;
+  return new Error("async");
+}
+async function outer(): Promise<Error> {
+  const made = await later();
+  return made;
+}
+console.log(inner().stack);
+console.log((await outer()).stack);
+`);
+  const caller = buildCaller(dir);
+  for (const mode of ["--dev", "--release"]) {
+    build(source, out, mode, "library");
+    const text = execFileSync(caller, [out], { encoding: "utf8", timeout: 30000 });
+    assert.match(text, /^Error: sync\n    at inner \(.*app\.ts:1:\d+\)\n(?:    at .*app\.ts:10:\d+\)\n)/, mode);
+    assert.match(text, /\nError: async\n    at later \(.*app\.ts:4:\d+\)\n    at async outer \(.*app\.ts:7:\d+\)\n/, mode);
+    assert.doesNotMatch(text, /caller/, mode);
+  }
+});
+
 test("a library links whatever its fields and methods are named", () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), "lith-names-"));
   const dir = tmp.path;

@@ -94,7 +94,7 @@ if (bench !== undefined && (!(bench.scale > 0) || !Number.isSafeInteger(bench.ru
   console.error("corpus-run: --bench-scale needs a positive number, --bench-runs a positive integer");
   process.exit(2);
 }
-let jobs = Number(opt("--jobs", Math.min(16, Number(process.env.LITH_MAX_JOBS ?? capacity ?? 4))));
+let jobs = Number(opt("--jobs", Math.min(16, Number(process.env.LITH_MAX_JOBS ?? capacity))));
 if (!Number.isSafeInteger(jobs) || jobs < 1) {
   console.error("corpus-run: --jobs needs a positive integer");
   process.exit(2);
@@ -332,7 +332,7 @@ for (const r of results) {
   mkdirSync(dirname(f), { recursive: true });
   writeFileSync(f, JSON.stringify({ ...r, bucket: bucketOf(r) }, null, 1));
 }
-writeFileSync(join(outDir, "results.json"), JSON.stringify(results.map((r) => ({ name: r.name, category: r.category, bucket: bucketOf(r), objBytes: r.objBytes, runMs: r.ms?.run })), null, 1));
+writeFileSync(join(outDir, "results.json"), JSON.stringify(results.map((r) => ({ name: r.name, category: r.category, bucket: bucketOf(r), objBytes: r.objBytes, [r.shard === undefined ? "runMs" : "shardRunMs"]: r.ms?.run })), null, 1));
 writeFileSync(join(outDir, "summary.txt"), lines.join("\n") + "\n");
 console.log(lines.slice(0, (release ? 7 : 5) + (bench ? results.length : 0)).join("\n"));
 for (const r of byCat.get("not-run")) console.log(`NOT RUN  ${r.name}: ${r.detail}`);

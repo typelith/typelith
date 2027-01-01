@@ -47,7 +47,7 @@ import {
   TK_CLASS_EXPR,
   VAR_CONST,
   VAR_LET,
-  isTirOnlyKind,
+  ALLOW_TIR,
   schemaOf,
 } from "../src/hir/schema.ts";
 import {
@@ -80,7 +80,6 @@ import {
   readCallArgAt,
   readCallArgCount,
   readCaptureBinding,
-  readCaptureSlot,
   readHeadSliceAt,
   readHeadSliceLen,
   readLetInit,
@@ -155,7 +154,7 @@ function finalizeAndVerifyHir(work) {
     const kind = hirSeg.kindOf(asNodeId(i));
     assert.notEqual(kind, NK_NONE, `Unexpected NK_NONE hole at compacted #${i}`);
     assert.equal(
-      isTirOnlyKind(kind),
+      schemaOf(kind).stageMask === ALLOW_TIR,
       false,
       `TIR-only node ${schemaOf(kind).name} leaked into compacted STAGE_HIR`,
     );
@@ -770,7 +769,7 @@ describe("Lane 4C: t6-classes + t6-closures -> 55-node STAGE_HIR", () => {
     for (let i = 1; i < hirSeg.nodeCount; i++) {
       const nid = asNodeId(i);
       if (hirSeg.is(nid, HK_CAPTURE_GET) && readCaptureBinding(hirSeg, nid) === NO_BIND) {
-        assert.equal(readCaptureSlot(hirSeg, nid), 0);
+        assert.equal(hirSeg.slotA(nid), 0);
         sawThisCaptureGet = true;
       }
     }

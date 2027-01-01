@@ -1,0 +1,18 @@
+plain true true false false false false false false false false false false false false false false
+array false false true true false false false false false false false false false false true true
+class false false false false false false true true false false false false false false false false
+text false false true true false false false false false false false false false false true true
+number false false false false false false false false false false false false false false false false
+date false false false false false false false false false false false false false false false false
+error false false false false false false false false false false false false false false false false
+parsed true true false false false false false false false false false false false false false false
+propertyIsEnumerable TypeError
+hasOwnProperty TypeError
+valueOf TypeError
+toLocaleString TypeError
+propertyIsEnumerable TypeError
+hasOwnProperty TypeError
+valueOf TypeError
+toLocaleString TypeError
+true true
+[object Object] point 1,2

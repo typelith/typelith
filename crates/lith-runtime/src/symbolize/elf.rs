@@ -36,6 +36,19 @@ struct SectionHeader<'a> {
     data: &'a [u8],
 }
 
+/// The length of an ELF64 header. This and `size` are for a library inside an APK.
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+pub const HEADER: u64 = 64;
+
+/// The size of the image whose header this is: the linker writes the section headers last.
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+pub fn size(header: &[u8]) -> Option<u64> {
+    if header.get(..4)? != b"\x7fELF" || *header.get(4)? != 2 {
+        return None;
+    }
+    u64_at(header, 0x28)?.checked_add(u64::from(u16_at(header, 0x3a)?) * u64::from(u16_at(header, 0x3c)?))
+}
+
 impl<'a> Elf<'a> {
     pub fn parse(file: &'a [u8]) -> Option<Elf<'a>> {
         // ELF64, little endian

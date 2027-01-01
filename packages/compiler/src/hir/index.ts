@@ -7,7 +7,7 @@ export * from "./shared/hash.ts";
 export * from "./schema.ts";
 export * from "./types/types.ts";
 export { classifyConvert, isSubtypeOf } from "./types/subtype-driver.ts";
-export { createTableContext, type ConvertKind, type TypeContext, type VarianceKind } from "./types/template-match.ts";
+export { type ConvertKind, type TypeContext, type VarianceKind } from "./types/template-match.ts";
 export * from "./tree/segment.ts";
 export * from "./wire/wtf8.ts";
 export * from "./tree/ops.ts";

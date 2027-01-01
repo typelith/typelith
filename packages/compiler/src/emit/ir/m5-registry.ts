@@ -615,6 +615,8 @@ function buildTable(): ReadonlyMap<string, Emit> {
   };
   t.set("meta.stdBrand", metadata(false));
   t.set("meta.isPlainObject", metadata(true));
+  t.set("meta.sameClass", (fe, _i, [o], res) =>
+    fe.cg.allocChecked(res, `call ptr ${rt(fe, "lithrt_slot_new")}(ptr ${heap(fe)}, i32 ${fe.cg.typeId(o!)}, i32 ${BIRTH_REGISTER_ZCT})`));
   // ---- BigInt (dev: a bigint value is a boxed Value) ----
   t.set("big.fromNumber", (fe, _i, [x], res) => emitBigResult(fe, "lithrt_bigint_from_number", `double ${x!}`, res));
   t.set("big.tryParse", (fe, _i, [s], res) => emitBigResult(fe, "lithrt_bigint_parse", `ptr ${s!}`, res, true));
@@ -766,6 +768,8 @@ function buildTable(): ReadonlyMap<string, Emit> {
     fe.cg.line(`${res} = uitofp i32 ${fe.cg.stringLength(s!)} to double`);
   });
   t.set("str.code", (fe, _i, [s, k], res) => charCodeAt(fe.cg, s!, k!, res));
+  t.set("ref.address", (fe, _i, [x], res) => fe.cg.line(`${res} = bitcast ${fe.cg.codec.word} ${x} to ${fe.cg.codec.numberType}`));
+  t.set("ref.keep", () => {});
   t.set("string.at", (fe, _i, [s, d], res) => emitStringAt(fe.cg, s!, d!, res));
   t.set("string.hash", (fe, _i, [s], res) => { fe.cg.line(`${res} = add i32 ${emitStringHash(fe.cg, s!)}, 0`); });
   // The buffer of m3-string-builder: a Value array, element 0 is the total length (a number), then the segments

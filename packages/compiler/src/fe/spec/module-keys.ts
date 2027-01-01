@@ -11,6 +11,7 @@ import {
   isPathUnderDir, isPosixAbsolute, posixBasename, posixDirname, posixExtname, posixJoin, posixNormalize,
   posixRelative, posixResolve,
 } from "../../hir/tree/logical-path.ts";
+import { parseManifest, record } from "./package-manifest.ts";
 import type { FileRole, RawDiag, ReadonlyFileSystem } from "../base.ts";
 
 export {
@@ -68,8 +69,6 @@ export const PLATFORM_MODULE_TABLE: ReadonlyMap<string, PlatformModuleMeta> = ne
     pub("storage", "lith", "src/lith/storage.ts"),
     pub("test", "lith", "src/lith/test.ts"),
     pub("worker", "lith", "src/lith/worker.ts"),
-    // Bootstrap-only shim until Stage 1 advances past `0.1.0-main.8` (inspector-worker.ts).
-    { specifier: "lith:net", moduleKey: makeModuleKey("lith", "net"), visibility: "package", requiredCapability: "core", ownerPackage: "@typelith/host-native", stdRelPath: "src/lith/net.ts" } satisfies PlatformModuleMeta,
     { specifier: "lith:internal:jit", moduleKey: makeModuleKey("lith", "internal:jit"), visibility: "toolchain", stdRelPath: "src/lith/internal-jit.ts" } satisfies PlatformModuleMeta,
     // std internal (only std / platform roles may import): the declaration file holding the `declare module` ambient module.
     // internal-runtime.d.ts is generated (tools/gen.mjs rt); when it is missing the checker reports the resolution failure as usual.
@@ -493,19 +492,10 @@ export class ModuleKeys {
     if (cached !== undefined) return cached;
     let hit: PackageManifest | null = null;
     if (!dir.endsWith("/node_modules")) {
-      const text = this.fs.readFileUtf8(posixJoin(dir, "package.json"));
-      let pkg: unknown;
-      try {
-        pkg = text !== undefined ? JSON.parse(text) : undefined;
-      } catch {
-        pkg = undefined; // an unreadable package.json is not a package boundary
-      }
-      if (pkg !== null && typeof pkg === "object" && !Array.isArray(pkg)) {
-        const fields = pkg as Record<string, unknown>;
-        const name = fields["name"];
-        const type = fields["type"];
-        const sideEffects = fields["sideEffects"];
-        const ffi = (fields["lith"] as { readonly ffi?: unknown } | undefined)?.ffi === true;
+      const pkg = parseManifest(this.fs.readFileUtf8(posixJoin(dir, "package.json"))); // an unreadable one is not a package boundary
+      if (pkg !== undefined) {
+        const { name, type, sideEffects } = pkg;
+        const ffi = record(pkg.lith)?.["ffi"] === true;
         hit = {
           dir: this.realPath(dir),
           name: typeof name === "string" && name.length > 0 ? name : undefined,

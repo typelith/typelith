@@ -77,7 +77,22 @@ console.log(addon.xxh32("hello"));
 
 ### In your own project
 
-A native module is a crate that depends on [`typelith`](https://crates.io/crates/typelith), whose library is called `lith`. Nothing of this repository is needed. Until 0.1.0 is released its versions are those of `main`, which Cargo takes only when the requirement names one, as here.
+A native module is a crate that depends on [`typelith`](https://crates.io/crates/typelith), whose library is called `lith`. Nothing of this repository is needed. Most projects have no use for one; `lith init --rust` adds one to those that do:
+
+```sh
+lith init my-app --rust    # a new project with a module, or the module for the project in that directory
+cargo build --release      # in it, and after every change of the Rust code
+```
+
+It works once, and leaves Cargo to you. `lith` never runs `cargo build` and never changes `Cargo.toml` afterwards. What it does is this, and by hand it is the same:
+
+- `cargo init --lib` when there is no `Cargo.toml`, `crate-type = ["staticlib"]`, and `cargo add` with the version of `typelith` that belongs to the toolchain,
+- the path of the archive in `"lith": { "lib" }` of `package.json`, and `/target/` in `.gitignore`,
+- a [Tokio that uses the threads of the program](#tokio), if nothing else in the project decides on Tokio.
+
+`--dry-run` only says what it would do. Files that are there already are changed only with `--yes`, and only by added lines; without it the command names them and ends with exit code 1. Run it again after an update of the toolchain: it renews the version of `typelith` and its own copy of Tokio.
+
+Until 0.1.0 is released the versions of `typelith` are those of `main`, which Cargo takes only when the requirement names one, as here.
 
 ```toml
 [package]
@@ -139,12 +154,31 @@ console.log(greet("world"), await double(21), new Counter(40).add(2));
 - `lib` takes a path or a list, for several modules. `--lib <archive>` on the command line, which may repeat, takes its place. `${triple}` in a path is the Rust target.
 - The module is linked beside the runtime of the toolchain, so Lapis UI, databases and everything else work with it. A program that does not import it does not contain it.
 - An archive has its own copy of everything it depends on, the Rust standard library included. Its symbols are private, so two modules may contain different versions of the same crate or C library. Rust 1.88 or newer builds it.
-- For the same reason modules share no Rust statics. Each has its own Tokio runtime, started when its first `async` function is called. Strings, bytes, plain objects and functions pass from one module to another; a `#[lith::class]` is known to its own module only.
+- For the same reason modules share no Rust statics. Strings, bytes, plain objects and functions pass from one module to another; a `#[lith::class]` is known to its own module only.
 - The archive has to have the ABI of the toolchain. Another one is refused with both versions named: build it again with the version of `typelith` that belongs to the toolchain.
 - A system library is named with `lith::manifest!(r#"{"k":"link","os":"linux","lib":"asound"}"#)`; `lith` does not see what a build script passes to Cargo.
 - An archive says nothing of the licences in it. Put them beside it as `LICENSES-<name>.txt`, in the [format](licenses.md#format) of the list; a release build warns when there is no such file.
 - `lith dev` reads the archive when it starts. After `cargo build`, start it again.
 - An Android program has its runtime in one archive, beside which no module can be linked.
+
+#### Tokio
+
+A module has a Tokio of its own, because it is compiled apart from the runtime. The one of crates.io works: when the first `async` function is called it starts two threads and its own reactor beside those of the program, and `lith build` says so once for each new archive.
+
+With a small patch that Tokio starts none. Its tasks, timers, sockets and blocking jobs run on the threads of the one runtime in the program, for every module and every crate in it (`tokio::spawn`, `spawn_blocking`, `block_in_place`, hyper, quinn and so on need no change). `lith init --rust` takes the crate as Cargo has it from crates.io, applies `share/lith/tokio-<version>.patch` of the toolchain, and writes the result to `third_party/tokio` in the root of the Cargo workspace, with this in its `Cargo.toml`:
+
+```toml
+[patch.crates-io.tokio]
+path = "third_party/tokio"
+```
+
+- Commit the folder. A clone and a build server then need neither `lith init` nor the network for it. `typelith.json` in it says what it is made of; a copy that you changed is not written over.
+- The patch fits one version of Tokio. If `Cargo.lock` had a newer one, if a dependency pins another (`tokio = "=1.50"`), or if the project patches Tokio itself, that stays, the command ends with `Skipped` and the reason, and the module uses its own threads.
+- To go back, delete the folder and the entry.
+- Without the patch nothing else is different. A task that is woken from another task costs about 2 µs more with it, since it passes through the queue of the program.
+- `Builder::new_multi_thread` makes a runtime without threads only after the first `async` function of the module was called, or `lith::spawn`. `new_current_thread` is never changed. Settings of threads (`worker_threads`, `on_thread_start`, `thread_name`) have no effect on a runtime that has none.
+- On Windows a module has one thread for its reactor even so. That part is type checked for Windows and has not run there yet.
+- A QUIC endpoint with several paths, such as that of iroh 1.7, may need up to three seconds for `close()` when one of the paths is dead: it waits for an answer that does not come. Under load we have seen this only with the patch. Do not wait for it where a user does.
 
 ### In this repository
 

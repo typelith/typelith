@@ -4,6 +4,9 @@ import { TypeTable } from "../../src/hir/types/types.ts";
 import { createTirBuilder } from "../../src/hir/tree/ops.ts";
 import { decodeTreeSeg, encodeTreeSeg } from "../../src/hir/wire/wire.ts";
 
+/** The context of the subtype rules over one table, with what a program would add. */
+export const createTableContext = (table, hooks) => ({ getType: (id) => table.getType(id), ...hooks });
+
 // Destructuring order determines interning order. Unrequested primitive types
 // must not claim IDs or change the wire image of a deliberately sparse fixture.
 export function tirFixture(moduleKey) {

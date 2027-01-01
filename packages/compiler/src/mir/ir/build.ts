@@ -47,8 +47,6 @@ export class MirBuilder {
 
   predsOf(b: number): readonly number[] { return this.preds.get(b) ?? []; }
 
-  isSealed(b: number): boolean { return this.sealed.has(b); }
-
   // ---- Instructions ----
 
   emit(code: number, type: number, a: number, b: number, subop = 0, flags = 0): number {

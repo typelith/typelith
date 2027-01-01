@@ -8,6 +8,7 @@ import type { ParameterInfo } from "../../mir/ir/type-class.ts";
 //     clo as env; the result is boxed, and an exception result of the direct entry becomes VAL_EXCEPTION.
 // Both are weak_odr (referenced only by other units or .rodata; linkonce_odr would be dropped by optimization).
 
+import { withLocation } from "../debug/m5-debug.ts";
 import { REPKEY_DEFAULT_OPEN, type MirInstance } from "../../mir/optimization/m3-instantiate.ts";
 import { calleeSig } from "../../mir/legalization/m4-legalize-rep.ts";
 import { REP_REF, REP_VALUE, REP_VOID } from "../../mir/ir/ops.ts";
@@ -69,7 +70,7 @@ export function emitClosureThunk(unit: UnitBuilder, view: ProgramView, defKey: s
   const raw = cg.assign(`call ${ret} ${fnRef}(ptr %iso${args.map((x) => `, ${x}`).join("")})`);
   const out = cg.checkedResult(raw, sig.ret);
   returnBoxed(cg, out, sig.ret);
-  wrap(cg, symbol, ["ptr noalias nonnull %iso", "ptr nonnull %clo", `${cg.codec.word} %this_val`, "ptr %argv", "i32 %argc"]);
+  wrap(cg, symbol, ["ptr noalias nonnull %iso", "ptr nonnull %clo", `${cg.codec.word} %this_val`, "ptr %argv", "i32 %argc"], unit.debug?.adapterScope(symbol));
   return symbol;
 }
 
@@ -154,12 +155,13 @@ function returnBoxed(cg: CodeGen, out: string, rep: number): void {
   else cg.line(`ret ${cg.codec.word} ${cg.box(out, rep)}`);
 }
 
-function wrap(cg: CodeGen, symbol: string, params: string[]): void {
-  cg.unit.define(symbol, { ret: cg.codec.word, params, linkage: "weak_odr hidden", discardable: true }, [
+function wrap(cg: CodeGen, symbol: string, params: string[], debug?: { readonly scope: number; readonly location: number }): void {
+  const placed = (lines: readonly string[]): readonly string[] => debug === undefined ? lines : lines.map(line => withLocation(line, debug.location, false));
+  cg.unit.define(symbol, { ret: cg.codec.word, params, linkage: "weak_odr hidden", discardable: true, scope: debug?.scope }, [
     "entry:",
-    ...cg.prologueText(),
+    ...placed(cg.prologueText()),
     "  br label %body",
-    ...cg.lines,
+    ...placed(cg.lines),
     ...(cg.excUsed ? ["exc:", `  ret ${cg.codec.word} ${cg.codec.exception}`] : []),
     "}",
   ].join("\n"));

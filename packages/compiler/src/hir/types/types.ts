@@ -789,6 +789,21 @@ export class TypeTable {
       return MODEL_OK;
     };
 
+    const checkSignatures = (signatures: readonly FuncSig<LocalTypeId>[], what: string): ModelCheckResult => {
+      const children: LocalTypeId[] = [], returns: LocalTypeId[] = [];
+      for (const sig of signatures) {
+        if (insidePolyContainer && sig.typeParams.length > 0) {
+          return rejectModel("higher-rank-func", typeId, `Higher-rank polymorphic ${what} exceeds the rank-1 type model`);
+        }
+        for (const tp of sig.typeParams) children.push(tp.constraint, tp.defaultType);
+        pushAll(children, sig.params.map((p) => p.type));
+        if (sig.thisType !== NO_TYPE) children.push(sig.thisType);
+        returns.push(sig.returnType);
+      }
+      const res = checkList(children, true);
+      return res.ok ? this.checkReturns(returns, opts, states, checkList) : res;
+    };
+
     switch (entry.tag) {
       case TY_VOID: case TY_UNDEFINED: case TY_NULL: case TY_BOOLEAN: case TY_NUMBER:
       case TY_BIGINT: case TY_STRING: case TY_NEVER: case TY_UNKNOWN: case TY_OBJECT_KW:
@@ -849,19 +864,7 @@ export class TypeTable {
         if (entry.stringIndex) children.push(entry.stringIndex.valueType);
         const memRes = checkList(children, insidePolyContainer);
         if (!memRes.ok || (entry.callSignatures.length === 0 && entry.constructSignatures.length === 0)) return memRes;
-        const sigChildren: LocalTypeId[] = [];
-        const sigReturns: LocalTypeId[] = [];
-        for (const sig of [...entry.callSignatures, ...entry.constructSignatures]) {
-          if (insidePolyContainer && sig.typeParams.length > 0) {
-            return rejectModel("higher-rank-func", typeId, "Higher-rank polymorphic callable object exceeds the rank-1 type model");
-          }
-          for (const tp of sig.typeParams) sigChildren.push(tp.constraint, tp.defaultType);
-          pushAll(sigChildren, sig.params.map((p) => p.type));
-          if (sig.thisType !== NO_TYPE) sigChildren.push(sig.thisType);
-          sigReturns.push(sig.returnType);
-        }
-        const sigRes = checkList(sigChildren, true);
-        return sigRes.ok ? this.checkReturns(sigReturns, opts, states, checkList) : sigRes;
+        return checkSignatures([...entry.callSignatures, ...entry.constructSignatures], "callable object");
       }
       case TY_ARRAY:
         return checkList([entry.elem], true);
@@ -884,21 +887,8 @@ export class TypeTable {
         }
         return checkList(entry.elements.map((e) => e.type), true);
       }
-      case TY_FUNC: {
-        const children: LocalTypeId[] = [];
-        const returns: LocalTypeId[] = [];
-        for (const sig of entry.signatures) {
-          if (insidePolyContainer && sig.typeParams.length > 0) {
-            return rejectModel("higher-rank-func", typeId, "Higher-rank polymorphic function exceeds the rank-1 type model");
-          }
-          for (const tp of sig.typeParams) children.push(tp.constraint, tp.defaultType);
-          pushAll(children, sig.params.map((p) => p.type));
-          if (sig.thisType !== NO_TYPE) children.push(sig.thisType);
-          returns.push(sig.returnType);
-        }
-        const res = checkList(children, true);
-        return res.ok ? this.checkReturns(returns, opts, states, checkList) : res;
-      }
+      case TY_FUNC:
+        return checkSignatures(entry.signatures, "function");
       case TY_UNION:
         return checkList(entry.members, insidePolyContainer);
       case TY_INTERSECTION: {

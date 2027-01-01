@@ -36,6 +36,24 @@ import {
   VAR_CONST,
   VAR_LET,
   schemaOf,
+  TK_ASSIGN_LOGICAL,
+  TK_DO_WHILE,
+  TK_FOR,
+  TK_FOR_IN,
+  TK_FOR_OF,
+  TK_OPT_CALL,
+  TK_OPT_CHAIN,
+  TK_OPT_ELEM,
+  TK_OPT_PROP,
+  TK_PAT_ARRAY,
+  TK_PAT_ASSIGN,
+  TK_PAT_ELEM,
+  TK_PAT_OBJECT,
+  TK_PAT_PROP,
+  TK_TAGGED_TEMPLATE,
+  TK_UPDATE,
+  TK_VAR_STMT,
+  TK_WHILE,
 } from "../src/hir/schema.ts";
 import {
   BIND_FLAG_PARAM_PATTERN,
@@ -57,7 +75,7 @@ import {
 } from "../src/hir/tree/ops.ts";
 import { dumpTreeSeg } from "../src/hir/tree/dump.ts";
 import { TUP_REQ, TypeTable } from "../src/hir/types/types.ts";
-import { T4_ELIMINATED_KINDS, runT4Desugar } from "../src/fe/passes/t4/t4-loops.ts";
+import { runT4Desugar } from "../src/fe/passes/t4/t4-loops.ts";
 import { pinsIterator } from "../src/fe/passes/t4/t4-iter-protocol.ts";
 
 it("class iterables use iterator records, retaining next lookup and close semantics", () => {
@@ -78,8 +96,11 @@ const T4_TEST_HELPERS = {
 // ---- tree shape assertions after desugaring; run-time behavior (evaluation order, exception merging, loop control flow) is compared with Node by the corpus programs of tests/trace/own ----
 
 function assertT4Eliminated(seg) {
-  const eliminatedSet = new Set(T4_ELIMINATED_KINDS);
-  assert.equal(eliminatedSet.size, 18, "T4_ELIMINATED_KINDS must contain all 18 target TK_* kinds");
+  const eliminatedSet = new Set([
+    TK_TAGGED_TEMPLATE, TK_UPDATE, TK_ASSIGN_LOGICAL, TK_OPT_CHAIN, TK_OPT_PROP, TK_OPT_ELEM, TK_OPT_CALL,
+    TK_PAT_OBJECT, TK_PAT_ARRAY, TK_PAT_PROP, TK_PAT_ELEM, TK_PAT_ASSIGN, TK_VAR_STMT,
+    TK_WHILE, TK_DO_WHILE, TK_FOR, TK_FOR_OF, TK_FOR_IN,
+  ]);
 
   for (let i = 1; i < seg.nodeCount; i++) {
     const id = asNodeId(i);

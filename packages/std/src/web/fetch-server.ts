@@ -209,6 +209,8 @@ class __ServerState {
   __tls: boolean = false;
   __requests: ReadableStream<unknown> | null = null;
   __closing: boolean = false;
+  /** It serves one connection, and ends with it. */
+  __single: boolean = false;
   __final: boolean = false;
   __error: unknown = undefined;
   __live: __Exchange[] = [];
@@ -256,7 +258,7 @@ export class Server extends __ServerState {
     this.__listener = null;
     this.__requests = null;
     if (e !== undefined) this.__error = e;
-    else if (!this.__closing) this.__error = new Error("The server was aborted");
+    else if (!this.__closing && !this.__single) this.__error = new Error("The server was aborted");
     this.__settle();
   }
   @internal __exchangeDone(exchange: __Exchange): void {

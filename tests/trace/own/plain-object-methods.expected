@@ -1,0 +1,54 @@
+literal true true false false false false
+empty false false false false false false
+parsed true false false false false false
+spread true false false false false false
+class false true false false false false
+array false false false true false true
+map false false false false false false
+date false false false false false false
+[object Object] [object Object] [object Object] function true
+[object Object] [object Object] [object Object] function true
+[object Object] [object Object] [object Object] function true
+[object Object] [object Object] [object Object] function true
+[object Map] [object Map] [object Map] function true
+1,2 1,2 1,2 function true
+Error: e Error: e Error: e function true
+true [object Object]
+mine text text
+added
+TypeError
+TypeError
+undefined undefined
+TypeError
+TypeError
+TypeError
+number number
+TypeError
+TypeError
+TypeError
+undefined undefined
+TypeError
+TypeError
+TypeError
+number number
+TypeError
+TypeError
+TypeError
+undefined undefined
+TypeError
+TypeError
+undefined undefined
+TypeError
+boolean
+object
+undefined undefined
+TypeError
+TypeError
+object
+undefined function
+TypeError
+undefined function
+TypeError
+yes yes yes no
+{"the":3,"toString":1,"of":1,"hasOwnProperty":1} 4
+nested

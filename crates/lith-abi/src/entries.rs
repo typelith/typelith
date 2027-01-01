@@ -28,6 +28,7 @@ abi_entries! {
     LithallocAllocFn = fn lithalloc_alloc(size: usize, align: usize) -> *mut u8;
     LithallocFreeFn = fn lithalloc_free(ptr: *mut u8, size: usize, align: usize) -> ();
     LithallocReallocFn = fn lithalloc_realloc(ptr: *mut u8, old_size: usize, align: usize, new_size: usize) -> *mut u8;
+    LithrtTokioHostFn = fn lithrt_tokio_host() -> *const TokioHost;
     LithrtTrapFn = fn lithrt_trap(message: *const u8, unsupported: bool) -> ();
     LithrtGcAdjustExternalMemoryFn = fn lithrt_gc_adjust_external_memory(iso: *mut Isolate, delta: i64) -> ();
     LithrtGcAllocFn = fn lithrt_gc_alloc(iso: *mut Isolate, type_id: TypeId, slots: u32, #[birth] birth: u32) -> ObjectPtr<ObjectHeader>;
@@ -51,6 +52,10 @@ abi_entries! {
     [infallible] LithrtErrorFramesFn = fn lithrt_error_frames(iso: *mut Isolate) -> Value;
     #[managed(errorFramesText)]
     [infallible] LithrtErrorFramesTextFn = fn lithrt_error_frames_text(iso: *mut Isolate, frames: Value) -> Value;
+    #[managed(errorFramesAwaiting)]
+    [infallible] LithrtErrorFramesAwaitingFn = fn lithrt_error_frames_awaiting(iso: *mut Isolate, frames: Value, step: Value, element: f64) -> Value;
+    #[managed(valueAt)]
+    [infallible] LithrtValueAtFn = fn lithrt_value_at(address: f64) -> Value;
     LithrtValueIsStringFn = fn lithrt_value_is_string(value: Value) -> bool;
     LithrtValueIsArrayFn = fn lithrt_value_is_array(value: Value) -> bool;
     LithrtValueStrictEqualsFn = fn lithrt_value_strict_equals(heap: *mut Heap, left: Value, right: Value) -> bool;

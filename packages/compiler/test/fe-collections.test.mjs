@@ -150,7 +150,7 @@ describe("createTirFinalizeCtx + preludeModules", () => {
     const finSeg = compactWorkSeg(finWork, "tir");
 
     const assembled = assembleDecls(new Map([[mainMod, mainSeg], [regMod, regSeg], [finMod, finSeg]]), {
-      entryModule: mainMod,
+      entryModules: [mainMod],
       preludeModules: [finMod],
     });
     assert.deepEqual(assembled.initOrder, [regMod, finMod, mainMod]);
@@ -166,7 +166,7 @@ describe("createTirFinalizeCtx + preludeModules", () => {
       return [mod, compactWorkSeg(work, "tir")];
     };
     const assembled = assembleDecls(new Map([seg(main), seg(reg), seg(lib, reg), seg(ui, lib), seg(plain), seg(fin, reg)]), {
-      entryModule: main, workerModules: [ui, plain], preludeModules: [fin],
+      entryModules: [main], workerModules: [ui, plain], preludeModules: [fin],
     });
     assert.deepEqual(assembled.entryModules, [main, ui, plain]);
     assert.deepEqual(assembled.entryInitOrders, [[reg, fin, main], [reg, fin, lib, ui], [plain]]);

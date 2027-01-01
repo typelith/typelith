@@ -18,7 +18,7 @@ import {
 } from "../flags.gen.ts";
 import { dataDescriptor, isClassLike, isClassType, isStringLiteral, isSuperData, literalKey, memberName, memberText, nonNullish, refTarget, skipParens, unalias, unionMembers } from "../nodes.ts";
 import { bodyUsesThis, isStaticSide } from "../this.ts";
-import { isObjectAssign, objectAssign } from "./assign.ts";
+import { isError, isObjectAssign, objectAssign } from "./assign.ts";
 import { CALL, CONSTRUCT, functionScope, isAssignmentPattern, isWriteTarget, outermost, stripTypeOnly, type Subset } from "./context.ts";
 import { isOnlyMacro } from "../macros.ts";
 import { bareCall, checkReceiver, declaresThis, type PassedArgument } from "./receivers.ts";
@@ -48,6 +48,7 @@ export function callRules(s: Subset, n: Node): void {
     case K_PropertyAccessExpression:
       memberRules(s, n, text(nodeName(n)), s.sym(nodeName(n)));
       methodAssign(s, n, nodeName(n));
+      if (!s.sym(nodeName(n)) && isError(s, nonNullable(c, typeAt(c, expression(n))))) s.report(n, "errorMember", text(nodeName(n)));
       return superAssign(s, n);
     case K_ElementAccessExpression: {
       const key = argumentExpression(n);

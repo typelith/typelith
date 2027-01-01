@@ -1,4 +1,4 @@
-import { tirFixture } from "./fixtures/hir.mjs";
+import { createTableContext, tirFixture } from "./fixtures/hir.mjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
@@ -45,6 +45,7 @@ import {
   TK_TYPE_ASSERT,
   TK_WHILE,
   UOP_NOT,
+  TK_NO_SUB_TEMPLATE,
 } from "../src/hir/schema.ts";
 import {
   BIND_CONST,
@@ -68,13 +69,11 @@ import {
   readSliceLen,
 } from "../src/hir/tree/ops.ts";
 import { compactWorkSeg, decodeTreeSeg, encodeTreeSeg } from "../src/hir/wire/wire.ts";
-import { createTableContext } from "../src/hir/types/template-match.ts";
 import { computeLineStartsUtf8 } from "../src/fe/diag.ts";
 import { buildProjectSpec } from "../src/fe/spec/module-keys.ts";
 import { SnapshotClient } from "../src/fe/checker/snapshot-client.ts";
 import { WaveClient } from "../src/fe/checker/wave-client.ts";
 import {
-  T3_ELIMINATED_TIR_KINDS,
   runT3Normalize,
 } from "../src/fe/passes/t3-normalize.ts";
 import { defaultCompilerOptions } from "../src/fe/spec/required-options.ts";
@@ -142,6 +141,9 @@ function makeSampleProjectSpec(extraEntryFiles = ["/app/src/main.ts"]) {
   assert.equal(resolved.diagnostics.length, 0);
   return resolved.spec;
 }
+
+/** What t3 leaves none of. */
+const T3_ELIMINATED_TIR_KINDS = [TK_NO_SUB_TEMPLATE, TK_TEMPLATE, TK_OBJ_SHORTHAND, TK_LABELED, TK_TYPE_ASSERT];
 
 function countKindsInWorkSeg(work, targetKinds) {
   const seen = new Set();

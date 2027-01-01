@@ -37,8 +37,9 @@
         {
           "properties": {
             "command": { "const": "init" },
-            "result": { "type": "object", "required": ["template", "dir", "files"],
-              "properties": { "template": { "type": "string" }, "dir": { "type": "string" }, "files": { "$ref": "#/$defs/files" } } }
+            "result": { "type": "object", "required": ["dir", "files"],
+              "properties": { "template": { "type": "string" }, "dir": { "type": "string" }, "files": { "$ref": "#/$defs/files" },
+                "steps": { "type": "array", "items": { "type": "string" } }, "skipped": { "type": "string" }, "next": { "type": "string" }, "note": { "type": "string" } } }
           }
         },
         {

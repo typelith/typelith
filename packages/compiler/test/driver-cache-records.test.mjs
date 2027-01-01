@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createNodeDriverHost } from "../../host-node/src/driver-host.mjs";
 import { Tier0Store, usableCacheDir } from "../src/driver/cache/store.ts";
 import { Tier0FrontendCacheStore, encodeFrontendEntry } from "../src/driver/cache/frontend-store.ts";
-import { loadProgram } from "../src/driver/cache/program.ts";
+import { loadProgram, saveProgram } from "../src/driver/cache/program.ts";
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -65,17 +65,22 @@ test("checksummed HIR rejects malformed counts, warning positions and dependency
 
 test("checksummed macro records require exact flags, bounded files and a library digest", t => {
   const store = storeFor(t);
-  const prefix = ["1", key];
+  const prefix = ["1", "1", key];
   for (const fields of [
     ...invalidCounts.map(n => [...prefix, n]),
-    [...prefix.with(0, "true"), "0", key], [...prefix.with(1, "bad"), "0", key],
-    [...prefix, "0"], [...prefix, "0", "bad"], [...prefix, "0", key, key],
+    ...invalidCounts.slice(0, -1).map(n => [...prefix.with(0, n), "0", key]), [...prefix.with(0, "2"), "0", key],
+    [...prefix.with(1, "true"), "0", key], [...prefix.with(2, "bad"), "0", key],
+    [...prefix, "0"], [...prefix, "0", "bad"], [...prefix, "0", key, key], [...prefix, "1", "other", "a", key],
+    ...invalidCounts.slice(0, -1).flatMap(n => [[...prefix, "1", "import", "a", n, "1", "b", key], [...prefix, "1", "import", "a", "1", n, "b", key]]),
   ]) {
     store.write("macro", key, record(fields));
-    assert.equal(loadProgram(store, key), undefined, fields.join("|"));
+    assert.equal(loadProgram(store, key, () => true), undefined, fields.join("|"));
   }
   store.write("macro", key, record([...prefix, "0", key]));
-  assert.equal(loadProgram(store, key).library, key);
+  assert.equal(loadProgram(store, key, () => true).library, key);
+  const rows = [{ kind: "file", path: "a" }, { kind: "manifest", path: "a" }, { kind: "import", path: "a", count: 2, names: ["b", "@types/b"] }];
+  saveProgram(store, key, { hasFinalizers: true, library: key, graph: { hash: "b".repeat(64), rows } });
+  assert.deepEqual(loadProgram(store, key, graph => graph.hash !== key).graph.rows, rows);
 });
 
 test("L5 rejects noncanonical integers, unexpected segments and trailing data", () => {

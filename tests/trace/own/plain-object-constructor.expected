@@ -1,0 +1,54 @@
+literal true true
+empty true true
+parsed true true
+spread true true
+interface true true
+frozen true true
+method true true
+record true true
+entries true true
+clone true true
+own false false
+own undefined false true
+array false false
+text false false
+number false false
+boolean false false
+class false false
+derived false false
+date false false
+map false false
+error false false
+promise false false
+null false false
+literal true true
+empty true true
+parsed true true
+spread true true
+interface true true
+frozen true true
+method true true
+record true true
+entries true true
+clone true true
+own true true
+own undefined true true
+array true true
+text false false
+number false false
+boolean false false
+class true true
+derived true true
+date true true
+map true true
+error true true
+promise true true
+null false false
+function true true
+undefined false false
+false true
+Object true
+true false
+true
+1
+true

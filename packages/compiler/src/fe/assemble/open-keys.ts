@@ -16,6 +16,7 @@
 // canonical name, which a number literal at the call site already stands for).
 // Zero node:* dependencies, zero TS enums, zero constructor parameter properties, zero module-level mutable state.
 
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { NO_NODE, NO_TYPE, asBindingId, asDefRef, asNodeId, asStrId, type BindingId, type DefKey, type LocalTypeId, type ModuleKey, type NodeId } from "../../hir/ids.ts";
 import { forEachChild, inferExprType, readCallArgAt, readCallArgCount, readLitNum, readLoopBody, readSliceAt, readSliceLen } from "../../hir/tree/ops.ts";
 import {
@@ -165,9 +166,7 @@ export class OpenKeys {
   /** A direct call of `callee` in `owner` (undefined: module top level): a key use for each key parameter of the callee. */
   call(owner: KeyOwner | undefined, seg: TreeSeg, call: NodeId, callee: DefKey): void {
     if (this.opened === OPEN_ALL) return;
-    let sites = this.callers.get(callee);
-    if (sites === undefined) this.callers.set(callee, sites = []);
-    sites.push({ owner, seg, call });
+    pushTo(this.callers, callee, { owner, seg, call });
     for (const p of this.summaries.get(callee) ?? []) this.argumentUse(owner, seg, call, callee, p);
   }
 

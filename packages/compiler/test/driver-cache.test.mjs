@@ -162,6 +162,10 @@ describe("Tier0Store", () => {
       open().through("obj", KEY, () => "own", () => bytes("own"));
       writeFileSync(file, whole);
       assert.deepEqual(open().get("obj", KEY), bytes("own"), "its own entry comes first");
+      const refuse = (refused) => (payload) => { const text = new TextDecoder().decode(payload); if (refused.includes(text)) throw new Error(text); return text; };
+      assert.equal(open().getWith("obj", KEY, refuse([])), "own");
+      assert.equal(open().getWith("obj", KEY, refuse(["own"])), "shipped", "unless it was made of other files");
+      assert.equal(open().getWith("obj", KEY, refuse(["own", "shipped"])), undefined);
       assert.deepEqual(readFileSync(file), whole);
     } finally {
       rmSync(dir, { recursive: true, force: true });

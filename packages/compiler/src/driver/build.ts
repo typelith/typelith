@@ -23,6 +23,7 @@ import { encodeRequirements, headlessClosure, nativeRequirements, type NativeReq
 import { buildSwift } from "./toolchain/swift.ts";
 import { FfiSurface } from "./commands/surface.ts";
 import { primaryRuntimeShard, verifyDarwinObject } from "./toolchain/archive.ts";
+import type { NativeLibrary } from "./toolchain/native-library.ts";
 import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
@@ -36,7 +37,7 @@ import { programLicenses, readsLicenses, withLicenses } from "./packaging/licens
 import { str, type Parsed } from "./commands/build-args.ts";
 import { UsageError } from "./commands/args.ts";
 import { formatDiag, CompileFailure, prepareMacros, frontEnd, type CompilationInput, type WatchCallbackContext } from "./frontend.ts";
-import { ProjectMacros } from "./project-macros.ts";
+import { ProjectMacros, libraryMacroFiles } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 import type { CliHost } from "./cli-host.ts";
 import { verifies } from "./environment.ts";
@@ -244,6 +245,19 @@ export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, n
   }
 }
 
+/** Once for each state of an archive, not on every build: whoever is content with it need not read it again. */
+function noteOwnTokio(host: CliHost, { file, sha256 }: NativeLibrary, cacheDir: string | undefined): void {
+  if (cacheDir !== undefined) {
+    const dir = host.join(cacheDir, "own-tokio"), said = host.join(dir, sha256);
+    if (host.exists(said)) return;
+    try {
+      host.mkdirp(dir);
+      host.writeFile(said, "");
+    } catch { /* a cache that cannot be written: it is said again */ }
+  }
+  host.stderr(`note: ${file} starts threads for a Tokio runtime of its own when its first async function is called. \`lith init --rust\` puts it on those of the program\n`);
+}
+
 async function afterPoolStart(
   host: CliHost,
   p: Parsed,
@@ -269,6 +283,7 @@ async function afterPoolStart(
   // Only a development program may receive code: it alone gets the hot ABI, whose entry points no other program names.
   const development = inspect || !(p.flags.has("--release") || p.command === "check");
   const base = withArchives(host, mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides, archives);
+  if (p.command !== "check") for (const library of base.libraries ?? []) if (library.ownTokio) noteOwnTokio(host, library, cacheDir);
   const chosenLib = archives.length > 0 ? base.liblith : undefined;
   // Every program links these, and what comes next looks for them on disk
   const catalog = chosenLib === undefined ? installedIndex(host, base) : undefined;
@@ -338,7 +353,7 @@ async function afterPoolStart(
     macros = new ProjectMacros(({ file, moduleKey, exports }) => macroFilePackage(host.frontendFs, file, moduleKey, exports, macroOptionsOf(host.frontendFs, targetFile)), (packages, failedReads) => prepareMacros(
       host, targetFile, packages, cacheDir, pool, jobs, useHostArchive ? undefined : manifest, useHostArchive ? baseOverrides : overrides,
       !frontEndOnly(p, emit), !p.flags.has("--release"), inspect, target.os, failedReads,
-    ), () => host.now());
+    ), () => host.now(), host.macros.kind === "native" ? libraryMacroFiles(host.frontendFs.realpath(host.stdRoot)) : []);
 
     const projectMacros = macros;
     const t = host.now();

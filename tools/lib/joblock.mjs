@@ -30,9 +30,11 @@ const history = join(work, "joblock.history");
 const HISTORY_BYTES = 4 << 20;
 const env = process.env;
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-// The cores the queue hands out: all of them, or LITH_JOBLOCK_CORES on a machine that is shared with other work.
-export const capacity = process.platform === "linux" ? Number(env.LITH_JOBLOCK_CORES || cpus().length) : undefined;
-export const nativeBuildThreads = () => Number(env.LITH_MAX_JOBS || Math.min(8, capacity ?? 4));
+// Only Linux has the queue. Elsewhere a request is granted at once, at the width that it asks for.
+export const queued = process.platform === "linux";
+// The cores of the machine, or LITH_JOBLOCK_CORES where it is shared with other work.
+export const capacity = Number(queued && env.LITH_JOBLOCK_CORES || cpus().length);
+export const nativeBuildThreads = () => Number(env.LITH_MAX_JOBS || Math.min(8, capacity));
 
 function identity(pid) {
   try {
@@ -324,17 +326,18 @@ function acquire(cores, quiet, command) {
 export function admit({ workers = 1, threads = 1, quiet = false, command = process.argv.slice(1) } = {}) {
   const cores = workers * threads;
   if (![workers, threads, cores].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error("invalid core request");
-  if (!capacity || process.platform !== "linux") return { workers, threads, release() {} };
-  const lease = inherited() ?? acquire(cores, quiet, command);
-  if (quiet && !lease.quiet) throw new Error("timing-sensitive child requires a quiet parent (--quiet)");
-  workers = Math.min(workers, lease.cores);
-  threads = Math.min(threads, Math.floor(lease.cores / workers));
-  // Preserve explicit per-test roots, including bootstrap's cold cache.
+  const lease = queued ? inherited() ?? acquire(cores, quiet, command) : undefined;
+  if (quiet && lease && !lease.quiet) throw new Error("timing-sensitive child requires a quiet parent (--quiet)");
+  if (lease) {
+    workers = Math.min(workers, lease.cores);
+    threads = Math.min(threads, Math.floor(lease.cores / workers));
+  }
+  // Without the widths each of the workers would take the whole machine.
   const settings = {
-    LITH_LEASE: lease.id, LITH_LEASE_SIZE: threads,
     LITH_MAX_JOBS: threads, CARGO_BUILD_JOBS: threads, GOMAXPROCS: threads,
     LEAN_NUM_THREADS: threads, RUST_TEST_THREADS: threads, RAYON_NUM_THREADS: threads,
-    LITH_CACHE_DIR: env.LITH_CACHE_DIR || join(work, "compile"),
+    // Preserve explicit per-test roots, including bootstrap's cold cache.
+    ...(lease && { LITH_LEASE: lease.id, LITH_LEASE_SIZE: threads, LITH_CACHE_DIR: env.LITH_CACHE_DIR || join(work, "compile") }),
   };
   const saved = Object.entries(settings).map(([k]) => [k, env[k]]);
   Object.assign(env, settings);
@@ -343,7 +346,7 @@ export function admit({ workers = 1, threads = 1, quiet = false, command = proce
       if (v === undefined) delete env[k];
       else env[k] = v;
     }
-    lease.release?.();
+    lease?.release?.();
   } };
 }
 

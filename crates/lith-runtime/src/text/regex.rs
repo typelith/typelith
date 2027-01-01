@@ -367,30 +367,26 @@ pub struct WideText {
 struct Cursor { u16: usize, u8: usize }
 impl Cursor {
     fn advance_u8(&mut self, s: &str, target: usize) -> usize {
-        while self.u16 < target {
-            let Some(ch) = s[self.u8..].chars().next() else { break };
-            self.u8 += ch.len_utf8();
-            self.u16 += ch.len_utf16();
-        }
-        while self.u16 > target {
-            let Some(ch) = s[..self.u8].chars().next_back() else { break };
-            self.u8 -= ch.len_utf8();
-            self.u16 -= ch.len_utf16();
-        }
+        self.advance(s, target, |c| c.u16);
         self.u8
     }
     fn advance_u16(&mut self, s: &str, target: usize) -> usize {
-        while self.u8 < target {
+        self.advance(s, target, |c| c.u8);
+        self.u16
+    }
+    /// Moves both forwards or back, character by character, until the one that `at` reads is at `target`.
+    #[inline(always)]
+    fn advance(&mut self, s: &str, target: usize, at: impl Fn(&Self) -> usize) {
+        while at(self) < target {
             let Some(ch) = s[self.u8..].chars().next() else { break };
             self.u8 += ch.len_utf8();
             self.u16 += ch.len_utf16();
         }
-        while self.u8 > target {
+        while at(self) > target {
             let Some(ch) = s[..self.u8].chars().next_back() else { break };
             self.u8 -= ch.len_utf8();
             self.u16 -= ch.len_utf16();
         }
-        self.u16
     }
 }
 impl WideText {

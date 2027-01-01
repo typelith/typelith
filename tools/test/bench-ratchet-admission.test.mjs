@@ -11,11 +11,11 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { capacity } from "../lib/joblock.mjs";
+import { queued } from "../lib/joblock.mjs";
 
 const BENCH = fileURLToPath(new URL("../bench.mjs", import.meta.url));
 const JOBLOCK = new URL("../lib/joblock.mjs", import.meta.url).href;
-const skip = !capacity || process.platform !== "linux" ? "Linux only: joblock" : false;
+const skip = !queued ? "Linux only: joblock" : false;
 
 // bench takes perf from PATH. By default the first one there is a perf that measures nothing, which is what a box
 // without perf looks like; a test that wants a working stand-in puts its own directory in front.

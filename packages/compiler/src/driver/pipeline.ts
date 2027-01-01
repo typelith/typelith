@@ -1,3 +1,4 @@
+import { pushTo } from "../hir/tree/arrays.ts";
 import { objectTarget } from "./toolchain/toolchain.ts";
 import { targetFacts } from "../util/target.ts";
 import { valueCodec } from "../emit/ir/m5-value-codec.ts";
@@ -34,7 +35,7 @@ import { instantiateModuleDev, lowerModuleMir1, lowerProgramDev, type ModuleMirI
 import { programViewOf, type LangItems, type LibItems, type ProgramView } from "../mir/ir/program-view.ts";
 import type { DriverHost } from "./host.ts";
 import type { IntlDataProvider } from "./project/intl-data.ts";
-import { compileUnitCached, crashDirOf, objFromL6, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
+import { crashDirOf, objFromL6, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
 import type { LiblithManifest, Toolchain } from "./project/prefix.ts";
 import type { TaskPool } from "./workers/scheduler.ts";
 import { inlinePool, type BuildContextWire, type CodegenReply, type DriverReply, type DriverTask, type WorkerCacheSpec } from "./workers/worker-tasks.ts";
@@ -278,9 +279,7 @@ function emissionPlan(fe: BackendInput, manifest: EmissionManifest, lowerMir: Mi
   const demand = closedWorld ? thunkDemand(ctx.view, instances) : undefined;
   const byModule = new Map<MirInstance["module"], MirInstance[]>();
   for (const inst of instances) {
-    const group = byModule.get(inst.module);
-    if (group === undefined) byModule.set(inst.module, [inst]);
-    else group.push(inst);
+    pushTo(byModule, inst.module, inst);
   }
   const emissionOrder = std.size ? mods.slice().sort((a, b) => {
     const x = a.mir1.moduleKey, y = b.mir1.moduleKey;

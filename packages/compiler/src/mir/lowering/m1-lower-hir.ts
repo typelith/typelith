@@ -5,7 +5,7 @@
 // An unsupported node is an ICE with the module and source position (MirIce), never a silent fallback.
 
 import { numericSemantics } from "../../util/numeric-semantics.ts";
-import { splitModuleKey, asBindingId, asDefRef, asLocalTypeId, asNodeId, asStrId, makeDefKey, type DefRef, type NodeId } from "../../hir/ids.ts";
+import { asBindingId, asDefRef, asLocalTypeId, asNodeId, asStrId, isLibraryModule, makeDefKey, type DefRef, type NodeId } from "../../hir/ids.ts";
 import {
   readBinaryLeft, readBinaryOp, readBinaryRight, readCallArgAt, readCallArgCount, readCallRecvMember,
   readCondElse, readCondTest, readCondThen, readConvertExpr, readConvertKind, readElemIndex, readElemObject,
@@ -104,6 +104,8 @@ export class FuncLowerer {
   /** Type of the self parameter: the class of a method or constructor, T for `function (this: T)`. */
   selfType = 0;
   env = -1;
+  /** The environment slot of capture 0: a coroutine step keeps its state below its captures. */
+  envBase = 0;
   /** Lowering state of a coroutine step function (m1-lower-coro.ts); undefined for plain functions. */
   coro: CoroCtx | undefined;
   /** Deferred receiver checks for HK_ELEM/HK_ELEM_SET whose receiver was an unsealed loop phi (resolved after flattenAliases). */
@@ -124,8 +126,7 @@ export class FuncLowerer {
       this.body.debugCaught = new Set();
       this.body.debugScopes = new Map();
       this.body.debugLocations = new Map();
-      const pkg = splitModuleKey(seg.moduleKey).pkg;
-      if (pkg !== "std" && pkg !== "lith") this.body.debugOrigins = new Map();
+      if (!isLibraryModule(seg.moduleKey)) this.body.debugOrigins = new Map();
     }
     this.seg = seg;
     this.types = types;
@@ -701,7 +702,7 @@ export class FuncLowerer {
       }
       case HK_CAPTURE_GET: {
         if (this.env < 0) this.env = this.body.newValue(VK_PARAM, MTY_UNKNOWN, -1);
-        return this.emit(OP_ENV_GET, ty, this.env, seg.slotA(n));
+        return this.emit(OP_ENV_GET, ty, this.env, this.envBase + seg.slotA(n));
       }
       case HK_CLOSURE: return this.closure(n, ty);
       // The TDZ of a captured box is expressed by t6 calling std @lang tdzHole / tdzGet directly; there is no flag here
@@ -854,23 +855,15 @@ export class FuncLowerer {
         const recv = this.expr(asNodeId(seg.slotA(n)));
         const cls = this.defIdxOf(readCallRecvMember(seg, n));
         const args = this.callArgs(n);
-        if ((seg.flagsOf(n) & FLAG_SUPER_FRESH) === 0) {
-          const result = this.construct(n, cls, args, ty, recv);
-          // A parent constructor whose body this module cannot see (dev: another module, e.g. std's EventTarget) may return a
-          // replacement, so its call result becomes `this`; it keeps the derived class's type, or the derived constructor's own
-          // field initializers (private ones included) would lower to by-name sets on the parent's type.
-          const selfTy = this.body.valueType(recv);
-          const receiver = result === recv || this.body.valueType(result) === selfTy ? result : this.emit(OP_CONVERT_CHECK, selfTy, result, selfTy);
-          this.setCtorReceiver(receiver);
-          return receiver;
-        }
-        // A repeated super(...): Construct runs the parent constructor completely on a new instance of the
-        // receiver's class, after the arguments; BindThisValue then throws (t6-classes writes the throw after this call).
-        // `self` is untouched. The new instance is of the class whose constructor this is.
-        const own = classDefOf(this.types, this.body.valueType(recv));
-        if (own === undefined) throw this.ice(n, "repeated super(...) on a receiver without a class type");
-        const fresh = this.emit(OP_CLASS_NEW, this.body.valueType(recv), this.mod.internDef(own), this.birth);
-        return this.construct(n, cls, args, ty, fresh);
+        const result = this.construct(n, cls, args, ty, recv);
+        if ((seg.flagsOf(n) & FLAG_SUPER_FRESH) !== 0) return result;
+        // A parent constructor whose body this module cannot see (dev: another module, e.g. std's EventTarget) may return a
+        // replacement, so its call result becomes `this`; it keeps the derived class's type, or the derived constructor's own
+        // field initializers (private ones included) would lower to by-name sets on the parent's type.
+        const selfTy = this.body.valueType(recv);
+        const receiver = result === recv || this.body.valueType(result) === selfTy ? result : this.emit(OP_CONVERT_CHECK, selfTy, result, selfTy);
+        this.setCtorReceiver(receiver);
+        return receiver;
       }
       case HK_CALL_CLOSURE: {
         // FLAG_CALL_THIS (`.call / .apply / .bind / Reflect.apply` with a receiver): argument 0 is this_val
@@ -1196,7 +1189,7 @@ export class FuncLowerer {
         if (slot !== undefined && this.env < 0) this.env = this.body.newValue(VK_PARAM, MTY_UNKNOWN, -1);
         let guard = switched ? this.b.readVar(-2 * id - 1) : -1;
         const inner = boxInnerOf(this.types, type);
-        const value = slot !== undefined ? this.emit(OP_ENV_GET, type, this.env, slot) :
+        const value = slot !== undefined ? this.emit(OP_ENV_GET, type, this.env, this.envBase + slot) :
           switched && !this.ehSlots.has(id) ? this.b.readVar(-2 * id) : this.readLocal(id, 0);
         let local = value;
         if (inner !== undefined) {

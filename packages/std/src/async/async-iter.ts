@@ -75,6 +75,12 @@ export class __AsyncGenerator extends __AsyncCo {
     this.queue = new RingQueue<__AgRequest>();
   }
 
+  @internal
+  override __result(): Promise<unknown> | null {
+    const r = this.queue.peek();
+    return r === undefined ? null : r.cap;
+  }
+
   override resume(mode: number, value: unknown): void {
     __agResume(this, mode, value);
   }

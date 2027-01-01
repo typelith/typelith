@@ -11,7 +11,6 @@ import type { FrontendBatch } from "../project/batch.ts";
 import { ensureAligned8, viewUint8, type AlignedBuffer8, type ModuleKey } from "../../hir/ids.ts";
 import type { CollectionEntry } from "../../hir/tree/segment.ts";
 import { decodeTreeSeg } from "../../hir/wire/wire.ts";
-import { ProgramIndex } from "../../fe/assemble/program.ts";
 import { computeLineStartsUtf8, resolveRawDiag, sortDiagnostics } from "../../fe/diag.ts";
 import type { MacroFinalizeReply, WorkerEnvWire, WorkerModulePayload, WorkerModuleReply, WorkerPool } from "../../fe/host.ts";
 import { type ExpandedModuleEnvelope, type MacroBatch, type MacroExpandTask, type MacroExpander } from "../../fe/macro-worker.ts";

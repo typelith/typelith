@@ -31,7 +31,7 @@ it("specializes tableGet only for the runtime module", () => {
   assert.equal(sig.params[1], REP_VALUE);
 });
 
-it("splitEdge inherits the source region, preserves arguments and invalidates handler snapshots", () => {
+it("a block like another one has its region, and a new block invalidates handler snapshots", () => {
   const body = new MirBody();
   const handler = body.newBlockIn(-1);
   const src = body.newBlockIn(handler);
@@ -39,7 +39,9 @@ it("splitEdge inherits the source region, preserves arguments and invalidates ha
   body.setTerm(src, T_JUMP, -1, body.encodeEdge({ target: dest, args: [3, 7] }), -1);
   const handlers = body.handlerBlocks();
   assert.equal(body.handlerBlocks(), handlers);
-  const mid = body.splitEdge(src, 0);
+  const mid = body.newBlockLike(src);
+  body.setTerm(mid, T_JUMP, -1, body.encodeEdge(body.edges(src)[0]), -1);
+  body.setEdges(src, [{ target: mid, args: [] }]);
   assert.equal(body.unwindBlock(mid), handler);
   assert.deepEqual(body.edges(src), [{ target: mid, args: [] }]);
   assert.deepEqual(body.edges(mid), [{ target: dest, args: [3, 7] }]);
@@ -48,7 +50,6 @@ it("splitEdge inherits the source region, preserves arguments and invalidates ha
   body.setUnwindBlock(mid, -1);
   assert.equal(body.handlerBlocks().size, 0);
   assert.ok(handlers.has(handler));
-  assert.throws(() => body.splitEdge(src, 1), RangeError);
 });
 
 /** `let x = p0; while (x < 10) x = x + 1; return x;` */
@@ -242,6 +243,8 @@ it("grows MIR extra storage and clones it without sharing the live buffer", () =
   clone.extra.set(0, 42);
   assert.equal(body.extra.get(0), -68);
   assert.throws(() => clone.extra.get(words.length + 1), RangeError);
+  assert.throws(() => clone.extra.set(words.length + 1, 0), RangeError);
+  assert.throws(() => body.op(body.instCount), /IntVec index 0 out of bounds 0/);
 });
 
 it("programTypeContext.expandIface expands non-generic interfaces from the frozen pool with zero allocation", async () => {

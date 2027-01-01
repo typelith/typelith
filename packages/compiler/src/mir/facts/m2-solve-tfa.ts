@@ -35,7 +35,7 @@ import { fieldStorageRep } from "../ir/object-layout.ts";
 import { REP_F64 } from "../ir/ops.ts";
 import type { IntRange } from "../optimization/opt-rules.gen.ts";
 import { funcSigOf } from "../ir/type-class.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 
 export type MemberKind = "method" | "getter" | "setter";
 
@@ -261,9 +261,7 @@ function solveFieldRanges(view: ProgramView, summaries: readonly ModuleSummary[]
       if (field.ownerDef !== c.defKey) continue;
       const key = hiddenF64Key(view, field);
       if (key === undefined) continue;
-      const keys = named.get(field.name);
-      if (keys === undefined) named.set(field.name, [key]);
-      else keys.push(key);
+      pushTo(named, field.name, key);
     }
   }
   const out = new Map<string, IntRange | null>();
@@ -485,9 +483,7 @@ function solveFlow(view: ProgramView, summaries: readonly ModuleSummary[], insta
         for (const arg of call.args) collectResults(arg, deps);
       }
       for (const dep of deps) {
-        let list = retConsumers.get(dep);
-        if (list === undefined) { list = []; retConsumers.set(dep, list); }
-        list.push(def);
+        pushTo(retConsumers, dep, def);
       }
       nodes.set(def, { def, summary: f, closedCalls });
       wave.push(def);

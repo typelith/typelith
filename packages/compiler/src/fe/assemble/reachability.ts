@@ -1,8 +1,9 @@
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { SelectorDemands, type AccessKind } from "../../hir/types/receiver-demand.ts";
 // Post-t6 DefKey closure. Declaration lookup keeps the complete cached HIR universe;
 // only executable references contribute edges and initialization order.
 import { PLATFORM_MODULE_TABLE } from "../spec/module-keys.ts";
-import { METHOD_OWNERS, stdMembersOf, stdObjectMembersOf } from "../../hir/shared/method-owners.ts";
+import { METHOD_OWNERS, stdMembersOf, stdObjectMembersOf, stdStaticAccessorsOf } from "../../hir/shared/method-owners.ts";
 import { CheckedNameHashes } from "../../hir/shared/hash.ts";
 import { writeTypeEntryWords } from "../../hir/wire/type-wire.ts";
 import { asLocalTypeId, asDefRef, asNodeId, asStrId, splitDefKey, splitModuleKey, type DefKey, type ModuleKey, type NodeId } from "../../hir/ids.ts";
@@ -124,6 +125,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
     return libFunctions;
   };
   const libraryMembers = stdMembersOf(std?.lib ?? new Map<string, StdBindTarget>());
+  const staticAccessors = stdStaticAccessorsOf(std?.lib ?? new Map<string, StdBindTarget>());
   let objectMembers: ReadonlyMap<string, ReadonlyMap<string, StdBindTarget>> | undefined;
   const libraryObjects = (): ReadonlyMap<string, ReadonlyMap<string, StdBindTarget>> => objectMembers ??= stdObjectMembersOf(std?.lib ?? new Map<string, StdBindTarget>(),
     (def) => {
@@ -240,9 +242,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       return false;
     };
     const wait = (name: string, def: DefKey, isStatic: boolean, kind: number): void => {
-      let waiting = pendingMembers.get(name);
-      if (waiting === undefined) pendingMembers.set(name, waiting = []);
-      waiting.push([def, decl.moduleKey, isStatic, kind]);
+      pushTo<string, [DefKey, ModuleKey, boolean, number]>(pendingMembers, name, [def, decl.moduleKey, isStatic, kind]);
     };
     for (const [name, target] of libraryObjects().get(cls) ?? []) {
       if (target.kind !== "function") continue;
@@ -292,6 +292,8 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
           const builtin = libraryMembers.get(owner)?.get(member);
           if (builtin?.kind === "function") add(builtin.def);
         }
+        const computed = staticAccessors.get(member);
+        if (access === "Get" && computed !== undefined) add(computed.def);
       }
     }
     if (selectors.get(name, access) !== undefined) return;
@@ -426,9 +428,7 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
       if (init === undefined) continue;
       if ("global" in init.target) {
         lazy.add(n);
-        const chain = initializers.get(init.target.global);
-        if (chain === undefined) initializers.set(init.target.global, [[seg, n]]);
-        else chain.push([seg, n]);
+        pushTo<string, [TreeSeg, NodeId]>(initializers, init.target.global, [seg, n]);
       } else if (init.declares) {
         lazy.add(n);
         locals.set(init.target.local, [n]);
@@ -463,7 +463,6 @@ export function reachableProgram(program: AssembledProgram, segments: ReadonlyMa
   for (const mod of preludeModules ?? []) activate(mod);
   for (const mod of entries) activate(mod);
   for (const id of program.entryExports) { const d = program.decls.getDecl(id); if (d !== undefined) add(d.defKey); }
-  for (const t of program.testCases) add(t.defKey);
   for (const name of ENTRY_LANG) for (const mod of entries) hook(name, mod);
   while (work.length > 0) {
     const key = work.pop()!;

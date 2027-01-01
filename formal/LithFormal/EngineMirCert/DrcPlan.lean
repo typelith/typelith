@@ -2,27 +2,29 @@ import LithFormal.EngineMirCert.StackProjection
 
 /-! The layout oracle supplies facts independently of the MIR marks. Sub-op
 0 = runtime (D), 1 = stack (A), 2 = writable raw slot (B), 3 = checked raw
-slot (C). A checked old-read runs guardObjectWrite before loading the slot.
+slot (C), 4 = first store into a slot of a new object (`replayFirst`), which has no old value and
+that nothing can have frozen. A checked old-read runs guardObjectWrite before loading the slot.
 The emitter must preserve this operation even for a dead result. -/
 namespace LithFormal.EngineMirCert
 open LithFormal.EmitTs
 
 set_option lith.tsFile "mir/legalization/drc-plan.gen.ts"
 
-ts_def fieldWriteTier (stack nonDeletable writable : Bool) : Int :=
-  if stack then 1 else if !nonDeletable then 0 else if writable then 2 else 3
+ts_def fieldWriteTier (stack nonDeletable writable first : Bool) : Int :=
+  if stack then 1 else if first then 4 else if !nonDeletable then 0 else if writable then 2 else 3
 
 ts_def fieldGuardBeforeRetain (tier : Int) : Bool := tier == 3
 
-def FieldWriteSafe (stack fixed writable : Bool) (tier : Int) (guarded : Bool) : Prop :=
+def FieldWriteSafe (stack fixed writable first : Bool) (tier : Int) (guarded : Bool) : Prop :=
   (tier = 1 ∧ stack = true ∧ guarded = false) ∨
-  (tier = 2 ∧ stack = false ∧ fixed = true ∧ writable = true ∧ guarded = false) ∨
-  (tier = 3 ∧ stack = false ∧ fixed = true ∧ writable = false ∧ guarded = true) ∨
-  (tier = 0 ∧ stack = false ∧ fixed = false)
+  (tier = 4 ∧ stack = false ∧ first = true ∧ guarded = false) ∨
+  (tier = 2 ∧ stack = false ∧ first = false ∧ fixed = true ∧ writable = true ∧ guarded = false) ∨
+  (tier = 3 ∧ stack = false ∧ first = false ∧ fixed = true ∧ writable = false ∧ guarded = true) ∨
+  (tier = 0 ∧ stack = false ∧ first = false ∧ fixed = false)
 
-theorem fieldWriteTier_sound (s d w : Bool) :
-    FieldWriteSafe s d w (fieldWriteTier s d w) (fieldGuardBeforeRetain (fieldWriteTier s d w)) := by
-  cases s <;> cases d <;> cases w <;> unfold FieldWriteSafe <;> decide
+theorem fieldWriteTier_sound (s d w n : Bool) :
+    FieldWriteSafe s d w n (fieldWriteTier s d w n) (fieldGuardBeforeRetain (fieldWriteTier s d w n)) := by
+  cases s <;> cases d <;> cases w <;> cases n <;> unfold FieldWriteSafe <;> decide
 
 set_option lith.tsFile "mir/verification/mir-cert-verify.gen.ts"
 

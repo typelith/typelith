@@ -1,8 +1,8 @@
-//! Return addresses → `at <function> (<file>:<line>:<column>)` through the running executable's own DWARF (the compiler's
-//! line tables, packages/compiler/src/emit/debug/m5-debug.ts).
+//! Return addresses → `at <function> (<file>:<line>:<column>)` through the DWARF of the running program (the compiler's
+//! line tables, packages/compiler/src/emit/debug/m5-debug.ts). The program is the executable, or a library: in an Android
+//! application and in the host of a library build (lith-core `platform::image`).
 //!
-//! - Linux: the executable is an ELF file that carries its `.debug_*` sections; addresses minus the load bias
-//!   (`dl_iterate_phdr`, lith-core `platform::image`).
+//! - Linux and Android: an ELF file that carries its `.debug_*` sections; addresses minus the load bias.
 //! - macOS: the linker leaves DWARF in the object files, so the driver runs dsymutil after the link
 //!   (packages/compiler/src/driver/toolchain/link.ts) and the DWARF lives in `<exe>.dSYM/Contents/Resources/DWARF/<exe name>`,
 //!   a Mach-O whose `__DWARF` segment holds the same sections. The executable's own `__DWARF` segment is read first
@@ -27,6 +27,8 @@ use std::vec::Vec;
 
 use lith_core::jit_exec::ObjectDwarf;
 
+use crate::platform::image::{image_of, Image};
+
 mod dwarf;
 mod elf;
 mod macho;
@@ -43,10 +45,30 @@ pub struct Frame {
     pub makes_error: bool,
     /// Of the standard library: `stack` ends before the ones that called into the program.
     pub library: bool,
+    /// A suspended caller of an async function, which `stack` calls `at async`.
+    pub awaiting: bool,
 }
 
 /// How many frames a trace shows, as in Node (`Error.stackTraceLimit`).
-const SHOWN: usize = 10;
+pub const SHOWN: usize = 10;
+
+// An entry of a trace is a return address, or a suspended caller: AWAITING with the address of the adapter of its
+// coroutine step and its state, or with ELEMENT and the index of a value that `Promise.all` waits for.
+const AWAITING: usize = 1 << 63;
+const ELEMENT: usize = 1 << 62;
+const STATE_SHIFT: u32 = 48;
+const STATE_MAX: usize = (1 << 14) - 1;
+const ADDRESS: usize = (1 << STATE_SHIFT) - 1;
+
+/// The entry of the coroutine suspended in `state`, none for a state too large to be named.
+pub fn awaiting(adapter: usize, state: usize) -> Option<usize> {
+    (state <= STATE_MAX).then_some(AWAITING | (state << STATE_SHIFT) | (adapter & ADDRESS))
+}
+
+/// The entry of element `index` of a `Promise.all`.
+pub fn element(index: usize) -> usize {
+    AWAITING | ELEMENT | (index & ADDRESS)
+}
 
 struct Loaded {
     sections: ObjectDwarf,
@@ -104,36 +126,43 @@ pub fn symbolize(pcs: &[usize]) -> Vec<Frame> {
     remembered.unwrap_or_else(|_| read_frames(pcs)) // the thread is ending
 }
 
+/// The bytes that have the tables of `image`; empty when there are none.
+fn debug_file(image: &Image) -> Vec<u8> {
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    {
+        // Its own `__DWARF` segment, else its dSYM's. The file at its path may be gone or be another build by now, so only the image in
+        // memory says what is running: a file is read only when it has that image's UUID.
+        let same = |file: &std::path::Path| std::fs::read(file).ok().filter(|bytes| same_uuid(image.commands, bytes));
+        let own = same(&image.file).filter(|bytes| Tables::of_image(bytes, image.slide, &[]).is_some());
+        own.or_else(|| same(&dsym_of(&image.file)?)).unwrap_or_default()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    {
+        read_image(image).unwrap_or_default()
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+fn read_image(image: &Image) -> std::io::Result<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    if image.offset == 0 {
+        return std::fs::read(&image.file);
+    }
+    // Inside an APK, which may be many times its size
+    let mut file = std::fs::File::open(&image.file)?;
+    let mut bytes = Vec::new();
+    file.seek(SeekFrom::Start(image.offset))?;
+    file.by_ref().take(elf::HEADER).read_to_end(&mut bytes)?;
+    let rest = elf::size(&bytes).unwrap_or(0).saturating_sub(elf::HEADER);
+    file.take(rest).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 fn read_frames(pcs: &[usize]) -> Vec<Frame> {
-    // Linux's link opens the running image even after its path was replaced or removed; the path it spells does not.
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    let exe = std::path::PathBuf::from("/proc/self/exe");
-    #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    let exe = std::env::current_exe().unwrap_or_default();
-    let bytes = std::fs::read(&exe).unwrap_or_default();
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    let own = Tables::of_image(&bytes, crate::platform::image::main_executable_slide().unwrap_or(0), pcs);
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    let dsym;
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    let own = {
-        // The executable's own `__DWARF` segment, else its dSYM's. The file at the executable's path may be gone or be another
-        // build by now, so only the image in memory says what is running: a file is read only when it has that image's UUID.
-        let slide = crate::platform::image::main_executable_slide().unwrap_or(0);
-        let running = crate::platform::image::main_executable_commands().unwrap_or_default();
-        match Tables::of_image(&bytes, slide, pcs).filter(|_| same_uuid(running, &bytes)) {
-            Some(own) => Some(own),
-            None => {
-                dsym = dsym_of(&exe).and_then(|p| std::fs::read(p).ok()).filter(|d| same_uuid(running, d)).unwrap_or_default();
-                Tables::of_image(&dsym, slide, pcs)
-            }
-        }
-    };
-    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios")))]
-    let own: Option<Tables> = {
-        let _ = (&bytes, pcs);
-        None
-    };
+    // The runtime is linked into the program: where it is, the program is.
+    let image = image_of(read_frames as fn(&[usize]) -> Vec<Frame> as usize);
+    let bytes = image.as_ref().map(debug_file).unwrap_or_default();
+    let own = image.and_then(|image| Tables::of_image(&bytes, image.slide, pcs));
     let patches: Vec<Tables> = loaded()
         .filter_map(|[line, info, abbrev, str_, line_str, str_offsets, addr]| {
             // The addresses in them are where the patch was linked to. The lists of ranges are for inlined calls, and development code has none.
@@ -141,7 +170,13 @@ fn read_frames(pcs: &[usize]) -> Vec<Frame> {
             Tables::of_sections(&sections, None, false, 0, pcs)
         })
         .collect();
-    pcs.iter().flat_map(|&pc| own.iter().chain(&patches).map(|t| t.frames(pc)).find(|f| !f.is_empty()).unwrap_or_default()).collect()
+    pcs.iter().flat_map(|&pc| {
+        if pc & (AWAITING | ELEMENT) == AWAITING | ELEMENT {
+            let function = std::format!("Promise.all (index {})", pc & ADDRESS);
+            return std::vec![Frame { function, file: String::new(), line: 0, column: 0, makes_error: false, library: false, awaiting: true }];
+        }
+        own.iter().chain(&patches).map(|t| t.frames(pc)).find(|f| !f.is_empty()).unwrap_or_default()
+    }).collect()
 }
 
 /// `<dir>/<name>.dSYM/Contents/Resources/DWARF/<name>`, dsymutil's default output for `<dir>/<name>`.
@@ -164,7 +199,7 @@ const DWARF_SECTIONS: [&str; 9] = [
 ];
 
 /// Same for an image already in memory, an ELF executable or a Mach-O executable / dSYM; `slide` is how far the loader
-/// moved the executable from its link-time addresses (lith-core `platform::image::main_executable_slide`).
+/// moved it from its link-time addresses.
 pub fn symbolize_in(image: &[u8], slide: u64, pcs: &[usize]) -> Vec<Frame> {
     let Some(tables) = Tables::of_image(image, slide, pcs) else { return Vec::new() };
     pcs.iter().flat_map(|&pc| tables.frames(pc)).collect()
@@ -203,25 +238,33 @@ impl<'a> Tables<'a> {
         if lines.is_none() && !compressed {
             return None;
         }
-        let functions = dwarf::parse_functions(sections, &pcs.iter().filter_map(|&pc| address(pc, slide)).collect::<Vec<_>>()).unwrap_or_default();
+        let functions = dwarf::parse_functions(sections, &pcs.iter().filter(|&&pc| pc & AWAITING == 0).filter_map(|&pc| address(pc, slide)).collect::<Vec<_>>()).unwrap_or_default();
         Some(Self { lines, functions, elf, compressed, slide })
     }
 
     /// One address stands for a frame of each function that was inlined there, the innermost first; none when it is not of this code.
     fn frames(&self, pc: usize) -> Vec<Frame> {
         let mut frames = Vec::new();
+        if pc & AWAITING != 0 {
+            frames.extend(self.suspended(pc));
+            return frames;
+        }
         let Some(addr) = address(pc, self.slide) else { return frames };
         let symbol = || self.compressed.then(|| self.elf.as_ref()?.symtab_function_at(addr)).flatten();
         let own = self.functions.at(addr).or_else(|| Some(dwarf::Name { text: symbol()?.into(), makes_error: false, library: false }));
         let Some(mut at) = self.lines.as_ref().and_then(|t| t.lookup(addr)) else {
             if let Some(own) = own.filter(|_| self.compressed) {
-                frames.push(Frame { function: own.text, file: String::new(), line: 0, column: 0, makes_error: false, library: false });
+                frames.push(Frame { function: own.text, file: String::new(), line: 0, column: 0, makes_error: false, library: false, awaiting: false });
             }
             return frames;
         };
         let mut push = |name: dwarf::Name, at: &dwarf::Location| {
+            // the instructions of a coroutine's adapter, which is no function of the program
+            if at.line == 0 && at.col == 0 {
+                return;
+            }
             let function = if name.text.is_empty() { "<anonymous>".into() } else { name.text };
-            frames.push(Frame { function, file: at.file.into(), line: at.line, column: at.col, makes_error: name.makes_error, library: name.library });
+            frames.push(Frame { function, file: at.file.into(), line: at.line, column: at.col, makes_error: name.makes_error, library: name.library, awaiting: false });
         };
         // The line belongs to the innermost function, and each of the others has the place of the call.
         for (name, call) in self.functions.inlined(addr) {
@@ -232,6 +275,14 @@ impl<'a> Tables<'a> {
         push(own.unwrap_or_default(), &at);
         frames
     }
+
+    /// The place where a suspended caller waits; none when it is not of this code, or an `await` of the library.
+    fn suspended(&self, entry: usize) -> Option<Frame> {
+        let adapter = ((entry & ADDRESS) as u64).checked_sub(self.slide)?;
+        let (name, place) = self.functions.label(adapter, ((entry >> STATE_SHIFT) & STATE_MAX) as u64)?;
+        let at = self.lines.as_ref()?.call(place)?;
+        Some(Frame { function: name.text, file: at.file.into(), line: at.line, column: at.col, makes_error: false, library: false, awaiting: true })
+    }
 }
 
 /// A return address points after the call: the call instruction is the byte before it.
@@ -241,12 +292,20 @@ fn address(pc: usize, slide: u64) -> Option<u64> {
 
 /// The frames of the place where an error was made, which begin below the functions that made it.
 pub fn of_error(pcs: &[usize]) -> String {
-    let frames = symbolize(pcs);
-    let start = frames.iter().take_while(|f| f.makes_error).count();
+    let mut frames = symbolize(pcs);
+    // the element of a `Promise.all` says nothing where no frame could be read
+    if frames.iter().all(|f| f.awaiting && f.line == 0) {
+        return String::new();
+    }
+    let stack = frames.iter().position(|f| f.awaiting).unwrap_or(frames.len());
+    let on_stack = &frames[..stack];
+    let start = on_stack.iter().take_while(|f| f.makes_error).count();
     // Behind the last function of the program only the library's job runner and event dispatch are left, which Node
     // does not list. A stack without one of the program stays whole.
-    let end = frames.iter().rposition(|f| !f.library).map_or(frames.len(), |last| last + 1);
-    format(&frames[start..end.max(start)])
+    let end = on_stack.iter().rposition(|f| !f.library).map_or(stack, |last| last + 1);
+    frames.drain(end.max(start)..stack);
+    frames.drain(..start);
+    format(&frames)
 }
 
 /// `    at <function> (<file>:<line>:<column>)` lines, the form Node's stack traces use; symbol-only fallback frames
@@ -254,10 +313,11 @@ pub fn of_error(pcs: &[usize]) -> String {
 pub fn format(frames: &[Frame]) -> String {
     let mut out = String::new();
     for f in frames.iter().take(SHOWN) {
+        let awaiting = if f.awaiting { "async " } else { "" };
         if f.file.is_empty() && f.line == 0 && f.column == 0 {
-            out.push_str(&std::format!("    at {}\n", f.function));
+            out.push_str(&std::format!("    at {awaiting}{}\n", f.function));
         } else {
-            out.push_str(&std::format!("    at {} ({}:{}:{})\n", f.function, f.file, f.line, f.column));
+            out.push_str(&std::format!("    at {awaiting}{} ({}:{}:{})\n", f.function, f.file, f.line, f.column));
         }
     }
     out

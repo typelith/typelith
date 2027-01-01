@@ -1,0 +1,20 @@
+finally 3
+after 12
+finally ReferenceError
+Error
+inner 3
+3,6
+inner ReferenceError
+4,8
+-2 ReferenceError
+-1 ReferenceError,ReferenceError
+-2:0 -1:0 0:0 0=1 1=1
+5:5 0=1 1=1
+true
+ReferenceError ReferenceError ReferenceError
+late6 late6! late6/late late6/late
+changed6 changed6! changed6/changed
+ReferenceError ReferenceError ReferenceError
+late7 late7! late7/late late7/late
+changed7 changed7! changed7/changed
+below

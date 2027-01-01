@@ -1,3 +1,4 @@
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { objectValueSlot } from "./m5-object-slot.ts";
 import { isInternalKey, WELLKNOWN_KEY_PREFIX } from "../../hir/ids.ts";
 // @typelith/compiler/emit: the single source of truth for runtime object members. All tables in the program root dispatched by ObjectHeader.type_id (property read / write / in
@@ -422,7 +423,9 @@ function closureMember(input: TableInput, defKey: string, name: string): MemberR
   const m = cv === undefined ? undefined : staticMember(input.view, cv.cls, name, "get");
   if (m !== undefined) return { kind: "static", member: m, name };
   const v = closureProp(input, defKey, name);
-  return v === undefined ? stdMethodRead(input, "CallableFunction", name) : { kind: "const", ...v };
+  if (v !== undefined) return { kind: "const", ...v };
+  // A static setter without a getter hides the method that every function has.
+  return cv !== undefined && staticMember(input.view, cv.cls, name, "set") !== undefined ? undefined : stdMethodRead(input, "CallableFunction", name);
 }
 
 /** Closure type rows that may have member `name`: plain closures have only `name` / `length` (closureProp) and the methods of Function, class values also static members. */
@@ -437,12 +440,7 @@ export function shapeFieldsOf(input: TableInput, name: string): readonly ShapeFi
     const built = new Map<string, ShapeFieldHit[]>(); // detour-ok: pure derived index on TableInput.shapes
     for (const s of input.shapes) {
       for (const f of s.fields) {
-        let list = built.get(f.name);
-        if (list === undefined) {
-          list = [];
-          built.set(f.name, list);
-        }
-        list.push({ typeId: s.typeId, slot: f.slot });
+        pushTo(built, f.name, { typeId: s.typeId, slot: f.slot });
       }
     }
     input.shapeFields = built;
@@ -459,6 +457,7 @@ export const METHOD_OWNER_TYPES: Readonly<Record<MethodOwner, readonly number[]>
   Number: [TYPE_BOXED_I32],
   Boolean: [],
   BigInt: [TYPE_BIGINT, TYPE_BOXED_I64],
+  Object: [], // every plain object: what has no row of its own (propFn in m5-tables.ts)
 };
 
 /** The method `name` of an owner as a value, when the program root has its closure. One that takes no receiver (`constructor`) is the library function itself. */
@@ -508,6 +507,14 @@ function onPrototype(f: FieldView): boolean {
 function hasWithoutSlot(cls: ClassView, name: string): boolean {
   return cls.library?.get(name)?.kind === "function" || methodValue(cls, name) !== undefined || findAccessor(cls, "getter", name) !== undefined || findAccessor(cls, "setter", name) !== undefined
     || (name === "constructor" && cls.literalKeys === undefined);
+}
+
+/**
+ * The classes that have `name` and give no value for it: a setter without a getter, and `constructor` where programs cannot name the class.
+ * Object.prototype is not asked past them.
+ */
+export function unreadableRows(input: TableInput, name: string): number[] {
+  return input.classes.filter(({ cls }) => hasWithoutSlot(cls, name) && classMember(input, cls, name) === undefined).map((row) => row.typeId);
 }
 
 /** Type rows where `name in o` may be true: class instances by own keys (dictionary classes by their table), closures / class values and shapes by readable members. */
@@ -683,6 +690,19 @@ export function emitHiddenStatic(cg: CodeGen, name: string, hidden: string, plai
   const any = cg.assign(`call zeroext i1 ${cg.unit.useRt("lithrt_object_shadows_any")}(ptr ${cg.heap()})`);
   cg.enterIf(any, hidden, plain);
   return cg.assign(`call ${cg.codec.word} ${cg.unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${cg.unit.strConst(name)})`);
+}
+
+/**
+ * What `%self` has as `name` where no row of a type says it, given its own property `value`: a method of Object.prototype, or `constructor`, if it has no
+ * own property of that name. A function has methods of its own; one that is missing there stays undefined.
+ */
+export function emitInherited(cg: CodeGen, input: TableInput, name: string, value: string): string {
+  const read = stdMethodRead({ ...input, closedReceivers: false }, "Object", name);
+  if (read === undefined) return value;
+  const given = cg.assign(`icmp ne ${cg.codec.word} ${value}, ${cg.codec.undef}`), own = emitExtHas(cg, name);
+  const isFn = cg.assign(`call zeroext i1 ${cg.unit.useRt("lithrt_value_is_function")}(ptr ${cg.heap()}, ${cg.codec.word} %self)`);
+  const keep = cg.assign(`or i1 ${cg.assign(`or i1 ${given}, ${own}`)}, ${isFn}`);
+  return cg.assign(`select i1 ${keep}, ${cg.codec.word} ${value}, ${cg.codec.word} ${emitReadMember(cg, input, read)}`);
 }
 
 /** The value of a static that can be hidden. */

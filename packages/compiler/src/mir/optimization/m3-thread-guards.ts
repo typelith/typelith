@@ -1,5 +1,6 @@
 import { indexIncomingEdges } from "../analysis/derived.ts";
 // Pass `m3-thread-guards` (release only): jump threading over failing type guards.
+// Kept for typed-array reads that join as `number | undefined`: without it tests/bench/typed-loop.ts executes 18% more instructions.
 //
 // A block parameter p whose type is represented as a Value (`number | undefined` from a typed-array read `xs[i]!`, a
 // `string | null` join ...) is, on every path out of its block, checked as one primitive domain (number / boolean / string)
@@ -61,16 +62,20 @@ export function threadGuards(body: MirBody, view: Pick<ProgramView, "types">, na
   const failBlocks = new Set<number>();
   let total = 0;
   for (;;) {
-    const n = sweep(body, view, narrowOf(), failBlocks);
+    const n = sweep(body, view, narrowOf, failBlocks);
     if (n === 0) return total;
     total += n;
   }
 }
 
-function sweep(body: MirBody, view: Pick<ProgramView, "types">, narrow: ProvenNarrow, failBlocks: Set<number>): number {
+function sweep(body: MirBody, view: Pick<ProgramView, "types">, narrowOf: () => ProvenNarrow, failBlocks: Set<number>): number {
+  // Of the body as this sweep found it: asked for at the first question, at the latest before the edit
+  let facts: ProvenNarrow | undefined;
+  const known = (): ProvenNarrow => facts ??= narrowOf();
+  const narrow: ProvenNarrow = (v) => known()(v);
   const types = view.types;
   const handlers = body.handlerBlocks();
-  const incoming = indexIncomingEdges(body);
+  let incoming: ReturnType<typeof indexIncomingEdges> | undefined;
   const isDomainType = (t: number, d: Domain): boolean => t === d.type || (t > 0 && types.getType(t)?.tag === d.tag);
   /** The value an edge argument carries, through widenings that cannot fail (M4 turns the rest into checks). */
   const source = (v: number): number => body.stripWiden(v, (_, widen) => !canThrowAfterRepLegalize(view, body, widen, narrow));
@@ -172,13 +177,14 @@ function sweep(body: MirBody, view: Pick<ProgramView, "types">, narrow: ProvenNa
     for (let k = 0; k < params.length; k++) {
       const p = params[k]!;
       if (repOfType(types, body.valueType(p)) !== REP_VALUE) continue;
-      const edges = (incoming.get(b) ?? []).filter((e) => body.edges(e.from)[e.k]?.target === b);
+      const edges = ((incoming ??= indexIncomingEdges(body)).get(b) ?? []).filter((e) => body.edges(e.from)[e.k]?.target === b);
       for (const d of DOMAINS) {
         // An edge from another unwind region would enter this one through the fail block: left alone
         const failing = edges.filter((e) => body.unwindBlock(e.from) === uw && failsDomain(source(body.edges(e.from)[e.k]!.args[k]!), d));
         if (failing.length === 0) continue;
         const site = mustCheck(b, p, d);
         if (site === undefined) continue;
+        known();
         const fail = body.newBlockLike(b);
         failBlocks.add(fail);
         const q = body.newValue(VK_BLOCK_PARAM, body.valueType(p), fail, body.valueAux(p));

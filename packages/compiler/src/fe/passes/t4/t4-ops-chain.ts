@@ -270,10 +270,6 @@ class OpsChainDesugarer extends T4PassBase {
     }
   }
 
-  private visitExpr(id: ExprId): ExprId {
-    return asExprId(this.visitNode(id));
-  }
-
   // ---- 4.1 Optional chain desugaring (keeps the short-circuit range of the whole TK_OPT_CHAIN, single evaluation of the receiver of optional method calls, and this) ----
 
   /**

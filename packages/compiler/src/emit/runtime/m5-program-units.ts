@@ -50,7 +50,7 @@ import {
   NUM_GOFF, NUM_GOFF_TDZ, NUM_PRE, NUM_PRE_END, NUM_SLOT, NUM_TYID, UnitBuilder, staticStringDef, llBytes,
   type ClassValueRef, type EmittedUnit, type ShapeRef, type UnitSymbolTable,
 } from "../ir/m5-unit.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 import { METHOD_OWNERS } from "../../hir/shared/method-owners.ts";
 import { compareLex, splitModuleKey, type ModuleKey } from "../../hir/ids.ts";
 import { reportPending } from "../ir/m5-support.ts";
@@ -64,9 +64,7 @@ function classesOfModule(view: ProgramView, modKey: string): readonly ClassView[
   if (byMod === undefined) {
     const grouped = new Map<string, ClassView[]>(); // detour-ok: group view.allClasses() once by moduleKey
     for (const cls of view.allClasses()) {
-      let list = grouped.get(cls.moduleKey);
-      if (list === undefined) grouped.set(cls.moduleKey, (list = []));
-      list.push(cls);
+      pushTo(grouped, cls.moduleKey, cls);
     }
     classesByModuleCache.set(view, grouped);
     byMod = grouped;
@@ -767,17 +765,19 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   const demands = new SelectorDemands();
   const access = (kind: string): AccessKind => kind === "get" ? "Get" : kind === "set" ? "Set" : "HasOwn";
   const stdMethodNames = reflectReadNames(view, classes);
+  // An object that is known by its type has these from the library as well.
+  const ofPlainObject = (name: string): boolean => view.stdPrototypeMethod("Object", name) !== undefined;
   for (const name of stdMethodNames) demands.add(name, "Get");
   for (const u of input.units) {
     for (const d of u.dispatchTables) {
       const receivers = unit.dev ? OPEN_RECEIVERS : d.receivers ?? OPEN_RECEIVERS;
       demands.add(d.selector, "Call", receivers);
-      if (receivers.kind === "Open") stdMethodNames.add(d.selector);
+      if (receivers.kind === "Open" || ofPlainObject(d.selector)) stdMethodNames.add(d.selector);
     }
     for (const p of u.propTables) {
       const receivers = unit.dev ? OPEN_RECEIVERS : p.receivers ?? OPEN_RECEIVERS;
       demands.add(p.name, access(p.kind), receivers);
-      if (p.kind === "get" && receivers.kind === "Open") stdMethodNames.add(p.name);
+      if (p.kind === "get" && (receivers.kind === "Open" || ofPlainObject(p.name))) stdMethodNames.add(p.name);
     }
   }
   const stdMethodClosures = new Map<string, { readonly def: string; readonly name: string }>();

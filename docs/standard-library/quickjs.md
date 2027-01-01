@@ -35,7 +35,7 @@ At a limit the running call throws a `QuickJSLimitError` with `limit` `"time"` o
 
 ## Values
 
-`js.evaluate<T>(code)` gives the value of a script and `js.set(name, value)` makes a global variable. Both have to be called directly, because the compiler generates the conversion for the type; taking them out of the object is refused when compiling, and a call through another type throws a `TypeError`. A value from JavaScript that does not have the declared type is a `TypeError`.
+`js.evaluate<T>(code)` gives the value of a script and `js.set(name, value)` makes a global variable. Both have to be called directly, because the compiler generates the conversion for the type; taking them out of the object is refused when compiling, and a call through another type throws a `TypeError`. Keep a function that `evaluate` gives in a variable before you call it: `js.evaluate<F>(code)(argument)` can be refused with `TSS0017` when a field of the argument is read-only or a getter and that of `F` is not. A value from JavaScript that does not have the declared type is a `TypeError`.
 
 | Type | How it crosses |
 | --- | --- |

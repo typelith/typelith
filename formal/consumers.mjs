@@ -55,7 +55,7 @@ export const consumers = {
     "mir/legalization/m4-legalize-rep.ts": "fixedResultRep rawType",
     "mir/legalization/m4-peephole-drc.ts": "birthAllocOp birthQuietAt birthOf",
     "mir/verification/verify.ts": "birthQuietAt handlersOk certFailureWith birthAllocOp birthOf blockCertOk gcCertFailureWith fixedResultRep hasRep stackObjects stackUseOk " +
-      "birthEffectsOk replayStack returnTypeUnconstrained gcVerifyMirInstanceCertWith stackInitValue paramUseOk",
+      "birthEffectsOk replayFirst replayStack returnTypeUnconstrained gcVerifyMirInstanceCertWith stackInitValue paramUseOk",
     "driver/hot-reload/hot-evidence.ts": "gcVerifyMirInstanceCertWith",
     "driver/hot-reload/hot-admit.gen.ts": "gcVerifyMirInstanceCertWith",
   },

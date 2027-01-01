@@ -174,7 +174,7 @@ interface ParsedPackage {
   readonly lith: LithConfig | undefined;
 }
 
-function readPackage(fs: ReadonlyFileSystem, dir: string, project = false): ParsedPackage | undefined {
+export function readPackage(fs: ReadonlyFileSystem, dir: string, project = false): ParsedPackage | undefined {
   const file = posixJoin(dir, "package.json");
   const text = fs.readFileUtf8(file);
   if (text === undefined) return undefined;
@@ -277,7 +277,7 @@ function dependencyEntries(pkg: ParsedPackage, withDev: boolean): [string, unkno
  * Every package installed for `project`: `dependencies` / `devDependencies` (root only) / `peerDependencies`, transitively (a dependency
  * without `"lith"` of its own, e.g. a component library, still brings its commands). Each once, the nearest first.
  */
-function installedPackages(fs: ReadonlyFileSystem, project: ParsedPackage): ParsedPackage[] {
+export function installedPackages(fs: ReadonlyFileSystem, project: ParsedPackage): ParsedPackage[] {
   const seen = new Set<string>([project.dir]), found: ParsedPackage[] = [];
   const queue: { readonly pkg: ParsedPackage; readonly withDev: boolean }[] = [{ pkg: project, withDev: true }];
   while (queue.length > 0) {

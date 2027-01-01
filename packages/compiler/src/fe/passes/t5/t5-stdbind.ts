@@ -16,11 +16,12 @@
 // the implementation's type parameters differ from the lib signature's, so rewritten calls carry no type arguments (class construction keeps them: lib class and implementation class are the same type).
 // No node:* dependency, no TS enum, no mutable module state.
 
+import { pushTo } from "../../../hir/tree/arrays.ts";
 import { NO_TYPE, splitDefKey, type BindingId, type DefKey, type DefRef, type ExprId, type LocalTypeId, type ModuleKey, type NodeId, type StmtId } from "../../../hir/ids.ts";
 import type { HirEditor } from "../../../hir/tree/ops.ts";
 import { CONV_CHECK, VAR_CONST } from "../../../hir/schema.ts";
 import { BIND_TEMP, IMP_CLASS, IMP_FUNC, IMP_VALUE, defRefIndex, isImportDefRef, makeLocalDefRef, type WorkSeg } from "../../../hir/tree/segment.ts";
-import { TY_CLASS, TY_FUNC, TY_OBJECT, TY_POLY_THIS, TY_TPARAM, TY_UNION, TypeTable } from "../../../hir/types/types.ts";
+import { TY_CLASS, TY_POLY_THIS, TY_TPARAM, TY_UNION, TypeTable } from "../../../hir/types/types.ts";
 import type { ForeignTypeImporter, ProgramIndex } from "../../assemble/program.ts";
 import {
   ADMITTED_OWNERS, StdIndex, admitsOfObjectType, libAliasRootOf, libAliasesOf, libArrayIfaceMemberKey, libMemberName, libOwnersOfType,
@@ -154,6 +155,12 @@ export class StdBinder {
     return t !== undefined && (t.kind === "function" || t.kind === "method") ? t : undefined;
   }
 
+  /** What a path names. `Object.prototype.toString` written out is the function itself, not the one that takes its receiver first. */
+  private staticTarget(path: string): StdBindTarget | undefined {
+    const t = this.index.lib.get(path);
+    return t?.owner === undefined ? t : undefined;
+  }
+
   /** Constructor signature of a std class (type of this segment): the first explicit constructor up the chain; NO_TYPE if none (no parameters) */
   private ctorTypeOf(classDef: DefKey): LocalTypeId {
     for (let def: DefKey | undefined = classDef, depth = 0; def !== undefined && depth < 64; depth++) {
@@ -173,8 +180,8 @@ export class StdBinder {
     const key = libMemberName(name);
     if (key === undefined) return undefined;
     const member = `${path}.${key}`;
-    const fn = this.fnTarget(member) ?? this.fnTarget(stdLibKey(member, "call"));
-    if (fn !== undefined) return this.implOf(fn);
+    const fn = this.staticTarget(member) ?? this.fnTarget(stdLibKey(member, "call"));
+    if (fn?.kind === "function" || fn?.kind === "method") return this.implOf(fn);
     const cls = this.index.lib.get(path);
     if (cls === undefined || cls.kind !== "class") return undefined;
     const d = resolveStaticClassMethodDeclInProgram(this.program, cls.def, name);
@@ -218,9 +225,7 @@ export class StdBinder {
     const owners = new Set<string>();
     const objects: LocalTypeId[] = [];
     const add = (o: string, t: LocalTypeId): void => {
-      const list = out.get(o);
-      if (list === undefined) out.set(o, [t]);
-      else list.push(t);
+      pushTo(out, o, t);
     };
     for (let i = 0; i < members.length; i++) {
       owners.clear();
@@ -296,7 +301,7 @@ export class StdBinder {
       }
       return cachedParts;
     };
-    let t = rPath !== undefined ? this.index.lib.get(`${rPath}.${key}`) : undefined;
+    let t = rPath !== undefined ? this.staticTarget(`${rPath}.${key}`) : undefined;
     let withRecv = false;
     // Members declared by lib interfaces that extend Array (`s.raw`, `m.index`) come before the Array owner.
     const own = t === undefined ? libArrayIfaceMemberKey(this.types, recvTy, this.libModules, key) : undefined;

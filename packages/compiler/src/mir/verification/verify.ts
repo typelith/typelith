@@ -14,10 +14,10 @@ import { MirIce } from "./ice.ts";
 import {
   CERT_BARRIER, CERT_BIRTH, CERT_CALLEE, CERT_COUNTS, CERT_INIT, CERT_OK, CERT_RC, CERT_REP, CERT_RETURN, CERT_STACK, CERT_UNBOX,
   STACK_OBJECTS_MAX, type CertBody, birthAllocOp, birthOf, stackInitValue, blockCertOk, certFailureWith, gcCertFailureWith, fixedResultRep, hasRep, stackObjects, stackUseOk, paramUseOk,
-  birthEffectsOk, birthQuietAt, handlersOk, replayStack, returnTypeUnconstrained, gcVerifyMirInstanceCertWith,
+  birthEffectsOk, birthQuietAt, handlersOk, replayFirst, replayStack, returnTypeUnconstrained, gcVerifyMirInstanceCertWith,
 } from "./mir-cert-verify.gen.ts";
 import {
-  ALLOW_GENERIC, ALLOW_INSTANCE, F_CHECK_AT_USE, OP_DBG_SAFEPOINT, F_RT_COUNTS, F_TDZ_STATIC, OP_GLOBAL_GET, OP_TDZ_CHECK, BIRTH_REGISTER_ZCT, BIRTH_SKIP_ZCT, OP_FIELD_GET, OP_FIELD_SET, OP_RC_INC, OP_RC_DEC, OP_REP_BOX, OP_CONVERT_WIDEN, OP_ALLOC_STACK, STACK_SHAPE, REP_VALUE, shapeBase, FIELD_RUNTIME, FIELD_STACK, OP_CALL, OP_CALL_CLOSURE, OP_INTRINSIC, OP_LOCAL_GET, OP_LOCAL_SET, OP_SEND_TABLE,
+  ALLOW_GENERIC, ALLOW_INSTANCE, FIELD_FIRST, F_CHECK_AT_USE, OP_DBG_SAFEPOINT, F_RT_COUNTS, F_TDZ_STATIC, OP_GLOBAL_GET, OP_TDZ_CHECK, BIRTH_REGISTER_ZCT, BIRTH_SKIP_ZCT, OP_FIELD_GET, OP_FIELD_SET, OP_RC_INC, OP_RC_DEC, OP_REP_BOX, OP_CONVERT_WIDEN, OP_ALLOC_STACK, STACK_SHAPE, REP_VALUE, shapeBase, FIELD_RUNTIME, FIELD_STACK, OP_CALL, OP_CALL_CLOSURE, OP_INTRINSIC, OP_LOCAL_GET, OP_LOCAL_SET, OP_SEND_TABLE,
   REP_BOOL, REP_F64, REP_NONE, REP_REF, SLOT_VAL, T_BR, T_NONE, T_RETURN, T_SWITCH, T_THROW,
   VK_ALIAS, VK_BLOCK_PARAM, VK_INST, VK_PARAM, OP_CORO_LOAD_MODE, OP_CORO_LOAD_VALUE, opInfo, EFF_THROWS, T_JUMP, type SlotKind,
 } from "../ir/ops.ts";
@@ -28,7 +28,7 @@ import { shapeSlot } from "../legalization/m4-lower-open-poly.ts";
 import { stackRanks } from "../optimization/m3-stack-reuse.ts";
 import { classSlotReps, objectFieldSlot } from "../ir/object-layout.ts";
 import { slotRep } from "../legalization/m4-legalize-rep.ts";
-import { pushAll } from "../../hir/tree/arrays.ts";
+import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 
 /** The result of call-like opcodes may be omitted (void callee, or nobody uses it). */
 const OPTIONAL_RESULT: readonly number[] = [OP_CALL, OP_SEND_TABLE, OP_INTRINSIC, OP_CALL_CLOSURE];
@@ -66,9 +66,7 @@ export function verifyFunc(mod: MirModule, fn: MirFunc, stage: MirStage): string
     instPos.set(i, k);
     if (body.op(i) !== OP_TDZ_CHECK) return;
     const g = body.a(i);
-    const checks = tdz.get(g);
-    if (checks === undefined) tdz.set(g, [i]);
-    else checks.push(i);
+    pushTo(tdz, g, i);
   });
   const params = new Set(fn.env >= 0 ? [...fn.params, fn.env] : fn.params);
   let tables: CertBody | undefined;
@@ -131,8 +129,7 @@ export function verifyFunc(mod: MirModule, fn: MirFunc, stage: MirStage): string
   // Blocks of nested try point to the inner handler (≠ -1) and do not count.
   const normalPreds = new Map<number, number[]>();
   for (const b of live) for (const t of body.edgeTargets(b)) {
-    const list = normalPreds.get(t);
-    if (list === undefined) normalPreds.set(t, [b]); else list.push(b);
+    pushTo(normalPreds, t, b);
   }
   for (const b of live) {
     const ps = normalPreds.get(b) ?? [];
@@ -451,6 +448,11 @@ export function certOraclesOf(view: ProgramView): CertOracles {
   return cached;
 }
 
+const valueOperand = (op: number, p: number): boolean => {
+  const info = opInfo(op);
+  return (p === 0 ? info.a : p === 1 ? info.b : info.xfix[p - 2]) === SLOT_VAL;
+};
+
 // These describe the opcode grammar, independent of forEachSlot, edges and
 // the projected use vectors. Lean decodes the actual operands and edge words.
 function stackProjectionOk(cert: CertBody, mod: MirModule, fn: MirFunc, view: ProgramView | undefined): boolean {
@@ -458,10 +460,7 @@ function stackProjectionOk(cert: CertBody, mod: MirModule, fn: MirFunc, view: Pr
   if (view === undefined) return false;
   const layout = (id: number) => id >= 0 && id < mod.defs.length ? view.classInfo(view.canonical(mod.def(id))) : undefined;
   return replayStack(cert, stackRanks(fn.body), op => opInfo(op).xfix.length, op => opInfo(op).xlist,
-    (op, p) => {
-      const info = opInfo(op);
-      return (p === 0 ? info.a : p === 1 ? info.b : info.xfix[p - 2]) === SLOT_VAL;
-    },
+    valueOperand,
     id => {
       if (id < 0) {
         const shape = mod.shapes[fn.body.extra.get(shapeBase(id))];
@@ -527,6 +526,10 @@ export function certifyFunc(
     }
     if (!birthEffectsOk(op => opInfo(op).effect)) return ["Birth quiet opcode has an observing or exceptional effect"];
     if (!stackProjectionOk(cert, mod, fn, oracles.stackView)) return ["alloc.stack operand projection, lifetime or field layout mismatch"];
+    if (cert.order.some(i => fn.body.op(i) === OP_FIELD_SET && fn.body.subop(i) === FIELD_FIRST) &&
+        !replayFirst(cert, op => opInfo(op).xfix.length, op => opInfo(op).xlist, valueOperand)) {
+      return [`${mod.def(fn.defIdx)}: a first store into an object that may have been touched before`];
+    }
     const bare = oracles.stackView === undefined ? undefined : unprovenNarrowStore(oracles.stackView, mod, fn);
     if (bare !== undefined) return [bare];
     return [];

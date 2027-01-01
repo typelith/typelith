@@ -30,20 +30,6 @@ export type Shape =
   | typeof SH_CALL_RECV
   | typeof SH_STRUCT;
 
-export const ALL_SHAPES = [
-  SH_NONE,
-  SH_BITS64,
-  SH_SCALAR1,
-  SH_UNARY,
-  SH_BINARY,
-  SH_NODE_STR,
-  SH_SLICE,
-  SH_HEAD_SLICE,
-  SH_CALL,
-  SH_CALL_RECV,
-  SH_STRUCT,
-] as const;
-
 // ---- 2. Syntactic categories and stage masks ----
 
 export const CAT_EXPR = 1 as const;      // 1 << 0: expression
@@ -223,7 +209,6 @@ export const TK_DECORATOR = 102 as const;
 
 export const MIN_NODE_KIND = 1;
 export const MAX_NODE_KIND = 102;
-export const NODE_KIND_COUNT = 102;
 
 export type TirOnlyKind =
   | typeof TK_NO_SUB_TEMPLATE | typeof TK_TEMPLATE | typeof TK_TAGGED_TEMPLATE | typeof TK_REGEX
@@ -443,7 +428,8 @@ export const FLAG_PURE_CALL = 8 as const;
 export const FLAG_CALL_SPREAD = 4 as const;      // HK_CALL_CLOSURE / HK_CALL_METHOD / TK_NEW of a class value: the last argument is an array whose elements are passed one by one (arguments of indirect calls are always flat; the callee's closure adapter collects rest parameters by its own declaration)
 export const FLAG_CALL_OPEN_KEY = 16 as const;   // HK_CALL_DIRECT of a native property operation (objectGetProperty / objectSet / reflectGet … of lith:internal:runtime): argument 0 is the receiver, 1 the key. reachability judges the key by fe/assemble/open-keys.ts: a literal keeps that name, a parameter is left to the call sites, anything else keeps all members of live classes
 export const FLAG_CALL_THIS = 1 as const;        // HK_CALL_CLOSURE: the first argument is the receiver this_val (.call / .apply / .bind / Reflect.apply with a receiver). HK_CALL_DIRECT: the first argument is the callee's `this` (the class value for a static member that uses `this`)
-export const FLAG_SUPER_FRESH = 1 as const;      // HK_SUPER_CTOR: a second super(...), with `this` bound already: the parent constructor runs on a new instance of the receiver's class (SuperCall of ECMA-262 constructs first, then BindThisValue throws ReferenceError) and the receiver is not touched. t6-classes writes it only in the branch where `this` is bound
+export const FLAG_THIS_CLASS = 1 as const;      // HK_THIS: only its class is asked for (new.target), which there is before super(...) has returned
+export const FLAG_SUPER_FRESH = 1 as const;      // HK_SUPER_CTOR: a second super(...), with `this` bound already: its result does not become `this` (SuperCall of ECMA-262 constructs first, then BindThisValue throws ReferenceError). t6-classes writes it only in the branch where `this` is bound
 
 // ---- 5. The SCHEMA table and queries on it ----
 
@@ -626,22 +612,6 @@ export function schemaOf(kind: NodeKind): NodeSchema {
 
 export function isAllowedInTir(kind: NodeKind): boolean {
   return (schemaOf(kind).stageMask & ALLOW_TIR) !== 0;
-}
-
-export function isAllowedInHir(kind: NodeKind): boolean {
-  return (schemaOf(kind).stageMask & ALLOW_HIR) !== 0;
-}
-
-export function isTirOnlyKind(kind: NodeKind): kind is TirOnlyKind {
-  return schemaOf(kind).stageMask === ALLOW_TIR;
-}
-
-export function isHirOnlyKind(kind: NodeKind): kind is HirOnlyKind {
-  return schemaOf(kind).stageMask === ALLOW_HIR;
-}
-
-export function isSharedKind(kind: NodeKind): kind is SharedNodeKind {
-  return schemaOf(kind).stageMask === ALLOW_BOTH;
 }
 
 export function packKindFlags(kind: NodeKind, flags = 0): number {

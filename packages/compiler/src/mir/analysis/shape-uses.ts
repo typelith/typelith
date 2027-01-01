@@ -1,5 +1,6 @@
 // Key presence is an allocation fact, not a type fact. Follow aliases forward,
 // including every phi edge even when another input makes its type flow TOP.
+import { pushTo } from "../../hir/tree/arrays.ts";
 import type { MirBody, MirModule } from "../ir/body.ts";
 import { classDefOf, type TypeLookup } from "../ir/type-class.ts";
 import {
@@ -36,9 +37,7 @@ export class ShapeUses {
   constructor(mod: MirModule, body: MirBody, types: TypeLookup = mod.localTypes) {
     const add = (v: number, use: number | KeyUse): void => {
       const key = body.resolve(v);
-      const list = this.uses.get(key);
-      if (list === undefined) this.uses.set(key, [use]);
-      else list.push(use);
+      pushTo(this.uses, key, use);
     };
     for (const b of body.blockOrder()) {
       for (const e of body.edges(b)) {

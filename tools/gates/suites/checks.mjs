@@ -237,6 +237,7 @@ function stdLetRatchet() {
       n.mutable += topLevelMutableSlots(source, allow);
       return n;
     }, { lets: 0, mutable: 0 });
+    // 22nd and 23rd: one word for the job that runs, written for each job, and the reader of it that the job runner installs in errors.ts
     const letResult = letRatchet(counts.lets, JSON.parse(readFileSync(join(root, 'tools/gates/std-let-baseline.json'), 'utf8')));
     const mutableResult = letRatchet(counts.mutable, JSON.parse(readFileSync(join(root, 'tools/gates/std-mutable-baseline.json'), 'utf8')), 'std-mutable-baseline.json');
     if (letResult.hint) console.log(letResult.hint);

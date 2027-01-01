@@ -32,7 +32,6 @@ import {
   normalizeSegmentMap,
   type AssembleDeclsOptions,
   type ModuleExportSummary,
-  type TestCaseEntry,
 } from "./decls.ts";
 import {
   FrozenClassHierarchy,
@@ -47,7 +46,6 @@ export {
   assembleDecls,
   type AssembleDeclsOptions,
   type GlobalDeclEntry,
-  type TestCaseEntry,
 } from "./decls.ts";
 
 export {
@@ -121,7 +119,6 @@ interface ProgramFacts {
   readonly entryModules: readonly ModuleKey[];
   readonly entryInitOrders: readonly (readonly ModuleKey[])[];
   readonly entryExports: readonly GlobalDeclId[];
-  readonly testCases: readonly TestCaseEntry[];
   readonly decls: GlobalDeclTable;
   readonly classes: FrozenClassHierarchy;
 }
@@ -134,7 +131,7 @@ function encodeLprg(facts: ProgramFacts, types: ProgramTypePool | undefined, can
   for (let i = 0; i < facts.initOrder.length; i++) {
     initOrderWords[i] = strTbl.intern(facts.initOrder[i]!) as number;
   }
-  const declWords = facts.decls.encodeWords(strTbl, facts.entryExports, facts.testCases);
+  const declWords = facts.decls.encodeWords(strTbl, facts.entryExports);
   const classWords = facts.classes.encodeWords(strTbl);
   const entryWords: number[] = [facts.entryModules.length];
   for (let i = 0; i < facts.entryModules.length; i++) {
@@ -222,7 +219,7 @@ function decodeLprg(buf: AlignedBuffer8): DecodedLprg {
     entryInitOrders.push(order);
   }
   if (cursor !== entryWords.length) throw new Error("LPRG decode: trailing entry words");
-  const { decls, entryExports, testCases } = GlobalDeclTable.fromViews(strings, declWords);
+  const { decls, entryExports } = GlobalDeclTable.fromViews(strings, declWords);
   const classes = FrozenClassHierarchy.fromViews(strings, classWords, decls);
   const types =
     typeWords !== undefined && modMapWords !== undefined ? ProgramTypePool.fromViews(strings, typeWords, modMapWords) : undefined;
@@ -246,7 +243,7 @@ function decodeLprg(buf: AlignedBuffer8): DecodedLprg {
     }
   }
   return {
-    initOrder, entryModules, entryInitOrders, entryExports, testCases, decls, classes, types,
+    initOrder, entryModules, entryInitOrders, entryExports, decls, classes, types,
     reachableDefs: reachableWords === undefined ? undefined : new Set([...reachableWords].map(i => strings!.get(asStrId(i)))),
     reachableRoots, overloads,
     shadowWrites: shadowWords === undefined ? undefined : [...shadowWords.subarray(1)].map(i => strings!.get(asStrId(i))),
@@ -294,7 +291,6 @@ export class ProgramIndex implements ProgramFacts, ProgramTypeSource {
   readonly entryModules: readonly ModuleKey[];
   readonly entryInitOrders: readonly (readonly ModuleKey[])[];
   readonly entryExports: readonly GlobalDeclId[];
-  readonly testCases: readonly TestCaseEntry[];
   readonly decls: GlobalDeclTable;
   readonly classes: FrozenClassHierarchy;
   readonly segments: ReadonlyMap<ModuleKey, ReadableSeg>;
@@ -310,7 +306,6 @@ export class ProgramIndex implements ProgramFacts, ProgramTypeSource {
     this.workerEntryIds = new Map(init.entryModules.slice(1).map((mod, i) => [mod, i + 1]));
     this.entryInitOrders = init.entryInitOrders;
     this.entryExports = init.entryExports;
-    this.testCases = init.testCases;
     this.decls = init.decls;
     this.classes = init.classes;
     this.segments = init.segments;
@@ -337,8 +332,7 @@ export class ProgramIndex implements ProgramFacts, ProgramTypeSource {
   sameReachabilityFacts(prev: ProgramIndex): boolean {
     const same = (a: readonly string[], b: readonly string[]): boolean => a === b || a.length === b.length && a.every((x, i) => x === b[i]);
     const exported = (x: ProgramIndex): string[] => x.entryExports.map((id) => x.decls.getDecl(id)!.defKey);
-    return same(this.entryModules, prev.entryModules) && same(exported(this), exported(prev)) &&
-      same(this.testCases.map((t) => t.defKey), prev.testCases.map((t) => t.defKey)) && this.decls.hasSameCanonicalAliases(prev.decls) &&
+    return same(this.entryModules, prev.entryModules) && same(exported(this), exported(prev)) && this.decls.hasSameCanonicalAliases(prev.decls) &&
       this.evalEdges.size === prev.evalEdges.size && [...this.evalEdges].every(([mod, to]) => same(to, prev.evalEdges.get(mod) ?? []));
   }
 
@@ -434,7 +428,6 @@ export class AssembledProgram implements ProgramFacts {
   readonly entryModules: readonly ModuleKey[];
   readonly entryInitOrders: readonly (readonly ModuleKey[])[];
   readonly entryExports: readonly GlobalDeclId[];
-  readonly testCases: readonly TestCaseEntry[];
   readonly types: ProgramTypePool;
   readonly decls: GlobalDeclTable;
   readonly classes: FrozenClassHierarchy;
@@ -450,7 +443,6 @@ export class AssembledProgram implements ProgramFacts {
     this.entryModules = init.entryModules;
     this.entryInitOrders = init.entryInitOrders;
     this.entryExports = init.entryExports;
-    this.testCases = init.testCases;
     this.types = init.types;
     this.decls = init.decls;
     this.classes = init.classes;
@@ -486,7 +478,7 @@ export function assembleProgram(
   prev?: { readonly program: AssembledProgram; readonly index: ProgramFacts; readonly dirty: ReadonlySet<ModuleKey> },
 ): AssembledProgram {
   const segMap = normalizeSegmentMap(hirSegments);
-  const { decls, entryExports, testCases } = GlobalDeclTable.assembleFinal(index, segMap, prev?.program.decls);
+  const { decls, entryExports } = GlobalDeclTable.assembleFinal(index, segMap, prev?.program.decls);
   const classes = assembleClassHierarchy(
     segMap,
     index.initOrder,
@@ -511,5 +503,5 @@ export function assembleProgram(
       : index.initOrder;
     types = ProgramTypePool.build(segMap, decls, typeOrder);
   }
-  return new AssembledProgram({ initOrder: index.initOrder, entryModules: index.entryModules, entryInitOrders: index.entryInitOrders, entryExports, testCases, types, decls, classes });
+  return new AssembledProgram({ initOrder: index.initOrder, entryModules: index.entryModules, entryInitOrders: index.entryInitOrders, entryExports, types, decls, classes });
 }

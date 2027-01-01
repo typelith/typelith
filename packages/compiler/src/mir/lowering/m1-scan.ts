@@ -9,7 +9,7 @@ import { asBindingId, asDefRef, asNodeId, makeDefKey, type NodeId } from "../../
 import { forEachChild, readCallArgAt, readCallArgCount, readLitStr, readLetBinding, readLetInit, readLocalGetBinding, readLocalSetBinding } from "../../hir/tree/ops.ts";
 import {
   FLAG_TDZ_CHECK, HK_CALL_DIRECT, HK_BOX_GET, HK_LIT_STR, HK_AWAIT, HK_CAPTURE_GET, HK_CATCH, HK_GLOBAL_GET, HK_GLOBAL_SET, HK_LET, HK_LOCAL_GET, HK_LOCAL_SET, HK_LOOP,
-  HK_THIS, HK_TRY, HK_RETURN,
+  HK_SUPER_CTOR, HK_THIS, HK_TRY, HK_RETURN,
 } from "../../hir/schema.ts";
 import { DECL_CTOR, DECL_FUNC, type ReadableSeg, DECL_FLAG_TOPLEVEL } from "../../hir/tree/segment.ts";
 import type { TypeTable } from "../../hir/types/types.ts";
@@ -123,6 +123,8 @@ export function scanModule(seg: ParamsSeg, types: TypeTable): ModuleScan {
       let replaces = false;
       const check = (n: NodeId): void => {
         if (seg.kindOf(n) === HK_RETURN && seg.slotA(n) !== 0) replaces = true;
+        // Each of several super(...) works on an object of its own (t6-classes)
+        if (seg.kindOf(n) === HK_SUPER_CTOR && seg.kindOf(asNodeId(seg.slotA(n))) !== HK_THIS) replaces = true;
       };
       walk(seg, decl.bodyNode, check);
       walk(seg, decl.parameterInit, check);

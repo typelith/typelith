@@ -15,11 +15,12 @@ import {
 } from "../../packages/compiler/src/mir/ir/ops.ts";
 
 test("field tiers, old vs new representation", () => {
-  assert.equal(fieldWriteTier(true, false, false), 1);
-  assert.equal(fieldWriteTier(false, true, true), 2);
-  assert.equal(fieldWriteTier(false, true, false), 3);
-  assert.equal(fieldWriteTier(false, false, true), 0);
-  assert.deepEqual([0,1,2,3].map(fieldGuardBeforeRetain), [false,false,false,true]);
+  assert.equal(fieldWriteTier(true, false, false, true), 1);
+  assert.equal(fieldWriteTier(false, true, true, false), 2);
+  assert.equal(fieldWriteTier(false, true, false, false), 3);
+  assert.equal(fieldWriteTier(false, false, true, false), 0);
+  assert.equal(fieldWriteTier(false, false, false, true), 4);
+  assert.deepEqual([0,1,2,3,4].map(fieldGuardBeforeRetain), [false,false,false,true,false]);
   for (const [op, lower] of [["retain", true], ["release", false]]) {
     let observed;
     CodeGen.prototype[op].call({ ifHeapRef(v, flag) { observed = [v, flag]; } }, "%v", lower);

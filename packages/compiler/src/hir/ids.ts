@@ -75,6 +75,9 @@ export function splitModuleKey(key: ModuleKey): { readonly pkg: string; readonly
   return { pkg: key.slice(0, idx), relPath: key.slice(idx + 1) };
 }
 
+/** Of the library, a `lith:*` module included: no code of the program or of a package. */
+export const isLibraryModule = (key: ModuleKey): boolean => { const { pkg } = splitModuleKey(key); return pkg === "std" || pkg === "lith"; };
+
 export function makeDefKey(mod: ModuleKey, declPath: string): DefKey {
   return `${mod}#${declPath}` as DefKey;
 }

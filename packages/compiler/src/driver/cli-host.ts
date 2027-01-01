@@ -3,7 +3,6 @@ import type { CommandIO } from "./commands/run.ts";
 import type { ControlIO } from "./commands/control.ts";
 import type { LoadedProgram, Llvm, RemoteHotJit, ProgramWorker, ProgramEntries } from "./codegen/backend.ts";
 import type { FileChange, ReadonlyFileSystem, TirClient, TirClientOptions } from "../fe/index.ts";
-import type { MacroEntry } from "../fe/macro-worker.ts";
 import type { CacheInputs } from "./cache/keys.ts";
 import type { DriverHost, WorkerHost } from "./host.ts";
 import type { DriverPool } from "./pipeline.ts";

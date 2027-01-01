@@ -312,6 +312,7 @@ export class __TypedArray {
   @internal static __bytes(v: __TypedArray): Bytes { return v.#buffer; }
   // [[ArrayLength]]: 0 once the buffer is detached.
   @internal static __length(v: __TypedArray): number { return bytes.isDetached(v.#buffer) ? 0 : v.#length; }
+  @internal static __byteOffset(v: __TypedArray): number { return bytes.isDetached(v.#buffer) ? 0 : v.#offset; }
   // Deep equality compares the visible bytes of two validated views.
   @internal static __iterElement(v: __TypedArray, k: number): number {
     const x = __rt_typedArrayGet(v, k);
@@ -337,14 +338,8 @@ export class __TypedArray {
   @reflect
   get buffer(): __BufferLike { return requireTypedView(this).buffer; }
   @reflect
-  get byteOffset(): number {
-    const state = requireTypedView(this);
-    return bytes.isDetached(state.token) ? 0 : state.start;
-  }
-  get byteLength(): number {
-    const state = requireTypedView(this);
-    return state.length * (1 << kindShift(state.kind));
-  }
+  get byteOffset(): number { return __TypedArray.__byteOffset(this); }
+  get byteLength(): number { return __TypedArray.__length(this) * (1 << kindShift(this.#state!.kind)); }
   @reflect
   get length(): number { return __TypedArray.__length(this); }
   values(): __TypedArrayIterator { return typedIterator(this, 1); }

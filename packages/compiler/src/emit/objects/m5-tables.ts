@@ -15,7 +15,7 @@ import { REP_BOOL, REP_F64, REP_REF, REP_VALUE } from "../../mir/ir/ops.ts";
 import { STATUS_OK, STATUS_EXCEPTION, OFF_CLOSURE_CODE, TYPE_NATIVE_FUNCTION, TYPE_ASCII_STRING, TYPE_UTF16_STRING, TYPE_UTF8_STRING, TYPE_NUMBER_ARRAY, TYPE_VALUE_ARRAY } from "../ir/m5-abi.gen.ts";
 import { emitStringAt } from "../ir/m5-registry.ts";
 import { CodeGen } from "../functions/m5-codegen.ts";
-import { boundLibraryRows, callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitHiddenStatic, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, type MemberRead, type TableInput } from "./m5-members.ts";
+import { boundLibraryRows, callStdDef, langValue, classWritable, methodValue, emitExtGet, emitExtHas, emitHiddenStatic, emitInherited, emitReadMember, emitSlotPresent, ownRows, checkedReceiver, loadTypeId, prologue, stdMethodRead, readMayThrow, readableRows, shapeFieldsOf, staticMember, staticSlotPtr, staticThunkCall, unreadableRows, type MemberRead, type TableInput } from "./m5-members.ts";
 import { CG_ARRAY_GET, CG_ARRAY_SET, CG_CALL, CG_RAISE, CG_TYPE_ERROR, INSTANCEOF_VALUE_FN, TYPE_COUNT, llGlobal, sym } from "../ir/m5-mangle.ts";
 import { emitTypeCheck, emitTypeCheckAndUnbox } from "../functions/m5-type-check.ts";
 import { MirIce } from "../../mir/verification/ice.ts";
@@ -305,9 +305,13 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
       });
       continue;
     }
-    // `o.constructor(…)` and `f.name(…)` are not dispatch targets; a field in a non-Value slot cannot be a function
-    // Native class fields are bool / number (manifest scalars), so not either
-    if (read.kind === "constructor" || read.kind === "const" || read.kind === "native" || (read.kind === "field" && read.rep !== REP_VALUE)) continue;
+    // `f.name(…)` is not a dispatch target.
+    if (read.kind === "const") continue;
+    // A field in a non-Value slot cannot be a function, nor can one of a native class (bool or number). It hides the method of Object.prototype.
+    if (read.kind === "native" || (read.kind === "field" && read.rep !== REP_VALUE)) {
+      cases.push({ typeId, label: "notfound" });
+      continue;
+    }
     // Closure fields (methods of literal classes not using this, function fields of plain classes), getters returning functions, static fields / getters, shape slots:
     // read the value and call it as a closure, passing the receiver to the closure entry as this_val
     if (!spread) argvUsed = true;
@@ -322,6 +326,15 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
         cg.startLabel(`${label}c`);
       }
       cg.line(`ret ${cg.codec.word} ${cgCall(f)}`);
+    });
+  }
+  const unreadable = unreadableRows(input, selector);
+  for (const typeId of unreadable) cases.push({ typeId, label: "unreadable" });
+  if (unreadable.length > 0) {
+    if (!spread) argvUsed = true;
+    bodies.push(() => {
+      cg.startLabel("unreadable");
+      cg.line(`ret ${cg.codec.word} ${cgCall(emitExtGet(cg, selector))}`);
     });
   }
   if (argvUsed) {
@@ -340,16 +353,17 @@ export function dispatchFn(unit: UnitBuilder, input: TableInput, symbol: string,
   // Beyond static rows: the same key in the ext table of a unified object (spread or dynamically added properties; closure members of `{ getType: f, ...(c ? { … } : {}) }`): read and call
   // as a closure (receiver as this_val), like the closure-field rows above; TypeError if not a function (or no such key). Only this cold path loads the heap and spreads arguments,
   // so hit rows pay no extra instruction (measured on the dispatch tables of awfy/bounce).
-  const [missHeap, extFn, extIsFn] = [cg.tmp(), cg.tmp(), cg.tmp()];
+  const [missHeap, ownFn, extIsFn] = [cg.tmp(), cg.tmp(), cg.tmp()];
   cg.line(`${missHeap} = ${cg.codec.heapAddress}`);
   if (unit.dev) {
-    cg.line(`${extFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
-    cg.line(`%miss.threw = icmp eq ${cg.codec.word} ${extFn}, ${cg.codec.exception}`);
+    cg.line(`${ownFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
+    cg.line(`%miss.threw = icmp eq ${cg.codec.word} ${ownFn}, ${cg.codec.exception}`);
     cg.line("br i1 %miss.threw, label %miss.error, label %miss.callable");
     cg.startLabel("miss.error");
     cg.line(`ret ${cg.codec.word} ${cg.codec.exception}`);
     cg.startLabel("miss.callable");
-  } else cg.line(`${extFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_ext_get")}(ptr ${missHeap}, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
+  } else cg.line(`${ownFn} = call ${cg.codec.word} ${unit.useRt("lithrt_object_ext_get")}(ptr ${missHeap}, ${cg.codec.word} %self, ptr ${unit.strConst(selector)})`);
+  const extFn = emitInherited(cg, input, selector, ownFn);
   cg.line(`${extIsFn} = call zeroext i1 ${unit.useRt("lithrt_value_is_function")}(ptr ${missHeap}, ${cg.codec.word} ${extFn})`);
   cg.enterIf(extIsFn, "ext.call", "notfound");
   if (spread) {
@@ -420,6 +434,9 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
     for (const { typeId, read } of readableRows(input, name)) {
       add(typeId, () => cg.line(`ret ${cg.codec.word} ${emitReadMember(cg, input, read)}`), readKey(view, typeId, read));
     }
+    const computed = view.stdStaticAccessor?.(name), holder = computed && input.closures.find((c) => c.defKey === computed.holder);
+    if (computed !== undefined && holder !== undefined) add(holder.typeId, () => cg.line(`ret ${cg.codec.word} ${langValue(cg, callStdDef(cg, view, computed.def, name, []))}`));
+    for (const typeId of unreadableRows(input, name)) add(typeId, () => cg.line(`ret ${cg.codec.word} ${emitExtGet(cg, name)}`), "unreadable");
   } else if (kind === "has") {
     const index = arrayIndexKey(name);
     // Named array properties use the same ext lookup on miss as other objects.
@@ -550,10 +567,9 @@ export function propFn(unit: UnitBuilder, input: TableInput, symbol: string, kin
   }
   if (kind === "get") {
     // Keys outside the static slots of a unified object: the object's ext table; undefined if absent or not unified
-    if (unit.dev) {
-      const value = cg.assign(`call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(name)})`);
-      cg.line(`ret ${cg.codec.word} ${value}`);
-    } else cg.line(`ret ${cg.codec.word} ${emitExtGet(cg, name)}`);
+    const value = unit.dev ? cg.assign(`call ${cg.codec.word} ${unit.useRt("lithrt_object_get_property")}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(name)})`)
+      : emitExtGet(cg, name);
+    cg.line(`ret ${cg.codec.word} ${emitInherited(cg, input, name, value)}`);
   }
   if (kind === "has") {
     if (unit.dev) {

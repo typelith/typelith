@@ -107,9 +107,10 @@ export const ST_BYTES = 17;
 // A number the caller has checked to be an integer in [0, 2^53) (a byte offset or a length): the backend takes it as i64 when
 // m3-narrow-int proved it integral and converts it from f64 otherwise.
 export const ST_INDEX = 18;
+export const ST_OBJECT = 19;
 export const SIG_TYPE_TEXT: readonly string[] = [
   "number", "f64", "i32", "i64", "f32", "boolean", "string", "unknown", "bigint", "void", "never",
-  "number[]", "boolean[]", "string[]", "unknown[]", "readonly unknown[]", "(this: unknown) => unknown", "Bytes", "number",
+  "number[]", "boolean[]", "string[]", "unknown[]", "readonly unknown[]", "(this: unknown) => unknown", "Bytes", "number", "object",
 ];
 
 export interface SigParam {
@@ -328,6 +329,8 @@ INTRINSICS.push(prim("big.asUintN", sig([["bits", NUM], ["a", BIG]], BIG), false
 // and returns false. __StrBuf.range tests and copies in one runtime call with it
 INTRINSICS.push(prim("str.tryCopyAscii", sig([["dst", ST_BYTES], ["di", NUM], ["s", STR], ["si", NUM], ["n", NUM]], BOOL), true,
   ["when the code units [si .. si+n) are all ASCII, dst[di .. di+n) = them and true; else dst is unchanged and false (the ranges have to be valid)"]));
+export const IN_SAME_CLASS = INTRINSICS.length;
+INTRINSICS.push(prim("meta.sameClass", sig([["o", ST_OBJECT]], ST_OBJECT), false, ["for an instance of a class, a new object of that class, as its constructor gets it"]));
 
 // Literals and operators of bigint . HIR keeps HK_LIT_BIGINT / HK_BINARY / HK_UNARY; m1-lower-hir
 // lowers those on bigint to these primitives, as it does number to num.* and strings to str.*. Only emit/ir/m5-registry.ts emits them.
@@ -365,6 +368,9 @@ INTRINSICS.push(prim("ffi.callback", sig([["signature", STR], ["fn", UNK]], NUM)
 export const IN_FFI_CALL_POINTER = INTRINSICS.length;
 INTRINSICS.push(prim("ffi.callPointer", sig([["signature", STR], ["pointer", UNK], ["args", RO_UNK_ARR]], UNK), true,
   ["calls the function at pointer with the C ABI of signature; pointer is a non-zero bigint, and std has checked args by the rules of node:ffi"]));
+// Added last: the number of a primitive is its place in this table
+INTRINSICS.push(prim("ref.address", sig([["x", UNK]], NUM), false, ["the address of x, to keep in a number without keeping x alive; the number means nothing but where ref.keep still follows"]));
+INTRINSICS.push(prim("ref.keep", sig([["x", UNK]], VOID), true, ["no code; x is alive up to here"]));
 
 // Primitives that touch only byte storage, array elements and lengths, or strings: they write no field of a class instance and call no user
 // code (m3-licm-bce hoists field reads over them). Listed by hand: this does not follow from `writes`

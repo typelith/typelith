@@ -3,6 +3,7 @@
 // layouts (`CREDENTIALW`, `NOTIFYICONDATAW`) the callers marshal through pointers. Layout is the x64 / arm64 Windows ABI
 // (LLP64, natural alignment, ClassLayout packing, FieldLayout unions); the x86 variants Win32Metadata keeps beside
 // them (`[SupportedArchitecture]`) are never picked.
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { E, FD, TD, fullName, type Field, type SigType, type TypeDef, type Winmd } from "./winmd-read.ts";
 import { IrError, ScopeNamer, isIdent } from "../ir.ts";
 import type { Abi } from "../clang/c.ts";
@@ -45,9 +46,7 @@ export function definitions(files: readonly Winmd[]): Array<{ md: Winmd; def: Ty
 
 export function indexNames<T>(index: Map<string, T[]>, item: T, keys: string[]): void {
   for (const key of new Set(keys)) {
-    const list = index.get(key);
-    if (list) list.push(item);
-    else index.set(key, [item]);
+    pushTo(index, key, item);
   }
 }
 

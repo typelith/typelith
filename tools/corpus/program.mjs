@@ -108,6 +108,8 @@ async function oneShard(cfg, job, scratch, onRetry) {
     return {
       category: "pass",
       detail: `${cmp.detail} (bundled ${job.name})`,
+      // The times and sizes of the first program are those of the whole shard
+      shard: idx === 0 ? job.name : undefined,
       bundled: true,
       ...(idx === 0 ? { ms: { ...be.ms, run: Math.round(run.ms) }, objBytes: be.objBytes, release: be.release, cache: be.cache } : { ms: { fe: 0, backend: 0, run: 0 }, objBytes: 0 }),
     };

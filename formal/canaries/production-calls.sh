@@ -38,7 +38,7 @@ sed 's/!checkUnionDisjoint(/!replacement(/' "$here/$macro" > "$macro"
 reject macro 'Missing production call:' 'macros/serde/union.ts -> hir/types/subtype.gen.ts#checkUnionDisjoint' node stamp.mjs --check
 cp "$here/$macro" "$macro"
 drc="$src/mir/legalization/m4-insert-drc.ts"
-sed 's/fieldWriteTier(stack, fixed,/fieldWriteTier(true, false,/' "$here/$drc" > "$drc"
+sed 's/fieldWriteTier(stack, fixed, fixed && ([^)]*)/fieldWriteTier(true, false, true/' "$here/$drc" > "$drc"
 reject constant 'Majority literal arguments:' 'drc-plan.gen.ts#fieldWriteTier' node stamp.mjs --check
 cp "$here/$drc" "$drc"
 # A refinement whose Rust implementation stopped inheriting the predecessor interval must be rejected.

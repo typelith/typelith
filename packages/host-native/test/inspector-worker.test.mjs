@@ -37,7 +37,7 @@ async function worker(gateway) {
   const stubs = {
     "lith:worker": from + "export { parentPort }; export const workerData = { port: 0, endpoint: 'tcp://127.0.0.1:0' };",
     "lith:http": from + "export { serve, upgradeWebSocket };",
-    "lith:net": "export const listenTcp = async () => ({ port: 2, accept: () => new Promise(() => {}) });",
+    "lith:sockets": "export const listen = () => ({ port: 2, accept: () => new Promise(() => {}) });",
     "lith:crypto": "export const randomBytes = n => new Uint8Array(n), timingSafeEqual = () => true, sha256 = { hmac: () => new Uint8Array(32) };",
   };
   const hooks = registerHooks({ resolve: (name, context, next) => name in stubs

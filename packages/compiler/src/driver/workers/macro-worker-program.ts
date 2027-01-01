@@ -4,7 +4,6 @@
 // ZERO `#ffi` imports, ZERO relative imports to `packages/llvm/**`, ZERO `macro-wire.ts`, ZERO double the checker run!
 
 import { type Sha256Hex } from "../../hir/ids.ts";
-import { sha256Bytes } from "../../hir/shared/hash.ts";
 import { posixRelative, posixJoin } from "../../fe/spec/module-keys.ts";
 import type { DriverHost } from "../host.ts";
 import type { MacroPackage } from "../project/lith-config.ts";
@@ -25,10 +24,6 @@ export function quoteStr(s: string): string {
     else out += s[i]!;
   }
   return `${out}"`;
-}
-
-function quoteStrList(items: readonly string[]): string {
-  return `[${items.map(quoteStr).join(",")}]`;
 }
 
 /** The public `@typelith/compiler/*` subpaths exposed to typed macros on both Node and bootstrap hosts. */
@@ -158,16 +153,9 @@ export function macroSourcesFingerprint(
 }
 
 /**
- * The content hash of a macro program's module graph: its files as they are now (an absent file hashes as absent). A
- * package's own directory is not the whole program: a macro imports other packages, and a change there changes the macro.
+ * The hash of what a program was made of, each with its name and its state. A package's own directory is not the whole program: a macro
+ * imports other packages, and a change there changes the macro.
  */
-export function macroGraphHash(host: { readFileIfExists(path: string): Uint8Array | undefined }, files: readonly string[], logical: (file: string) => string = f => f): string {
-  return graphHash(files, (f) => {
-    const bytes = host.readFileIfExists(f);
-    return bytes === undefined ? "absent" : sha256Bytes(bytes);
-  }, logical);
-}
-
-export function graphHash(files: readonly string[], digest: (file: string) => string, logical: (file: string) => string): string {
-  return hashParts("lith:macro-graph", files.map((f) => `${logical(f)}\0${digest(f)}`).sort());
+export function graphHash<T>(rows: readonly T[], state: (row: T) => string, name: (row: T) => string): string {
+  return hashParts("lith:macro-graph", rows.map(row => `${name(row)}\0${state(row)}`).sort());
 }

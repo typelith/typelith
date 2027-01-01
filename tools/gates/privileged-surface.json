@@ -139,6 +139,7 @@
     "FLAG_SUPER_FRESH",
     "FLAG_TDZ_CHECK",
     "FLAG_TDZ_EARLY",
+    "FLAG_THIS_CLASS",
     "FLAG_TRY_TRANSPARENT",
     "FLAG_UPD_PREFIX",
     "FLAG_YIELD_DELEGATE"
@@ -192,7 +193,6 @@
     "lith:internal:runtime: std-internal/core/",
     "lith:internal:system: std-internal/core/",
     "lith:macro: public/core/",
-    "lith:net: package/core/@typelith/host-native",
     "lith:os: public/lith/",
     "lith:path: public/lith/",
     "lith:process: public/lith/",

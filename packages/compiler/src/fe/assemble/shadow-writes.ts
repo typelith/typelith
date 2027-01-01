@@ -18,6 +18,7 @@
 // The runtime keeps its own flag (object/ext.rs SHADOWS, lithrt_object_shadows_any) for the probes that stay.
 // Zero node:* dependencies, zero TS enums, zero constructor parameter properties, zero module-level mutable state.
 
+import { pushTo } from "../../hir/tree/arrays.ts";
 import { asBindingId, asNodeId, asStrId, NO_NODE, type BindingId, type GlobalDeclId, type LocalTypeId, type ModuleKey, type NodeId } from "../../hir/ids.ts";
 import { forEachChild, inferExprType, readCaptureBinding, readElemSetIndex, readElemSetObject, readPropSetObject } from "../../hir/tree/ops.ts";
 import {
@@ -180,9 +181,7 @@ export class ShadowWrites {
     if (memo !== undefined) return memo;
     const values = new Map<BindingId, NodeId[]>();
     const assign = (b: BindingId, v: NodeId): void => {
-      let list = values.get(b);
-      if (list === undefined) values.set(b, list = []);
-      list.push(v);
+      pushTo(values, b, v);
     };
     // Assignments alone do not account for a parameter's incoming value.
     const out = new Set<BindingId>(); // detour-ok: the segment-local fixed point itself, seeded only by initialized locals

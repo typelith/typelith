@@ -17,6 +17,12 @@ export function explain(argv: readonly string[]): { code: string; reason: string
   }
 }
 
+/** `dir` and the directories above it. */
+export function upward(dirname: (path: string) => string, dir: string): string[] {
+  const up = dirname(dir);
+  return up === dir ? [dir] : [dir, ...upward(dirname, up)];
+}
+
 export interface Template {
   entry: string;
   source: string;

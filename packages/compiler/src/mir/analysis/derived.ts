@@ -2,6 +2,7 @@
 // removal of unreachable blocks. The last CfgInfo / SplitCfg is cached by MirBody.cfgEpoch.
 // Exception edges (unwindBlock) count as successors: the verifier treats them as leaving from the entry of the source block.
 
+import { pushTo } from "../../hir/tree/arrays.ts";
 import type { MirBody } from "../ir/body.ts";
 import { SLOT_VAL } from "../ir/ops.ts";
 
@@ -280,9 +281,7 @@ export function indexIncomingEdges(body: MirBody, blocks: readonly number[] = bo
   for (const from of blocks) {
     body.edges(from).forEach(({ target, args }, k) => {
       const edge = { from, k, args };
-      const list = incoming.get(target);
-      if (list) list.push(edge);
-      else incoming.set(target, [edge]);
+      pushTo(incoming, target, edge);
     });
   }
   return incoming;

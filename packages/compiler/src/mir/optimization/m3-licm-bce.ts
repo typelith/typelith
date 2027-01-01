@@ -37,10 +37,11 @@ import {
 import { intrinsicInfo } from "../lowering/intrinsics.ts";
 const EFFECT_MASK = EFF_WRITE | EFF_THROWS | EFF_CALL;
 
-export function licm(body: MirBody, view: Pick<ProgramView, "types">, narrow: ProvenNarrow): number {
+export function licm(body: MirBody, view: Pick<ProgramView, "types">, narrowOf: () => ProvenNarrow): number {
   const cfg = computeCfg(body);
   const loops = computeLoops(body, cfg);
   if (loops.length === 0) return 0;
+  const narrow = narrowOf();
   const rpoPos = new Int32Array(body.blockCount).fill(-1);
   for (let k = 0; k < cfg.rpo.length; k++) rpoPos[cfg.rpo[k]!] = k;
   const handlers = body.handlerBlocks();

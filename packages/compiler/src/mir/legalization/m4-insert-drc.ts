@@ -10,23 +10,26 @@ import type { MirInstance } from "../optimization/m3-instantiate.ts";
 import { arrayStorage } from "./m4-legalize-rep.ts";
 import { TYPE_VALUE_ARRAY } from "../../emit/ir/m5-abi.gen.ts";
 import {
-  STACK_SHAPE, shapeBase, FIELD_RUNTIME, FIELD_STACK, MTY_UNKNOWN, OP_CALL, OP_CLASS_NEW, OP_FIELD_GET, F_RT_COUNTS, F_TDZ_STATIC, OP_ALLOC_STACK, OP_ARR_NEW, OP_ARR_SET, OP_BOX_GET, OP_BOX_NEW, OP_BOX_SET, OP_CLOSURE_MAKE, OP_CORO_LOAD, OP_CORO_SAVE, OP_ENV_SET, OP_FIELD_SET,
+  STACK_SHAPE, shapeBase, FIELD_FIRST, FIELD_RUNTIME, FIELD_STACK, MTY_UNKNOWN, OP_CALL, OP_CLASS_NEW, OP_FIELD_GET, F_RT_COUNTS, F_TDZ_STATIC, OP_ALLOC_STACK, OP_ARR_NEW, OP_ARR_SET, OP_BOX_GET, OP_BOX_NEW, OP_BOX_SET, OP_CLOSURE_MAKE, OP_CORO_LOAD, OP_CORO_SAVE, OP_ENV_SET, OP_FIELD_SET,
   OP_GLOBAL_GET, OP_GLOBAL_SET, OP_OBJ_NEW, OP_RC_DEC, OP_RC_INC, OP_SET_TABLE, REP_VALUE, VK_INST, packWord0,
 } from "../ir/ops.ts";
 
 /** Until publication a fresh receiver cannot be frozen. Only field receiver uses
- * preserve freshness. Passing self to super, boxing it or storing it ends the proof. */
-function writable(fn: MirFunc, i: number, obj: number): boolean {
+ * preserve freshness. Passing self to super, boxing it or storing it ends the proof. "first": the field was not
+ * written since the allocation either; the certificate proves it again (FirstStore.lean). */
+function unpublished(fn: MirFunc, i: number, obj: number): "first" | "writable" | undefined {
   const body = fn.body;
   const self = fn.kind === FK_CTOR && obj === fn.params[0] && body.instBlock(i) === body.entryBlock;
   const def = body.valueKind(obj) === VK_INST ? body.valueDef(obj) : -1;
-  if (!self && (def < 0 || body.op(def) !== OP_CLASS_NEW || body.instBlock(def) !== body.instBlock(i))) return false;
+  if (!self && (def < 0 || body.op(def) !== OP_CLASS_NEW || body.instBlock(def) !== body.instBlock(i))) return undefined;
+  let first = true;
   for (let j = body.prevInst(i); j >= 0; j = body.prevInst(j)) {
-    if (j === def) return true;
-    const field = body.op(j) === OP_FIELD_GET || body.op(j) === OP_FIELD_SET;
-    if (body.valueOperands(j).some((v, k) => v === obj && (!field || k !== 0))) return false;
+    if (j === def) return first ? "first" : "writable";
+    const set = body.op(j) === OP_FIELD_SET, field = set || body.op(j) === OP_FIELD_GET;
+    if (body.valueOperands(j).some((v, k) => v === obj && (!field || k !== 0))) return undefined;
+    if (set && body.resolve(body.a(j)) === obj && body.fixOperand(j, 1) === body.fixOperand(i, 1)) first = false;
   }
-  return self;
+  return self ? "writable" : undefined;
 }
 
 /** Replayed at certification from the actual receiver and slot, never from flags. */
@@ -34,7 +37,7 @@ export function fieldTier(view: ProgramView | undefined, mod: MirModule, fn: Mir
   const body = fn.body;
   const obj = body.resolve(body.a(i));
   const stack = body.isStackObject(obj);
-  let fixed = false, hidden = false;
+  let fixed = false, hidden = false, slot = false;
   // On a layout miss the migration itself owns retain/store/release.
   // Splitting that transaction would also type-check an uninitialized old
   // slot as a user read in a base constructor on a derived receiver.
@@ -45,8 +48,11 @@ export function fieldTier(view: ProgramView | undefined, mod: MirModule, fn: Mir
     // Object.freeze does not reach #private and internal fields, and nothing else makes an instance read-only: only strings, bigints and
     // closures are emitted into constant storage (emit-members.test.mjs).
     hidden = f !== undefined && isUnreachableByName(f);
+    // An inherited member of a built-in Error has a slot that says so until it is written, and the runtime writes it.
+    slot = f !== undefined && f.inherited === undefined;
   }
-  return fieldWriteTier(stack, fixed, fixed && (hidden || writable(fn, i, obj)));
+  const state = fixed || slot ? unpublished(fn, i, obj) : undefined;
+  return fieldWriteTier(stack, fixed, fixed && (hidden || state !== undefined), slot && state === "first");
 }
 
 export function insertDrc(view: ProgramView, inst: MirInstance, escape?: EscapeSummary): void {
@@ -108,6 +114,10 @@ export function insertDrc(view: ProgramView, inst: MirInstance, escape?: EscapeS
       if (code !== OP_GLOBAL_SET && code !== OP_BOX_SET && code !== OP_CORO_SAVE && code !== OP_FIELD_SET) continue;
       const v = body.resolve(code === OP_FIELD_SET ? body.fixOperand(i, 2) : code === OP_CORO_SAVE ? body.fixOperand(i, 1) : body.b(i));
       if (body.valueRep(v) !== REP_VALUE) continue;
+      if (code === OP_FIELD_SET && body.subop(i) === FIELD_FIRST) {
+        body.insertInstBefore(b, i, packWord0(OP_RC_INC), -1, v, 0, site);
+        continue;
+      }
       const old = body.newValue(VK_INST, code === OP_FIELD_SET ? MTY_UNKNOWN : body.valueType(v), -1);
       body.setValueRep(old, REP_VALUE);
       if (code === OP_FIELD_SET) {
