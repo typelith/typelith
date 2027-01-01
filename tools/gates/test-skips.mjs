@@ -62,6 +62,7 @@ export const emptyNotRun = () => ({ files: 0, platform: 0, environment: 0, brows
 
 export function skipKind(reason, platform = process.platform, env = process.env) {
   if (typeof reason !== "string") return undefined;
+  if (reason === "NOT RUN: root can list directories without read permission" && process.getuid?.() === 0) return "environment";
   if (/^benchmark\b/.test(reason)) return "benchmark";
   const foreign = PLATFORM.find(([re]) => re.test(reason));
   if (foreign) return foreign[1] === platform ? undefined : "platform";

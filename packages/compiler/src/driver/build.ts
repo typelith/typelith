@@ -16,7 +16,7 @@ import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
 import { exportMapText, forDev, linkProgram, sayWithoutDsymutil } from "./toolchain/link.ts";
 import { usableCacheDir } from "./cache/store.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
-import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
+import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, projectDirOf, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
 import { BackendStageError, compileDevObjects, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
 import { inlinePool } from "./workers/worker-tasks.ts";
 import { encodeRequirements, headlessClosure, nativeRequirements, type NativeRequirements, writeAppModules, type AppModule } from "./project/app-modules.ts";
@@ -462,7 +462,8 @@ async function backEnd(
     await preflight(host, plan, fe);
     const buildManifest = { ...plan.codegen, fixedProgram: p.command !== "watch", entryNames: target.entries && [...target.entries.keys()], entryForm, debugInfo: p.flags.has("--debug-info"), framePointers: lineTables, lineTables };
     if (p.facts !== undefined) p.facts.sources = fe.sourceBytes;
-    const intlData: IntlDataProvider = intlDataProvider(host, cacheDir, target.kind === "entry" ? target.entry : target.tsconfig);
+    const targetFile = target.kind === "entry" ? target.entry : target.tsconfig;
+    const intlData: IntlDataProvider = intlDataProvider(host, cacheDir, targetFile);
     if (emit === "ll") {
       t = host.now();
       host.mkdirp(workDir);
@@ -497,8 +498,9 @@ async function backEnd(
       const stats = objCache?.store.stats.obj;
       if (stats !== undefined) host.stderr(`object cache: obj ${stats.hits}/${stats.hits + stats.misses}\n`);
     }
+    const root = projectDirOf(host.frontendFs, targetFile);
     if (emit === "obj") {
-      const assets = fe.assets?.size ? await assetObjects(host, resolveLinker(host, overrides, toolchain), workDir, fe.assets, devAssets) : [];
+      const assets = fe.assets?.size ? await assetObjects(host, resolveLinker(host, overrides, toolchain), workDir, fe.assets, devAssets, root) : [];
       if (toolchain.darwin) {
         for (const file of [...objects, ...assets]) verifyDarwinObject(host.readFile(file), file, toolchain.darwin);
       }
@@ -542,7 +544,7 @@ async function backEnd(
       if (reads) programAssets = withLicenses(fe.assets, file);
     }
     if (lineTables) sayWithoutDsymutil(host, tc);
-    await linkProgram(host, tc, [...objects, ...swift?.objects ?? [], ...await assetObjects(host, tc, workDir, programAssets, devAssets)], output, p.flags.has("--release") ? links : forDev(links), lineTables, entryForm, exportMap, keepWork ? undefined : workDir);
+    await linkProgram(host, tc, [...objects, ...swift?.objects ?? [], ...await assetObjects(host, tc, workDir, programAssets, devAssets, root)], output, p.flags.has("--release") ? links : forDev(links), lineTables, entryForm, exportMap, keepWork ? undefined : workDir);
     for (const lib of shared) host.writeFileAtomic(lib.to, host.readFile(lib.file));
     // Only beside a program that was linked, and in the place of a symlink, not through it.
     if (beside && !devAssets) host.writeFileAtomic(output + ".licenses.txt", new TextEncoder().encode(licenses!));
