@@ -36,7 +36,7 @@ it("post-inline specialization still rewrites ordinary overridden methods", asyn
     function known(): number { const x: Base = new A(); return x.m(); }
     console.log(call(new A()), call(new B()), known());
   `, ({ stdClosure: true }));
-  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, fe.std.index.lib);
   const mods = [...fe.hirModules.values()].map((m) => lowerModuleMir1(m, view));
   const build = (...disabled) => {
     const main = runReleasePasses(view, mods, { disabled: new Set(disabled) }).modules.find((m) => m.mir1.moduleKey === "demo:main.ts");
@@ -97,7 +97,7 @@ it("release eliminates Float64Array number|undefined phi box/unbox for adjacent 
     a[0] = 2; b[0] = 3;
     console.log(dot(a, b, 4), fallback(a, 10));
   `, { stdClosure: true });
-  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, fe.std.index.lib);
   const mods = [...fe.hirModules.values()].map((m) => lowerModuleMir1(m, view));
   const res = runReleasePasses(view, mods);
   const main = res.modules.find((m) => m.mir1.moduleKey === "demo:main.ts");
@@ -135,7 +135,7 @@ it("release narrows hidden u32 fields (M2 fieldIntRange) into integer loop phis 
     }
     console.log(new Closed().step(), new Visible().step());
   `, { stdClosure: true });
-  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, fe.std.index.lib);
   const mods = [...fe.hirModules.values()].map((m) => lowerModuleMir1(m, view));
   const res = runReleasePasses(view, mods);
   const main = res.modules.find((m) => m.mir1.moduleKey === "demo:main.ts");
@@ -158,7 +158,7 @@ it("release types integer byte loads as int and passes int values to byte stores
     mix(a, out, 3);
     console.log(out.join(","));
   `, { stdClosure: true });
-  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std.index.lang, fe.hirModules, fe.std.index.lib);
   const mods = [...fe.hirModules.values()].map((m) => lowerModuleMir1(m, view));
   const res = runReleasePasses(view, mods);
   const main = res.modules.find((m) => m.mir1.moduleKey === "demo:main.ts");
