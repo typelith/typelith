@@ -659,6 +659,7 @@ async fn run_hyper_connection(
         guard.0.set_unordered();
     }
     let exchanges = guard.0.clone();
+    let running = guard.0.clone();
     let meta = Arc::new(meta);
     let protocol_label = if is_h2 { "h2" } else { "h1" };
     // A reset stream frees its place for hyper at once, while the application still works on the request: count those here.
@@ -772,7 +773,7 @@ async fn run_hyper_connection(
                 .initial_connection_window_size(crate::http_common::H2_CONNECTION_WINDOW)
                 .max_concurrent_streams(H2_HANDLERS as u32)
                 .max_header_list_size(MAX_HEADER_BYTES as u32);
-            let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service);
+            let transport = builder.serve_connection(TokioIo::new(running.transport(socket)), service);
             tokio::pin!(transport);
             let result = tokio::select! {
                 result = &mut transport => result,
@@ -787,7 +788,7 @@ async fn run_hyper_connection(
             builder.keep_alive(true).max_headers(MAX_HEADERS).max_buf_size(MAX_HEADER_BYTES);
             // An error here reaches the exchange through `closed` (the client went away, also while the response body is
             // idle: hyper watches for EOF mid-message), and through its body reader and response writer when they are used.
-            let transport = builder.serve_connection(TokioIo::new(guard.0.transport(socket)), service).with_upgrades();
+            let transport = builder.serve_connection(TokioIo::new(running.transport(socket)), service).with_upgrades();
             let run = async {
                 tokio::pin!(transport);
                 tokio::select! {
@@ -804,7 +805,7 @@ async fn run_hyper_connection(
                 tokio::select! {
                     result = run => result,
                     Ok((socket, file)) = flushed => {
-                        return sendfile::transfer(&socket, file, &guard.0).await.map_err(|e| error("E_IO", "write", e.to_string()));
+                        return sendfile::transfer(&socket, file, &running).await.map_err(|e| error("E_IO", "write", e.to_string()));
                     }
                 }
             } else {
@@ -815,8 +816,12 @@ async fn run_hyper_connection(
             result.map_err(|e| connection_error(&e))
         }
     };
+    // The readers of a request body take a dropped connection for a reset. So it outlives the guard, also when this task is
+    // aborted: its exchanges have ended, each with the reason, before it goes.
+    tokio::pin!(serve);
+    let guard = guard;
     let ended = tokio::select! {
-        result = serve => result.err(),
+        result = &mut serve => result.err(),
         e = guard.0.idle(timeout) => Some(e),
     };
     guard.0.finish(ended);
@@ -913,7 +918,10 @@ impl Exchange {
         self.body = RequestBody::Empty;
         self.turn = None;
         let responder = self.responder.take().expect("checked");
-        responder.send(response).map_err(|_| peer_closed("write", "connection closed before response"))?;
+        // An exchange ends before its connection is dropped, which could still take the response then.
+        if self.closed.error().is_some() || responder.send(response).is_err() {
+            return Err(peer_closed("write", "connection closed before response"));
+        }
         Ok(writer)
     }
     /// The request body; what is left is [`RequestBody::Empty`].

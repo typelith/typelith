@@ -564,6 +564,50 @@ fn the_idle_timeout_counts_only_the_wait_for_the_client() {
     }
 }
 
+/// The body readers that a dropped connection wakes find in the exchange why it ended, and do not take it for a reset.
+#[tokio::test(start_paused = true)]
+async fn a_connection_says_why_it_ended_before_it_wakes_its_readers() {
+    struct Seen(Closed, Mutex<Option<Option<NetError>>>);
+    impl std::task::Wake for Seen {
+        fn wake(self: Arc<Self>) { self.1.lock().get_or_insert_with(|| self.0.error()); }
+    }
+    let timeout = Duration::from_millis(200);
+    let mut ends = Vec::new();
+    for protocol in [ServerProtocol::Http1, ServerProtocol::Http2] {
+        for stopped in [false, true] {
+            let (mut peer, server) = tokio::io::duplex(1 << 16);
+            let (tx, mut requests) = mpsc::channel(1);
+            let meta = ConnectionMeta { remote_addr: String::new(), remote_port: 0, peer: None, negotiated_h2: None };
+            let connection = tokio::spawn(connection_io(Box::new(server), meta, 1 << 20, timeout, protocol, None, tx, CancellationToken::new()));
+            let client = tokio::spawn(async move {
+                if protocol == ServerProtocol::Http1 {
+                    peer.write_all(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 100000\r\n\r\npartial").await.unwrap();
+                    return std::future::pending().await;
+                }
+                let (mut sender, io) = hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(peer)).await.unwrap();
+                let (body, mut writer) = Outgoing::channel();
+                let response = sender.send_request(Request::post("http://x/").body(body).unwrap());
+                let _ = tokio::join!(io, response, async { writer.write_all(b"partial").await.unwrap(); std::future::pending::<()>().await });
+            });
+            let mut exchange = requests.recv().await.unwrap().unwrap();
+            let RequestBody::Stream(mut body) = exchange.take_body() else { panic!("expected a body stream") };
+            let mut bytes = [0; 7];
+            body.read_exact(&mut bytes).await.unwrap();
+            let seen = Arc::new(Seen(exchange.closed().clone(), Mutex::default()));
+            let waker = seen.clone().into();
+            assert!(Pin::new(&mut body).poll_read(&mut Context::from_waker(&waker), &mut ReadBuf::new(&mut bytes)).is_pending());
+            if stopped { connection.abort(); }
+            let _ = connection.await;
+            let woken = seen.1.lock().take().expect("the reader was woken");
+            assert!(body.read(&mut bytes).await.is_err());
+            ends.push((woken.map(|e| e.code), exchange.closed().error().unwrap().code));
+            client.abort();
+        }
+    }
+    let [timed_out, stopped] = ["ETIMEDOUT", "E_IO"].map(|code| (Some(code), code));
+    assert_eq!(ends, [timed_out, stopped, timed_out, stopped]);
+}
+
 // Public test keys only. Each PEM contains its own self-signed localhost leaf.
 const FIRST: &str = include_str!("../../tests/fixtures/tls/localhost-initial.pem");
 const RENEWED: &str = include_str!("../../tests/fixtures/tls/localhost-renewed.pem");
