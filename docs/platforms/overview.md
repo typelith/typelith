@@ -52,7 +52,7 @@ Names are `@lapisui/<name>`; a path after the name is a separate entry of the pa
 | no | The platform has such a facility, but the package does not use it yet: every function rejects with `NOT_IMPLEMENTED`. |
 | none | The platform has no such facility: every function rejects with `UNSUPPORTED_OS`. |
 
-Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An implementation can still refuse at run time: without a permission, a device, a system service or a browser API (`UNSUPPORTED_OS` when this machine lacks the service or API), or for an option that the platform cannot honour (`UNSUPPORTED_OPTION`). Three answers are values instead of errors: `canShare()` is `false` where sharing is not implemented, `autostartStatus()` is `"unsupported"` on Android and the Web, and on Linux `isPasskeySupported()` is `false`.
+Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An implementation can still refuse at run time: without a permission, a device, a system service or a browser API (`UNSUPPORTED_OS` when this machine lacks the service or API), or for an option that the platform cannot honour (`UNSUPPORTED_OPTION`). Three answers are values instead of errors: `canShare()` is `false` where sharing is not implemented, `autostartStatus()` is `"unsupported"` on Android, the Web and macOS outside a bundle, and on Linux `isPasskeySupported()` is `false`.
 
 | Package | Android | Linux | Windows | macOS | iOS | Web |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -115,7 +115,7 @@ The check `capability-platforms` reads the maps by platform in each `package.jso
 | app | Android | `NOT_IMPLEMENTED`: review, completion. `UNSUPPORTED_OS`: badge, reveal |
 | app | Linux | `NOT_IMPLEMENTED`: badge. `UNSUPPORTED_OS`: open settings, review, alert, confirm |
 | app | Windows | `NOT_IMPLEMENTED`: badge, review, deep links, open items. `UNSUPPORTED_OS`: open settings |
-| app | macOS | `NOT_IMPLEMENTED`: everything except `openUrl` |
+| app | macOS | `openSettings` rejects with `UNSUPPORTED_OS` because macOS has no settings page for a single app. `requestReview` requires a bundle with an App Store receipt or rejects with `UNSUPPORTED_OS`. Login items require a bundle and reject `args` with `UNSUPPORTED_OPTION`. |
 | app | Web | `UNSUPPORTED_OS`: open settings, reveal, deep links, open items, single instance, review, completion |
 | audio/record | Android, Web | `NOT_IMPLEMENTED`: `openPcmStream` |
 | browser | Linux, Windows | There is no in-app browser: `openInApp` opens the system browser only with `fallback: "external"`; sign-in uses a loopback redirect |
@@ -145,6 +145,14 @@ On macOS, `sensors` is marked "no" for its orientations only: motion samples and
 On macOS, `keychain` stores generic passwords in the default file-based keychain. On macOS and Linux, `keychain/signing` uses Web Crypto with a PKCS#8 key in the unlocked keychain or keyring. Both report `keychain` protection.
 
 On macOS, Linux and Windows, `keychain` accepts both `afterFirstUnlock` options. Both `whenUnlocked` options reject with `UNSUPPORTED_OPTION` because a screen lock can leave the store open. Android uses a key that requires an unlocked device for those items.
+
+### Launching a macOS app
+
+In the application bundle’s `Info.plist`, list custom schemes in `CFBundleURLTypes`. Each dictionary needs a `CFBundleURLName` and a `CFBundleURLSchemes` array of scheme names without the colon. For documents, add dictionaries to `CFBundleDocumentTypes` with a `CFBundleTypeName`, a `CFBundleTypeRole` such as `Viewer` and an `LSItemContentTypes` array of type identifiers such as `public.plain-text`.
+
+The standalone Lapis window host installs the application delegate when the first window opens. It queues links and document groups even before the first reader. Acknowledgement is per consumer and lasts for the process. The feeds also take command-line URLs and files, including arguments forwarded by a second instance with the same scope. Treat all of them as untrusted.
+
+A login item awaiting approval reports `"disabled"`. Only the user can approve it. A review request asks StoreKit to decide whether to show a prompt.
 
 ### Calls that succeed but do less than asked
 

@@ -65,8 +65,8 @@ test("Lith checks public entry points with the native standard library " + group
       // the device root re-exports the contract only: it has no host module
       const hostEntries = group.filter(entry => entry !== "device");
       if (targetOs === "macos" && group === entries) hostEntries.push("biometrics");
-      // the macOS halves of app and clipboard take the rest from another half
-      const macHalves = targetOs === "macos" ? { app: ["macos", "unimplemented"], clipboard: ["macos", "linux"], device: ["macos"], keychain: ["macos"], picker: ["macos"], biometrics: ["macos"] } : {};
+      // The macOS clipboard also uses the Linux host.
+      const macHalves = targetOs === "macos" ? { app: ["macos"], clipboard: ["macos", "linux"], device: ["macos"], keychain: ["macos"], picker: ["macos"], biometrics: ["macos"] } : {};
       let count = 0;
       for (const entry of hostEntries) {
         const [pkg, sub] = entry.split("/");

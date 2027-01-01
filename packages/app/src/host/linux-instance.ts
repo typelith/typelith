@@ -2,7 +2,8 @@ import { PlatformError } from "@lapisui/capability-types";
 import { DBusError, type DBusExport, type ExportHandler, type ExportedCall } from "@typelith/bindgen-dbus";
 import { republish } from "@typelith/bindgen-dbus/service";
 import { hash, toHex } from "lith:crypto";
-import { argv, cwd } from "lith:process";
+import { cwd } from "lith:process";
+import { activationArgs, instanceDigest, primary } from "./instance.js";
 import type * as Contract from "../contract.d.ts";
 import { DBus, Instance } from "../gen/linux.gen.js";
 import { DBUS_EXPORT_DECLS } from "../gen/linux.dbus-export.gen.js";
@@ -16,7 +17,7 @@ function identity(scope?: string): string {
   if (id && /^[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)+$/.test(id))
     return scope === undefined ? id : id + ".x" + toHex(hash("sha256", scope));
   const app = id ?? launchPath();
-  return "org.lapis.Instance.x" + toHex(hash("sha256", scope === undefined ? app : app + "\0" + scope));
+  return "org.lapis.Instance.x" + instanceDigest(app, scope);
 }
 
 export async function acquireSingleInstance(opts: { args?: readonly string[]; scope?: string } = {}): Promise<Contract.Instance> {
@@ -83,10 +84,10 @@ export async function acquireSingleInstance(opts: { args?: readonly string[]; sc
       }
     }
     if (!await own(false)) {
-      await Instance.proxy(SESSION, name, path).forward(opts.args ?? argv.slice(2), cwd());
+      await Instance.proxy(SESSION, name, path).forward(activationArgs(opts.args), cwd());
       return { isPrimary: false };
     }
-    return { isPrimary: true, activations, close: () => activations.close(), [Symbol.asyncDispose]: () => activations.close() };
+    return primary(activations);
   } catch (error) { throw busError(error); }
 }
 acquireSingleInstance satisfies typeof Contract.acquireSingleInstance;

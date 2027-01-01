@@ -27,6 +27,7 @@ const ENVIRONMENT = [
   // Rust tests: a GPU driver, fonts, the keyboard and Wayland libraries
   /^NOT RUN: no (?:Vulkan device|Metal device|pinned system fonts|libxkbcommon|libwayland-client)\b/,
   // macOS: what the login session gives the test of real windows
+  /^NOT RUN: macOS app interactions require a person at the desktop$/,
   /^NOT RUN: no (?:access to OS events|unlocked screen|display that shows frames)\b/,
   // macOS: what only a person can do or see
   /^NOT RUN: observing macOS window activation requires a person$/,

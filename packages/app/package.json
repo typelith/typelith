@@ -13,11 +13,14 @@
     "./completion": "./src/completion.ts",
     "./dialog": "./src/dialog.ts"
   },
+  "peerDependencies": {
+    "@lapisui/core": "workspace:*"
+  },
   "dependencies": {
-    "@lapisui/core": "workspace:*",
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
+    "@typelith/bindgen-darwin": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*",
     "@typelith/bindgen-windows": "workspace:*"
   },

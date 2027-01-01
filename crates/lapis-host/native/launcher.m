@@ -1,6 +1,7 @@
 // The process coordinator exists only for a standalone launch. Window state
 // belongs to a session, including when an embedding application owns NSApp.
 #import <AppKit/AppKit.h>
+#import <Carbon/Carbon.h>
 #include "../include/lith_lapis_macos.h"
 #include "../../lith-core/include/lith_main.h"
 #include <pthread.h>
@@ -113,9 +114,52 @@ bool lith_mac_serve(void) {
   return done;
 }
 
-@interface LithLaunchDelegate : NSObject <NSApplicationDelegate>
+@interface LithLaunchDelegate : NSObject <NSApplicationDelegate> {
+  NSMutableArray<NSArray<NSString *> *> *pending;
+}
 @end
 @implementation LithLaunchDelegate
+- (instancetype)init {
+  if ((self = [super init])) {
+    pending = [NSMutableArray new];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(takeLaunches:)
+                                               name:@"LapisTakeLaunches" object:nil];
+  }
+  return self;
+}
+
+// The system can deliver the launch before there is a reader. Transfer whole launches to the
+// program thread, where the app package keeps the acknowledgements of individual consumers.
+- (void)enqueueLaunch:(NSArray<NSString *> *)urls {
+  @synchronized (pending) { [pending addObject:urls]; }
+  [NSNotificationCenter.defaultCenter postNotificationName:@"LapisLaunchAvailable" object:nil];
+}
+
+- (void)takeLaunches:(NSNotification *)note {
+  // NotificationCenter delivers this synchronously on the reader's thread. No AppKit objects cross.
+  NSMutableArray *result = note.object;
+  @synchronized (pending) {
+    [result addObjectsFromArray:pending];
+    [pending removeAllObjects];
+  }
+}
+
+- (void)applicationWillFinishLaunching:(NSNotification *)note {
+  [NSAppleEventManager.sharedAppleEventManager setEventHandler:self andSelector:@selector(getURL:reply:)
+                                               forEventClass:kInternetEventClass andEventID:kAEGetURL];
+}
+
+- (void)getURL:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply {
+  NSString *url = [event paramDescriptorForKeyword:keyDirectObject].stringValue;
+  if (url.length) [self enqueueLaunch:@[url]];
+}
+
+- (void)application:(NSApplication *)sender openURLs:(NSArray<NSURL *> *)urls {
+  NSMutableArray *batch = [NSMutableArray arrayWithCapacity:urls.count];
+  for (NSURL *url in urls) [batch addObject:url.absoluteString];
+  [self enqueueLaunch:batch];
+}
+
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
   // Route Quit through exactly the same session shutdown as the close button.
   for (NSWindow *window in sender.windows) {
@@ -211,7 +255,11 @@ static void retire(void) {
   pthread_mutex_unlock(&inbox);
   deliver(launch);
   [launch->retry invalidate];
-  if (launch->delegate) NSApp.delegate = nil;
+  if (launch->delegate) {
+    [NSAppleEventManager.sharedAppleEventManager removeEventHandlerForEventClass:kInternetEventClass andEventID:kAEGetURL];
+    [NSNotificationCenter.defaultCenter removeObserver:launch->delegate];
+    NSApp.delegate = nil;
+  }
   CFRunLoopSourceInvalidate(launch->requests);
   CFRelease(launch->requests);
   *launch = (Launch){0};
