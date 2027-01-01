@@ -14,10 +14,10 @@ export type InstanceMember =
   /** The class of the instance. An object literal has none of its own. */
   | { readonly kind: "constructor" };
 
-/** The member `name` of an instance of `cls`; an abstract method is none. */
-export function instanceMember(cls: ClassView, name: string): InstanceMember | undefined {
+/** The member `name` of an instance of `cls`; an abstract method is none. With `deleted` the one that is left when the instance has no field of that name any more. */
+export function instanceMember(cls: ClassView, name: string, deleted = false): InstanceMember | undefined {
   const field = cls.index.field.get(name);
-  if (field !== undefined) return { kind: "field", field };
+  if (field !== undefined && !deleted) return { kind: "field", field };
   const getter = cls.index.getter.get(name), setter = cls.index.setter.get(name);
   if (getter !== undefined || setter !== undefined) return { kind: "accessor", getter, setter };
   const method = cls.index.method.get(name);
@@ -25,6 +25,14 @@ export function instanceMember(cls: ClassView, name: string): InstanceMember | u
   const library = cls.library?.get(name);
   if (library?.kind === "function") return { kind: "library", def: library.def };
   return name === "constructor" && cls.literalKeys === undefined ? { kind: "constructor" } : undefined;
+}
+
+/**
+ * Whether something is left under `name` when the own property of an object is deleted: a member of its class, or one of Object.prototype. Only the
+ * property tables look for it, so such a name is not read from its slot directly.
+ */
+export function uncovers(view: ProgramView, cls: ClassView | undefined, name: string): boolean {
+  return view.onObjectPrototype(name) || (cls !== undefined && instanceMember(cls, name, true) !== undefined);
 }
 
 /** What a class value has under a name. `inherited`: declared by a parent, so a data property of the class value itself (in its ext table) hides it. */

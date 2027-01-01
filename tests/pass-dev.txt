@@ -410,6 +410,7 @@ own/deviation-web-error-codes
 own/devirt-narrower-result
 own/devirt-receiver-unused
 own/devirt-unproven-receiver
+own/deleted-property-uncovers
 own/dict-array-union-passthrough
 own/dict-numeric-keys-order
 own/dict-order-delete

@@ -149,7 +149,7 @@ test("a known closure returning a subclass instance needs no return guard (one s
     class Dog extends Animal { bark() { return 1; } }
     export function make(): Animal { const g: () => Animal = () => new Dog(); return g(); }
   `);
-  const view = programViewOf(fe.program, undefined, fe.hirModules);
+  const view = programViewOf(fe.program, undefined, fe.hirModules, fe.std?.index.lib);
   const mod = lowerProgramDev(view, fe.hirModules).find((m) => m.mir1.moduleKey === "demo:main.ts");
   const make = mod.instances.find((i) => i.defKey.endsWith("#make"));
   const text = printFunc(mod.mir1, make.func);
@@ -166,7 +166,7 @@ test("references come from the final body, so a call added after M4 is seen", as
     export function helper(): void {}
     export function main(): number { return 1; }
   `);
-  const view = programViewOf(fe.program, undefined, fe.hirModules);
+  const view = programViewOf(fe.program, undefined, fe.hirModules, fe.std?.index.lib);
   const mod = lowerProgramDev(view, fe.hirModules).find((m) => m.mir1.moduleKey === "demo:main.ts");
   const main = mod.instances.find((i) => i.defKey.endsWith("#main"));
   const body = main.func.body;
@@ -189,7 +189,7 @@ test("an allocation stored into a fresh object's slot is born unregistered via p
   const fe = await compileSource(`
     export function make(n: number): { inner: { x: number } } { return { inner: { x: n } }; }
   `);
-  const view = programViewOf(fe.program, undefined, fe.hirModules);
+  const view = programViewOf(fe.program, undefined, fe.hirModules, fe.std?.index.lib);
   const mir1 = lowerModuleMir1(fe.hirModules.get("demo:main.ts"), view);
   const fn = mir1.funcs.find((f) => mir1.def(f.defIdx).endsWith("#make"));
   const inst = instantiateDefault(view, mir1, fn);
@@ -226,7 +226,7 @@ test("gvnFold folds live subtype convert.check and eliminates dead widening to a
       return n + 1;
     }
   `);
-  const view = programViewOf(fe.program, undefined, fe.hirModules);
+  const view = programViewOf(fe.program, undefined, fe.hirModules, fe.std?.index.lib);
   const mir1 = lowerModuleMir1(fe.hirModules.get("demo:main.ts"), view);
 
   // 1) Live convert.check(Dog, Animal) folds directly to Dog (0 convert.check left)
@@ -280,7 +280,7 @@ test("cw2-generator-prologue: release reachableModules keeps __rt_asyncAwait for
     export async function* ag(x: number = fail()): AsyncGenerator<number> { yield x; }
     try { ag(); } catch (e) { console.log(e instanceof Error); }
   `, { stdClosure: true });
-  const view = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules);
+  const view = programViewOf(fe.program, fe.std?.index.lang, fe.hirModules, fe.std?.index.lib);
   const mods = view.initOrder.map((k) => fe.hirModules.get(k)).filter(Boolean).map((s) => lowerModuleMir1(s, view));
   const res = runReleasePasses(view, mods);
   const defs = new Set(res.modules.flatMap((m) => m.instances.map((i) => view.canonical(i.defKey))));

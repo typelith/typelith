@@ -12,7 +12,8 @@
 import type { MirBody, MirModule } from "../ir/body.ts";
 import { joinF64, splitF64 } from "../../hir/tree/ops.ts";
 import { ShapeUses } from "../analysis/shape-uses.ts";
-import { objectFieldSlot } from "../ir/object-layout.ts";
+import { fieldDeletable, objectFieldSlot } from "../ir/object-layout.ts";
+import { uncovers } from "../ir/own-name.ts";
 import { MirIce } from "../verification/ice.ts";
 import type { MirInstance } from "../optimization/m3-instantiate.ts";
 import { INTR_ARRAY_IS_ARRAY, INTR_STRING_LEN } from "../../fe/passes/t5/t5-libbind.ts";
@@ -38,13 +39,10 @@ export function shapeAccess(mod: MirModule, body: MirBody, i: number, shape: num
   return shapeSlot(mod, shape, code === OP_PROP_GET ? body.b(i) : body.fixOperand(i, 0)) > 0;
 }
 
-// Missing own keys do not prove absence on Object.prototype.
-const prototypeKeys = new Set(["constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", // detour-ok: fixed Object.prototype membership, independent of compiler state
-  "toLocaleString", "toString", "valueOf", "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__"]);
-
-export function foldKey(body: MirBody, i: number, name: string, present: boolean): boolean {
+/** Replaces a read or `in` whose answer is known: the key is an own one (`in` only), or absent. An absent key may still be one of Object.prototype. */
+export function foldKey(view: ProgramView, body: MirBody, i: number, name: string, present: boolean): boolean {
   const has = body.op(i) === OP_PROP_HAS;
-  if (present ? !has : prototypeKeys.has(name)) return false;
+  if (present ? !has : uncovers(view, undefined, name)) return false;
   body.setOp(i, has ? OP_CONST_BOOL : OP_CONST_UNDEF, 0);
   body.setA(i, present ? 1 : 0);
   body.setB(i, 0);
@@ -100,15 +98,16 @@ export function lowerStaticAccess(view: ProgramView, mod: MirModule, body: MirBo
   let owner: number;
   if (d >= 0 && body.op(d) === OP_OBJ_NEW) {
     const present = shapeSlot(mod, body.fixOperand(d, 0), nameIdx) > 0;
-    if (code === OP_PROP_HAS || !present) return code !== OP_PROP_SET && fixed(obj) && foldKey(body, i, name, present);
-    if (code === OP_PROP_SET && body.subop(d) !== STACK_SHAPE) return false;
+    if (code === OP_PROP_HAS || !present) return code !== OP_PROP_SET && fixed(obj) && foldKey(view, body, i, name, present);
+    if (code === OP_PROP_SET ? body.subop(d) !== STACK_SHAPE : uncovers(view, undefined, name)) return false;
     owner = shapeBase(body.b(d));
     body.setA(i, obj);
   } else {
     if (code === OP_PROP_HAS) return false;
     const cls = classDefOf(view.types, t);
     const info = cls === undefined ? undefined : view.classInfo(cls);
-    if (!info?.fields.some(f => f.name === name)) return false;
+    const field = info?.fields.find(f => f.name === name);
+    if (info === undefined || field === undefined || (code === OP_PROP_GET && fieldDeletable(view, field) && uncovers(view, info, name))) return false;
     owner = mod.internDef(info.defKey);
   }
   if (code === OP_PROP_GET) fieldRead(body, i, owner);

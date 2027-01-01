@@ -137,7 +137,7 @@ No program: `tests/trace/own/object-own-names.ts` compares all other values with
 
 A class field whose declared type excludes `undefined` is not configurable. `Reflect.deleteProperty` returns `false` and `delete` throws a `TypeError`, as strict mode does for such a property. A read therefore keeps its declared type.
 
-After a property is deleted, neither a method of a base class nor one of `Object.prototype` under that name is found: a read gives `undefined`, and a call throws a `TypeError`.
+After a property is deleted, a read finds the method that a base class or `Object.prototype` has under that name, as in JavaScript. Where the declared type of the property does not admit it, as for `valueOf?: number`, its use throws a `TypeError`.
 
 Programs: `tests/trace/own/field-delete-nullable.ts`, `tests/trace/own/deviation-plain-constructor.ts`.
 
@@ -175,7 +175,7 @@ No program: no test program covers it.
 
 `x[key]` and `Reflect.get(x, key)` on a class instance, an array or a class throw a `TypeError` when `key` is `constructor` and the compiler cannot know it. `x.constructor` and a key of a finite literal type give the class.
 
-On a plain object, where `x.constructor` gives `Object`, such a key finds only what the object itself holds, else `undefined`. So a table of words does not contain `constructor` before somebody writes it, which JavaScript gets wrong for `counts[word]`.
+On a plain object, where `x.constructor` gives `Object`, such a key finds only what the object itself holds, else `undefined`. The same holds for the methods of `Object.prototype`, such as `valueOf` and `toString`. So a table of words does not contain `constructor` before somebody writes it, which JavaScript gets wrong for `counts[word]`.
 
 Programs: `tests/trace/own/deviation-plain-constructor.ts` for the plain object. No program covers the `TypeError`.
 

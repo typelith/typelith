@@ -33,7 +33,7 @@ console.log(c.bump(), viaView(c));
 /** The probes of `demo:main.ts` after the dev instantiation, and the view's answer for `bump`. */
 async function probes(source, { hotLayout = false } = {}) {
   const out = await compileSource(source, { stdClosure: true });
-  const view = programViewOf(out.program, out.std.index.lang, out.hirModules, undefined, hotLayout);
+  const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std.index.lib, hotLayout);
   const mir1 = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
   const byFunc = new Map(instantiateModuleDev(view, mir1).map((inst) => [inst.defKey, printFunc(mir1, inst.func)]));
   const text = [...byFunc.values()].join("\n");
@@ -42,7 +42,7 @@ async function probes(source, { hotLayout = false } = {}) {
 
 async function releaseMir(source, fnSuffix) {
   const out = await compileSource(source, { stdClosure: true });
-  const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+  const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std.index.lib);
   const mods = releaseLowering()(view, out.hirModules);
   const main = mods.find((m) => m.mir1.moduleKey === "demo:main.ts");
   assert.ok(main, "missing demo:main.ts");
@@ -223,7 +223,7 @@ Object.assign(opener, (() => ({ n: 1 }))());
 run();
 `;
   const out = await compileSource(src, { stdClosure: true });
-  const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+  const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std.index.lib);
   assert.equal(view.mayShadow("n"), true);
   const mods = releaseLowering()(view, out.hirModules);
   const main = mods.find((m) => m.mir1.moduleKey === "demo:main.ts");

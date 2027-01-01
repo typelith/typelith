@@ -35,6 +35,8 @@ import { FlowGraph } from "../facts/m2-extract-summary.ts";
 import { isSubclassOf, type CaptureFlow, type ClosedWorldPlan, type MemberKind, type ReceiverSet } from "../facts/m2-solve-tfa.ts";
 import { OP_CLASS_NEW, OP_CONST_STR, OP_CONVERT_WIDEN, OP_ENV_GET, OP_FIELD_GET, OP_PROP_HAS, shapeBase, MTY_UNDEFINED, OP_CALL, OP_CLOSURE_STATIC, OP_CONVERT_CHECK, OP_PROP_GET, OP_PROP_SET, OP_SEND, REP_VALUE, SEND_SPREAD, VK_INST, packWord0 } from "../ir/ops.ts";
 import { enters } from "../ir/enters.ts";
+import { fieldDeletable } from "../ir/object-layout.ts";
+import { uncovers } from "../ir/own-name.ts";
 import { findAccessor, subtypeCtxOf, type ProgramView } from "../ir/program-view.ts";
 import { classDefOf, funcSigOf, repOfType } from "../ir/type-class.ts";
 import { TY_TPARAM, TY_UNDEFINED, TY_UNION, TY_VOID } from "../../hir/types/types.ts";
@@ -273,12 +275,12 @@ function literalAccess(view: ProgramView, mod: MirModule, body: MirBody, i: numb
     }
     // `k in o` needs only an own key (an accessor counts); a read folds only for an absent key.
     const has = body.op(i) === OP_PROP_HAS;
-    if ((absent || data || (has && own)) && foldKey(body, i, name, !absent)) return true;
+    if ((absent || data || (has && own)) && foldKey(view, body, i, name, !absent)) return true;
   }
   if (body.op(i) !== OP_PROP_GET) return false;
   const first = flow.objects[0]!;
   if (typeof first !== "string") {
-    if (flow.objects.length !== 1 || !first.includes(name)) return false;
+    if (flow.objects.length !== 1 || !first.includes(name) || uncovers(view, undefined, name)) return false;
     const shape = mod.internShape(first.map(key => mod.internString(key)));
     fieldRead(body, i, shapeBase(body.allocExtra([shape])));
     return true;
@@ -290,7 +292,7 @@ function literalAccess(view: ProgramView, mod: MirModule, body: MirBody, i: numb
   for (const obj of flow.objects) {
     if (typeof obj !== "string") return false;
     const other = view.classInfo(obj)?.index.field.get(name);
-    if (!other || other.ownerDef !== field.ownerDef || other.slot !== field.slot) return false;
+    if (!other || other.ownerDef !== field.ownerDef || other.slot !== field.slot || (fieldDeletable(view, other) && uncovers(view, view.classInfo(obj), name))) return false;
   }
   const target = ownerType(view, field.ownerDef);
   if (target === undefined) return false;

@@ -14,3 +14,9 @@ TypeError BelowGetter
 new BelowField TypeError
 TypeError TypeError plain 1
 TypeError TypeError  0
+TypeError BelowSetter
+TypeError BelowSetter
+TypeError BelowField
+TypeError BelowField
+TypeError plain
+TypeError plain

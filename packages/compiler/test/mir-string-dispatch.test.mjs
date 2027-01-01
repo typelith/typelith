@@ -90,7 +90,7 @@ type Key = keyof Style;`;
 
 async function lower(source, rawFiles = {}) {
   const out = await compileSource(source, { stdClosure: true }, {}, undefined, undefined, undefined, rawFiles);
-  const view = programViewOf(out.program, out.std?.index.lang, out.hirModules);
+  const view = programViewOf(out.program, out.std?.index.lang, out.hirModules, out.std?.index.lib);
   const mods = [...out.hirModules.values()].map((seg) => lowerModuleMir1(seg, view));
   return { out, view, mods };
 }

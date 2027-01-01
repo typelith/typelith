@@ -195,6 +195,10 @@ unsafe fn closure_length_key(ty: &TypeInfo, key: ObjectPtr<StringHeader>) -> boo
 unsafe fn closure_name_key(ty: &TypeInfo, key: ObjectPtr<StringHeader>) -> bool {
     ty.kind == ObjectKind::Closure && is_text(key, b"name")
 }
+/// The `name` or `length` that a function has itself: no static of its own takes the place, and one of a parent does not.
+unsafe fn read_only_function_key(ty: &TypeInfo, key: ObjectPtr<StringHeader>) -> bool {
+    (closure_length_key(ty, key) || closure_name_key(ty, key)) && !find(ty, key).is_some_and(own)
+}
 /// `Function.prototype.bind` (ECMA-262 steps 5-10): the bound function's own `length` (a number, `max(0, target.length -
 /// boundArgs)`) or `name` (a string, `"bound " + target.name`), fixed at bind time. They live in the closure's ext table
 /// under those keys, hidden from the key lists (`enumerable_keys`); false for any other key or value kind, or when
@@ -680,7 +684,7 @@ unsafe fn define_data(heap: &mut Heap, object: Value, key: ObjectPtr<StringHeade
             return true;
         }
         if m.flags & MEMBER_METHOD == 0 { return false; }
-    } else if closure_length_key(ty, key) || closure_name_key(ty, key) {
+    } else if read_only_function_key(ty, key) {
         return false;
     }
     ext_put(heap, p, ty, key, value, preceding)
@@ -700,7 +704,7 @@ pub unsafe fn set_property(
     let Some((p, ty)) = typed_of(heap, object) else {
         return Ok(false);
     };
-    if v == VAL_HOLE || own_prototype(ty, key) || closure_length_key(ty, key) {
+    if v == VAL_HOLE || own_prototype(ty, key) || read_only_function_key(ty, key) {
         return Ok(false);
     }
     // An array reached through an interface (`{ length: number }`): the write is the array's own length, not a new property
@@ -738,8 +742,7 @@ pub unsafe fn set_property(
         }
         return Ok(write(heap, ty, p, m.slot, v));
     }
-    // a function's own `name` is read-only (a class's `static name` member row is a plain static above)
-    if closure_name_key(ty, key) || !can_write_ext(heap, p, ty) {
+    if !can_write_ext(heap, p, ty) {
         return Ok(false);
     }
     Ok(ext_put(heap, p, ty, key, v, after_rows(ty)))

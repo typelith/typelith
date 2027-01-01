@@ -267,7 +267,7 @@ b0:
 
   it("m4-lower-open-poly: dev fast path, class fields → field.get / field.set, public methods → send.table, console is the std implementation", async () => {
     const out = await compileSource(fixture("class"), ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const only = (o) => o.hirModules.get("demo:main.ts");
     const mod = lowerModuleMir1(only(out), programViewOf(out.program));
     assert.match(printModule(mod), /class\.new[^]*call @"demo:main\.ts#Counter\.constructor", v1, v0/);
@@ -309,7 +309,7 @@ b0:
         }
       }
     `, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), programViewOf(out.program));
     const insts = instantiateModuleDev(view, mod);
     for (const [name, read] of [["#nonNull", OP_LOCAL_GET], ["#cast@step", OP_CORO_LOAD]]) {
@@ -329,7 +329,7 @@ b0:
     // the top-level code uses are init locals, PERF3-4)
     const src = `${fixture("forof")}function report(): number { return sum + xs.length; }\nconsole.log(report());\n`;
     const out = await compileSource(src, ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const only = (o) => o.hirModules.get("demo:main.ts");
     const mod = lowerModuleMir1(only(out), programViewOf(out.program));
     const insts = mod.funcs.map((fn) => instantiateDefault(view, mod, fn));
@@ -401,7 +401,7 @@ console.log(f(0, "b"));`);
   it("per-pass verification of the dev pipeline (verifyEach): all samples of test/fixtures/dev pass STAGE_INSTANCE", async () => {
     for (const name of DEV_FIXTURES) {
       const out = await compileSource(readFileSync(join(DEV_DIR, `${name}.ts`), "utf8"), ({ stdClosure: true }));
-      const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+      const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
       const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), programViewOf(out.program));
       assert.doesNotThrow(() => instantiateModuleDev(view, mod, undefined, true), name);
     }
@@ -410,7 +410,7 @@ console.log(f(0, "b"));`);
   it("the whole dev pipeline verified pass by pass passes STAGE_INSTANCE (7 samples)", async () => {
     for (const name of ["hello", "arith", "control", "letconst", "class", "template", "forof"]) {
       const out = await compileSource(fixture(name), ({ stdClosure: true }));
-      const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+      const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
       const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), programViewOf(out.program));
       assert.doesNotThrow(() => instantiateModuleDev(view, mod, undefined, true), name);
     }
@@ -418,7 +418,7 @@ console.log(f(0, "b"));`);
 
   it("m4: every write of an exported global sets the TDZ flag, looking at this module only (whoever imports it)", async () => {
     const out = await compileSource("function three(): number { return 3; }\nexport const counter = three();\nconst local = three() + 1;\nconsole.log(counter, local);\n", ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), programViewOf(out.program));
     const insts = instantiateModuleDev(view, mod);
     const init = funcText(mod, insts, "#<init>");
@@ -430,7 +430,7 @@ console.log(f(0, "b"));`);
     const src = "function mk(): () => number { let n = 0; return () => ++n; }\nlet keep: () => number = () => 0;\n" +
       "function set(): void { keep = () => 2; }\nset();\nconsole.log(mk()(), keep());\n";
     const out = await compileSource(src, ({ stdClosure: true }));
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mod = lowerModuleMir1(out.hirModules.get("demo:main.ts"), programViewOf(out.program));
     const insts = instantiateModuleDev(view, mod);
     // capture box → rep.box → initial rc.inc of closure.make: the box is promoted; the closure itself is returned, not counted, stays 0
@@ -474,7 +474,7 @@ describe("static-vs-runtime narrowing invariants", () => {
         return (r as unknown) === undefined;
       }
     `, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mir1 = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
 
     const posFn = mir1.funcs.find((f) => mir1.def(f.defIdx).endsWith("#probePos"));
@@ -511,7 +511,7 @@ describe("static-vs-runtime narrowing invariants", () => {
         return x.push(x.length);
       }
     `, { stdClosure: true });
-    const view = programViewOf(out.program, out.std.index.lang, out.hirModules);
+    const view = programViewOf(out.program, out.std.index.lang, out.hirModules, out.std?.index.lib);
     const mir1 = lowerModuleMir1(out.hirModules.get("demo:main.ts"), view);
     const insts = instantiateModuleDev(view, mir1, undefined, true);
     const eqStep = insts.find((i) => i.func.coroStep && i.defKey.includes("eqOnly"));
