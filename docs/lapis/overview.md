@@ -139,6 +139,10 @@ Common props are `class`, `style`, `ref`, `use`, `id`, `role`, `tabIndex`, `aria
 
 `Window` has static getters such as `innerWidth`, `innerHeight`, `devicePixelRatio`, `safeArea`, `keyboard`, `pointer`, `navigation`, `reducedMotion` and `fontScale`. Reads are tracked. `Window.xxx` uses the window of the nearest render root.
 
+On Linux with Wayland, an application can draw its own title bar. Import `currentWindow` from `@lapisui/window` and call `await currentWindow().setTitleBar("app")` just after `render()`, before the first frame. The content then reaches the top edge, and the window edges still resize it. On other platforms and on Wayland without subsurfaces or the viewporter, the request rejects with `UNSUPPORTED_OS`. Keep the default title bar in that case.
+
+Draw the title and buttons yourself. Connect the buttons to `minimize()`, `toggleMaximize()` and `close()` on the window. Call `beginMove()` while the pointer is down on the title bar. The element receives `pointercancel` when the desktop takes over the drag. Call `showMenu()` on a right-click. Use `setTitleBar("system")` to restore the default bar.
+
 `refresh()` rebuilds every mounted root; `app.refresh()` rebuilds one. State outside the tree (modules, history) survives. Use it for rare, explicit switches such as the display language.
 
 Import `requestAnimationFrame` and `cancelAnimationFrame` from `@lapisui/core` to schedule work before drawing. `requestAnimationFrame(callback)` calls the callback once with the next frame’s time in milliseconds and returns a handle you can pass to `cancelAnimationFrame(handle)`. The Web uses the browser’s frame functions, native apps use the Lapis frame clock, and Node uses a 16 ms timer with `performance.now()`.

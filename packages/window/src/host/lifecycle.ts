@@ -15,6 +15,17 @@ export async function activate(window: WindowLifecycle, after?: UserAction): Pro
   if (!window.activate(after)) throw new PlatformError("UNSUPPORTED_OS", "there is no window that the desktop could bring to the front");
 }
 
+/** The methods of an app that draws its own title bar. */
+export function titleBar(window: WindowLifecycle) {
+  const request = async (what: "system" | "app" | "move" | "minimize" | "maximize" | "menu"): Promise<void> => {
+    if (!window.titleBar(what)) throw new PlatformError("UNSUPPORTED_OS", "the title bar of this window is the desktop's");
+  };
+  return {
+    setTitleBar: (by: "system" | "app") => request(by), beginMove: () => request("move"),
+    minimize: () => request("minimize"), toggleMaximize: () => request("maximize"), showMenu: () => request("menu"),
+  };
+}
+
 export function events(window: WindowLifecycle): Feed<Contract.WindowEvent> {
   type Item = IteratorResult<Contract.WindowEvent>;
   const queue: Contract.WindowEvent[] = [];

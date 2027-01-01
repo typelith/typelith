@@ -80,8 +80,10 @@ function handle(target: Window, owned: boolean): Contract.AppWindow {
       },
     };
   }
+  const desktops = async (): Promise<never> => { throw new PlatformError("UNSUPPORTED_OS", "the title bar of a page is the browser's"); };
   return {
     events, close, [Symbol.asyncDispose]: close,
+    setTitleBar: desktops, beginMove: desktops, minimize: desktops, toggleMaximize: desktops, showMenu: desktops,
     onCloseRequested: handler => subscribe(guards, handler),
     async setTitle(title) {
       if (lifetime.signal.aborted || target.closed) throw new PlatformError("SYSTEM_POLICY");

@@ -1017,6 +1017,7 @@ export function run(code: () => number, opts: RunOptions): UiApp {
     () => owner.disposed ? 0n : BigInt(owner.compositor.nativeWindow()),
     title => !owner.disposed && owner.compositor.setTitle(title),
     action => !owner.disposed && owner.compositor.activate(action !== undefined, action?.activationToken ?? ""),
+    ask => !owner.disposed && owner.compositor.titleBar(ask),
   );
   try {
     // The Rust side resets to the default on stop (crates/lapis/src/assets.rs), so set it only when given.

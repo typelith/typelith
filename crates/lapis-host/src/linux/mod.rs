@@ -36,7 +36,7 @@ pub use scheme::Scheme;
 pub(crate) use scheme::blink_period;
 pub use xcb::XcbConnection;
 
-pub(crate) use crate::keys::{IN_DOWN, IN_MOVE, IN_UP};
+pub(crate) use crate::keys::{IN_CANCEL, IN_DOWN, IN_MOVE, IN_UP};
 /// CSS `cursor: none` among the cursor kinds (macos.m `C_*`).
 pub(crate) const C_NONE: u32 = 12;
 
@@ -82,6 +82,25 @@ pub enum RawSurface {
     X11 { display: String, window: u32 },
 }
 
+/// Who draws the title bar, and what an app that draws its own asks of the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleBar {
+    System,
+    App,
+    /// The held pointer moves the window from here on.
+    Move,
+    Minimize,
+    /// Or back to the size from before.
+    Maximize,
+    /// The desktop's menu of the window, where the pointer is.
+    Menu,
+}
+impl TitleBar {
+    pub fn from_index(i: u32) -> Option<Self> {
+        [Self::System, Self::App, Self::Move, Self::Minimize, Self::Maximize, Self::Menu].get(i as usize).copied()
+    }
+}
+
 /// The narrow seam a presenter implements. The kernel's own presenters copy
 /// the CPU frame (`wl_shm`, X11 `PutImage`); the Vulkan swapchain is
 /// over `raw()` without touching the event pump.
@@ -99,6 +118,10 @@ pub(crate) trait Surface: Send + Sync {
     fn set_title(&self, title: &str);
     /// The rasterizer of a title bar the window draws itself.
     fn set_label(&self, _: wayland::Label) {}
+    /// False: this display leaves the title bar to the desktop alone.
+    fn title_bar(&self, _: TitleBar) -> bool {
+        false
+    }
     /// To the front after a user action (its activation token, or empty), else only a request for attention.
     /// False: the display has no way to ask.
     fn activate(&self, _action: Option<&str>) -> bool {
@@ -247,6 +270,10 @@ impl Window {
         let Some(surface) = self.lease() else { return false };
         surface.set_title(&title[..title.floor_char_boundary(2048)]);
         true
+    }
+    /// See [`TitleBar`]. False once closed, and where the app cannot have the title bar.
+    pub fn title_bar(&self, ask: TitleBar) -> bool {
+        self.lease().is_some_and(|s| s.title_bar(ask))
     }
     /// Brings the window to the front, restored if minimized. `action`: the activation token of the user action behind it, or an
     /// empty string if nobody gave one; None only asks for attention. False once closed, and where the display cannot be asked.

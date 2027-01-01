@@ -230,6 +230,10 @@ impl CompositorSession {
     pub fn set_title(&self, title: &str) -> bool {
         self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.set_title(title))
     }
+    #[cfg(all(feature = "rt", target_os = "linux"))]
+    pub fn title_bar(&self, ask: lapis_host::linux::TitleBar) -> bool {
+        self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.title_bar(ask))
+    }
     #[cfg(all(feature = "rt", any(target_os = "linux", windows)))]
     pub fn activate(&self, action: Option<&str>) -> bool {
         self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.activate(action))

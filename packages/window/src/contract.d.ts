@@ -31,6 +31,17 @@ export interface AppWindow extends Lease {
    * application (a click on a notice does), and on Wayland desktops without xdg-activation. NOT_IMPLEMENTED on macOS and iOS. A browser cannot ask for attention:
    * UNSUPPORTED_OPTION without a user action. */
   activate(after?: UserAction): Promise<void>;
+  /** Lets the app draw the title bar itself: the content then reaches the top edge of the window, and the app shows the buttons and
+   * calls the methods below. The edges still resize the window. Call it right after `render()`, before the first frame, so that
+   * the desktop's bar is not seen. Linux on Wayland; UNSUPPORTED_OS elsewhere, where the desktop's bar stays: keep it then. */
+  setTitleBar(by: "system" | "app"): Promise<void>;
+  /** The pointer that is held down moves the window from here on. Call it from a pointer event; the element gets `pointercancel`. */
+  beginMove(): Promise<void>;
+  minimize(): Promise<void>;
+  /** To the whole screen, or back to the size from before. */
+  toggleMaximize(): Promise<void>;
+  /** The desktop's menu of the window, where the pointer is. For a press of the right button on the title bar. */
+  showMenu(): Promise<void>;
   /** Observational. Async iteration runs after the cancellation deadline. */
   events(): Feed<WindowEvent>;
   /** Call preventDefault synchronously, then close() explicitly if an async

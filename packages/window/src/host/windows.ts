@@ -12,14 +12,14 @@ import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { wide } from "@typelith/bindgen-windows/win32";
 import { SetWindowDisplayAffinity, SetWindowTextW, WINDOW_DISPLAY_AFFINITY } from "../gen/windows.gen.js";
-import { activate, events, mounted } from "./lifecycle.js";
+import { activate, events, mounted, titleBar } from "./lifecycle.js";
 export { openWindow, asDesktopWindow } from "./lifecycle.js";
 
 export function currentWindow(): Contract.AppWindow {
   const window = mounted();
   async function close() { window?.close(); }
   return {
-    close, [Symbol.asyncDispose]: close,
+    close, [Symbol.asyncDispose]: close, ...titleBar(window),
     events: () => events(window),
     onCloseRequested: handler => window.guard(handler),
     activate: after => activate(window, after),
