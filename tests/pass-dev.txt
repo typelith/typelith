@@ -192,6 +192,7 @@ own/class-super-static-own
 own/class-super-twice
 own/class-this-chain
 own/class-tostring
+own/class-value-names
 own/class-virtual
 own/cli-exports
 own/clo-typed-ret

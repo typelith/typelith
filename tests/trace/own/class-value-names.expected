@@ -1,0 +1,16 @@
+undefined undefined undefined true true false TypeError TypeError
+BelowSetter 2 undefined true true false TypeError TypeError
+field long 1 true true false TypeError TypeError
+BelowField 0 1 true true false TypeError TypeError
+getter 0 2 true true false TypeError TypeError
+BelowGetter 0 2 true true false TypeError TypeError
+function 0 function true true false method 3
+BelowMethod 0 function true true false TypeError 3
+BelowField BelowGetter 1 2 3
+true undefined false
+TypeError BelowSetter
+TypeError BelowField
+TypeError BelowGetter
+new BelowField TypeError
+TypeError TypeError plain 1
+TypeError TypeError  0

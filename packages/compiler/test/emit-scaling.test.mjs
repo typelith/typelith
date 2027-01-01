@@ -146,7 +146,7 @@ describe("M5 deterministic scaling and dead-code invariants", () => {
     assert.equal(sortCalls, 1, "integer literal runs must be sorted once per cached literal array");
   });
 
-  it("ownRows caches ownKeySet per (nativeClasses, ClassView) in O(C*F + P*C)", () => {
+  it("ownRows asks the name index of each class and never scans its fields", () => {
     const types = new TypeTable();
     const unk = types.internUnknown();
     let fieldReads = 0;
@@ -192,7 +192,7 @@ describe("M5 deterministic scaling and dead-code invariants", () => {
       assert.equal(ownRows(input, `prop_${p}_3`).length, 1);
       assert.equal(ownRows(input, `prop_${p}_0`).length, 0); // hidden field
     }
-    assert.equal(fieldReads, 60 * 20, "each class's fields must be scanned exactly once across all 120 ownRows queries");
+    assert.equal(fieldReads, 0, "no field is read in 120 ownRows queries over 60 classes");
   });
 
   it("bindNativeApps and nativeEntriesOf index methods and module buckets in O(K) / O(E + M)", () => {
