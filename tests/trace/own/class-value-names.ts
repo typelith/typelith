@@ -24,3 +24,7 @@ for (const c of [BelowSetter, BelowField, BelowGetter] as unknown[]) console.log
 console.log(attempt(() => { Field.name = "new"; return Field.name; }), BelowField.name, attempt(() => { BelowField.name = "below"; return BelowField.name; }));
 function plain(a: number): number { return a; }
 for (const f of [plain, (): void => {}] as unknown[]) console.log(attempt(() => { (f as Named).name = "new"; return "written"; }), attempt(() => { (f as Named).length = 5; return "written"; }), text((f as Named).name), text((f as Named).length));
+// by a key that only the run knows
+const key = (k: string): string => k.split("").join("");
+type Loose = Record<string, unknown>;
+for (const c of [BelowSetter, BelowField, plain] as unknown[]) for (const k of [key("name"), key("length")]) console.log(attempt(() => { (c as Loose)[k] = "new"; return "written"; }), text((c as Named).name));
