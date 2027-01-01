@@ -4,6 +4,6 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 node "$pkg/../../tools/platform-env/linux-bindgen.mjs" "${1:-$pkg}" --module secrets --no-batch \
-  --roots Service,Collection,Item,Prompt \
+  --roots Service,Collection,Item,Prompt,DBus \
   --members-file "$here/secrets.members" \
   "$here/org.freedesktop.secrets.xml"

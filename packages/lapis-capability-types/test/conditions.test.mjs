@@ -10,6 +10,8 @@ import { withTargetConfig } from "./support/libraries.mjs";
 const cwd = resolve(import.meta.dirname, "../../..");
 const entries = ["picker", "keychain", "keychain/biometric", "keychain/signing", "device", "device/power", "device/network", "passkeys"];
 const targets = ["ios", "macos", "darwin", "android", "windows", "linux", "web", "unsupported"];
+/** The packages above with a macOS host of their own; its calls need a lith build. */
+const macHosts = new Set(["device", "keychain"]);
 for (const target of targets) {
   test(`the checker resolves all CAP-1B entries for ${target}`, async () => {
     const run = await withTargetConfig(import.meta.dirname, target, {
@@ -24,7 +26,7 @@ for (const target of targets) {
     const files = run.stdout.split(/\r?\n/).map(path => path.replaceAll("\\", "/"));
     for (const entry of entries) {
       const [pkg, sub] = entry.split("/");
-      const shared = target === "ios" || (pkg !== "device" && (target === "darwin" || target === "macos"));
+      const shared = target === "ios" || (target === "macos" && !macHosts.has(pkg)) || (pkg !== "device" && target === "darwin");
       // every Apple build adds lith-ios or lith-macos before lith-darwin: device has no host for lith-darwin alone
       // a browser has no secret store: its build takes the stubs of keychain and keychain/biometric
       const stubbed = target === "web" && pkg === "keychain" && sub !== "signing";
@@ -42,11 +44,10 @@ test("native stubs fail explicitly through the public entries", () => {
       for (const entry of ${JSON.stringify(entries)}) {
         const [pkg, sub = "index"] = entry.split("/");
         // Real Linux / Android / Windows hosts need a lith build (their gen modules import .js specifiers and @typelith/bindgen-dbus / @typelith/bindgen-android / @typelith/bindgen-windows / lith:*):
-        // packages/<pkg>/test/{linux,android,windows}*.test.mjs run them against the real platform services.
+        // packages/<pkg>/test/{linux,macos,android,windows}*.test.mjs run them against the real platform services.
         if (${JSON.stringify(target)} === "linux" && (pkg === "device" || pkg === "picker" || pkg === "keychain")) continue;
+        if (${JSON.stringify(target)} === "macos" && ${JSON.stringify([...macHosts])}.includes(pkg)) continue;
         if (${JSON.stringify(target)} === "android") continue;
-        // The Swift bindings run in packages/device/test/macos.test.mjs.
-        if (${JSON.stringify(target)} === "macos" && pkg === "device" && sub !== "index") continue;
         if (${JSON.stringify(target)} === "windows" && (pkg === "device" || pkg === "picker" || pkg === "keychain" || pkg === "passkeys")) continue;
         const code = ${JSON.stringify(target)} === "darwin" && pkg === "device" ? "UNSUPPORTED_OS" : "NOT_IMPLEMENTED";
         const api = await import("./packages/" + pkg + "/src/" + sub + ".ts");

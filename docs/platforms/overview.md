@@ -74,9 +74,9 @@ Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An
 | contacts/full | yes | none | planned | yes | planned | none |
 | device/power | yes | yes | yes | yes | planned | yes |
 | device/network | yes | yes | yes | yes | planned | yes |
-| keychain | yes | yes | yes | no | planned | none |
-| keychain/signing | yes | yes | yes | no | planned | yes |
-| keychain/biometric | yes | none | yes | no | planned | none |
+| keychain | yes | yes | yes | yes | planned | none |
+| keychain/signing | yes | yes | yes | yes | planned | yes |
+| keychain/biometric | yes | none | yes | yes | planned | none |
 | location | yes | yes | planned | yes | planned | yes |
 | location/background | partial | none | planned | no | planned | none |
 | media-library | yes | no | planned | no | planned | none |
@@ -137,6 +137,10 @@ The check `capability-platforms` reads the maps by platform in each `package.jso
 
 On macOS, `sensors` is marked "no" for its orientations only: motion samples and steps are `UNSUPPORTED_OS` there. `asDesktopWindow` returns `null` on every platform.
 
+On macOS, `keychain` stores generic passwords in the default file-based keychain. On macOS and Linux, `keychain/signing` uses Web Crypto with a PKCS#8 key in the unlocked keychain or keyring. Both report `keychain` protection.
+
+On macOS, Linux and Windows, `keychain` accepts both `afterFirstUnlock` options. Both `whenUnlocked` options reject with `UNSUPPORTED_OPTION` because a screen lock can leave the store open. Android uses a key that requires an unlocked device for those items.
+
 ### Calls that succeed but do less than asked
 
 | Platform | Behaviour |
@@ -145,7 +149,7 @@ On macOS, `sensors` is marked "no" for its orientations only: motion samples and
 | Android | Android 15 and later put several notices of an application into one group. A click on the group opens the application and gives no `interactions()` event |
 | Windows | `notifications.createChannel` does nothing and `channelId` is ignored |
 | Windows | `biometrics` with `biometric-only`, the default, also accepts the Hello PIN |
-| Windows | `keychain/biometric` asks Hello before reading, but the item is not bound to it: other programs of the user can read it |
+| macOS, Windows | `keychain/biometric` asks for Touch ID or Hello before each operation. The item has ordinary access controls. Other clients with access can read it without this prompt |
 | Windows | Passkey option `residentKey: "preferred"` has no effect |
 | Linux | `notifications.cancel`, and replacing by id, miss notices of an earlier run |
 | Linux | On GNOME a click on a notification raises the window only of an installed program: one with a `.desktop` file that has the name of the program's file, or that name as its `StartupWMClass`. Another window only asks for attention |

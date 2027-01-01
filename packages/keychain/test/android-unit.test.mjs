@@ -12,6 +12,7 @@ test("names, the envelope and the exception mapping", () => {
   assert.equal(serviceDir("x"), "78");
   assert.notEqual(keyAlias("s", true), keyAlias("s", false));
   assert.deepEqual([undefined, { accessibility: "whenUnlocked" }, { accessibility: "afterFirstUnlock" }, { accessibility: "whenUnlockedThisDeviceOnly" }].map(unlockedOnly), [false, true, false, true]);
+  assert.equal(unlockedOnly({ accessibility: "afterFirstUnlockThisDeviceOnly" }), false);
   assert.notDeepEqual(aad("s", "a"), aad("s", "b"));
   const iv = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12), ct = new Uint8Array(20).fill(7);
   assert.deepEqual(open(seal(iv, ct)), { iv, ciphertext: ct });

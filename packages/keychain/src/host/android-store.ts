@@ -188,11 +188,3 @@ export function removeItem(at: Slot): void {
     try { deleteFile(file); } finally { void file.close(); }
   });
 }
-
-const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
-export const bytesOf = (password: string): Uint8Array => encoder.encode(password);
-export function passwordOf(bytes: Bytes | null): string | null {
-  if (bytes === null) return null;
-  try { return decoder.decode(bytes); } catch (error) { throw new PlatformError("CORRUPT", error); }
-}

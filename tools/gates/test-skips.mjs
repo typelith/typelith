@@ -29,6 +29,8 @@ const ENVIRONMENT = [
   // macOS: what the login session gives the test of real windows
   /^NOT RUN: no (?:access to OS events|unlocked screen|display that shows frames)\b/,
   /^NOT RUN: changing power and Wi-Fi on a Mac requires manual testing$/,
+  /^NOT RUN: Touch ID requires a person to cancel and approve prompts$/,
+  /^NOT RUN: keychain access requires a person to approve the updated application$/,
   // A user namespace, to mount a file system as noexec: some hosts and containers forbid it
   /^NOT RUN: a user cannot mount a noexec file system here\b/,
   // A build for the other architecture: its libc, its archive (tools/build/linux-sysroot.mjs)

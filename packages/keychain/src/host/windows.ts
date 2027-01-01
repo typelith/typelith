@@ -4,7 +4,8 @@
 // per (service, account): TargetName "<service>/<account>" (see `targets` for slashes), UserName "<account>". Passwords are
 // stored as UTF-16LE (what the Credential Manager UI and `cmdkey` expect), bytes as given. The blob limit is
 // CRED_MAX_CREDENTIAL_BLOB_SIZE (2,560 bytes): larger values are TOO_LARGE. Persistence is CRED_PERSIST_LOCAL_MACHINE for
-// every `accessibility` (never roaming to other machines); `interaction` has no meaning here (no prompt is ever shown).
+// both afterFirstUnlock classes (never roaming to other machines); `interaction` has no meaning here (no prompt is ever shown).
+import { checkItem } from "./desktop.js";
 import type * as Contract from "../contract.ts";
 import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
 import { NativeBlock, executableName, fromWide, lastError, readPointer, readU32, readWide, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
@@ -21,9 +22,9 @@ const F = CREDENTIALW.fields;
 /** The credential's names. "a/b" + "c" and "a" + "b/c" would share "a/b/c", and Windows compares target names without case, so a
  *  pair with a slash or a capital in it is written with both parts escaped and "//" between them, a name no other pair has.
  *  Earlier versions wrote "a/b/c": `old`. */
-function targets(account: string, service: string | undefined): { readonly name: string; readonly old: string | undefined } {
-  if (account === "") throw new PlatformError("UNSUPPORTED_OPTION", "keychain: the account must not be empty");
-  const space = service ?? executableName();
+function targets(account: string, opts: Contract.KeychainOptions | undefined): { readonly name: string; readonly old: string | undefined } {
+  checkItem(account, opts);
+  const space = opts?.service ?? executableName();
   const plain = space + "/" + account;
   if (!space.includes("/") && !account.includes("/") && plain === plain.toLowerCase()) return { name: plain, old: undefined };
   const escape = (part: string): string => part.replace(/[%/\p{Lu}\p{Lt}]/gu, c => c === "%" ? "%25" : c === "/" ? "%2F" : `%u${c.codePointAt(0)!.toString(16)};`);
@@ -36,8 +37,8 @@ function failure(what: string, code: number): PlatformError {
 }
 
 function write(account: string, blob: Uint8Array, opts: Contract.KeychainOptions | undefined): void {
+  const { name: target, old } = targets(account, opts);
   if (blob.length > CRED_MAX_CREDENTIAL_BLOB_SIZE) throw new PlatformError("TOO_LARGE");
-  const { name: target, old } = targets(account, opts?.service);
   const name = NativeBlock.of(wide(target));
   const user = NativeBlock.of(wide(account));
   const data = NativeBlock.of(blob);
@@ -56,6 +57,7 @@ function write(account: string, blob: Uint8Array, opts: Contract.KeychainOptions
   } finally {
     name.free();
     user.free();
+    data.view().fill(0);
     data.free();
   }
 }
@@ -82,12 +84,14 @@ function blobOf(name: string, account: string, exact = false): Bytes | null {
 }
 
 function read(account: string, opts: Contract.KeychainOptions | undefined): Bytes | null {
-  const { name, old } = targets(account, opts?.service);
+  const { name, old } = targets(account, opts);
   return blobOf(name, account) ?? (old === undefined ? null : blobOf(old, account, true));
 }
 
 function remove(name: string, account: string, exact = false): void {
-  if (blobOf(name, account, exact) === null) return;
+  const blob = blobOf(name, account, exact);
+  if (blob === null) return;
+  blob.fill(0);
   if (CredDeleteW(wide(name), CRED_TYPE_GENERIC, 0) === 0) {
     const code = lastError();
     if (code !== ERROR_NOT_FOUND) throw failure("CredDeleteW", code);
@@ -102,14 +106,17 @@ function utf16(text: string): Uint8Array {
 export const getPassword: typeof Contract.getPassword = async (account, opts) => {
   const blob = read(account, opts);
   if (blob === null) return null;
-  if (blob.length % 2 !== 0) throw new PlatformError("CORRUPT");
-  return fromWide(blob);
+  try {
+    if (blob.length % 2 !== 0) throw new PlatformError("CORRUPT");
+    return fromWide(blob);
+  } finally { blob.fill(0); }
 };
 
 export const getBytes: typeof Contract.getBytes = async (account, opts) => read(account, opts);
 
 export const setPassword: typeof Contract.setPassword = async (account, password, opts) => {
-  write(account, utf16(password), opts);
+  const blob = utf16(password);
+  try { write(account, blob, opts); } finally { blob.fill(0); }
 };
 
 export const setBytes: typeof Contract.setBytes = async (account, bytes, opts) => {
@@ -117,7 +124,7 @@ export const setBytes: typeof Contract.setBytes = async (account, bytes, opts) =
 };
 
 export const deleteItem: typeof Contract.deleteItem = async (account, opts) => {
-  const { name, old } = targets(account, opts?.service);
+  const { name, old } = targets(account, opts);
   if (old !== undefined) remove(old, account, true); // first: the item that is left when this fails is the current one
   remove(name, account);
 };

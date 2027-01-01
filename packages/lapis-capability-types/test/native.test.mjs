@@ -64,12 +64,13 @@ test("Lith checks public entry points with the native standard library " + group
       const hosts = [...out.hirModules.keys()].filter(k => k.includes("src/host/") && /\/(ios|macos|darwin|android|windows|linux|unsupported|unimplemented)\.ts$/.test(k));
       // the device root re-exports the contract only: it has no host module
       const hostEntries = group.filter(entry => entry !== "device");
+      if (targetOs === "macos" && group === entries) hostEntries.push("biometrics");
       // the macOS halves of app and clipboard take the rest from another half
-      const macHalves = targetOs === "macos" ? { app: ["macos", "unimplemented"], clipboard: ["macos", "linux"] } : {};
+      const macHalves = targetOs === "macos" ? { app: ["macos", "unimplemented"], clipboard: ["macos", "linux"], device: ["macos"], keychain: ["macos"], biometrics: ["macos"] } : {};
       let count = 0;
       for (const entry of hostEntries) {
         const [pkg, sub] = entry.split("/");
-        const sharedHost = targetOs === "ios" || (targetOs === "macos" && pkg !== "device");
+        const sharedHost = targetOs === "ios" || targetOs === "macos";
         const name = sharedHost ? "unimplemented" : targetOs ?? "unsupported";
         for (const half of macHalves[pkg] ?? [name]) {
           const key = makeModuleKey("@lapisui/" + pkg, "src/host/" + (sub ? sub + "/" : "") + half + ".ts");

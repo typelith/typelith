@@ -479,12 +479,18 @@ importers:
 
   packages/keychain:
     dependencies:
+      '@lapisui/biometrics':
+        specifier: workspace:*
+        version: link:../biometrics
       '@lapisui/capability-types':
         specifier: workspace:*
         version: link:../lapis-capability-types
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
+      '@typelith/bindgen-darwin':
+        specifier: workspace:*
+        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus
