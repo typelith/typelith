@@ -10,6 +10,7 @@
   "include": [
     "src/**/*.ts",
     "../bindgen-android/types/lith-native-jni.d.ts",
+    "../bindgen-darwin/types/lith-native-swift.d.ts",
     "../bindgen-dbus/types/lith-native-dbus.d.ts",
     "../lapis-capability-types/test/support/dbus.d.ts",
     "../bindgen-windows/types/lith-native-winrt.d.ts",

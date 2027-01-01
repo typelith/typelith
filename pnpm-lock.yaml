@@ -437,6 +437,9 @@ importers:
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
+      '@typelith/bindgen-darwin':
+        specifier: workspace:*
+        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus

@@ -69,7 +69,7 @@ test("Lith checks public entry points with the native standard library " + group
       let count = 0;
       for (const entry of hostEntries) {
         const [pkg, sub] = entry.split("/");
-        const sharedHost = targetOs === "ios" || targetOs === "macos";
+        const sharedHost = targetOs === "ios" || (targetOs === "macos" && pkg !== "device");
         const name = sharedHost ? "unimplemented" : targetOs ?? "unsupported";
         for (const half of macHalves[pkg] ?? [name]) {
           const key = makeModuleKey("@lapisui/" + pkg, "src/host/" + (sub ? sub + "/" : "") + half + ".ts");

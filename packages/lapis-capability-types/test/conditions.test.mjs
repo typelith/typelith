@@ -24,7 +24,7 @@ for (const target of targets) {
     const files = run.stdout.split(/\r?\n/).map(path => path.replaceAll("\\", "/"));
     for (const entry of entries) {
       const [pkg, sub] = entry.split("/");
-      const shared = ["ios", "macos"].includes(target) || (pkg !== "device" && target === "darwin");
+      const shared = target === "ios" || (pkg !== "device" && (target === "darwin" || target === "macos"));
       // every Apple build adds lith-ios or lith-macos before lith-darwin: device has no host for lith-darwin alone
       // a browser has no secret store: its build takes the stubs of keychain and keychain/biometric
       const stubbed = target === "web" && pkg === "keychain" && sub !== "signing";
@@ -45,6 +45,8 @@ test("native stubs fail explicitly through the public entries", () => {
         // packages/<pkg>/test/{linux,android,windows}*.test.mjs run them against the real platform services.
         if (${JSON.stringify(target)} === "linux" && (pkg === "device" || pkg === "picker" || pkg === "keychain")) continue;
         if (${JSON.stringify(target)} === "android") continue;
+        // The Swift bindings run in packages/device/test/macos.test.mjs.
+        if (${JSON.stringify(target)} === "macos" && pkg === "device" && sub !== "index") continue;
         if (${JSON.stringify(target)} === "windows" && (pkg === "device" || pkg === "picker" || pkg === "keychain" || pkg === "passkeys")) continue;
         const code = ${JSON.stringify(target)} === "darwin" && pkg === "device" ? "UNSUPPORTED_OS" : "NOT_IMPLEMENTED";
         const api = await import("./packages/" + pkg + "/src/" + sub + ".ts");

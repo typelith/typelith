@@ -72,8 +72,8 @@ Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An
 | clipboard | yes | yes | yes | yes | planned | yes |
 | contacts | yes | none | planned | no | planned | no |
 | contacts/full | yes | none | planned | yes | planned | none |
-| device/power | yes | yes | yes | no | planned | yes |
-| device/network | yes | yes | yes | no | planned | yes |
+| device/power | yes | yes | yes | yes | planned | yes |
+| device/network | yes | yes | yes | yes | planned | yes |
 | keychain | yes | yes | yes | no | planned | none |
 | keychain/signing | yes | yes | yes | no | planned | yes |
 | keychain/biometric | yes | none | yes | no | planned | none |
@@ -163,6 +163,8 @@ Also:
 - The clipboard on Wayland needs a compositor with data-control (Sway, KDE Plasma) or Xwayland (GNOME).
 - Passkeys on Android need Android 14 (API 34) and a credential provider.
 - macOS `storekit`, `notifications` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
+- On macOS, `device/power` reports the internal battery as a fraction. External power counts as charging even at full charge. Both battery fields are `null` without an internal battery. `watchPower` follows Foundation thermal and power state notifications and IOKit power source notifications. If the latter cannot be registered it checks every 30 seconds until closed. `keepAwake` prevents idle display sleep.
+- On macOS, `device/network` reports a satisfied path as `unknown` because the system gives no internet validation result. An expensive or constrained path is metered. `watchDefaultNetwork` compares the first interface and the gateways without asking for location access. Two Wi-Fi networks with the same interface and gateways can look alike.
 
 ## Platform toolkits
 
