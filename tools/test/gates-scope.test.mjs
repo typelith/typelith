@@ -57,7 +57,7 @@ describe("what a changed file reaches", () => {
   });
 
   it("a file outside the crates that one includes runs its cargo tests", () => {
-    for (const [path, crate] of [["packages/std/src/intl/text.ts", "lith-intl"], ["packages/lapis/test/fixtures/mask-cases.tsv", "lapis-edit"], ["packages/lapis/test/fixtures/gesture-cases.json", "lapis"], ["packages/bindgen-runtime/src/bincode-le.ts", "lith-bindgen-conformance"],
+    for (const [path, crate] of [["packages/std/src/intl/text.ts", "lith-intl"], ["packages/lapis/test/fixtures/mask-cases.tsv", "lapis-edit"], ["packages/lapis/test/fixtures/gesture-cases.json", "lapis"],
       ["packages/compiler/src/driver/toolchain/layout-hash.gen.ts", "lith-abi"]]) assert.equal(select([path]).crates.has(crate), true, `${path} → ${crate}`);
   });
 

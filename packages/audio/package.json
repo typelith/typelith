@@ -26,7 +26,6 @@
     "./android-runtime": { "lith-android": "./src/host/android.ts" }
   },
   "dependencies": {
-    "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*",
     "@typelith/bindgen-android": "workspace:*"

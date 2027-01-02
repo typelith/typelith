@@ -654,7 +654,6 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | D-Bus introspection XML | `lith bindgen dbus <xml>` (classes over `dbus` of `lith:ffi`) |
 | JVM class files | `lith bindgen android <jar\|aar\|class>` (classes over `jni` of `lith:ffi`) |
 | Windows metadata | `lith bindgen winmd <winmd>`: functions of DLLs and structs, or, in a call of their own, classes and interfaces over `winrt` and `wincom` |
-| A prepared declaration IR | `lith bindgen ir <json>` |
 
 All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes and `--package` for a package layout.
 
@@ -679,20 +678,15 @@ Output:
 
 ```text
 <out>/<platform>.gen.ts      typed API and build requirements
-<out>/runtime/               codec and transport, when not using @typelith/bindgen-runtime
 <native dir>/                Swift classes, as the source needs
 ```
 
 - The output is for checking in. Regenerate it when the SDK or the roots change.
-- What is written from IR encodes calls with a little-endian binary codec, and they go through a `Transport`. Large bytes travel beside the message without copying.
-- Generated code and the runtime files are MIT licensed. See [licences](licenses.md).
-- An output directory uses `@typelith/bindgen-runtime` when its package depends on it, else it gets its own copy; `--shared-runtime` and `--vendor-runtime` force either.
-
-`packages/bindgen-runtime` holds the codec and transport. `crates/lith-bindgen-conformance` checks that both sides agree.
+- Generated code is MIT licensed. See [licences](licenses.md).
 
 ### Swift interfaces
 
-Some frameworks have an interface for Swift alone: StoreKit 2, CryptoKit, TipKit. Objective-C cannot call them, so `lith bindgen swift` writes two files: `<Module>.gen.swift` with classes of Objective-C over the Swift types, and a `.gen.ts` that calls those through [`objc`](#lithffi-objective-c). `lith build` compiles the Swift file with the `swiftc` of the machine and links it. There is no runtime, and a program that does not import the module has nothing of it.
+Some frameworks have an interface for Swift alone: StoreKit 2, CryptoKit, TipKit. Objective-C cannot call them, so `lith bindgen swift` writes two files: `<Module>.gen.swift` with classes of Objective-C over the Swift types, and a `.gen.ts` that calls those through [`objc`](#lithffi-objective-c). `lith build` compiles the Swift file with the `swiftc` of the machine and links it. A program that does not import the module has nothing of it.
 
 | Swift | TypeScript |
 | --- | --- |

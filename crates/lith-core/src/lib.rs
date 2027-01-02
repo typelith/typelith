@@ -48,14 +48,7 @@ pub mod platform;
 pub mod json;
 pub mod cbor;
 pub mod dev_link;
-// the Bincode-LE reader / writer and reply envelope of the WinRT dispatcher.
-pub mod bincode;
-#[cfg(any(windows, test, feature = "ffi"))]
-mod wire_meta;
-// the callback sinks of the bindgen bridges, one for each thread that listens
-#[cfg(any(feature = "rt", feature = "tokio"))]
 pub mod reply;
-pub mod event_source;
 #[cfg(any(test, feature = "jni-fake"))]
 pub mod fake_support;
 // `jni` of `lith:ffi` and the JNI function-table wrappers (`sys`, `vm`, `member`, `value`, `callback`).

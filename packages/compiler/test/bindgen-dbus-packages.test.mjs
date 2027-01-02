@@ -1,9 +1,10 @@
 // The D-Bus bindings that packages ship are what `lith bindgen dbus` writes today: bindgen/linux/gen*.sh of each package runs into a
-// directory beside its sources, and every file there is compared with the committed one. Needs neither a bus nor a service.
+// temporary directory, and every file there is compared with the committed one. Needs neither a bus nor a service.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { globSync, mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const LITH = resolve(import.meta.dirname, "../../..");
@@ -22,8 +23,7 @@ test("every package with D-Bus bindings is compared below", () => {
 
 for (const generated of GENERATED) test(`${generated}: the D-Bus bindings equal a regeneration`, { skip }, () => {
   const pkg = join(LITH, generated, "../..");
-  // below the package: the generator looks there for the package.json that declares @typelith/bindgen-runtime
-  using out = mkdtempDisposableSync(join(pkg, ".bindgen-dbus-"));
+  using out = mkdtempDisposableSync(join(tmpdir(), "bindgen-dbus-"));
   for (const script of globSync("bindgen/linux/gen*.sh", { cwd: pkg }).sort()) {
     const r = spawnSync("bash", [join(pkg, script), out.path], { encoding: "utf8" });
     assert.equal(r.status, 0, `${script}: ${r.stdout}${r.stderr}`);

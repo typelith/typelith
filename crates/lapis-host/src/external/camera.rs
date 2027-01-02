@@ -1,6 +1,6 @@
 //! The platform boundary of lapis-camera/native/camera.h. Each queued operation
 //! owns a single completion. No isolate value goes onto a capture queue.
-use lith_core::bincode::{envelope_err, Fail, Writer};
+use lith_core::reply::{error as refused, ok};
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::Arc;
 
@@ -32,19 +32,18 @@ extern "C" fn reply(token: Handle, error: *const c_char, format: *const c_char, 
     if !error.is_null() {
         // SAFETY: the native errors are NUL-terminated string literals.
         let code = unsafe { CStr::from_ptr(error) }.to_str().unwrap_or("INTERNAL");
-        return done(envelope_err(&Fail::new(code, "camera operation failed")));
+        return done(refused(code, "camera operation failed"));
     }
-    let mut w = Writer::ok();
     // SAFETY: the caller passes size bytes or a zero count for empty and absent data.
     let data = if size == 0 { &[] } else { unsafe { std::slice::from_raw_parts(bytes, size) } };
-    if !format.is_null() {
+    done(if !format.is_null() {
         // SAFETY: UTF8String is borrowed from the metadata object for the call.
-        w.bytes(unsafe { CStr::from_ptr(format) }.to_bytes());
-        w.bytes(data);
-    } else if !data.is_empty() {
-        w.bytes(data);
-    }
-    done(w.0);
+        ok(&[unsafe { CStr::from_ptr(format) }.to_bytes(), data])
+    } else if data.is_empty() {
+        ok(&[])
+    } else {
+        ok(&[data])
+    });
 }
 
 // Only the optional camera archive can reference the producer symbols. Inline
@@ -89,7 +88,7 @@ impl Camera {
     #[inline(always)]
     pub fn read(&self, formats: Vec<String>, done: Done) {
         let Ok(types) = formats.into_iter().map(CString::new).collect::<Result<Vec<_>, _>>() else {
-            return done(envelope_err(&Fail::unsupported("invalid barcode format")));
+            return done(refused("UNSUPPORTED_OPTION", "invalid barcode format"));
         };
         let pointers: Vec<_> = types.iter().map(|s| s.as_ptr()).collect();
         // SAFETY: the call copies the strings before returning. Stop and close also settle the token.

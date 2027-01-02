@@ -13,6 +13,7 @@ void *lith_session_enter(void *session);
 void lith_session_leave(void *previous);
 void lith_session_request_close(void *session);
 void lith_session_close(void *session);
+void lith_session_wake(void *session);
 #if defined(__APPLE__) && TARGET_OS_OSX
 // src/size_sync.rs
 uint64_t lith_size_due(void *session);

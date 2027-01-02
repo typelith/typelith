@@ -21,6 +21,8 @@ pub struct WindowMetrics {
     pub primary_pointer: u32,
     pub can_hover: bool,
     pub state: u32,
+    pub title_bar_left: f64,
+    pub title_bar_height: f64,
 }
 
 impl lith_core::sab::schema::Row for WindowMetrics {
@@ -44,6 +46,8 @@ impl lith_core::sab::schema::Row for WindowMetrics {
         lith_core::sab::schema::Field { name: "primary_pointer", scalar: lith_core::sab::schema::Scalar::U32 },
         lith_core::sab::schema::Field { name: "can_hover", scalar: lith_core::sab::schema::Scalar::Bool },
         lith_core::sab::schema::Field { name: "state", scalar: lith_core::sab::schema::Scalar::U32 },
+        lith_core::sab::schema::Field { name: "title_bar_left", scalar: lith_core::sab::schema::Scalar::F64 },
+        lith_core::sab::schema::Field { name: "title_bar_height", scalar: lith_core::sab::schema::Scalar::F64 },
     ];
 
     fn encode(&self, out: &mut [u32]) {
@@ -66,6 +70,8 @@ impl lith_core::sab::schema::Row for WindowMetrics {
         out[28] = self.primary_pointer;
         out[29] = u32::from(self.can_hover);
         out[30] = self.state;
+        { let b = self.title_bar_left.to_bits(); out[31] = b as u32; out[32] = (b >> 32) as u32; }
+        { let b = self.title_bar_height.to_bits(); out[33] = b as u32; out[34] = (b >> 32) as u32; }
     }
 
     fn decode(words: &[u32]) -> Self {
@@ -89,6 +95,8 @@ impl lith_core::sab::schema::Row for WindowMetrics {
             primary_pointer: words[28],
             can_hover: words[29] != 0,
             state: words[30],
+            title_bar_left: f64::from_bits(u64::from(words[31]) | (u64::from(words[32]) << 32)),
+            title_bar_height: f64::from_bits(u64::from(words[33]) | (u64::from(words[34]) << 32)),
         }
     }
 }
@@ -98,7 +106,7 @@ impl WindowMetrics {
     pub const SCHEMA: lith_core::sab::schema::Mirror = lith_core::sab::schema::Mirror {
         name: "WindowMetrics",
         major: 1,
-        version: 0x0001b284,
+        version: 0x0001e791,
         fields: <Self as lith_core::sab::schema::Row>::FIELDS,
         typescript: "packages/lapis/src/protocol/window-metrics.gen.ts",
     };
@@ -106,7 +114,7 @@ impl WindowMetrics {
 
 const _: () = {
     assert!(
-        WindowMetrics::SCHEMA.version() == 0x0001b284
+        WindowMetrics::SCHEMA.version() == 0x0001e791
             && lith_core::sab::slot::FREE == 0
             && lith_core::sab::slot::WRITING == 1
             && lith_core::sab::slot::READY == 2

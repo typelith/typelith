@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runBindgen } from "../src/bindgen/cli.ts";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const source = `public func stage(_ callback: @escaping (Foundation.URL?, Swift.Error?) -> Swift.Void)
@@ -10,7 +10,6 @@ public func anchor(_ answer: @escaping () -> Swift.Int32)
 function generate(...policies) {
   const out = new Map();
   const host = { join, resolvePath: p => p, exists: p => p === "Probe.swiftinterface", mkdirp() {}, stdout() {},
-    compilerSrc: resolve(import.meta.dirname, "../src"),
     readFile: p => p === "Probe.swiftinterface" ? new TextEncoder().encode(source) : readFileSync(p),
     writeFile: (p, data) => out.set(p, data) };
   runBindgen(host, ["swift", "Probe.swiftinterface", "--platform", "macos", "--module", "Probe",

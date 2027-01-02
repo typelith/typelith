@@ -1,10 +1,8 @@
-import {copyFileSync} from 'node:fs';
-for (const file of ['dom/dom.d.ts','jsx-types.d.ts']) copyFileSync(new URL('src/'+file,import.meta.url),new URL('dist/'+file,import.meta.url));
-import {readFileSync,writeFileSync} from 'node:fs';
-writeFileSync(new URL('dist/package.json',import.meta.url),JSON.stringify({type:'module',imports:{'#macros':'./macros-web.js','#keyframes':'./host/web/values-web.js','#host':'./host/web/web.js','#native-test':'./host/web/web.js','#values-backend':{lith:'./host/native/values-native.js',default:'./host/web/values-web.js'}}})+'\n');
-import {readdirSync,mkdirSync,renameSync} from 'node:fs';
+import {copyFileSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+for (const file of ['dom/dom.d.ts','jsx-types.d.ts']) copyFileSync(new URL('src/'+file,import.meta.url),new URL('dist/'+file,import.meta.url));
+writeFileSync(new URL('dist/package.json',import.meta.url),JSON.stringify({type:'module',imports:{'#macros':'./macros-web.js','#keyframes':'./host/web/values-web.js','#host':'./host/web/web.js','#native-test':'./host/web/web.js','#values-backend':{lith:'./host/native/values-native.js',default:'./host/web/values-web.js'}}})+'\n');
 function declarations(from,to) {
   for(const item of readdirSync(from,{withFileTypes:true})) {
     if(item.name==='package.json')continue;

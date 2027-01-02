@@ -26,12 +26,23 @@ extern "C" {
     fn ldp_counters(layer: *mut c_void, simulated: u64) -> FrameCounters;
     #[cfg(target_os = "ios")]
     fn pthread_main_np() -> i32;
+    #[cfg(target_os = "macos")]
+    fn lith_mac_open(w: i32, h: i32, clear: u32, custom_title_bar: bool, error: *mut i32) -> *mut c_void;
+    #[cfg(target_os = "ios")]
     fn lith_mac_open(w: i32, h: i32, clear: u32, error: *mut i32) -> *mut c_void;
     fn lith_mac_close(ctx: *mut c_void);
     #[cfg(target_os = "macos")]
     fn lith_mac_set_title(ctx: *mut c_void, title: *const u8, len: usize) -> i32;
     #[cfg(target_os = "macos")]
     fn lith_mac_activate(ctx: *mut c_void, user_action: bool) -> i32;
+    #[cfg(target_os = "macos")]
+    fn lith_mac_set_state(ctx: *mut c_void, target: u8) -> u32;
+    #[cfg(target_os = "macos")]
+    fn lith_mac_state_status(ctx: *mut c_void) -> u32;
+    #[cfg(target_os = "macos")]
+    fn lith_mac_resize(ctx: *mut c_void, w: i32, h: i32) -> i32;
+    #[cfg(target_os = "macos")]
+    fn lith_mac_title_bar(ctx: *mut c_void, kind: u32) -> i32;
     fn lith_mac_scale(ctx: *mut c_void) -> f64;
     fn lith_mac_layer(ctx: *mut c_void) -> *mut c_void;
     fn lith_mac_wait_vsync(ctx: *mut c_void, limit_ns: i64, expired: *mut i32) -> f64;
@@ -182,8 +193,15 @@ impl Drop for MetalLayer<'_> {
 }
 impl Window {
     pub fn open(w: i32, h: i32, clear: u32) -> Result<Self, &'static str> {
+        Self::open_with(w, h, clear, false)
+    }
+    pub fn open_with(w: i32, h: i32, clear: u32, custom_title_bar: bool) -> Result<Self, &'static str> {
         if !(1..=16384).contains(&w) || !(1..=16384).contains(&h) {
             return Err("invalid window size");
+        }
+        #[cfg(target_os = "ios")]
+        if custom_title_bar {
+            return Err("customTitleBar is not supported on iOS");
         }
         // UIKit calls never join a compositor. WindowHostEndpoint is !Send, so
         // requiring T1 to open a window also keeps its final drain off Main.
@@ -193,6 +211,9 @@ impl Window {
         }
         let open = move || {
             let mut err = 0;
+            #[cfg(target_os = "macos")]
+            let h = unsafe { lith_mac_open(w, h, clear, custom_title_bar, &mut err) };
+            #[cfg(target_os = "ios")]
             let h = unsafe { lith_mac_open(w, h, clear, &mut err) };
             if h.is_null() {
                 return Err(match err {
@@ -302,6 +323,44 @@ impl Window {
         crate::launcher::on_main(crate::launcher::Turn::Own, move || {
             // SAFETY: the lease holds the context until Main finishes the request.
             unsafe { lith_mac_activate(h.0, user_action) != 0 }
+        })
+    }
+    #[cfg(target_os = "macos")]
+    /// 0 refused, 1 done, 3 under way: see `state_status`.
+    pub fn set_state(&self, state: u8) -> u32 {
+        let Some(h) = self.lease() else { return 0 };
+        crate::launcher::on_main(crate::launcher::Turn::Own, move || {
+            // SAFETY: the lease holds the context until Main finishes or starts the transition.
+            unsafe { lith_mac_set_state(h.0, state) }
+        })
+    }
+    #[cfg(target_os = "macos")]
+    pub fn state_status(&self) -> u32 {
+        let Some(h) = self.lease() else { return 0 };
+        // SAFETY: reads an atomic status word on the live context.
+        unsafe { lith_mac_state_status(h.0) }
+    }
+    #[cfg(target_os = "macos")]
+    pub fn resize(&self, w: i32, h: i32) -> bool {
+        if !(1..=16384).contains(&w) || !(1..=16384).contains(&h) {
+            return false;
+        }
+        let Some(h_ctx) = self.lease() else { return false };
+        crate::launcher::on_main(crate::launcher::Turn::Own, move || {
+            // SAFETY: the lease holds the context until Main resizes the window.
+            unsafe { lith_mac_resize(h_ctx.0, w, h) != 0 }
+        })
+    }
+    #[cfg(target_os = "macos")]
+    pub fn title_bar(&self, ask: crate::TitleBar) -> bool {
+        let Some(h) = self.lease() else { return false };
+        let kind = match ask {
+            crate::TitleBar::Move => 0,
+            crate::TitleBar::Menu => 1,
+        };
+        crate::launcher::on_main(crate::launcher::Turn::Own, move || {
+            // SAFETY: the lease holds the context until Main handles the title bar request.
+            unsafe { lith_mac_title_bar(h.0, kind) != 0 }
         })
     }
     pub fn set_cursor(&self, kind: u32) {

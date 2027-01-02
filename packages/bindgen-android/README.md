@@ -5,7 +5,7 @@ Shared Android JNI helpers over `jni` of `lith:ffi` (`context`, `document`, `err
 ## Install
 
 ```sh
-npm install @typelith/bindgen-android@latest @typelith/bindgen-runtime@latest
+npm install @typelith/bindgen-android@latest
 ```
 
 `lith`, the Typelith toolchain, compiles it: [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) says how to install it.

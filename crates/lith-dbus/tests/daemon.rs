@@ -1,6 +1,6 @@
 //! Against a real `dbus-daemon` (a private bus started here from a minimal config; on PATH; without
 //! one the tests fail). It covers SASL EXTERNAL over a path and an abstract socket, Hello, bus methods and their error replies, a method call
-//! between two connections (serials and reply serials, a Bincode-LE body converted both ways), and AddMatch-selected
+//! between two connections (serials and reply serials), and AddMatch-selected
 //! signals (one of ours and the bus's NameOwnerChanged); and the threaded [`Client`] (overlapping calls, signals on its
 //! reader thread, the UnknownMethod answer to a call addressed to it, calls failing once it is closed); and an object exported through `server` (a method, `Properties.Get`, `Introspect`,
 //! `Peer.Ping`, `InvalidArgs` / `UnknownObject` replies, a declared signal).

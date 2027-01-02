@@ -1,1 +1,5 @@
-{"extends":"./tsconfig.lith.json","files":["window.ts"]}
+{
+  "extends": "./tsconfig.lith.json",
+  "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "@lapisui/core" },
+  "files": ["window.tsx"]
+}

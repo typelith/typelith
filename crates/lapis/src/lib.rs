@@ -218,23 +218,19 @@ fn open_window(
     display: &Display,
 ) -> (Option<Arc<platform::Window>>, Option<String>) {
     if !wants_window(mode) {
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         if custom_title_bar {
-            #[cfg(not(target_os = "linux"))]
-            return (None, Some("UNSUPPORTED_OS:customTitleBar is only supported on Wayland".into()));
-            #[cfg(target_os = "linux")]
-            if std::env::var_os("LITH_LINUX_DISPLAY").is_some_and(|v| v == "x11") {
-                return (None, Some(format!("UNSUPPORTED_OS:{}", lapis_host::linux::ERR_UNSUPPORTED_TITLE_BAR)));
-            }
+            return (None, Some("UNSUPPORTED_OS:customTitleBar is not supported on this platform".into()));
         }
         return (None, None);
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     if custom_title_bar {
-        return (None, Some("UNSUPPORTED_OS:customTitleBar is only supported on Wayland".into()));
+        return (None, Some("UNSUPPORTED_OS:customTitleBar is not supported on this platform".into()));
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     let opened = platform::Window::open_with(w, h, clear, custom_title_bar);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     let opened = platform::Window::open(w, h, clear);
     match opened {
         Ok(c) => (Some(Arc::new(c)), None),
@@ -620,8 +616,8 @@ fn start_side(side: transport::Side, headless: bool, fail_spawn: bool, display: 
     // on a window: the window only decides whether Metal draws into a drawable or an offscreen target. The headless scale comes from LITH_UI_SCALE (default 1).
     #[cfg(lapis_window)]
     let (window, window_error) = if headless {
-        let err = if side.custom_title_bar && cfg!(not(target_os = "linux")) {
-            Some("UNSUPPORTED_OS:customTitleBar is only supported on Wayland".into())
+        let err = if side.custom_title_bar && cfg!(not(any(target_os = "linux", target_os = "macos", windows))) {
+            Some("UNSUPPORTED_OS:customTitleBar is not supported on this platform".into())
         } else {
             None
         };
@@ -630,7 +626,7 @@ fn start_side(side: transport::Side, headless: bool, fail_spawn: bool, display: 
         open_window(w, h, mode, side.clear_color, side.custom_title_bar, &display)
     };
     #[cfg(not(lapis_window))]
-    let window_error = side.custom_title_bar.then(|| "UNSUPPORTED_OS:customTitleBar is only supported on Wayland".into());
+    let window_error = side.custom_title_bar.then(|| "UNSUPPORTED_OS:customTitleBar is not supported on this platform".into());
     #[cfg(lapis_window)]
     let scale = if let Some(window) = &window {
         window.scale()

@@ -2,23 +2,22 @@
 #   lith-abi     single source of truth for object layouts and the lithrt_* entry contract (lith_layout_v<hash>)
 #   lith-runtime the runtime (reference counting + cycle collection, isolates, reflection); enters the .a through lith's `runtime` feature
 #   lith         the crate users depend on: #[lith::export], boundary types, the default capability features, runtime / embed
-#   lith-core    the shared seam that isolates unsafe code: event sources, Handle, kernel, the shared Tokio runtime
+#   lith-core    the shared seam that isolates unsafe code: kernel, the shared Tokio runtime
 #   lith-macros  proc macros (manifest section, C entries, #[lith::export], #[inlinable])
 #   lith-io / lith-crypto / lith-intl  default capabilities; lith-intl-datagen is linked into the compiler only (not in the .a)
 #   lapis / lapis-gpu / lapis-path / lapis-edit  Lapis compositor thread, GPU rendering, vector geometry and text editing core
 #   lith-db      shared SQL segment encoding; lith-db-sqlite exports the built-in SQLite native module
-#   lith-dbus    built-in D-Bus wire core (safe Rust, no dependencies: marshalling, messages, SASL EXTERNAL, connection, Bincode-LE ⇄ D-Bus message body)
-#   lith-bindgen-conformance  tests only: byte-for-byte comparison of the Bincode-LE cursor with Rust bincode (the TS half runs under node)
+#   lith-dbus    built-in D-Bus wire core (safe Rust, no dependencies: marshalling, messages, SASL EXTERNAL, connection)
 #   lith-prebuild root of liblith.a: `cargo build -p lith-prebuild --profile lith --target <triple> --config crates/lith-prebuild/liblith.toml`
 # LLVM is used through FFI; there is no family of lith-llvm crates.
 [workspace]
 resolver = "2"
-members = ["crates/lith-inspector", "crates/lith-hot", "crates/lith-dev-transport", "crates/lith-abi", "crates/lith-runtime", "crates/lith", "crates/lith-core", "crates/lith-core/napi", "crates/lith-macros", "crates/lith-io", "crates/lith-crypto", "crates/lith-crypto-rt", "crates/lith-intl", "crates/lith-intl-rt", "crates/lith-bytes-rt", "crates/lith-intl-datagen", "crates/lith-prebuild", "crates/lith-prebuild/presentation", "crates/lith-image", "crates/lith-quickjs", "crates/lith-barcode", "crates/lith-db", "crates/lith-db-sqlite", "crates/lapis-host", "crates/lapis", "crates/lapis-gpu", "crates/lapis-path", "crates/lapis-edit", "crates/lapis-os-tester", "crates/lith-bindgen-conformance", "crates/lith-dbus", "crates/lith-secret-service", "crates/lith-bus-rt", "crates/lith-jni-rt", "crates/lith-objc-rt", "crates/lith-com-rt"]
+members = ["crates/lith-inspector", "crates/lith-hot", "crates/lith-dev-transport", "crates/lith-abi", "crates/lith-runtime", "crates/lith", "crates/lith-core", "crates/lith-core/napi", "crates/lith-macros", "crates/lith-io", "crates/lith-crypto", "crates/lith-crypto-rt", "crates/lith-intl", "crates/lith-intl-rt", "crates/lith-bytes-rt", "crates/lith-intl-datagen", "crates/lith-prebuild", "crates/lith-prebuild/presentation", "crates/lith-image", "crates/lith-quickjs", "crates/lith-barcode", "crates/lith-db", "crates/lith-db-sqlite", "crates/lapis-host", "crates/lapis", "crates/lapis-gpu", "crates/lapis-path", "crates/lapis-edit", "crates/lapis-os-tester", "crates/lith-dbus", "crates/lith-secret-service", "crates/lith-bus-rt", "crates/lith-jni-rt", "crates/lith-objc-rt", "crates/lith-com-rt"]
 # The default members leave out the program root staticlib lith-prebuild and the data generator lith-intl-datagen, so `cargo test` / `cargo build`
 # without -p compile less. `cargo test --workspace` also works: the lithalloc_* #[global_allocator] is declared only in the program root crate
 # (crates/lith-prebuild/src/lib.rs). Library crates only provide the type lith::runtime::RuntimeAllocator, so feature unification (selecting
 # lith-prebuild turns on lith/runtime) does not install it into test binaries.
-default-members = ["crates/lith-abi", "crates/lith-runtime", "crates/lith-hot", "crates/lith-dev-transport", "crates/lith", "crates/lith-core", "crates/lith-core/napi", "crates/lith-macros", "crates/lith-io", "crates/lith-crypto", "crates/lith-crypto-rt", "crates/lith-intl", "crates/lith-intl-rt", "crates/lith-bytes-rt", "crates/lapis-host", "crates/lapis", "crates/lapis-gpu", "crates/lapis-path", "crates/lapis-edit", "crates/lith-bindgen-conformance", "crates/lith-dbus", "crates/lith-secret-service", "crates/lith-bus-rt", "crates/lith-jni-rt", "crates/lith-objc-rt", "crates/lith-com-rt"]
+default-members = ["crates/lith-abi", "crates/lith-runtime", "crates/lith-hot", "crates/lith-dev-transport", "crates/lith", "crates/lith-core", "crates/lith-core/napi", "crates/lith-macros", "crates/lith-io", "crates/lith-crypto", "crates/lith-crypto-rt", "crates/lith-intl", "crates/lith-intl-rt", "crates/lith-bytes-rt", "crates/lapis-host", "crates/lapis", "crates/lapis-gpu", "crates/lapis-path", "crates/lapis-edit", "crates/lith-dbus", "crates/lith-secret-service", "crates/lith-bus-rt", "crates/lith-jni-rt", "crates/lith-objc-rt", "crates/lith-com-rt"]
 
 # lith-checker is a workspace of its own: its dependencies are in out/tsrs (tsrs/prepare.sh).
 exclude = ["crates/lith-checker", "out"]

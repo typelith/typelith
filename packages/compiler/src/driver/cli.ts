@@ -89,7 +89,7 @@ export async function runCli(host: CliHost, argv: readonly string[], command?: P
         structured = true;
         let stdout = "";
         const status = runBindgen({ run: (cmd, args) => host.run(cmd, args), join: host.join, exists: host.exists, readFile: host.readFile,
-          writeFile: host.writeFile, mkdirp: host.mkdirp, compilerSrc: host.compilerSrc,
+          writeFile: host.writeFile, mkdirp: host.mkdirp,
           resolvePath: path => host.resolvePath(path), stdout: text => { stdout += text; } },
           argv.slice(1).filter(a => a !== "--json"));
         host.stdout(resultPacket("bindgen", status, { stdout }) + "\n");

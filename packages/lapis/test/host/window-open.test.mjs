@@ -25,10 +25,12 @@ const state = {
   nativeHandle: 0x1234,
   setTitleResult: 1,
   setStateResult: 1,
+  stateStatus: 1,
   resizeResult: 1,
   activateResult: true,
   protectResult: 1,
   titleBarResult: true,
+  wake: null,
   calls: [],
 };
 
@@ -37,13 +39,14 @@ Object.setPrototypeOf(
   new Proxy({}, { get: (_, name) => typeof name === 'string' ? () => 0 : undefined }),
 );
 Object.assign(LapisCompositor.prototype, {
-  startNotified() {},
+  startNotified(_w, _h, _m, _c, _s, wake) { state.wake = wake; },
   hasWindow() { return state.hasWindow; },
   windowError() { return state.windowError; },
   nativeWindow() { return state.nativeHandle; },
   setCustomTitleBar(on) { state.calls.push(['customTitleBar', on]); },
   setTitle(title) { state.calls.push(['setTitle', title]); return state.setTitleResult; },
   setWindowState(code) { state.calls.push(['setWindowState', code]); return state.setStateResult; },
+  windowStateStatus() { return state.stateStatus; },
   resizeWindow(w, h) { state.calls.push(['resizeWindow', w, h]); return state.resizeResult; },
   activate(hasAction, token) { state.calls.push(['activate', hasAction, token]); return state.activateResult; },
   protectFromCapture(on) { state.calls.push(['protectFromCapture', on]); return state.protectResult; },
@@ -61,10 +64,12 @@ function resetState() {
     nativeHandle: 0x1234,
     setTitleResult: 1,
     setStateResult: 1,
+    stateStatus: 1,
     resizeResult: 1,
     activateResult: true,
     protectResult: 1,
     titleBarResult: true,
+    wake: null,
   });
   state.calls.length = 0;
 }
@@ -157,9 +162,9 @@ test('native Window.open opens single window, refuses second while open, forward
   state.calls.length = 0;
   win.title = 'Renamed';
   assert.equal(win.title, 'Renamed');
-  state.setTitleResult = 0;
-  assert.throws(() => { win.title = 'x'; }, { code: 'NOT_IMPLEMENTED' });
   state.setTitleResult = 2;
+  assert.throws(() => { win.title = 'x'; }, { code: 'NOT_IMPLEMENTED' });
+  state.setTitleResult = 0;
   assert.throws(() => { win.title = 'x'; }, { code: 'INTERNAL' });
   state.setTitleResult = 1;
 
@@ -169,14 +174,33 @@ test('native Window.open opens single window, refuses second while open, forward
   await win.setState('fullscreen');
   await win.setState('normal');
   await win.resize(800, 600);
-  state.setStateResult = 0;
-  await assert.rejects(win.setState('fullscreen'), { code: 'NOT_IMPLEMENTED' });
   state.setStateResult = 2;
+  await assert.rejects(win.setState('fullscreen'), { code: 'NOT_IMPLEMENTED' });
+  state.setStateResult = 0;
   await assert.rejects(win.setState('fullscreen'), { code: 'INTERNAL' });
-  state.resizeResult = 0;
-  await assert.rejects(win.resize(400, 300), { code: 'NOT_IMPLEMENTED' });
   state.resizeResult = 2;
+  await assert.rejects(win.resize(400, 300), { code: 'NOT_IMPLEMENTED' });
+  state.resizeResult = 0;
   await assert.rejects(win.resize(400, 300), { code: 'INTERNAL' });
+
+  // A change that is under way: setState waits for its end.
+  state.setStateResult = 3;
+  state.stateStatus = 3;
+  let settled = false;
+  const inFlight = win.setState('fullscreen').then(() => { settled = true; });
+  await Promise.resolve();
+  assert.equal(settled, false, 'in-flight transition does not resolve early');
+  state.stateStatus = 1;
+  state.wake?.();
+  await inFlight;
+  assert.equal(settled, true);
+
+  state.stateStatus = 3;
+  const failing = win.setState('fullscreen');
+  state.stateStatus = 0;
+  state.wake?.();
+  await assert.rejects(failing, { code: 'INTERNAL' });
+  state.setStateResult = 1;
 
   // Capture protection
   assert.equal(await win.protectFromCapture(true), 'enforced');
@@ -213,6 +237,8 @@ test('native Window.open opens single window, refuses second while open, forward
     ['setWindowState', 3],
     ['resizeWindow', 400, 300],
     ['resizeWindow', 400, 300],
+    ['setWindowState', 3],
+    ['setWindowState', 3],
     ['protectFromCapture', true],
     ['protectFromCapture', true],
     ['protectFromCapture', true],
@@ -236,7 +262,7 @@ test('native Window.open opens single window, refuses second while open, forward
 
   // customTitleBar refusal via windowError
   resetState();
-  state.windowError = 'UNSUPPORTED_OS:customTitleBar is only supported on Wayland';
+  state.windowError = 'UNSUPPORTED_OS:customTitleBar is not supported on this platform';
   const refused = Window.open({ customTitleBar: true });
   await assert.rejects(refused.opened, err => err instanceof PlatformError && err.code === 'UNSUPPORTED_OS');
   await refused.closed;

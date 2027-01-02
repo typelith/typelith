@@ -315,6 +315,7 @@ impl Config {
             window_state: 0,
             keyboard_guide: self.ime_rect(self.ime_px),
             sample_guide: true,
+            ..Default::default()
         }
     }
 

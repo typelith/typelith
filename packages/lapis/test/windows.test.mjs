@@ -89,3 +89,38 @@ for (const mode of ["dev", "release"]) {
     assert.ok(lines.includes("closed"), r.stdout);
   });
 }
+
+test("Window customTitleBar, resize and setState drive a borderless Win32 HWND", { skip: session.skip }, async () => {
+  const exe = buildWindowProgram("dev");
+  const ps = String.raw`
+Add-Type -Namespace LithWinCustom -Name Native -MemberDefinition '
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left, top, right, bottom; }
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out RECT r);
+'
+$title = 'lith-custom-win-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$out = Join-Path $dir 'custom.out'
+$err = Join-Path $dir 'custom.err'
+$env:LITH_UI_WINDOW = '1'
+$env:LITH_UI_RENDERER = 'reference'
+$p = Start-Process -FilePath '${exe}' -ArgumentList $title, '1500', 'custom' -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+$found = [IntPtr]::Zero
+$t0 = Get-Date
+while ($found -eq [IntPtr]::Zero -and ((Get-Date) - $t0).TotalSeconds -lt 15) {
+  $found = [LithWinCustom.Native]::FindWindowW('LithLapisWindow', $title)
+  if ($found -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 50 }
+}
+$p.WaitForExit(25000) | Out-Null
+Get-Content $out -EA SilentlyContinue
+$e = Get-Content $err -Raw -EA SilentlyContinue
+if ($e) { "STDERR: $e" }
+`;
+  const r = session.run(ps, 120);
+  assert.equal(r.status, 0, r.stdout);
+  const lines = r.stdout.trim().split("\n").map(l => l.trimEnd());
+  assert.ok(lines.includes("resized true 420x280"), r.stdout);
+  assert.ok(lines.includes("state-max maximized true"), r.stdout);
+  assert.ok(lines.includes("state-norm normal true"), r.stdout);
+  assert.ok(lines.includes("closed"), r.stdout);
+});

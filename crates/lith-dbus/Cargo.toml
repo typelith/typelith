@@ -1,6 +1,6 @@
 [package]
 name = "lith-dbus"
-description = "Built-in D-Bus wire core: marshalling, messages, SASL EXTERNAL, connection, and signature-driven conversion Bincode-LE ⇄ D-Bus message body in safe Rust (no libdbus / zbus)"
+description = "Built-in D-Bus wire core: marshalling, messages, SASL EXTERNAL, and connection in safe Rust (no libdbus / zbus)"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

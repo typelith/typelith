@@ -183,7 +183,7 @@ fs.appendFileSync(${JSON.stringify(out("uploads"))}, args[1] + "\\n");
   for (const { name } of set) assert.deepEqual([latest(name).version, latest(name).engines.lith], ["0.1.0-main.5.gaaaaaaa", ">=0.1.0-main.5.gaaaaaaa"]);
   assert.deepEqual(await send(5), []);
   const needs = registry.needs(join(out(5), JSON.parse(readFileSync(join(out(5), "set.json"))).find(p => p.name === "@lapisui/clipboard").file));
-  assert.ok(needs.includes("@lapisui/capability-types") && needs.includes("@typelith/bindgen-runtime"), needs.join());
+  assert.ok(needs.includes("@lapisui/capability-types") && needs.includes("@typelith/bindgen-android"), needs.join());
   t.after(() => { delete process.env.REFUSED; });
   for (const [code, taken] of [["E403", true], ["E409", true], ["E401", false], ["E422", false]]) {
     process.env.REFUSED = code;

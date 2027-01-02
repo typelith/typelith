@@ -82,22 +82,10 @@ pub enum RawSurface {
     X11 { display: String, window: u32 },
 }
 
-/// Returned by [`Window::open_with`] when the display protocol or compositor does not support `custom_title_bar`.
-pub const ERR_UNSUPPORTED_TITLE_BAR: &str = "customTitleBar requires Wayland with wp_viewporter and wl_subcompositor";
+/// Returned by [`Window::open_with`] when a Wayland compositor lacks the globals needed for `custom_title_bar`.
+pub const ERR_UNSUPPORTED_TITLE_BAR: &str = "customTitleBar on Wayland requires wp_viewporter and wl_subcompositor";
 
-/// What an app that draws its own title bar asks of the window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TitleBar {
-    /// The held pointer moves the window from here on.
-    Move,
-    /// The desktop's menu of the window, where the pointer is.
-    Menu,
-}
-impl TitleBar {
-    pub fn from_index(i: u32) -> Option<Self> {
-        [Self::Move, Self::Menu].get(i as usize).copied()
-    }
-}
+pub use crate::TitleBar;
 
 /// The narrow seam a presenter implements. The kernel's own presenters copy
 /// the CPU frame (`wl_shm`, X11 `PutImage`); the Vulkan swapchain is

@@ -8,11 +8,18 @@ export type WindowStateKind = 'normal' | 'maximized' | 'minimized' | 'fullscreen
 
 /** Narrow window handle exposed across `@lapisui/core/window-runtime` without pulling in DOM or `#host`. */
 export interface ActiveWindow {
+  title: string;
+  readonly state: WindowStateKind;
   readonly active: boolean;
   readonly closed: Promise<void>;
   close(): void;
   onClose(handler: (e: CloseRequest) => void): () => void;
+  setState(state: WindowStateKind): Promise<void>;
+  resize(width: number, height: number): Promise<void>;
   activate(after?: UserAction): Promise<void>;
+  protectFromCapture(on: boolean): Promise<'enforced' | 'limited'>;
+  beginMove(): Promise<void>;
+  showMenu(): Promise<void>;
 }
 
 /** Synchronous veto event delivered to `win.onClose(...)` before the user closes a window. */

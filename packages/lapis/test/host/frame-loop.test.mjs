@@ -1,6 +1,7 @@
 // The frame loop of a window (host/app.ts) over a compositor that ends a frame only when something asks for one, as at rest.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadNative } from './load-native.mjs';
 import { LapisCompositor } from './native-double.mjs';
 
@@ -13,7 +14,7 @@ Object.assign(LapisCompositor.prototype, {
   requestFrame() { asked++; },
 });
 
-await loadNative();
+const { getNativeSession } = await loadNative();
 const { run } = await import('../../dist/host/native/app.js');
 const { requestAnimationFrame, cancelAnimationFrame } = await import('../../dist/host/window/raf.js');
 
@@ -49,6 +50,33 @@ test('an animation frame asked for in the callback of another comes in a window 
   assert.equal(asked, 10, 'no further completion requested');
   app.stop();
   await assert.rejects(turn, /lapis: the app is stopped/);
+});
+
+test('metrics of the window ask for no frame, in one or outside: whoever published them has', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const bytes = readFileSync(new URL('../sab/window-metrics.bin', import.meta.url)), page = new SharedArrayBuffer(bytes.length);
+  new Uint8Array(page).set(bytes);
+  const proto = LapisCompositor.prototype;
+  Object.assign(proto, { surfaceMetrics: () => true, windowMetricsBuffer: () => page, setWindowState: () => 1 });
+  try {
+    const app = run(() => 0, { width: 100, height: 100, clearColor: 0, mode: 'vsync', checksum: false }), before = asked;
+    for (let i = 1; i <= 5; i++) {
+      const turn = app.frameAsync();
+      t.mock.timers.tick(1);
+      await Promise.resolve();
+      assert.ok(app.state.wait, 'the frame is with the compositor');
+      app.state.vw = 0;
+      await getNativeSession().window.setState('maximized');
+      assert.equal(app.state.vw, 1280, 'the metrics were read');
+      assert.equal(asked, before, `frame ${i}`);
+      done++;
+      ended();
+      await turn;
+    }
+    app.stop();
+  } finally {
+    for (const name of ['surfaceMetrics', 'windowMetricsBuffer', 'setWindowState']) delete proto[name];
+  }
 });
 
 test('what nothing caught is taken while a window is open, and no longer after the last one', () => {

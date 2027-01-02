@@ -44,7 +44,9 @@ export function windowDataOf(m: WindowMetrics): WindowData {
     primaryPointer: m.primaryPointer === 1 ? 'coarse' : m.primaryPointer === 2 ? 'none' : 'fine', canHover: m.canHover,
     reducedMotion: m.reducedMotion, active: m.active,
     state: m.state === 1 ? 'maximized' : m.state === 2 ? 'minimized' : m.state === 3 ? 'fullscreen' : 'normal',
-    titleBarArea: defaultWindowData.titleBarArea,
+    titleBarArea: (m.titleBarLeft > 0 || m.titleBarHeight > 0)
+      ? { left: m.titleBarLeft, right: 0, height: m.titleBarHeight }
+      : defaultWindowData.titleBarArea,
   };
 }
 export const windowDataKeys = [

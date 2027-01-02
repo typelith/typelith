@@ -21,11 +21,12 @@ test('the Rust publication becomes the window data Window.* reads', () => {
   const seen = [];
   const app = renderTest(() => {
     seen.push([Window.innerWidth, Window.innerHeight, Window.devicePixelRatio, Window.maxFps, Window.safeArea, Window.keyboard,
-      Window.fontScale, Window.systemColorScheme, Window.highContrast, Window.reducedMotion, Window.active, Window.pointer]);
+      Window.fontScale, Window.systemColorScheme, Window.highContrast, Window.reducedMotion, Window.active, Window.pointer,
+      Window.state, Window.titleBarArea]);
     return View({});
   }, { window: windowDataOf(row) });
   assert.deepEqual(seen[0], [1280, 720.5, 2, 120, { top: 47, right: 0, bottom: 34, left: 0 }, { height: 291, visible: true, durationMs: 250, curve: 7 },
-    1.25, 'dark', false, true, true, { kind: 'coarse', coarse: true, hover: false }]);
+    1.25, 'dark', false, true, true, { kind: 'coarse', coarse: true, hover: false }, 'maximized', { left: 72, right: 0, height: 28 }]);
   app.dispose();
 });
 

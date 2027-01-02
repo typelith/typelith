@@ -1,12 +1,11 @@
-// All frontends feed version 1 documents to parseIr before closure and emission.
-// Native metadata belongs to each platform emitter. The TS emitter uses only validated wire types.
-// A cursor is a handle with a single async next() returning an optional value.
+// What the lowering of a Swift interface gives: parseIr checks it before the closure is taken and both halves are written. The other frontends
+// take their names and their refusals from here. A cursor is a handle with a single async next() returning an optional value.
 
 import { ANDROID_FIELDS } from "../fe/spec/package-manifest.ts";
-export const SCALARS = ["bool", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64"] as const;
+const SCALARS = ["bool", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64"] as const;
 export type Scalar = (typeof SCALARS)[number];
-const MODES = ["async", "capture-before-return", "native-sync", "deferred"] as const;
-export type CallbackMode = (typeof MODES)[number];
+const MODES = ["async", "capture-before-return", "native-sync"] as const;
+type CallbackMode = (typeof MODES)[number];
 
 export type Type =
   | { readonly kind: "scalar"; readonly scalar: Scalar }
@@ -35,13 +34,11 @@ export interface Case { readonly name: string; readonly fields: readonly Param[]
 export type Decl =
   | { readonly kind: "struct"; readonly name: string; readonly fields: readonly Param[]; readonly native: Native }
   | { readonly kind: "enum"; readonly name: string; readonly cases: readonly Case[]; readonly methods: readonly Method[]; readonly native: Native }
-  | { readonly kind: "class"; readonly name: string; readonly methods: readonly Method[]; readonly requires: Requires; readonly releaseOnMain: boolean; readonly cursor: boolean; readonly extends: string | undefined; readonly native: Native }
+  | { readonly kind: "class"; readonly name: string; readonly methods: readonly Method[]; readonly requires: Requires; readonly releaseOnMain: boolean; readonly cursor: boolean; readonly native: Native }
   | ({ readonly kind: "function" } & Fn);
 export interface Ir { readonly platform: string; readonly module: string; readonly decls: readonly Decl[] }
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-/** Names a generated module declares itself (its helpers are `$`-prefixed, which no IR identifier is). */
-const RESERVED = new Set(["installTransport", "PlatformError", "Handle", "BatchSlot", "Transport"]);
 /** JS reserved words and the globals generated code uses: not usable as a parameter, declaration or case name of a generated module. */
 const KEYWORDS = new Set(("break case catch class const continue debugger default delete do else enum export extends false finally " +
   "for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let " +
@@ -49,8 +46,6 @@ const KEYWORDS = new Set(("break case catch class const continue debugger defaul
   // globals a generated module's own code names
   "DataView Promise Map ReadonlyMap ReadonlyArray Array Uint8Array Error RangeError String Number BigInt Boolean Object Symbol " +
   "AsyncDisposable AsyncIterator IteratorResult").split(" "));
-
-export function reservedDeclaration(name: string): boolean { return RESERVED.has(name) || name.endsWith("Batch"); }
 
 export class IrError extends Error {}
 /** A recoverable lowering refusal, as distinct from invalid IR. */
@@ -61,7 +56,6 @@ export interface Projection<P extends string = string> {
   readonly skipped: readonly string[];
 }
 
-export interface IrParam { name: string; type: IrType }
 
 export function projection<P extends string>(platform: P, module: string, decls: unknown[], skipped: readonly string[]): Projection<P> {
   return { doc: { version: 1, platform, module, decls }, skipped };
@@ -81,14 +75,6 @@ export function canDeclareMember(skipped: string[], taken: ReadonlySet<string>, 
   return false;
 }
 
-/** Sorted entries of the projected member, layout or enum table. */
-export function tableRows(table: Readonly<Record<string, unknown>>, names: ReadonlySet<string>, members = false): string[] {
-  return Object.keys(table).filter(k => names.has(members ? k.slice(k.indexOf(":") + 1, k.lastIndexOf(".")) : k))
-    .sort().map(k => `  ${JSON.stringify(k)}: ${JSON.stringify(table[k])},`);
-}
-
-export function memberId(module: string, cls: string, member: string): string { return module + ":" + cls + "." + member; }
-
 type Json = unknown;
 function obj(v: Json, at: string): Record<string, Json> {
   if (typeof v !== "object" || v === null || Array.isArray(v)) throw new IrError(`${at}: expected an object`);
@@ -103,7 +89,7 @@ function text(v: Json, at: string): string {
   return v;
 }
 /** `s` can name a declaration, member, case or parameter of a generated module. */
-export function isIdent(s: string): boolean { return IDENT.test(s) && !KEYWORDS.has(s) && !RESERVED.has(s); }
+export function isIdent(s: string): boolean { return IDENT.test(s) && !KEYWORDS.has(s); }
 /** One scope per generated signature. Keep legal spellings and reserve generated aliases too. */
 export class ScopeNamer {
   private readonly used: Set<string>;
@@ -147,7 +133,7 @@ function only(o: Record<string, Json>, keys: readonly string[], at: string): voi
   for (const k of Object.keys(o)) if (!keys.includes(k)) throw new IrError(`${at}: unknown key "${k}"`);
 }
 
-/** Map keys have value equality on both sides of the wire. */
+/** Map keys have value equality in both languages. */
 export function isMapKey(t: IrType): boolean {
   return t === "string" || (typeof t === "string" && (SCALARS as readonly string[]).includes(t) && t !== "f32" && t !== "f64");
 }
@@ -164,7 +150,7 @@ function type(v: Json, at: string, param: boolean): Type {
   const k = keys[0]!;
   if (k === "opt") {
     const of = type(o.opt, at + ".opt", false);
-    if (of.kind === "opt") throw new IrError(`${at}: an optional of an optional is ambiguous on the wire (one u8 tag)`);
+    if (of.kind === "opt") throw new IrError(`${at}: an optional of an optional has one null for two values`);
     return { kind: "opt", of: value(of, at + ".opt") };
   }
   if (k === "array") return { kind: "array", of: value(type(o.array, at + ".array", false), at + ".array") };
@@ -233,9 +219,6 @@ function methodList(v: Json, at: string): Method[] {
   return methods;
 }
 
-/** The members of the runtime's `Handle`: a generated class may not give an instance method one of these names (nor any method `close` / `handle`). */
-export const LEASE_MEMBERS: ReadonlySet<string> = new Set(["close", "handle", "transport", "live", "releaseOnMain"]);
-
 /** Parses and validates a declaration document (the JSON value, already parsed). */
 export function parseIr(doc: Json): Ir {
   const o = obj(doc, "ir");
@@ -263,23 +246,20 @@ export function parseIr(doc: Json): Ir {
       return { kind, name: ident(x.name, at + ".name"), cases, methods: methodList(x.methods, at), native: native(x.native, at + ".native") };
     }
     if (kind === "class") {
-      only(x, ["kind", "name", "methods", "requires", "cursor", "extends", "native"], at);
+      only(x, ["kind", "name", "methods", "requires", "cursor", "native"], at);
       const methods = methodList(x.methods, at);
-      const own = methods.find(m => m.name === "close" || m.name === "handle" || (!m.static && LEASE_MEMBERS.has(m.name)));
-      if (own !== undefined) throw new IrError(`${at}: "${own.name}" is the Lease's own`);
       if (x.cursor !== undefined && typeof x.cursor !== "boolean") throw new IrError(`${at}.cursor: a boolean`);
       const next = methods[0];
       if (x.cursor === true && (methods.length !== 1 || next!.name !== "next" || next!.static || !next!.async || next!.params.length !== 0 || next!.returns.kind !== "opt"))
         throw new IrError(`${at}: a cursor has one method, next(): async, an instance method without parameters, returning an optional`);
       return { kind, name: ident(x.name, at + ".name"), methods, releaseOnMain: methods.some(m => m.thread === "main"), requires: requires(x.requires, at + ".requires"), cursor: x.cursor === true,
-        extends: x.extends === undefined ? undefined : ident(x.extends, at + ".extends"), native: native(x.native, at + ".native") };
+        native: native(x.native, at + ".native") };
     }
     if (kind === "function") return { kind, ...fn(x, at, []) };
     throw new IrError(`${at}.kind: struct, enum, class or function`);
   });
   const byName = new Map<string, Decl>();
   for (const d of decls) {
-    if (reservedDeclaration(d.name)) throw new IrError(`ir: "${d.name}" is reserved in a generated module`);
     if (byName.has(d.name)) throw new IrError(`ir: "${d.name}" declared twice`);
     byName.set(d.name, d);
   }
@@ -287,25 +267,12 @@ export function parseIr(doc: Json): Ir {
     if (d.kind !== "enum") continue;
     for (const m of d.methods) {
       const f = `${d.name}_${m.name}`;
-      if (byName.has(f) || RESERVED.has(f)) throw new IrError(`ir: the function "${f}" of ${d.name}.${m.name} is taken`);
+      if (byName.has(f)) throw new IrError(`ir: the function "${f}" of ${d.name}.${m.name} is taken`);
       if (!m.static && m.params.some(p => p.name === "self")) throw new IrError(`ir: ${d.name}.${m.name}: "self" is the enum value`);
-    }
-  }
-  for (const d of decls) {
-    const seen = new Set<string>([d.name]);
-    for (let c: Decl = d; c.kind === "class" && c.extends !== undefined;) {
-      const base = byName.get(c.extends);
-      if (base?.kind !== "class") throw new IrError(`${c.name} extends: "${c.extends}" is not a class`);
-      if (seen.has(base.name)) throw new IrError(`${c.name} extends: "${base.name}" is its own base class`);
-      seen.add(base.name);
-      c = base;
     }
   }
   const ir: Ir = { platform: text(o.platform, "ir.platform"), module: ident(o.module, "ir.module"), decls };
   for (const d of decls) for (const [t, at] of typesOf(d)) checkRefs(t, at, byName);
-  for (const d of decls) if ((d.kind === "struct" || d.kind === "enum") && minWire(ir, d.name, []) === Infinity)
-    throw new IrError(`ir: "${d.name}" contains itself without an optional or a container (no finite value)`);
-  for (const d of decls) for (const [t, at] of typesOf(d)) checkSized(ir, t, at);
   return ir;
 }
 
@@ -329,7 +296,6 @@ export function typesOf(d: Decl): Array<[Type, string]> {
     for (const c of d.cases) for (const f of c.fields) out.push([f.type, `${d.name}.${c.name}.${f.name}`]);
     for (const m of d.methods) fnTypes(m, `${d.name}.${m.name}`);
   } else if (d.kind === "class") {
-    if (d.extends !== undefined) out.push([{ kind: "ref", name: d.extends }, `${d.name} extends`]); // a woven shim is a handle of its abstract class
     for (const m of d.methods) fnTypes(m, `${d.name}.${m.name}`);
   }
   else fnTypes(d, d.name);
@@ -351,38 +317,4 @@ function checkRefs(t: Type, at: string, byName: ReadonlyMap<string, Decl>): void
     if (d.kind === "function") throw new IrError(`${at}: "${t.name}" is a function, not a type`);
   }
   for (const c of children(t)) checkRefs(c, at, byName);
-}
-
-/** An array / map element must occupy wire bytes: a zero-size element (an empty struct) leaves a count unbounded. */
-function checkSized(ir: Ir, t: Type, at: string): void {
-  if (t.kind === "array" && minWireOf(ir, t.of) === 0) throw new IrError(`${at}: an array of zero-size elements`);
-  for (const c of children(t)) checkSized(ir, c, at);
-}
-
-const SCALAR_BYTES: Readonly<Record<Scalar, number>> = { bool: 1, i8: 1, u8: 1, i16: 2, u16: 2, i32: 4, u32: 4, f32: 4, i64: 8, u64: 8, f64: 8 };
-
-/**
- * The least wire bytes of a value of `t` (the bound `readArr` / `readMap` check a count against). A struct that contains
- * itself other than through an optional or a container has no finite value: Infinity, which an enum with another case passes over
- * and parseIr rejects.
- */
-export function minWireOf(ir: Ir, t: Type, stack: readonly string[] = []): number {
-  switch (t.kind) {
-    case "scalar": return SCALAR_BYTES[t.scalar];
-    case "string": case "bytes": case "array": case "map": return 8;
-    case "attachment": return 4;
-    case "opt": return 1;
-    case "void": return 0;
-    case "callback": return 8;
-    case "ref": return minWire(ir, t.name, stack);
-  }
-}
-function minWire(ir: Ir, name: string, stack: readonly string[]): number {
-  const d = declOf(ir, name);
-  if (d.kind === "class") return 5; // handle ref: u8 tag + u64 handle, or in a batch program u8 tag + u32 slot
-  if (stack.includes(name)) return Infinity;
-  const inner = [...stack, name];
-  if (d.kind === "struct") return d.fields.reduce((n, f) => n + minWireOf(ir, f.type, inner), 0);
-  if (d.kind === "enum") return 4 + Math.min(...d.cases.map(c => c.fields.reduce((n, f) => n + minWireOf(ir, f.type, inner), 0)));
-  throw new IrError(`ir: "${name}" is not a type`);
 }

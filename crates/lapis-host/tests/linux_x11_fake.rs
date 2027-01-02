@@ -280,17 +280,17 @@ fn a_released_modifier_is_not_reported_as_held() {
     window.close();
 }
 
-/// EWMH / ICCCM window state requests, state property tracking, client resize, and X11 customTitleBar refusal.
+/// EWMH / ICCCM window state requests, state property tracking, and client resize.
 #[test]
-fn state_fullscreen_resize_and_custom_title_bar_refusal() {
+fn state_fullscreen_and_resize() {
     let server = XServer::start();
     let _env = environment(&server);
     let session = Arc::new(WindowHostEndpoint::default());
-    assert_eq!(
-        session::with(&session, || Window::open_with(64, 48, 0xff00_00ff, true)).err(),
-        Some(lapis_host::linux::ERR_UNSUPPORTED_TITLE_BAR),
-    );
     let (window, id) = window(&session);
+    assert!(!window.title_bar(lapis_host::linux::TitleBar::Move));
+    assert!(!window.title_bar(lapis_host::linux::TitleBar::Menu));
+    let motif = server.state().atom("_MOTIF_WM_HINTS");
+    assert!(!server.state().props_at_map[&id].contains_key(&motif));
     let (wm_state, wm_change, net_state, hidden, max_v, max_h, fullscreen) = {
         let mut s = server.state();
         (
@@ -365,4 +365,133 @@ fn state_fullscreen_resize_and_custom_title_bar_refusal() {
     window.close();
     assert!(!window.set_state(1));
     assert!(!window.resize(100, 100));
+}
+
+/// Motif borderless hint before MapWindow, edge resize cursors + `_NET_WM_MOVERESIZE`, `beginMove`, double-click zoom, and `_GTK_SHOW_WINDOW_MENU`.
+#[test]
+fn custom_title_bar_suppresses_frame_resizes_edges_moves_zooms_and_shows_menu() {
+    use lapis_host::linux::TitleBar;
+    let server = XServer::start();
+    let _env = environment(&server);
+    let session = Arc::new(WindowHostEndpoint::default());
+    let window = session::with(&session, || Window::open_with(200, 120, 0xff00_00ff, true)).expect("X11 customTitleBar window");
+    let Some(RawSurface::X11 { window: id, .. }) = window.raw() else { panic!("X11 surface") };
+    until("map", || window.visible().then_some(()));
+
+    let (motif, moveresize, gtk_menu, supported, net_state, max_v, max_h) = {
+        let mut s = server.state();
+        (
+            s.atom("_MOTIF_WM_HINTS"),
+            s.atom("_NET_WM_MOVERESIZE"),
+            s.atom("_GTK_SHOW_WINDOW_MENU"),
+            s.atom("_NET_SUPPORTED"),
+            s.atom("_NET_WM_STATE"),
+            s.atom("_NET_WM_STATE_MAXIMIZED_VERT"),
+            s.atom("_NET_WM_STATE_MAXIMIZED_HORZ"),
+        )
+    };
+    let motif_expected: Vec<u8> = [2u32, 0, 0, 0, 0].into_iter().flat_map(u32::to_le_bytes).collect();
+    assert_eq!(server.state().props_at_map[&id].get(&motif), Some(&(motif, motif_expected)), "set before MapWindow");
+
+    // App sets pointer cursor (hand2 = 60); moving over each edge overrides with its resize glyph and leaving restores 60.
+    window.set_cursor(2);
+    let glyph = || {
+        let s = server.state();
+        let cid = s.cursors.get(&id).copied()?;
+        if cid == 0 { Some(0) } else { s.cursor_glyphs.get(&cid).copied() }
+    };
+    until("app cursor", || (glyph() == Some(60)).then_some(()));
+    for (pt, want_dir, want_glyph) in [
+        ((2, 2), 0u32, 134u16),
+        ((100, 2), 1, 138),
+        ((198, 2), 2, 136),
+        ((198, 60), 3, 96),
+        ((198, 118), 4, 14),
+        ((100, 118), 5, 16),
+        ((2, 118), 6, 12),
+        ((2, 60), 7, 70),
+    ] {
+        server.state().to_manager.clear();
+        server.state().requests.clear();
+        server.state().motion(id, 500, (300 + pt.0, 200 + pt.1), pt);
+        until("edge glyph", || (glyph() == Some(want_glyph)).then_some(()));
+        server.state().button(id, 1, 510, (300 + pt.0, 200 + pt.1), pt, true);
+        let msg = until("edge moveresize", || server.state().to_manager.pop());
+        assert_eq!(msg, (id, moveresize, [(300 + pt.0) as u32, (200 + pt.1) as u32, want_dir, 1, 1]));
+        assert!(server.state().requests.contains(&27), "UngrabPointer before _NET_WM_MOVERESIZE");
+        server.state().button(id, 1, 520, (300 + pt.0, 200 + pt.1), pt, false);
+    }
+    // Edge presses were not delivered to the app as pointer downs.
+    assert!(session::with(&session, lapis_host::linux::drain_inputs).iter().all(|i| i.kind != lapis_host::IN_DOWN));
+
+    // Moving back to interior restores the app cursor; leaving the window also clears any edge cursor.
+    server.state().motion(id, 600, (350, 230), (50, 30));
+    until("restored app cursor", || (glyph() == Some(60)).then_some(()));
+    server.state().motion(id, 610, (302, 202), (2, 2));
+    until("top-left glyph again", || (glyph() == Some(134)).then_some(()));
+    server.state().leave(id, 620, (290, 190), (-10, -10));
+    until("cursor restored on leave", || (glyph() == Some(60)).then_some(()));
+
+    // Interior press delivers IN_DOWN; beginMove sends IN_CANCEL + UngrabPointer + _NET_WM_MOVERESIZE (MOVE = 8).
+    server.state().to_manager.clear();
+    server.state().requests.clear();
+    server.state().button(id, 1, 1000, (380, 215), (80, 15), true);
+    let mut seen = Vec::new();
+    let wait_input = |seen: &mut Vec<u32>, kind| until("input", || {
+        seen.extend(session::with(&session, lapis_host::linux::drain_inputs).into_iter().map(|i| i.kind));
+        seen.contains(&kind).then_some(())
+    });
+    wait_input(&mut seen, lapis_host::IN_DOWN);
+    assert!(window.title_bar(TitleBar::Move));
+    let msg = until("move request", || server.state().to_manager.pop());
+    assert_eq!(msg, (id, moveresize, [380, 215, 8, 1, 1]));
+    assert!(server.state().requests.contains(&27));
+    wait_input(&mut seen, lapis_host::IN_CANCEL);
+    server.state().button(id, 1, 1050, (380, 215), (80, 15), false);
+
+    // Double-click within 400 ms toggles maximize, and while maximized edges do not intercept or change cursor; a second double-click restores.
+    server.state().to_manager.clear();
+    server.state().button(id, 1, 1250, (382, 216), (82, 16), true);
+    seen.clear();
+    wait_input(&mut seen, lapis_host::IN_DOWN);
+    assert!(window.title_bar(TitleBar::Move));
+    until("double-click maximize", || (server.state().to_manager.len() == 2).then_some(()));
+    let actions = std::mem::take(&mut server.state().to_manager);
+    assert_eq!(actions[1], (id, net_state, [1, max_v, max_h, 1, 0]));
+    let max_bytes: Vec<u8> = [max_v, max_h].into_iter().flat_map(u32::to_le_bytes).collect();
+    server.state().set_property(id, net_state, u32::from(x11rb::protocol::xproto::AtomEnum::ATOM), 32, max_bytes);
+    until("maximized state", || (session.metrics().map(|m| m.window_state) == Some(1)).then_some(()));
+    server.state().motion(id, 1300, (302, 202), (2, 2));
+    std::thread::sleep(Duration::from_millis(30));
+    assert_eq!(glyph(), Some(60), "no resize cursor while maximized");
+
+    // Wait past DOUBLE_MS so the next two clicks form a fresh double-click that restores normal state.
+    server.state().to_manager.clear();
+    server.state().button(id, 1, 2000, (380, 215), (80, 15), true);
+    assert!(window.title_bar(TitleBar::Move));
+    until("first click of restore", || server.state().to_manager.pop());
+    server.state().button(id, 1, 2200, (380, 215), (80, 15), true);
+    assert!(window.title_bar(TitleBar::Move));
+    until("double-click restore", || (server.state().to_manager.len() == 2).then_some(()));
+    let actions = std::mem::take(&mut server.state().to_manager);
+    assert_eq!(actions[1], (id, net_state, [0, max_v, max_h, 1, 0]));
+
+    // showMenu: refused without _GTK_SHOW_WINDOW_MENU in _NET_SUPPORTED, sent when advertised.
+    assert!(!window.title_bar(TitleBar::Menu));
+    server.state().set_property(xserver::ROOT, supported, 4, 32, gtk_menu.to_le_bytes().to_vec());
+    server.state().to_manager.clear();
+    server.state().motion(id, 2500, (410, 225), (110, 25));
+    until("motion processed", || {
+        session::with(&session, lapis_host::linux::drain_inputs)
+            .into_iter()
+            .any(|i| i.kind == lapis_host::IN_MOVE && (i.a, i.b) == (110., 25.))
+            .then_some(())
+    });
+    assert!(window.title_bar(TitleBar::Menu));
+    let menu_msg = until("_GTK_SHOW_WINDOW_MENU", || server.state().to_manager.pop());
+    assert_eq!(menu_msg, (id, gtk_menu, [0, 410, 225, 0, 0]));
+
+    window.close();
+    assert!(!window.title_bar(TitleBar::Move));
+    assert!(!window.title_bar(TitleBar::Menu));
 }

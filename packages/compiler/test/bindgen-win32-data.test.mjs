@@ -102,7 +102,7 @@ test("real WinRT metadata: Clipboard / DataPackage project the text path, determ
   const run = () => {
     const out = new Map();
     runBindgen({ join, mkdirp() {}, stdout() {}, exists: existsSync, resolvePath: resolve, readFile: p => rf(p),
-      compilerSrc: join(import.meta.dirname, "../src"), writeFile: (p, d) => out.set(p, d) },
+      writeFile: (p, d) => out.set(p, d) },
       ["winmd", ...files, "--roots", "Clipboard,DataPackage,DataPackageView", "--module", "clipboard", "-o", mkdtempSync(join(tmpdir(), "w2-"))]);
     return [...out].filter(([k]) => /\.gen\.ts$/.test(k)).map(([k, v]) => [k.split("/").pop(), String(v)]);
   };

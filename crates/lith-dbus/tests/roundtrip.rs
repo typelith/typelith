@@ -1,5 +1,5 @@
 //! Randomized round trips (a fixed-seed xorshift, no dependency): random signatures up to the nesting limits and random
-//! values of them survive D-Bus marshalling in both byte orders, Bincode-LE conversion and whole messages; truncated or
+//! values of them survive D-Bus marshalling in both byte orders and in whole messages; truncated or
 //! bit-flipped inputs are refused or decode to something, but never panic.
 use lith_dbus::sig::{self, Sig};
 use lith_dbus::wire::{decode_body, encode_body, Decoder, Encoder, Value};

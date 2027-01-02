@@ -238,15 +238,23 @@ impl CompositorSession {
     pub fn protect_from_capture(&self, on: bool) -> u32 {
         self.instance.as_ref().and_then(|i| i.window.as_ref()).map_or(0, |w| w.protect_from_capture(on))
     }
-    #[cfg(all(feature = "rt", target_os = "linux"))]
-    pub fn title_bar(&self, ask: lapis_host::linux::TitleBar) -> bool {
+    #[cfg(all(feature = "rt", any(target_os = "linux", target_os = "macos", windows)))]
+    pub fn title_bar(&self, ask: lapis_host::TitleBar) -> bool {
         self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.title_bar(ask))
     }
-    #[cfg(all(feature = "rt", target_os = "linux"))]
-    pub fn set_window_state(&self, state: u8) -> bool {
-        self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.set_state(state))
+    #[cfg(all(feature = "rt", any(target_os = "linux", windows)))]
+    pub fn set_window_state(&self, state: u8) -> u32 {
+        self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.set_state(state)).into()
     }
-    #[cfg(all(feature = "rt", target_os = "linux"))]
+    #[cfg(all(feature = "rt", target_os = "macos"))]
+    pub fn set_window_state(&self, state: u8) -> u32 {
+        self.instance.as_ref().and_then(|i| i.window.as_ref()).map_or(0, |w| w.set_state(state))
+    }
+    #[cfg(all(feature = "rt", target_os = "macos"))]
+    pub fn window_state_status(&self) -> u32 {
+        self.instance.as_ref().and_then(|i| i.window.as_ref()).map_or(0, |w| w.state_status())
+    }
+    #[cfg(all(feature = "rt", any(target_os = "linux", target_os = "macos", windows)))]
     pub fn resize_window(&self, w: i32, h: i32) -> bool {
         self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|win| win.resize(w, h))
     }

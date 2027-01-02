@@ -23,7 +23,6 @@
     "@lapisui/audio": "workspace:*",
     "@lapisui/camera": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
-    "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*"
   },
   "imports": {

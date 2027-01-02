@@ -73,6 +73,8 @@ export interface AppState {
   active: boolean;
   /** Watcher of the project directory in dev mode (lith watch), for hot-reloading images; closed on stop. */
   wait: FrameWait | null;
+  /** The `setState` whose change is under way. */
+  stateWait: { resolve: () => void; reject: (reason: unknown) => void } | null;
   stepping: boolean;
   cursorKind: number; // cursor currently handed to the platform (index into CURSOR_NAMES)
   px: number;
@@ -166,11 +168,29 @@ async function frameYielding(app: UiApp, st: AppState, dtMs: number): Promise<vo
   });
 }
 
+/** What `setTitle`, `setWindowState` and `resizeWindow` of the compositor answer: 0 refused, 1 done, 2 not possible here, 3 under way. */
+function refusal(answer: number): PlatformError {
+  return new PlatformError(answer === 2 ? "NOT_IMPLEMENTED" : "INTERNAL");
+}
+
+/** Ends the wait of `setState` for a change that was under way. */
+function checkWindowState(st: AppState): void {
+  const pending = st.stateWait;
+  if (pending === null) return;
+  const status = getNativeHost().windowStateStatus();
+  if (status === 3) return;
+  st.stateWait = null;
+  syncSurface(st);
+  if (status === 1) pending.resolve();
+  else pending.reject(refusal(status));
+}
+
 function frameReady(app: UiApp, st: AppState): void {
   if (!st.active) return;
   const host = getNativeHost();
   host.acknowledge();
   if (st.closing === undefined && host.closeRequested()) closeIn(app, st, CLOSE_PATIENCE);
+  checkWindowState(st);
   const wait = st.wait;
   if (wait === null || getNativeHost().framesDone() === wait.after) return;
   try {
@@ -254,7 +274,7 @@ const surfacePage: MetricsSource = out => {
 const metricsRow: WindowMetrics = {
   innerWidth: 0, innerHeight: 0, devicePixelRatio: 1, maxFps: 0, safeAreaTop: 0, safeAreaRight: 0, safeAreaBottom: 0, safeAreaLeft: 0,
   keyboardHeight: 0, keyboardDurationMs: 0, keyboardCurve: 0, fontScale: 1, dark: false, highContrast: false, reducedMotion: false,
-  active: true, primaryPointer: 0, canHover: true, state: 0,
+  active: true, primaryPointer: 0, canHover: true, state: 0, titleBarLeft: 0, titleBarHeight: 0,
 };
 function syncSurface(st: AppState, source: MetricsSource = surfacePage): void {
   if (st.stepping) return;
@@ -314,6 +334,7 @@ function frameBegin(app: UiApp, st: AppState): boolean {
 function beginFrame(app: UiApp, st: AppState, session: NativeWindowSession): boolean {
   const live = (): boolean => st.active && !session.disposed && getNativeSession() === session;
   syncSurface(st);
+  checkWindowState(st);
   poll(app, st);
   if (!live()) return false;
   // Edit session: the virtual platform advances one frame and delivers due delta batches.
@@ -925,6 +946,9 @@ function stopApp(st: AppState, root: number): void {
   const wait = st.wait;
   st.wait = null;
   if (wait !== null) wait.reject(new Error("lapis: the app is stopped"));
+  const stateWait = st.stateWait;
+  st.stateWait = null;
+  if (stateWait !== null) stateWait.reject(new PlatformError("SYSTEM_POLICY"));
   const unmount = st.unmount;
   st.unmount = null;
   try {
@@ -946,7 +970,7 @@ export function run(code: () => number, opts: RunOptions): UiApp {
   const root = D.createElement(D.VIEW);
   const mouse = new I.PointerTrack(1);
   const st: AppState = {
-    active: false, wait: null, stepping: opts.mode !== "vsync", cursorKind: 0, px: -1, py: -1, probe: null, unmount: null, closing: undefined, barriersRead: 0, barriersAtClose: 0, contextMenuHandled: false,
+    active: false, wait: null, stateWait: null, stepping: opts.mode !== "vsync", cursorKind: 0, px: -1, py: -1, probe: null, unmount: null, closing: undefined, barriersRead: 0, barriersAtClose: 0, contextMenuHandled: false,
     vw: opts.width, vh: opts.height, lastClick: 0, lastClickTime: 0, clickCount: 0, downTarget: 0, downX: 0, downY: 0, downTime: 0, downCount: 0, textDown: 0, trackpad: { active: 0, scale: 1, rotation: 0, canceled: false, target: 0 }, mouse, scrolledAway: new Set(), primary: mouse, mousePress: 0,
   };
   const app: UiApp = {
@@ -989,20 +1013,34 @@ export function run(code: () => number, opts: RunOptions): UiApp {
       if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
       const r = owner.compositor.setTitle(title);
       if (r === 1) return;
-      throw new PlatformError(r === 2 ? "INTERNAL" : "NOT_IMPLEMENTED");
+      throw refusal(r);
     },
     async setState(state: WindowStateKind) {
       if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
       const code = state === "normal" ? 0 : state === "maximized" ? 1 : state === "minimized" ? 2 : 3;
       const r = owner.compositor.setWindowState(code);
-      if (r === 1) return;
-      throw new PlatformError(r === 2 ? "INTERNAL" : "NOT_IMPLEMENTED");
+      if (r === 1) {
+        withSurface(owner, () => syncSurface(st));
+        return;
+      }
+      if (r === 3) {
+        await new Promise<void>((resolve, reject) => {
+          st.stateWait?.reject(new PlatformError("SYSTEM_POLICY"));
+          st.stateWait = { resolve, reject };
+          withSurface(owner, () => checkWindowState(st));
+        });
+        return;
+      }
+      throw refusal(r);
     },
     async resize(width: number, height: number) {
       if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
       const r = owner.compositor.resizeWindow(Math.round(width), Math.round(height));
-      if (r === 1) return;
-      throw new PlatformError(r === 2 ? "INTERNAL" : "NOT_IMPLEMENTED");
+      if (r === 1) {
+        withSurface(owner, () => syncSurface(st));
+        return;
+      }
+      throw refusal(r);
     },
     async activate(after?: UserAction) {
       if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");

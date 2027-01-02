@@ -1,9 +1,8 @@
-// Each frontend supplies a declaration IR and optional platform tables.
+// Each frontend writes its own output over lith:ffi; that of Swift goes through the declarations of ir.ts.
 // C and static DLL exports share a single FFI surface in the generated package.
 import { emitExports, lowerC, type SymbolDecl } from "./clang/c.ts";
 import { categoriesOf, emitObjcClasses, parseDeclarations, type Headers, type ObjcClasses, type ObjcNode } from "./clang/objc.ts";
 import { reachable } from "./closure.ts";
-import { emitTs, RUNTIME_FILES, vendoredRuntime } from "./emit-ts.ts";
 import { IrError, ScopeNamer, Unsupported, parseIr, type Ir } from "./ir.ts";
 import { chosen, emitDBusClasses, type DBusClasses } from "./dbus/dbus-emit.ts";
 import { DBusXmlError, parseIntrospection } from "./dbus/dbus-xml.ts";
@@ -19,37 +18,34 @@ import { emitWindowsClasses, type WindowsClasses } from "./windows/winmd-emit.ts
 import { readWinmd, WinmdFormatError, type Winmd } from "./windows/winmd-read.ts";
 import { NATIVE_KINDS, type NativeKind } from "../util/native-kind.ts";
 
-export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its package declares it, else gets its own runtime/ copy; --shared-runtime / --vendor-runtime force either. Usage:
-  --no-batch omits the batch call class. --members Class=method,… selects WinMD and D-Bus members by projected name (including get/set/on).
+export const BINDGEN_USAGE = `Usage:
+  --members Class=method,… selects WinMD and D-Bus members by projected name (including get/set/on).
   --members-file <path> holds one --members value per line.
   An Android member may carry its JVM descriptor. Class=- keeps only the handle.
-  --package treats -o as the package root and writes src/gen/<os>.gen.ts or src/gen/<name> with --name (dispatch table inside), with no public entry. C, DLL and --callback use this layout automatically.
+  --package treats -o as the package root and writes src/gen/<os>.gen.ts or src/gen/<name> with --name, with no public entry. C, DLL and --callback use this layout automatically.
   --kind foreground|ui|gpu declares that the module needs the foreground, UI or GPU. A headless entry (background task) that reaches it is an error; without it the module runs headless.
   lith bindgen c <header> --library <shared library> --platform ios|macos|android|linux|windows --roots <name,…> [-o <package directory>] [-- <clang args…>]
       Projects external functions and global variables (zero-argument getters) from the Clang JSON AST; CF_RETURNS_RETAINED returns a handle with async release, or null.
       Writes src/gen/<platform>.gen.ts with the native requirements. Offline, a .json AST can be passed directly (it must come from clang --target of the target platform; it is not checked then).
       clang parses for the --platform platform; when it is not the host, --target is added by default (x86_64-pc-windows-msvc for windows) and host system headers are not read.
       If a header needs system headers of the target, pass --sysroot or -isysroot after --. A --target of your own after -- is allowed; one for another platform than --platform is an error.
-  lith bindgen ir <declarations.json> --roots <name,…> [-o <output directory>] [--name <file.gen.ts>]
-      Projects the reachable closure of the roots from lith bindgen declaration IR: <output directory>/<platform>.gen.ts with native requirements and runtime/ when vendored (Bincode-LE cursor, Transport seam and binding runtime)
-      The output directory defaults to the current one.
   lith bindgen swift <interface> --platform ios|macos --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--swift-out <directory>]
       [--swift-source <.swift>]…: source of a Swift module of this package whose interface is given (the framework of that name is not linked).
       --callback module.function.parameter=capture-before-return|native-sync is repeatable: the former hard-links the URL synchronously (the receiver deletes it after use), the latter pre-binds the return value.
       Projects from a Swift textual interface (the .swiftinterface of a pure Swift framework, or the interface the Swift clang importer synthesizes for an @objc framework): a .gen.ts
-      over objc of lith:ffi, and <swift-out>/<module>.gen.swift with the classes that it calls, which lith build compiles (swift-out defaults to <output directory>/swift). There is no runtime.
+      over objc of lith:ffi, and <swift-out>/<module>.gen.swift with the classes that it calls, which lith build compiles (swift-out defaults to <output directory>/swift).
       A member that is async or on the main actor returns a promise, an AsyncSequence is an async iterable that close ends, and an error is an objc.ObjcError; for one of a type among the roots, <type>_from gives its value;
       declarations that cannot be projected are listed one by one. --module is needed when the interface has no -module-name header.
   lith bindgen objc <framework|header.h> --roots <class, protocol or C function,…> [--platform ios|macos] [--members <class or protocol>=<name,…>]… [--main <class>]… [-o <output directory>] [--name <file.gen.ts>] [-- <clang args…>]
-      Writes only <file>.gen.ts, with a class for each class of Objective-C over objc of lith:ffi, and for a protocol an interface and a function that implements it, and a function for a C function: no Swift and no runtime.
+      Writes only <file>.gen.ts, with a class for each class of Objective-C over objc of lith:ffi, and for a protocol an interface and a function that implements it, and a function for a C function: no Swift.
       Clang reads the headers of the SDK that xcrun names. A class has the methods of the classes above it up to NSObject, and those of its categories. A name joins the parts of a selector:
       parser:foundCharacters: is parserFoundCharacters. Name the methods of a protocol with --members: each of them has to have a function, and a delegate without a method is not one with an
       empty one. --main: the class belongs to the main thread, so its members return promises.
   lith bindgen dbus <introspection.xml> --roots <class or interface name,…> [-o <output directory>] [--name <file.gen.ts>] [--members <class>=<member,…>]… [--timeouts]
-      Projects from D-Bus Introspection XML to classes over dbus of lith:ffi: no Transport, no member table and no runtime.
+      Projects from D-Bus Introspection XML to classes over dbus of lith:ffi.
       --timeouts adds an optional per-call timeout parameter to generated methods.
   lith bindgen android <.jar|.aar|.class> --roots <name,…> [--members <class>=<member,…>]… [--main <class>[=<member,…>]]… [--pool <class>[=<member,…>]]… [-o <output directory>] [--name <file.gen.ts>]
-      Writes only <file>.gen.ts, with a class for each root over jni of lith:ffi: no Transport, no call table and no runtime. Kotlin metadata is not read.
+      Writes only <file>.gen.ts, with a class for each root over jni of lith:ffi. Kotlin metadata is not read.
       --members (repeatable) narrows a class to the listed method / field names (constructors are written <init>). Class names are internal, dotted or unique simple names.
       --main and --pool run calls of a class or listed methods on Android's main thread or the worker pool, returning promises.
   lith bindgen winmd <metadata.winmd> [<more.winmd> …] [--pointer-width 64] --roots <name,…> [--module <module>] [-o <package directory>]
@@ -83,8 +79,6 @@ export interface BindgenHost {
   readonly join: (...parts: string[]) => string;
   resolvePath(path: string): string;
   stdout(text: string): void;
-  /** The toolchain's compiler sources (CliHost.compilerSrc): where the runtime files are copied from. */
-  readonly compilerSrc: string;
 }
 
 export class BindgenUsageError extends Error {}
@@ -98,8 +92,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     return argv.length === 0 ? 2 : 0;
   }
   const frontend = argv[0];
-  if (frontend !== "c" && frontend !== "objc" && frontend !== "ir" && frontend !== "swift" && frontend !== "dbus" && frontend !== "android" && frontend !== "winmd")
-    throw new BindgenUsageError(`bindgen: unknown declaration source "${frontend}" (available: c, objc, ir, swift, dbus, android, winmd)`);
+  if (frontend !== "c" && frontend !== "objc" && frontend !== "swift" && frontend !== "dbus" && frontend !== "android" && frontend !== "winmd")
+    throw new BindgenUsageError(`bindgen: unknown declaration source "${frontend}" (available: c, objc, swift, dbus, android, winmd)`);
   let input: string | undefined;
   const more: string[] = [];
   let roots: string[] | undefined;
@@ -111,14 +105,12 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   const implemented: string[] = [];
   const pools: string[] = [];
   const policies = new Map<string, string>();
-  let batch = true;
   const projected = new Map<string, Set<string>>();
   let packageMode = false;
   let timeouts = false;
   let library: string | undefined;
   let clangArgs: readonly string[] = [];
   const members = new Map<string, Set<string>>();
-  let vendor: boolean | undefined;
   let kind: NativeKind | undefined;
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i]!;
@@ -130,8 +122,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     if (a === "--roots") roots = value().split(",").map(s => s.trim()).filter(s => s !== "");
     else if (a === "-o") out = value();
     else if (a === "--name") name = value();
-    else if (a === "--vendor-runtime" || a === "--shared-runtime") vendor = a === "--vendor-runtime";
-    else if (a === "--no-batch") batch = false;
     else if (a === "--package") packageMode = true;
     else if (a === "--kind") {
       const v = value();
@@ -226,12 +216,11 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   }
   const parseInput = <T>(file: string, parse: () => T): T => {
     try { return parse(); } catch (e) {
-      if (e instanceof WinmdFormatError || e instanceof JvmFormatError || e instanceof SwiftSyntaxError || e instanceof DBusXmlError || e instanceof SyntaxError)
+      if (e instanceof WinmdFormatError || e instanceof JvmFormatError || e instanceof SwiftSyntaxError || e instanceof DBusXmlError)
         throw new IrError(`${file}: ${e.message}`);
       throw e;
     }
   };
-  let projection: { doc: unknown; skipped: readonly string[] };
   if (frontend === "winmd") {
     const files: Winmd[] = [];
     for (const f of [input, ...more]) {
@@ -248,8 +237,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       return plain ? writeExports(host, out, "windows", module ?? "win32", symbols, kind, data.decls)
         : writeClasses(host, "winmd", out, packageMode, name ?? "windows.gen.ts", () => emitWindowsClasses(files, named, projected, mains, implemented));
     });
-  } else if (frontend === "ir") {
-    projection = { doc: parseInput(path, () => JSON.parse(decode(host.readFile(path)))), skipped: [] };
   } else if (frontend === "android") {
     if (kind !== undefined) throw new BindgenUsageError("bindgen android: --kind is not supported");
     const classes = parseInput(path, () => readClasses(host.readFile(path), path));
@@ -258,7 +245,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     return writeClasses(host, "android", out, packageMode, name ?? "android.gen.ts", () => emitJavaClasses(narrowed, names.map(n => narrowed.find(c => c.name === n)!), threads));
   } else if (frontend === "swift") {
     const primary = parseInput(path, () => parseSwiftInterface(decode(host.readFile(path))));
-    if (!batch || vendor !== undefined) throw new BindgenUsageError("bindgen swift: the output has no batch and no runtime, so neither --no-batch, --shared-runtime nor --vendor-runtime");
     return writeSwift(host, lowerSwift(primary, platform as ApplePlatform, module, policies), roots, projected, { out, packageMode, name, swiftOut: nativeOut, sources: swiftSources, kind });
   } else {
     if (kind !== undefined) throw new BindgenUsageError("bindgen dbus: --kind is not supported");
@@ -266,37 +252,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     const named = roots;
     return parseInput(path, () => writeClasses(host, "dbus", out, packageMode, name ?? "linux.gen.ts", () => emitDBusClasses(chosen(interfaces, named), projected, timeouts)));
   }
-  const { skipped } = projection;
-  const ir = selectMembers(parseIr(projection.doc), projected);
-  const closure = reachable(ir, roots);
-  const file = genName(name ?? `${ir.platform}.gen.ts`);
-  const dir = host.resolvePath(out);
-  const gen = packageMode ? host.join(dir, "src", "gen") : dir;
-  const runtime = host.join(gen, "runtime");
-  // Only use the workspace runtime when the output belongs to a package that declares it.
-  // Standalone SDK probes and package scaffolds remain self-contained.
-  const shared = vendor === undefined ? declaresRuntime(host, dir) : !vendor;
-  let code = emitTs(closure, roots, shared, batch);
-  const requires: Record<string, readonly string[]> = { ...closure.requires };
-  const decls = closure.decls.map(d => d.name);
-  // A type an emitter refuses must leave the whole earlier binding intact.
-  const output: Array<() => void> = [];
-  const write = (path: string, data: Uint8Array | string): void => { output.push(() => host.writeFile(path, data)); };
-  const mkdirp = (path: string): void => { output.push(() => host.mkdirp(path)); };
-  const say = (text: string): void => { output.push(() => host.stdout(text)); };
-  mkdirp(shared ? gen : runtime);
-  if (!shared) for (const f of RUNTIME_FILES) write(host.join(runtime, f), vendoredRuntime(decode(host.readFile(host.join(host.compilerSrc, "bindgen", f)))));
-  if (packageMode) {
-    // A projected class can own a name that the runtime also exports.
-    const helpers = ["Lease", "Source", "Feed"].filter(name => !decls.includes(name));
-    if (helpers.length) code += `export type { ${helpers.join(", ")} } from "${shared ? "@typelith/bindgen-runtime" : "./runtime/transport.js"}";\n`;
-  }
-  code += emitNative(ir.platform, ir.module, kind, requires, shared);
-  write(host.join(gen, file), code);
-  say(`${host.join(gen, file)} (${closure.decls.length} declarations)\n`);
-  for (const s of skipped) say(`  not projected: ${s}\n`);
-  for (const step of output) step();
-  return 0;
 }
 
 /** Calls `write` with the headers of a framework, or with one header, which Clang reads as often as it is asked. */
@@ -395,17 +350,6 @@ function writeExports(host: BindgenHost, out: string, platform: string, module: 
   return 0;
 }
 
-/** Whether the package the output belongs to (the nearest package.json at or above `dir`) declares the shared runtime. */
-function declaresRuntime(host: BindgenHost, dir: string): boolean {
-  for (let root = dir; ; root = host.join(root, "..")) {
-    const manifest = host.join(root, "package.json");
-    if (host.exists(manifest)) return decode(host.readFile(manifest)).includes('"@typelith/bindgen-runtime"');
-    // the top: `/` is its own parent, and a relative path only grows once it has climbed past `.`
-    const up = host.join(root, "..");
-    if (up === root || up.length > root.length) return false;
-  }
-}
-
 function findClass(classes: readonly ClassFile[], spec: string, option: string): ClassFile {
   const hits = matchingClasses(classes, spec);
   if (hits.length !== 1) throw new BindgenUsageError(`bindgen: ${option}: ${hits.length === 0 ? "the input has no such class" : "more than one class has this name; write the full name"}`);
@@ -475,14 +419,11 @@ export function selectMembers(ir: Ir, filters: ReadonlyMap<string, ReadonlySet<s
   }) };
 }
 
-/** C and DLL projections have no binding runtime. Their library names are already arguments of DynamicLibrary. */
-export function emitNative(platform: string, module: string, kind: NativeKind | undefined, requires: Readonly<Record<string, readonly string[]>>, shared?: boolean): string {
-  const from = shared ? "@typelith/bindgen-runtime" : "./runtime/binding.js";
-  const type = shared === undefined ? '{ platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> }' : "$NativeBinding";
-  const lines = shared === undefined ? [] : [`import type { NativeBinding as $NativeBinding } from "${from}";`];
+/** A private constant that only the build reads (fe/checker/tir/native.ts). */
+export function emitNative(platform: string, module: string, kind: NativeKind | undefined, requires: Readonly<Record<string, readonly string[]>>): string {
   const fields = [`platform: ${JSON.stringify(platform)}`, `module: ${JSON.stringify(module)}`];
   if (kind) fields.push(`kind: "${kind}"`);
-  lines.push(`const $native: ${type} = {`, ...fields.map(f => "  " + f + ","), '  "lith:requirements": {');
+  const lines = ['const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {', ...fields.map(f => "  " + f + ","), '  "lith:requirements": {'];
   for (const key of Object.keys(requires)) {
     const values = requires[key]!, name = JSON.stringify(key);
     if (values.length <= 1) lines.push(`    ${name}: ${JSON.stringify(values)},`);

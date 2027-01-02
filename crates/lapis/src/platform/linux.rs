@@ -25,9 +25,6 @@ pub struct Window {
 }
 
 impl Window {
-    pub fn open(w: i32, h: i32, clear: u32) -> Result<Self, &'static str> {
-        Self::open_with(w, h, clear, false)
-    }
     pub fn open_with(w: i32, h: i32, clear: u32, custom_title_bar: bool) -> Result<Self, &'static str> {
         let inner = linux::Window::open_with(w, h, clear, custom_title_bar)?;
         let control = Self::active_control()?;

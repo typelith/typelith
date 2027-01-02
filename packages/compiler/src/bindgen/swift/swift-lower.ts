@@ -1,6 +1,6 @@
-// Project Swift interfaces into wire types and handles. Only swift-emit.ts
+// Project Swift interfaces into values and handles. Only swift-emit.ts
 // consumes the native spellings, labels, availability and call effects in the IR.
-import { IrError, isMapKey, reservedDeclaration, LEASE_MEMBERS, Unsupported, projection, skipUnsupported, type Projection, type IrType, ScopeNamer } from "../ir.ts";
+import { IrError, isMapKey, Unsupported, projection, skipUnsupported, type Projection, type IrType, ScopeNamer } from "../ir.ts";
 import { STATIC, TAKEN } from "../clang/objc.ts";
 import { printSwiftType, type SAttr, type SDecl, type SInterface, type SParam, type SRequirement, type SType } from "./swift-syntax.ts";
 
@@ -86,10 +86,6 @@ export const BYTE_SEQUENCE = "Lith.ByteSequence";
 const IGNORED_WITNESSES = new Set(["hashValue", "hash", "encode", "customMirror"]);
 const CAP = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 const irName = ScopeNamer.safe;
-function declarationName(raw: string): string {
-  const name = irName(raw);
-  return reservedDeclaration(name) ? name + "_" : name;
-}
 
 interface Avail { readonly unavailable: boolean; readonly version: string | undefined }
 
@@ -244,7 +240,7 @@ class Lowerer {
     const qualified = BUILTINS[t.name] !== undefined ? t.name : parts.length === 1 ? BARE.get(t.name) : undefined;
     if (qualified !== undefined && t.args.length === 0) return { ir: BUILTINS[qualified]!.ir, swift: { k: "named", name: qualified, args: [] } };
     if (ERRORS.test(t.name)) return this.opaque("NSError", t, "error");
-    if (OPAQUE.has(t.name) && t.args.length === 0) return this.opaque(declarationName(parts.at(-1)!), t, "object");
+    if (OPAQUE.has(t.name) && t.args.length === 0) return this.opaque(irName(parts.at(-1)!), t, "object");
     throw new Unsupported(`type ${t.name} has no wire form`);
   }
 
@@ -280,7 +276,7 @@ class Lowerer {
       segs.push(info.path[i]! + (actual.length === 0 ? "" : `<${actual.map(a => printSwiftType(a.swift)).join(", ")}>`));
       nameParts.push(info.path[i]!, ...actual.map(a => irSuffix(a.swift)));
     }
-    const name = declarationName(nameParts.join("_"));
+    const name = irName(nameParts.join("_"));
     const swift: SType = { k: "named", name: segs.join("."), args: [] };
     if (!this.done.has(name)) {
       this.done.set(name, name);
@@ -512,7 +508,7 @@ class Lowerer {
     if (t.args.length !== want) throw new Unsupported(`${kind} takes ${want} generic argument(s)`);
     const element = this.type(t.args[0]!, scope, subst, at);
     const swift: SType = { k: "named", name: `_Concurrency.${kind}`, args: [element.swift, ...t.args.slice(1)] };
-    const name = declarationName(`${kind}_${irSuffix(element.swift)}`);
+    const name = irName(`${kind}_${irSuffix(element.swift)}`);
     if (!this.done.has(name)) {
       this.done.set(name, name);
       try {
@@ -667,7 +663,7 @@ class Lowerer {
         try {
           const gsubst = this.genericParams(d.generics, d.where, [], new Map(), at);
           const ret = this.type(d.result, [], gsubst, at);
-          this.decls.push({ kind: "function", name: declarationName(d.name), params: this.params(d.params, [], gsubst, at), returns: ret.ir,
+          this.decls.push({ kind: "function", name: irName(d.name), params: this.params(d.params, [], gsubst, at), returns: ret.ir,
             ...(this.isMain(d.attrs, d.modifiers, []) ? { thread: "main" } : {}), ...(d.async ? { async: true } : {}), requires: { frameworks: [this.module] },
             native: { swift: d.name, member: "func", throws: d.throws, await: d.async, returns: printSwiftType(ret.swift),
               ...(av.version === undefined ? {} : { available: `${AVAILABILITY_NAME[this.platform]} ${av.version}` }) } });
@@ -716,8 +712,8 @@ function asyncTwin(f: Extract<SDecl, { k: "func" }>, all: readonly SDecl[]): str
 function names(ms: ReadonlyArray<{ json: Record<string, unknown>; base: string; labels: string[] }>): unknown[] {
   const count = new Map<string, number>();
   for (const m of ms) count.set(m.base, (count.get(m.base) ?? 0) + 1);
-  // what every object of `objc` and every class has; the IR keeps some names to itself
-  const reserved = { object: new Set([...LEASE_MEMBERS, ...TAKEN]), static: new Set([...LEASE_MEMBERS, ...STATIC]) }, taken = new Set<string>();
+  // what every object of `objc` and every class has
+  const reserved = { object: new Set(TAKEN), static: new Set(STATIC) }, taken = new Set<string>();
   const out: unknown[] = [];
   for (const m of ms) {
     let name = irName(count.get(m.base) === 1 ? m.base : m.base + m.labels.filter(l => l !== "_").map(CAP).join(""));

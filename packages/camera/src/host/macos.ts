@@ -1,12 +1,12 @@
 import { PlatformError } from "@lapisui/capability-types";
-import { $readVoid } from "@typelith/bindgen-runtime";
 import { MacCamera } from "lith:native:camera";
 import type * as Contract from "../contract.d.ts";
 import * as AV from "../gen/macos.gen.js";
-import { MacSession, result } from "./macos-session.js";
+import { done } from "./macos-reply.js";
+import { MacSession } from "./macos-session.js";
 import { permission as mapPermission } from "./macos-values.js";
 
-export { MacSession, result };
+export { MacSession };
 
 // AVMediaTypeVideo is the four-character media code for video.
 const VIDEO = "vide";
@@ -41,6 +41,6 @@ export const open: typeof Contract.open = async (options = {}) => {
     if (!granted) throw new PlatformError("PERMISSION_DENIED");
   }
   const camera = new MacCamera();
-  await result(MacCamera.start(camera, options.facing === "user"), $readVoid);
+  await done(MacCamera.start(camera, options.facing === "user"));
   return new MacSession(camera);
 };

@@ -13,6 +13,9 @@ use x11rb::protocol::xtest::ConnectionExt as _;
 #[path = "support/xvfb.rs"]
 mod xvfb;
 
+/// Both tests mutate process-wide `DISPLAY` / `LITH_LINUX_DISPLAY`.
+static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn until<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
@@ -36,6 +39,8 @@ fn drain_inputs() -> Vec<lapis_host::input::Input> {
 #[test]
 #[ignore = "NOT RUN: no Xvfb on the gate hosts: cargo test -p lapis-host --test linux_x11 -- --ignored"]
 fn xvfb_window_presents_pixels_and_delivers_input() {
+    let _serial = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _session = lapis_host::session::enter(Default::default());
     let (_server, display) = xvfb::start();
     assert!(display[1..].parse::<u32>().unwrap() >= 10_000);
     std::env::remove_var("WAYLAND_DISPLAY");
@@ -194,4 +199,77 @@ fn xvfb_window_presents_pixels_and_delivers_input() {
     window.close();
     assert_eq!(window.wait_vsync(None), (0., false));
     assert!(!window.present(&px, 64, 48));
+}
+
+#[test]
+#[ignore = "NOT RUN: no Xvfb on the gate hosts: cargo test -p lapis-host --test linux_x11 -- --ignored"]
+fn xvfb_custom_title_bar_sets_motif_hints_and_sends_xi2_moveresize_and_window_menu() {
+    use lapis_host::linux::TitleBar;
+    use x11rb::protocol::xproto::{AtomEnum, ChangeWindowAttributesAux, EventMask, PropMode};
+    use x11rb::wrapper::ConnectionExt as _;
+
+    let _serial = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _session = lapis_host::session::enter(Default::default());
+    let (_server, display) = xvfb::start();
+    std::env::remove_var("WAYLAND_DISPLAY");
+    std::env::set_var("LITH_LINUX_DISPLAY", "x11");
+    std::env::set_var("DISPLAY", &display);
+
+    let (wm, _) = x11rb::connect(Some(&display)).unwrap();
+    let root = wm.setup().roots[0].root;
+    wm.change_window_attributes(root, &ChangeWindowAttributesAux::new().event_mask(EventMask::SUBSTRUCTURE_NOTIFY)).unwrap().check().unwrap();
+    let atom = |name: &[u8]| wm.intern_atom(false, name).unwrap().reply().unwrap().atom;
+    let (motif, moveresize, gtk_menu, supported) = (
+        atom(b"_MOTIF_WM_HINTS"),
+        atom(b"_NET_WM_MOVERESIZE"),
+        atom(b"_GTK_SHOW_WINDOW_MENU"),
+        atom(b"_NET_SUPPORTED"),
+    );
+
+    let window = Window::open_with(160, 100, 0xff11_2233, true).expect("X11 customTitleBar window");
+    let Some(RawSurface::X11 { window: id, .. }) = window.raw() else { panic!("X11 raw surface") };
+    until("mapped", || window.visible().then_some(()));
+    wm.configure_window(id, &ConfigureWindowAux::new().x(50).y(40)).unwrap().check().unwrap();
+
+    let prop = wm.get_property(false, id, motif, motif, 0, 5).unwrap().reply().unwrap();
+    assert_eq!(prop.value32().unwrap().collect::<Vec<_>>(), [2, 0, 0, 0, 0]);
+    assert!(!window.title_bar(TitleBar::Menu), "Xvfb has no WM advertising _GTK_SHOW_WINDOW_MENU yet");
+    wm.change_property32(PropMode::REPLACE, root, supported, AtomEnum::ATOM, &[gtk_menu]).unwrap().check().unwrap();
+
+    let next_client_msg = |want_type: u32| until("WM ClientMessage", || {
+        while let Ok(Some(ev)) = wm.poll_for_event() {
+            if let x11rb::protocol::Event::ClientMessage(cm) = ev {
+                if cm.window == id && cm.type_ == want_type {
+                    return Some(cm.data.as_data32());
+                }
+            }
+        }
+        None
+    });
+
+    // XI2 edge press at top-left corner (52, 42 in root -> 2, 2 in window) triggers _NET_WM_MOVERESIZE direction 0.
+    wm.xtest_fake_input(6, 0, 0, root, 52, 42, 0).unwrap();
+    wm.xtest_fake_input(4, 1, 0, root, 0, 0, 0).unwrap();
+    wm.xtest_fake_input(5, 1, 0, root, 0, 0, 0).unwrap();
+    wm.flush().unwrap();
+    assert_eq!(next_client_msg(moveresize), [52, 42, 0, 1, 1]);
+
+    // XI2 interior press at (100, 55 in root -> 50, 15 in window) + beginMove triggers _NET_WM_MOVERESIZE MOVE (8).
+    drain_inputs();
+    wm.xtest_fake_input(6, 0, 0, root, 100, 55, 0).unwrap();
+    wm.xtest_fake_input(4, 1, 0, root, 0, 0, 0).unwrap();
+    wm.flush().unwrap();
+    until("interior IN_DOWN", || drain_inputs().into_iter().any(|e| e.kind == lapis_host::IN_DOWN).then_some(()));
+    assert!(window.title_bar(TitleBar::Move));
+    assert_eq!(next_client_msg(moveresize), [100, 55, 8, 1, 1]);
+    wm.xtest_fake_input(5, 1, 0, root, 0, 0, 0).unwrap();
+    wm.flush().unwrap();
+
+    // showMenu sends _GTK_SHOW_WINDOW_MENU with the XI2 master pointer device id (> 0) and root coordinates.
+    assert!(window.title_bar(TitleBar::Menu));
+    let menu_data = next_client_msg(gtk_menu);
+    assert!(menu_data[0] > 0, "XI2 master pointer device id: {menu_data:?}");
+    assert_eq!(&menu_data[1..], &[100, 55, 0, 0]);
+
+    window.close();
 }

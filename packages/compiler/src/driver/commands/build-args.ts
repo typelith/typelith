@@ -24,7 +24,7 @@ export const USAGE = `Usage:
   lith run [entry.ts] [options] [-- <program args>…]  build into a temporary directory, run, and return the program's exit code
   lith init [directory] [--template <name>]           project skeleton and VS Code debug configuration
   lith init [directory] --rust [--dry-run] [--yes]    a runtime of its own with your Rust code for the project: Cargo.toml and "lith.lib"
-  lith bindgen ir <declarations.json> --roots <name,…> [-o <directory>]   project the reachable closure of native declarations into .gen.ts (lith bindgen --help)
+  lith bindgen c | swift | objc | dbus | android | winmd <declarations> --roots <name,…>   bindings in TypeScript for what a platform declares (lith bindgen --help)
   lith dev [entry.ts] [--inspect[=port] | --inspect-brk[=port]]   enable the local CDP gateway (dynamic port by default)
   lith watch --run <entry.ts> [options] [-- <program args>…]  development incremental compile and between-frame hot swap
   lith check [entry.ts] [--watch] | --project <tsconfig.json>    run only the front end (type check + subset safety check + HIR verification)

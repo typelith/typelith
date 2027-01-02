@@ -42,3 +42,6 @@ test("a composition keeps its leaf, and a node view follows its node to the end,
 test("a key in a document of 1000 blocks is work for one block, natively", () => {
   assert.deepEqual(lines("counters"), ["editor counters 1020 1000 1020"])
 })
+test("the editor in a window with a title bar of its own compiles", () => {
+  buildProgram(["--dev", "--project", join(import.meta.dirname, "tsconfig.window.json"), "-o", join(dir, "window")])
+})

@@ -192,6 +192,7 @@ Also:
 
 | Package | Purpose |
 | --- | --- |
+| `@typelith/bindgen-runtime` | `PlatformError` and the types `Lease`, `Feed` and `Source` that the packages share |
 | `@typelith/bindgen-android` | Shared Android context, error mapping, document, resource and host helpers over `jni` of `lith:ffi` |
 | `@typelith/bindgen-windows` | Text, memory and errors for the Win32 functions of `lith bindgen winmd` |
 | `@typelith/bindgen-dbus` | Shared D-Bus connections, signal loops, error mapping and XDG portal helpers over `dbus` of `lith:ffi` |

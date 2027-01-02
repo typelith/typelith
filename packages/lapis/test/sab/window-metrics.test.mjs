@@ -21,6 +21,7 @@ test('the reader returns the Rust publication field by field', () => {
     safeAreaTop: 47, safeAreaRight: 0, safeAreaBottom: 34, safeAreaLeft: 0,
     keyboardHeight: 291, keyboardDurationMs: 250, keyboardCurve: 7, fontScale: 1.25,
     dark: true, highContrast: false, reducedMotion: true, active: true, primaryPointer: 1, canHover: false, state: 1,
+    titleBarLeft: 72, titleBarHeight: 28,
   });
 });
 

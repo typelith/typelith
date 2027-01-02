@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// PlatformError and the narrow error/action helpers shared by `@lapisui/core`, `@lapisui/capability-types` and `lith bindgen`.
+// PlatformError and the narrow error/action helpers shared by `@lapisui/core` and `@lapisui/capability-types`.
 // This file imports nothing and uses no browser globals so it compiles to standalone `.js` and `.d.ts` for Node, bundlers and `lith`.
 
 export type PlatformErrorCode = "NOT_IMPLEMENTED" | "UNSUPPORTED_OS" | "UNSUPPORTED_OPTION" | "PERMISSION_DENIED" | "PERMISSION_RESTRICTED" |

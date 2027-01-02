@@ -4,11 +4,10 @@
   "version": "0.0.0",
   "license": "MIT",
   "type": "module",
-  "description": "What the modules that `lith bindgen` writes need at run time: the codec and the transport",
+  "description": "The error and the shared types of the capability packages of Lapis UI",
   "files": ["src", "dist"],
   "exports": {
     ".": "./src/index.ts",
-    "./bincode-le": "./src/bincode-le.ts",
     "./error": {
       "lith": "./src/error.ts",
       "typelith": "./src/error.ts",
@@ -16,7 +15,6 @@
       "default": "./dist/error.js"
     },
     "./transport": "./src/transport.ts",
-    "./bridge": "./src/bridge.ts",
     "./bytes": "./src/bytes.ts",
     "./source": "./src/source.ts"
   },

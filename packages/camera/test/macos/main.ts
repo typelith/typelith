@@ -1,8 +1,8 @@
 // Run as a bare executable. There is no usage string, so open must return before requesting access.
 import { permission, open, PlatformError } from "@lapisui/camera";
 import { MacCamera } from "lith:native:camera";
-import { $readVoid } from "@typelith/bindgen-runtime";
-import { MacSession, result } from "../../src/host/macos-session.js";
+import { done } from "../../src/host/macos-reply.js";
+import { MacSession } from "../../src/host/macos-session.js";
 import { scan } from "@lapisui/camera/scanner";
 import { show } from "@lapisui/camera/preview";
 import type { Element } from "@lapisui/core";
@@ -25,7 +25,7 @@ camera.detach(ticket);
 camera.detach(ticket);
 await refusal(() => session.capture());
 await refusal(() => scan(session, { formats: ["qr_code"] })[Symbol.asyncIterator]().next());
-await refusal(() => result(MacCamera.read(camera, ["org.iso.QRCode"]), $readVoid));
+await refusal(() => done(MacCamera.read(camera, ["org.iso.QRCode"])));
 camera.stop();
 await session.close();
 await session[Symbol.asyncDispose]();

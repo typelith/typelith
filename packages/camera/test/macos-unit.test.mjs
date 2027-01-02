@@ -2,8 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { permission, selectedTypes, barcodeFormat } from "../src/host/macos-values.ts";
-import { PlatformError, $fail, $ok, $writeVoid } from "@typelith/bindgen-runtime";
-import { writeBytes, writeStr } from "@typelith/bindgen-runtime/bincode-le";
 
 test("camera authorization maps AVAuthorizationStatus to Permission states", () => {
   assert.equal(permission(3n), "granted");
@@ -34,8 +32,14 @@ test("the metadata filter selects only offered codes, including compact variants
   assert.throws(() => selectedTypes(["face"]), { code: "UNSUPPORTED_OPTION" });
 });
 
-const ok = $ok($writeVoid).bytes;
-const error = code => $fail(new PlatformError(code)).bytes;
+// as crates/lith-core/src/reply.rs writes it
+const reply = (status, ...parts) => Uint8Array.from(Buffer.concat([Buffer.of(status), ...parts.flatMap(part => {
+  const bytes = Buffer.from(part), length = Buffer.alloc(8);
+  length.writeBigUInt64LE(BigInt(bytes.length));
+  return [length, bytes];
+})]));
+const ok = reply(0);
+const error = code => reply(1, code, "camera operation failed");
 const jpeg = Uint8Array.of(255, 216, 1, 255, 217);
 
 async function fixture() {
@@ -44,7 +48,7 @@ async function fixture() {
     static declared() { return state.declared; }
     static async start(_, user) { state.users.push(user); return state.start ?? ok; }
     static async close() { state.closes++; state.answer?.(ok); return ok; }
-    static async capture() { return state.capture ?? $ok(writeBytes, jpeg).bytes; }
+    static async capture() { return state.capture ?? reply(0, jpeg); }
     static read(_, types) {
       state.scans.push(types);
       return new Promise(resolve => { state.answer = resolve; });
@@ -57,7 +61,7 @@ async function fixture() {
   };
   const native = { "lith:native:camera": "export const MacCamera = state.Camera;" };
   state.session = await importWithStubs(new URL("../src/host/macos-session.ts", import.meta.url), native, state);
-  const session = "export const { MacSession, result } = state.session;";
+  const session = "export const { MacSession } = state.session;";
   const host = await importWithStubs(new URL("../src/host/macos.ts", import.meta.url), {
     ...native, "./macos-session.js": session,
     "../gen/macos.gen.js": `
@@ -122,8 +126,7 @@ test("preview bindings and a replayable JPEG have independent lifetimes", async 
   const photo = await camera.capture();
   state.capture = error("INTERNAL");
   await assert.rejects(camera.capture(), { code: "INTERNAL" });
-  state.capture = $ok(writeBytes, new Uint8Array()).bytes;
-  await assert.rejects(camera.capture(), { code: "INTERNAL" });
+  for (state.capture of [ok, reply(0, []), reply(0, jpeg).subarray(0, -1), reply(2)]) await assert.rejects(camera.capture(), { code: "INTERNAL" });
   await Promise.all([camera.close(), camera[Symbol.asyncDispose]()]);
   assert.equal(state.closes, 1);
   await assert.rejects(camera.capture(), { code: "INTERNAL" });
@@ -150,7 +153,7 @@ test("each pending read owns metadata until a code, cancellation or session clos
   const other = scan(camera);
   await assert.rejects(other[Symbol.asyncIterator]().next(), { code: "INTERNAL" });
   assert.equal(state.stops, 0);
-  state.answer($ok(w => { writeStr(w, qr); writeStr(w, "a\0b"); }).bytes);
+  state.answer(reply(0, qr, "a\0b"));
   assert.deepEqual(await pending, { value: { format: "qr_code", value: "a\0b" }, done: false });
   assert.equal(state.scans.length, 1);
   await it.return();

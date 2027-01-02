@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: MIT
-// The native seam of `lith bindgen` modules: @typelith/bindgen-runtime/transport, also copied next to generated `.gen.ts` modules with
-// bincode-le.ts and error.ts (driver bindgen command). A platform backend
-// (JNI, COM / WinRT) implements `Transport` once; generated code never calls the
-// platform directly. Every request and reply is one Bincode-LE buffer plus its attachment table. A reply envelope is
-// u8 0 + the result, or u8 1 + str code + str message (a PlatformError). Method ids are "<module>:<Class>.<method>" /
-// "<module>:<function>" strings: content-addressed, so a re-generated module never shifts another method's id.
+// What the capability packages have in common: their error, and the contracts of what they hand out.
 import { PlatformError, webError, type PlatformErrorCode, type UnsupportedMedia, type UserAction } from "@typelith/bindgen-runtime/error";
 export { PlatformError, webError, type PlatformErrorCode, type UnsupportedMedia, type UserAction };
 
-/** Structural contracts shared across independently generated modules. */
+/** Structural contracts, the same in every package. */
 export interface Lease extends AsyncDisposable {
   close(): Promise<void>;
 }
@@ -19,86 +14,4 @@ export interface Source {
   readonly size: number | null;
   readonly replay: "once" | "reopen";
   openStream(opts?: { signal?: AbortSignal }): Promise<ReadableStream<Uint8Array>>;
-}
-
-export interface Reply {
-  readonly bytes: Uint8Array;
-  readonly attachments: readonly Uint8Array[];
-}
-export type CallbackMode = "async" | "native-sync" | "deferred";
-/** A registered callback as the native side calls it: Bincode-LE arguments in, a reply envelope out. */
-export type Invoke = (bytes: Uint8Array, attachments: readonly Uint8Array[]) => Reply | Promise<Reply>;
-
-export interface Transport {
-  /** A synchronous call on the calling thread (a thread-agnostic, synchronous native method). */
-  call(method: string, request: Uint8Array, attachments: readonly Uint8Array[]): Reply;
-  /** A call completed later: on the platform main thread / STA when `main`, else wherever the native side runs it. */
-  callAsync(method: string, request: Uint8Array, attachments: readonly Uint8Array[], main: boolean): Promise<Reply>;
-  /**
-   * An execBatch program: `u8 1` + str method + arguments, per operation, then `u8 0`; one native transition (and one main
-   * thread hop when `main`) for the whole program. A handle argument is u8 0 + u64 handle, or u8 1 + u32 index of an
-   * earlier operation of the same program whose result it is. The reply envelope carries every result in order; on an
-   * error no result is delivered.
-   */
-  execBatch(program: Uint8Array, attachments: readonly Uint8Array[], main: boolean): Promise<Reply>;
-  /**
-   * Registers a callback; the u64 id the native side calls it by. The native side owns its lifetime (it drops the id when
-   * the platform releases the block / delegate / listener). `mode`: "async" may answer with a Promise;
-   * "native-sync" / "deferred" are answered before the native callback returns.
-   */
-  callback(mode: CallbackMode, invoke: Invoke): bigint;
-  /**
-   * Closes a retained handle: a later call naming it fails; a call already issued keeps the native object until it is answered,
-   * and the object is dropped after the last of them (on the main thread / STA when `main`).
-   */
-  release(handle: bigint, main: boolean): Promise<void>;
-}
-
-/**
- * A retained native object (`Lease`): released by `close()` / `await using`, asynchronously because the release
- * may hop to the main thread. Using a closed handle throws.
- */
-export class Handle implements Lease {
-  readonly transport: Transport;
-  readonly releaseOnMain: boolean;
-  private live: bigint | undefined;
-  constructor(transport: Transport, handle: bigint, releaseOnMain: boolean) {
-    this.transport = transport;
-    this.releaseOnMain = releaseOnMain;
-    this.live = handle;
-  }
-  get handle(): bigint {
-    if (this.live === undefined) throw new PlatformError("INTERNAL", "the native object is closed");
-    return this.live;
-  }
-  close(): Promise<void> {
-    const h = this.live;
-    if (h === undefined) return Promise.resolve();
-    this.live = undefined;
-    return this.transport.release(h, this.releaseOnMain);
-  }
-  [Symbol.asyncDispose](): Promise<void> { return this.close(); }
-}
-
-/** What a batch reads of a slot passed as a handle argument (a readonly view: any `BatchSlot<C>` is one). */
-export interface SlotRef {
-  readonly owner: object;
-  readonly index: number;
-}
-
-/** The result of one execBatch operation: `get()` after the batch's `run()` resolved. */
-export class BatchSlot<T> implements SlotRef {
-  readonly owner: object;
-  readonly index: number;
-  private done = false;
-  private result: T | undefined;
-  constructor(owner: object, index: number) {
-    this.owner = owner;
-    this.index = index;
-  }
-  set(v: T): void { this.result = v; this.done = true; }
-  get(): T {
-    if (!this.done) throw new PlatformError("INTERNAL", "the batch has not run");
-    return this.result as T;
-  }
 }

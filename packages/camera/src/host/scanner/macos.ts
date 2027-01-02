@@ -1,16 +1,16 @@
 import { PlatformError } from "@lapisui/capability-types";
 import { pulled } from "@lapisui/capability-types/feed";
-import { readStr, type Reader } from "@typelith/bindgen-runtime/bincode-le";
 import { MacCamera } from "lith:native:camera";
 import type * as Contract from "../../contract.d.ts";
-import { MacSession, result } from "../macos.js";
+import { MacSession } from "../macos.js";
+import { result, text } from "../macos-reply.js";
 import { barcodeFormat, selectedTypes } from "../macos-values.js";
 
-function barcode(reader: Reader): Contract.Barcode | undefined {
-  if (reader.at === reader.bytes.length) return undefined;
-  const format = barcodeFormat(readStr(reader));
-  if (format === undefined) throw new PlatformError("INTERNAL", "unexpected barcode format");
-  return { format, value: readStr(reader) };
+function barcode([type, value]: readonly Uint8Array[]): Contract.Barcode | undefined {
+  if (type === undefined) return undefined;
+  const format = barcodeFormat(text(type));
+  if (format === undefined || value === undefined) throw new PlatformError("INTERNAL", "unexpected barcode");
+  return { format, value: text(value) };
 }
 
 export const scan: typeof Contract.scan = (session, options) => {

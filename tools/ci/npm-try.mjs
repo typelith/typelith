@@ -104,7 +104,7 @@ const run = (cwd, command, ...args) => new Promise((done, failed) => {
   child.on("close", code => code === 0 ? done(out) : failed(Error(`${command} ${args.join(" ")} ended with ${code}\n${all.slice(-3000)}`)));
 });
 
-/** Their examples need the SDK of another system, or the package is only what a generated module imports. */
+/** Their examples need the SDK of another system, or the package is only what the packages share. */
 const NO_PROGRAM = ["@typelith/bindgen-runtime", "@typelith/bindgen-android", "@typelith/bindgen-windows"];
 const failed = [], readmes = new Map(set.map(({ name, file }) => [name, unpack(readFileSync(join(packed, file))).get("README.md").toString("utf8")]));
 for (const name of readmes.keys()) if (!NO_PROGRAM.includes(name) && !Object.values(programs).some(program => program.readme === name)) throw Error("no program is the example of " + name);

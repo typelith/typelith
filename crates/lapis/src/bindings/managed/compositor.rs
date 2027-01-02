@@ -462,19 +462,13 @@ impl LapisCompositor {
     pub fn window_error(&self) -> String {
         self.session.as_ref().and_then(Session::window_error).unwrap_or_default().to_owned()
     }
-    /// Sets the window's title. 0: unsupported or no window; 1: applied; 2: platform failure on a live window.
+    // What the window answers to set_title, set_window_state and resize_window. 0: refused; 1: done; 2: not possible here, or
+    // without a window; 3: under way, and window_state_status says how it ends.
     pub fn set_title(&self, title: String) -> u32 {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
-        if let Some(session) = &self.session {
-            return u32::from(session.set_title(&title));
-        }
-        #[cfg(any(windows, target_os = "android"))]
-        if let Some(session) = &self.session {
-            if !session.has_window() { return 0; }
-            return if session.set_title(&title) { 1 } else { 2 };
-        }
+        #[cfg(any(target_os = "linux", target_os = "macos", windows, target_os = "android"))]
+        if let Some(session) = self.session.as_ref().filter(|s| s.has_window()) { return session.set_title(&title).into(); }
         let _ = title;
-        0
+        2
     }
     /// 0: unsupported or no window; 1: enforced; 2: limited; 3: platform failure on a live window.
     pub fn protect_from_capture(&self, on: bool) -> u32 {
@@ -485,38 +479,31 @@ impl LapisCompositor {
     }
     /// Custom title bar interactions: 0 move with the held pointer, 1 show the desktop window menu.
     pub fn title_bar(&self, ask: f64) -> bool {
-        #[cfg(target_os = "linux")]
-        if let (Some(session), Some(ask)) = (&self.session, lapis_host::linux::TitleBar::from_index(ask as u32)) { return session.title_bar(ask); }
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+        if let (Some(session), Some(ask)) = (&self.session, lapis_host::TitleBar::from_index(ask as u32)) { return session.title_bar(ask); }
         let _ = ask;
         false
     }
-    /// 0: unsupported or no window; 1: applied; 2: platform failure on a live window.
+    /// `state`: 0 normal, 1 maximized, 2 minimized, 3 full screen.
     pub fn set_window_state(&self, state: f64) -> u32 {
-        #[cfg(target_os = "linux")]
-        {
-            let Some(session) = &self.session else { return 0 };
-            if !session.has_window() { return 0; }
-            return if (0.0..=3.0).contains(&state) && state.fract() == 0.0 && session.set_window_state(state as u8) { 1 } else { 2 };
-        }
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = state;
-            0
-        }
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+        if let Some(session) = self.session.as_ref().filter(|s| s.has_window()) { return session.set_window_state(state as u8); }
+        let _ = state;
+        2
     }
-    /// 0: unsupported or no window; 1: applied; 2: platform failure on a live window.
+    /// How the change that was under way stands.
+    pub fn window_state_status(&self) -> u32 {
+        #[cfg(target_os = "macos")]
+        if let Some(session) = &self.session { return session.window_state_status(); }
+        1
+    }
     pub fn resize_window(&self, width: f64, height: f64) -> u32 {
-        #[cfg(target_os = "linux")]
-        {
-            let Some(session) = &self.session else { return 0 };
-            if !session.has_window() { return 0; }
-            return if session.resize_window(width.round() as i32, height.round() as i32) { 1 } else { 2 };
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+        if let Some(session) = self.session.as_ref().filter(|s| s.has_window()) {
+            return session.resize_window(width.round() as i32, height.round() as i32).into();
         }
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = (width, height);
-            0
-        }
+        let _ = (width, height);
+        2
     }
     /// Brings the window to the front after a user action, whose activation token is `token` (empty: none was given); without one it
     /// only asks for attention. False without a window, and where the platform or the display has no way to do it.
@@ -672,7 +659,7 @@ fn window_metrics_values(m: &lapis_host::metrics::MetricsSnapshot) -> WindowMetr
         keyboard_height: m.keyboard.target_bottom.into(), keyboard_duration_ms: m.keyboard.duration_ms.into(),
         keyboard_curve: m.keyboard.raw_curve.into(), font_scale: m.text_scale.into(), dark: m.dark, high_contrast: m.high_contrast,
         reduced_motion: m.reduce_motion, active: m.foreground, primary_pointer: m.primary_pointer.into(), can_hover: m.can_hover,
-        state: m.window_state.into(),
+        state: m.window_state.into(), title_bar_left: m.title_bar_left.into(), title_bar_height: m.title_bar_height.into(),
     }
 }
 
@@ -693,7 +680,7 @@ mod window_metrics_tests {
         let m = lapis_host::metrics::MetricsSnapshot {
             seq: 3, width: 1280., height: 720.5, scale: 2., max_fps: 120., safe_area: [47., 0., 34., 0.], text_scale: 1.25,
             dark: true, high_contrast: false, reduce_motion: true, foreground: true, primary_pointer: 1, can_hover: false,
-            window_state: 1,
+            window_state: 1, title_bar_left: 72., title_bar_height: 28.,
             keyboard: lapis_host::metrics::KeyboardTransition { target_bottom: 291., duration_ms: 250., raw_curve: 7, ..Default::default() },
         };
         host.surface = Some(m);
@@ -714,7 +701,7 @@ mod window_metrics_tests {
         let sample = WindowMetrics {
             inner_width: 1280., inner_height: 720.5, device_pixel_ratio: 2., max_fps: 120., safe_area_top: 47., safe_area_bottom: 34.,
             keyboard_height: 291., keyboard_duration_ms: 250., keyboard_curve: 7., font_scale: 1.25, dark: true, reduced_motion: true,
-            active: true, primary_pointer: 1, state: 1, ..Default::default()
+            active: true, primary_pointer: 1, state: 1, title_bar_left: 72., title_bar_height: 28., ..Default::default()
         };
         let page: Vec<std::sync::atomic::AtomicU32> = (0..WINDOW_METRICS.bytes() / 4).map(|_| 0.into()).collect();
         mirror::init(&page[..], 0, &WINDOW_METRICS).unwrap();

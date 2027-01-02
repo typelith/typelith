@@ -138,13 +138,13 @@ test("only a RawRepresentable witness supplies a missing rawValue", () => {
   assert.match(swift, /M\.App\.Response\(rawValue:/);
 });
 
-test("repeated nested types, reserved batch names and unsupported map keys in an SDK", () => {
+test("repeated nested types and unsupported map keys in an SDK", () => {
   const nested = "extension M.Image { public enum Mode { case small, large } }\n";
   const { doc, skipped } = lower(iface("public class Image { public var mode: M.Image.Mode }\n" + nested + nested +
     "public class WorkBatch { public var bad: [Double: Int]; public var ok: [Int: String] }"));
   const ir = parseIr(doc);
   assert.deepEqual(ir.decls.find(d => d.name === "Image_Mode").cases.map(c => c.name), ["small", "large"]);
-  assert.deepEqual(ir.decls.find(d => d.name === "WorkBatch_").methods.map(m => m.name), ["ok", "setOk"]);
+  assert.deepEqual(ir.decls.find(d => d.name === "WorkBatch").methods.map(m => m.name), ["ok", "setOk"]);
   assert.match(skipped.join("\n"), /WorkBatch\.bad: dictionary key Double/);
 });
 
@@ -292,7 +292,7 @@ open class Base { public init(a: Int)\n public func hi() }
 public class Own : M.Base { public init(b: Int) }
 public class Factory : M.Base { public convenience init(c: Int) }
 public struct W { public let x: Int\n public init(x: String) }
-public final class Names { public func transport()\n public func live() }
+public final class Names { public func transport()\n public func live()\n public func close() }
 public final class Ünï { public func größe() }`));
   const of = (name) => parseIr(doc).decls.find((d) => d.name === name);
   const said = skipped.join("\n");
@@ -305,7 +305,7 @@ public final class Ünï { public func größe() }`));
   assert.deepEqual(of("Own").methods.filter((m) => m.name.startsWith("init")).map((m) => m.params.map((p) => p.name)), [["b"]]);
   assert.deepEqual(of("Factory").methods.filter((m) => m.name.startsWith("init")).map((m) => m.params.map((p) => p.name)), [["c"], ["a"]]);
   assert.equal(of("W").native.memberwise, false, "the same label with another type is not the memberwise init");
-  assert.deepEqual(of("Names").methods.map((m) => m.name), ["transport_", "live_"]);
+  assert.deepEqual(of("Names").methods.map((m) => m.name), ["transport", "live", "close_"]);
   // a non-ASCII name parses; IR names are ASCII, the Swift name is kept
   assert.equal(parseIr(doc).decls.flatMap((d) => d.methods ?? []).find((m) => m.native.swift === "größe")?.name, "gr__e");
 });
@@ -452,7 +452,7 @@ test("lith bindgen swift writes the .gen.ts and the .gen.swift, and no runtime",
   assert.equal(readFileSync(join(gen, "swift/StoreKit.gen.swift"), "utf8"), verify("apple/StoreKit/StoreKit.gen.swift", generate(PROBES[0]).swift));
   assert.deepEqual(readdirSync(join(gen, "swift")), ["StoreKit.gen.swift"]);
   assert.deepEqual(readdirSync(gen).sort(), ["ios.gen.ts", "swift"]);
-  assert.equal(await lith(["bindgen", "swift", join(APPLE, "StoreKit.swiftinterface"), "--platform", "ios", "--roots", "Product", "--no-batch", "-o", gen]), 2);
+  assert.equal(await lith(["bindgen", "swift", join(APPLE, "StoreKit.swiftinterface"), "--platform", "ios", "--roots", "Product", "--timeouts", "-o", gen]), 2);
   assert.deepEqual(await binding(join(gen, "ios.gen.ts")),
     { platform: "ios", module: "StoreKit", kind: undefined, requires });
   assert.match(messages.join(""), /not projected: StoreKit\.Product\.purchase\(confirmIn:options:\): type UIKit\.UIScene has no wire form/);
@@ -467,7 +467,7 @@ test("lith bindgen swift writes the .gen.ts and the .gen.swift, and no runtime",
   assert.equal(await lith(["bindgen", "swift", join(APPLE, "UIKit.swift"), "--roots", "UIDevice", "-o", gen]), 2);
   assert.match(messages.join(""), /--platform ios or --platform macos/);
   assert.equal(await lith(["bindgen", "swift", join(APPLE, "UIKit.swift"), "--platform", "ios", "--roots", "UIDevice", "-o", gen]), 1, "no module name");
-  assert.equal(await lith(["bindgen", "ir", join(APPLE, "UIKit.swift"), "--platform", "ios", "--roots", "UIDevice", "-o", gen]), 2, "--platform is the swift frontend's");
+  assert.equal(await lith(["bindgen", "dbus", join(APPLE, "UIKit.swift"), "--platform", "ios", "--roots", "UIDevice", "-o", gen]), 2, "D-Bus has no --platform");
   const bad = join(root, "bad.swiftinterface");
   writeFileSync(bad, "// swift-module-flags: -module-name Bad\npublic struct S {\n");
   messages.length = 0;
