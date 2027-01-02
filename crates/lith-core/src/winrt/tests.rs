@@ -458,7 +458,7 @@ fn win64_shapes_put_each_position_in_its_own_class() {
         0
     }
     let args = [Arg::Float(1.5f64.to_bits()), Arg::Int(2), Arg::Float(3.25f32.to_bits() as u64), Arg::Int(4), Arg::Float(5.5f64.to_bits()), Arg::Int(6)];
-    assert_eq!(unsafe { call::call_win64(f as *const () as usize, 9 as *mut c_void, &args) }.unwrap(), -7);
+    assert_eq!(unsafe { call::call_win64(f as *const () as usize, 9 as *mut c_void, &args) }.unwrap() as i32, -7);
     assert_eq!(unsafe { call::call_win64(g as *const () as usize, 8 as *mut c_void, &[Arg::Int(1), Arg::Float(2.5f64.to_bits()), Arg::Int(3)]) }.unwrap(), 0);
     assert_eq!(*SEEN.lock(), vec!["9 1.5 2 3.25 4 5.5 6".to_owned(), "8 1 2.5 3".to_owned()]);
 }

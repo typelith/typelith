@@ -74,7 +74,7 @@ function stringList(file: string, field: string, v: unknown): string[] | undefin
 }
 
 export function archivePath(value: string, field: string): string {
-  if (!value.endsWith(".a")) throw new Error(`${field} must be an explicit .a archive path, got ${JSON.stringify(value)}`);
+  if (!/\.(?:a|lib)$/.test(value)) throw new Error(`${field} must be an explicit .a or .lib archive path, got ${JSON.stringify(value)}`);
   return value;
 }
 

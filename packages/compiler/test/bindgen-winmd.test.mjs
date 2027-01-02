@@ -385,6 +385,69 @@ test("lith bindgen winmd writes the module, its dispatch table and the runtime f
   assert.match(messages.join(""), /does not exist/);
 });
 
+test("--ffi writes classes over winrt and wincom of lith:ffi", async () => {
+  using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-winmd-ffi-"));
+  const root = tmp.path, { lith, messages } = host(root);
+  const write = async (fixtures, ...options) => {
+    const files = fixtures.map(f => join(root, f.module));
+    fixtures.forEach((f, i) => writeFileSync(files[i], writeWinmd(f)));
+    messages.length = 0;
+    const code = await lith(["bindgen", "winmd", ...files, "--ffi", "-o", root, ...options]), said = messages.join("");
+    assert.equal(code, 0, said);
+    return { said, text: readFileSync(join(root, "windows.gen.ts"), "utf8") };
+  };
+  const has = (text, lines) => { for (const line of lines) assert.ok(text.includes(line), `${line}\nis not in\n${text}`); };
+
+  const toast = await write([NOTIFICATIONS], "--roots", "ToastNotification,ToastNotificationManager", "--members", "ToastNotificationManager=createToastNotifierWithId,getTemplateContent");
+  has(toast.text, [
+    `import { winrt } from "lith:ffi";`,
+    "export const ToastTemplateType = { ToastImageAndText01: 0,",
+    `_ToastNotification.constructorMethod({ arguments: ["Windows.Data.Xml.Dom.XmlDocument?"] });`,
+    `const _ToastNotification_onDismissed = _ToastNotification.event("Dismissed", "TypedEventHandler<Windows.UI.Notifications.ToastNotification?, Windows.UI.Notifications.ToastDismissedEventArgs?>");`,
+    `_ToastNotificationManager.staticMethod("CreateToastNotifier", { arguments: ["String"], return: "Windows.UI.Notifications.ToastNotifier?" });`,
+    "  get tag(): string { return _ToastNotification_tag.get(this); }",
+    "  set tag(value: string) { _ToastNotification_tag.set(this, value); }",
+  ]);
+  assert.doesNotMatch(toast.text, /offDismissed|static createToastNotifier\(/);
+
+  const picker = await write([STORAGE], "--roots", "FileOpenPicker,StorageFile", "--main", "FileOpenPicker");
+  has(picker.text, [
+    "  static async create(): Promise<FileOpenPicker> {",
+    `_FileOpenPicker.property("ViewMode", "enum Windows.Storage.Pickers.PickerViewMode", { thread: "main" });`,
+    "  setViewMode(value: number): Promise<void> {",
+    "  async pickSingleFileAsync(options?: winrt.AsyncOptions): Promise<StorageFile | null> { return StorageFile.$of((await _FileOpenPicker_pickSingleFileAsync(this, options))); }",
+  ]);
+
+  const odd = await write([ODD], "--roots", "StringBag");
+  has(odd.text, [
+    `_StringBag.method("TryGet", { arguments: ["String", { out: "String" }], return: "Boolean" });`,
+    `{ delegate: "Lith.Fixture.Answer", arguments: [`,
+    `{ struct: "Lith.Fixture.Point", fields: { X: "Single", Y: "Single", Flag: "Boolean", Id: "Int64", Name: "String" } } as const;`,
+    "  close_(): void {",
+  ]);
+  assert.match(odd.said, /not projected: Lith\.Fixture\.IOdd\.Elsewhere: Lith\.Elsewhere\.Thing is in metadata that was not given/);
+
+  const shell = await write([WIN32_SHELL], "--roots", "TaskbarList=ITaskbarList3,FileOpenDialog,IShellItem", "--main", "IFileOpenDialog", "--implement", "IFileDialogEvents");
+  has(shell.text, [
+    `import { wincom } from "lith:ffi";`,
+    // after the three of IUnknown, the one of IModalWindow and the 23 of IFileDialog
+    `_IFileOpenDialog.method(27, { arguments: [], return: _IShellItemArray.orNull, thread: "main" });`,
+    `wincom.create("56fdf344-fd6d-11d0-958a-006097c9a090", _ITaskbarList3, { context })`,
+    `_IFileOpenDialog.method(4, { arguments: ["UInt32", { in: { array: _COMDLG_FILTERSPEC }, size: 0 }], return: "void", thread: "main" });`,
+    "  async getFolder(): Promise<IShellItem | null> {",
+    "  onFileOk(pfd: ",
+    "    onFolderChanging: { entry: 4, ",
+  ]);
+  assert.match(shell.said, /not projected: /);
+
+  messages.length = 0;
+  assert.equal(await lith(["bindgen", "winmd", join(root, ODD.module), "--ffi", "--roots", "Nope", "-o", root]), 1);
+  assert.match(messages.join(""), /no type Nope in the metadata that was given/);
+  messages.length = 0;
+  assert.equal(await lith(["bindgen", "winmd", join(root, ODD.module), "--roots", "StringBag", "--main", "StringBag", "-o", root]), 2);
+  assert.match(messages.join(""), /--main and --implement need --ffi/);
+});
+
 test("the generated modules and their dispatch tables type-check under a stock tsc with the lith checker options", async () => {
   using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-winmd-tsc-"));
   const root = tmp.path;

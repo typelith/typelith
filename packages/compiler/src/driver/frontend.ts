@@ -1,5 +1,5 @@
 import type { LoadedProgram } from "./codegen/backend.ts";
-import { linkProgramLibrary, loadLibrary } from "./toolchain/program-library.ts";
+import { linkProgramLibrary, loadLibrary, removeLoaded } from "./toolchain/program-library.ts";
 import { TrackingReadonlyFs } from "../fe/session-graph.ts";
 import type { DependencySnapshot } from "../fe/session-types.ts";
 import type { ProjectMacros } from "./project-macros.ts";
@@ -279,7 +279,8 @@ export async function prepareMacros(
           if (saveLinked(host, bundleCache, "macro", "cur", digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph });
         }
       } finally {
-        host.removeDir(workDir);
+        if (program === undefined) host.removeDir(workDir);
+        else program = removeLoaded(host, program, workDir);
       }
     }
     release();

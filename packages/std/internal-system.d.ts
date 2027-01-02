@@ -206,6 +206,101 @@ declare module "lith:internal:system" {
     seal(nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
     secret(): Uint8Array;
   }
+  export class ComCall {
+    private constructor();
+    answer(result: ComValues): void;
+    id(): number;
+    method(): number;
+    throw(code: number, text: string): void;
+    values(): ComValues;
+  }
+  export class ComFunctions {
+    add(name: string, slot: number, parameters: ComTypes, result: ComType, direct: boolean, patience: number, otherwise: ComValues): void;
+    constructor();
+  }
+  export class ComHandler {
+    private constructor();
+    close(): void;
+    id(): number;
+    object(): (ComObject | undefined);
+  }
+  export class ComInbox {
+    private constructor();
+    delegate(of: ComType, functions: ComFunctions): ComHandler;
+    implement(of: ComType, functions: ComFunctions): ComHandler;
+    implementEntries(of: ComInterface, functions: ComFunctions): ComHandler;
+    keepRunning(keep: boolean): void;
+    static open(receive: (value: number) => void): ComInbox;
+    take(ticket: number): (ComCall | undefined);
+  }
+  export class ComInterface {
+    private constructor();
+    extends(other: ComInterface): void;
+    static of(name: string, id: string): ComInterface;
+  }
+  export class ComMember {
+    private constructor();
+    call(values: ComValues, receive: unknown): void;
+    callElsewhere(values: ComValues, main: boolean): Promise<ComValues>;
+    static entry(of: ComInterface, slot: number, parameters: ComTypes, result: ComType, direct: boolean): ComMember;
+    static named(owner: ComType, name: string, parameters: ComTypes, result: ComType, kind: number): ComMember;
+  }
+  export class ComObject {
+    private constructor();
+    address(): bigint;
+    static at(address: bigint, owned: boolean, of: ComType): (ComObject | undefined);
+    cancel(): void;
+    className(): string;
+    close(): void;
+    convert(of: ComType, values: ComValues, receive: unknown): void;
+    convertElsewhere(of: ComType, main: boolean): Promise<ComValues>;
+    static create(clsid: string, context: number, of: ComInterface): ComValues;
+    static createElsewhere(clsid: string, context: number, of: ComInterface, main: boolean): Promise<ComValues>;
+    finish(of: ComType, main: boolean): Promise<ComValues>;
+    isSame(other: ComObject): boolean;
+    static make(values: ComValues, of: ComType): ComObject;
+    progress(of: ComType, handler: ComObject): void;
+    text(values: ComValues, receive: unknown): void;
+  }
+  export class ComType {
+    private constructor();
+    static array(of: ComType): ComType;
+    static delegate(of: ComType, parameters: ComTypes, result: ComType): ComType;
+    static enumeration(name: string): ComType;
+    exists(): boolean;
+    static generic(name: string, of: ComTypes): ComType;
+    static interface(of: ComInterface): ComType;
+    static named(name: string): ComType;
+    static plain(number: number): ComType;
+    static pointer(of: ComType, out: boolean, size: number): ComType;
+    static scalar(number: number): ComType;
+    static structure(name: string, fields: ComTypes): ComType;
+  }
+  export class ComTypes {
+    add(name: string, of: ComType): void;
+    constructor();
+  }
+  export class ComValues {
+    boolean(): boolean;
+    bytes(): Uint8Array;
+    failed(): boolean;
+    kind(): number;
+    list(): number;
+    long(): bigint;
+    constructor();
+    number(): number;
+    object(): ComObject;
+    putBoolean(value: boolean): void;
+    putBytes(value: (ArrayBuffer | Uint8Array)): void;
+    putList(count: number): void;
+    putLong(value: bigint): void;
+    putNull(): void;
+    putNumber(value: number): void;
+    putObject(object: ComObject): void;
+    putText(value: string): void;
+    takeNull(): boolean;
+    text(): string;
+  }
   export class Compress {
     private constructor();
     static brotliCompress(data: (ArrayBuffer | Uint8Array), level: number): Promise<Uint8Array>;

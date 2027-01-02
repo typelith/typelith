@@ -161,6 +161,15 @@ pub unsafe fn slot(this: *mut c_void, slot: usize) -> usize {
 /// `f` is a function of the host's `extern "system"` convention whose parameters are `this` and `args` (by class and order)
 /// and which returns an `HRESULT`; every pointer in `args` is valid for what `f` does with it.
 pub unsafe fn call(f: usize, this: *mut c_void, args: &[Arg]) -> Result<Hresult> {
+    // SAFETY: forwarded from the caller. An HRESULT is the low half of the register.
+    Ok(unsafe { call_word(f, this, args)? } as Hresult)
+}
+
+/// The same for a function that returns any integer or an address: all bits of the register, of which a smaller type has the low ones.
+///
+/// # Safety
+/// As [`call`], but for the result.
+pub unsafe fn call_word(f: usize, this: *mut c_void, args: &[Arg]) -> Result<u64> {
     #[cfg(all(windows, target_arch = "x86_64"))]
     // SAFETY: forwarded from the caller.
     return unsafe { call_win64(f, this, args) };
@@ -174,7 +183,7 @@ pub unsafe fn call(f: usize, this: *mut c_void, args: &[Arg]) -> Result<Hresult>
 ///
 /// # Safety
 /// As [`call`], for a function of the `win64` convention.
-pub unsafe fn call_win64(f: usize, this: *mut c_void, args: &[Arg]) -> Result<Hresult> {
+pub unsafe fn call_win64(f: usize, this: *mut c_void, args: &[Arg]) -> Result<u64> {
     if args.len() > 15 {
         return Err(Fail::unsupported("winrt: more than 16 machine arguments"));
     }
@@ -189,7 +198,7 @@ pub unsafe fn call_win64(f: usize, this: *mut c_void, args: &[Arg]) -> Result<Hr
     impl Bits for f64 { fn bits(v: u64) -> Self { f64::from_bits(v) } }
     macro_rules! shape {
         ($a:ty, $b:ty, $c:ty) => {{
-            type F = unsafe extern "win64" fn(u64, $a, $b, $c, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) -> i32;
+            type F = unsafe extern "win64" fn(u64, $a, $b, $c, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) -> u64;
             // SAFETY: the caller's promise; extra words are never read by the callee and the caller cleans the stack.
             let g: F = unsafe { std::mem::transmute::<usize, F>(f) };
             unsafe { g(w[0], <$a>::bits(w[1]), <$b>::bits(w[2]), <$c>::bits(w[3]), w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11], w[12], w[13], w[14], w[15]) }
@@ -212,7 +221,7 @@ pub unsafe fn call_win64(f: usize, this: *mut c_void, args: &[Arg]) -> Result<Hr
 ///
 /// # Safety
 /// As [`call`], for a function of the C convention of an AAPCS64 or SysV x86-64 target.
-pub unsafe fn call_classed(f: usize, this: *mut c_void, args: &[Arg]) -> Result<Hresult> {
+pub unsafe fn call_classed(f: usize, this: *mut c_void, args: &[Arg]) -> Result<u64> {
     const REGS: usize = if cfg!(target_arch = "aarch64") { 8 } else { 6 };
     let mut ints = vec![this as u64];
     let mut floats = Vec::new();
@@ -235,7 +244,7 @@ pub unsafe fn call_classed(f: usize, this: *mut c_void, args: &[Arg]) -> Result<
     #[cfg(target_arch = "aarch64")]
     {
         type F = unsafe extern "C" fn(u64, u64, u64, u64, u64, u64, u64, u64, f64, f64, f64, f64, f64, f64, f64, f64,
-            u64, u64, u64, u64, u64, u64, u64, u64) -> i32;
+            u64, u64, u64, u64, u64, u64, u64, u64) -> u64;
         // SAFETY: the caller's promise; registers and stack words the callee does not declare are never read.
         let g: F = unsafe { std::mem::transmute::<usize, F>(f) };
         let i = &ints;
@@ -245,7 +254,7 @@ pub unsafe fn call_classed(f: usize, this: *mut c_void, args: &[Arg]) -> Result<
     #[cfg(target_arch = "x86_64")]
     {
         type F = unsafe extern "C" fn(u64, u64, u64, u64, u64, u64, f64, f64, f64, f64, f64, f64, f64, f64,
-            u64, u64, u64, u64, u64, u64, u64, u64) -> i32;
+            u64, u64, u64, u64, u64, u64, u64, u64) -> u64;
         // SAFETY: as above.
         let g: F = unsafe { std::mem::transmute::<usize, F>(f) };
         let i = &ints;
@@ -257,6 +266,6 @@ pub unsafe fn call_classed(f: usize, this: *mut c_void, args: &[Arg]) -> Result<
 #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
 /// # Safety
 /// Never calls anything.
-pub unsafe fn call_classed(_f: usize, _this: *mut c_void, _args: &[Arg]) -> Result<Hresult> {
+pub unsafe fn call_classed(_f: usize, _this: *mut c_void, _args: &[Arg]) -> Result<u64> {
     Err(Fail::new("UNSUPPORTED_OS", "winrt: only x86-64 and AArch64 calling conventions are implemented"))
 }

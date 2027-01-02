@@ -20,7 +20,7 @@ pub(crate) fn package() -> String {
 }
 pub(crate) fn export_package() -> String {
     match package() {
-        name if matches!(name.as_str(), "lith-intl-rt" | "lith-bytes-rt" | "lith-crypto-rt" | "lith-bus-rt" | "lith-jni-rt" | "lith-objc-rt") => "lith".into(),
+        name if matches!(name.as_str(), "lith-intl-rt" | "lith-bytes-rt" | "lith-crypto-rt" | "lith-bus-rt" | "lith-jni-rt" | "lith-objc-rt" | "lith-com-rt") => "lith".into(),
         name => name,
     }
 }

@@ -15,6 +15,8 @@ const imports = new Map([
   ["./dbus.js", "export {}"], // no part of the projector
   ["./jni.js", "export {}"],
   ["./objc.js", "export {}"],
+  ["./wincom.js", "export {}"],
+  ["./winrt.js", "export {}"],
   ["lith:internal:system", "export let ffiBind,ffiCallbackClose,ffiCallbackPointer,ffiClose,ffiOpen,ffiReadBytes,ffiReadString,ffiSymbol,ffiViewBytes"],
 ]);
 const hooks = registerHooks({

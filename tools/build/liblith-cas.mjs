@@ -173,7 +173,7 @@ export function packageSlots(metadata, platform, extensions = {}) {
   own("runtime", [
     "lith-prebuild", "lith", "lith-db", "lith-db-sqlite", "lith-image", "lith-abi", "lith-runtime",
     "lith-hot", "lith-inspector", "lith-dev-transport", "lith-io", "lith-core", "lith-core-napi",
-    "lith-bytes-rt", "lith-bus-rt", "lith-jni-rt", "lith-objc-rt", "lith-crypto", "lith-crypto-rt", "lith-intl", "lith-intl-rt",
+    "lith-bytes-rt", "lith-bus-rt", "lith-jni-rt", "lith-objc-rt", "lith-com-rt", "lith-crypto", "lith-crypto-rt", "lith-intl", "lith-intl-rt",
     "lith-dbus", "lith-secret-service", "lith-jni", "lith-winrt",
   ]);
   own("runtime-quickjs", ["lith-quickjs"]);

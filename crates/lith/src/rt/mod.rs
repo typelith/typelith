@@ -148,6 +148,8 @@ extern crate lith_bus_rt;
 extern crate lith_jni_rt;
 #[cfg(feature = "ffi")]
 extern crate lith_objc_rt;
+#[cfg(feature = "ffi")]
+extern crate lith_com_rt;
 #[cfg(all(feature = "fs", feature = "tokio"))]
 mod fs;
 #[cfg(all(feature = "fs", feature = "tokio"))]

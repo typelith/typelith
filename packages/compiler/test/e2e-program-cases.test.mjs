@@ -193,12 +193,15 @@ const dev = caseBinary({
   "namespace-base-class": {
     "base.ts": "export class Base { readonly n: number; constructor(n: number) { this.n = n } twice(): number { return this.n * 2 } }",
     "lib.ts": 'import * as base from "./base.js"\nexport { base }',
+    "front.ts": 'export { Base as Front } from "./base.js"',
     "main.ts": `
       import { base } from "./lib.js"
       import * as direct from "./base.js"
+      import * as front from "./front.js"
       class A extends base.Base { constructor(n: number) { super(n + 1) } }
       class B extends direct.Base { m = 1; constructor() { super(5); this.m = super.twice() } }
-      export function run() { console.log(new A(1).twice(), new B().m, new A(1) instanceof direct.Base) }
+      class C extends front.Front { override twice(): number { return super.twice() + 1 } }
+      export function run() { console.log(new A(1).twice(), new B().m, new A(1) instanceof direct.Base, new C(3).twice(), new C(3) instanceof direct.Base) }
     `,
   },
   "reflect-constructor-target": `
@@ -338,7 +341,7 @@ const cases = [
   [dev, "logical-captured", "a local that a callback assigned must not fold either short-circuit edge"],
   [dev, "namespace-generic", "a namespace used as a value can contain a generic function", "7 漢 true\n"],
   [dev, "namespace-generic-object", "namespace getters can return objects with generic members", "7\n"],
-  [dev, "namespace-base-class", "a class of a namespace is a base whose constructor is called", "4 10 true\n"],
+  [dev, "namespace-base-class", "a class of a namespace is a base whose constructor is called", "4 10 true 7 true\n"],
   [dev, "reflect-constructor-target", "Reflect.get checks a constructor receiver and evaluates it once", "true\n7\n2\n"],
   [dev, "private-static-owner", "a public instance field cannot hide a static private brand", "true false\n"],
   [dev, "private-field-method", "a private field read ignores a public static method with the same spelling", "7\n"],

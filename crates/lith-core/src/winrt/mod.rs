@@ -198,16 +198,16 @@ pub const IID_IAGILE_OBJECT: Guid = Guid::from_u128(0x94ea2b94_e9cc_49e0_c0ff_ee
 /// COM objects start with a single owning reference. Only the last release
 /// needs to acquire the preceding writes before destroying the object.
 #[repr(transparent)]
-struct RefCount(std::sync::atomic::AtomicU32);
+pub(crate) struct RefCount(std::sync::atomic::AtomicU32);
 
 impl RefCount {
-    fn new() -> Self { Self(std::sync::atomic::AtomicU32::new(1)) }
+    pub(crate) fn new() -> Self { Self(std::sync::atomic::AtomicU32::new(1)) }
 
-    fn retain(&self) -> u32 {
+    pub(crate) fn retain(&self) -> u32 {
         self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
     }
 
-    fn release(&self) -> u32 {
+    pub(crate) fn release(&self) -> u32 {
         use std::sync::atomic::{fence, Ordering};
         let left = self.0.fetch_sub(1, Ordering::Release) - 1;
         if left == 0 { fence(Ordering::Acquire); }

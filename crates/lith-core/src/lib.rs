@@ -29,7 +29,7 @@ pub mod pty;
 #[cfg(all(feature = "process", windows))]
 #[path = "process_win.rs"]
 pub mod process;
-#[cfg(any(windows, test, feature = "winrt-fake"))]
+#[cfg(any(windows, test, feature = "winrt-fake", feature = "ffi"))]
 pub mod winrt;
 // Windows process control for lith-io (kill / alive / onSignal); the decisions are tested on every host.
 #[cfg(any(all(feature = "process", windows), test))]
@@ -61,6 +61,8 @@ pub mod event_source;
 pub mod fake_support;
 // the Android JNI bridge of `lith bindgen android` (compiled everywhere; tested against a fake env).
 pub mod jni;
+#[cfg(feature = "ffi")]
+pub mod com;
 #[cfg(feature = "ffi")]
 pub mod objc;
 mod seat;

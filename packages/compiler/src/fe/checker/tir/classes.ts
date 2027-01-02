@@ -10,7 +10,7 @@
 // not capture locals of that function (TSS1010).
 import * as q from "lith:native:checker";
 import {
-  aliased, baseTypesOf, body, combinedNodeFlags, declarations, declaredType, expression, hasModifier, heritageClause, heritageTypes, initializer, isAssignable, isEntityName, isSuperCall, kind, members as membersOf, modifierFlags,
+  baseTypesOf, body, combinedNodeFlags, declarations, declaredType, expression, hasModifier, heritageClause, heritageTypes, initializer, isAssignable, isEntityName, isSuperCall, kind, members as membersOf, modifierFlags,
   modifiers, nodeFlags, nodeName, parameters, parent, pos, propertyOf, signatureOf, staticBlock, statements, symbolAt, symbolFlags, symbolName, text, typeAt, typeFlags, typeNode, typeOfSymbol, typeSymbol, undefinedType, valueDeclaration,
   type Node, type Sym, type Type,
 } from "../checker.gen.ts";
@@ -92,16 +92,16 @@ export function baseClassRef(w: Writer, base: Node): number {
   if (ref !== 0) return ref;
   const t = typeAt(c, base), d = t && typeSymbol(t) ? valueDeclaration(typeSymbol(t)) : 0 as Node, own = w.refs.get(d);
   if (own !== undefined) return own;
-  // `extends ns.Base`: nothing here imports the class itself
-  const e = expression(base), of = kind(e) === K_PropertyAccessExpression ? symbolAt(c, expression(e)) : 0 as Sym, module = of && symbolFlags(of) & SF_Alias ? aliased(c, of) : of;
-  if (!sym || (symbolFlags(sym) & SF_Class) === 0 || !module || (symbolFlags(module) & SF_ValueModule) === 0) return 0;
-  const key = w.moduleOfSymbol(module, e), [as, type] = w.importedAs(sym);
+  // `extends ns.Base`: nothing here imports the class itself, which the module of `ns` can have from another one
+  const e = expression(base), module = unalias(c, kind(e) === K_PropertyAccessExpression ? symbolAt(c, expression(e)) : 0 as Sym), cls = unalias(c, sym);
+  if (!cls || (symbolFlags(cls) & SF_Class) === 0 || !module || (symbolFlags(module) & SF_ValueModule) === 0) return 0;
+  const key = w.moduleOfSymbol(module, e), [as, type] = w.importedAs(cls);
   return key === "" ? 0 : w.importRef(key, text(nodeName(e)), as, type);
 }
 /** The expression names a class statically: an identifier, or a class in a namespace. */
 function namesClass(w: Writer, e: Node): boolean {
   if (kind(e) === K_Identifier) return true;
-  const sym = kind(e) === K_PropertyAccessExpression && isEntityName(e) ? symbolAt(w.u.c, e) : 0 as Sym;
+  const sym = kind(e) === K_PropertyAccessExpression && isEntityName(e) ? unalias(w.u.c, symbolAt(w.u.c, e)) : 0 as Sym;
   return sym !== 0 && (symbolFlags(sym) & SF_Class) !== 0;
 }
 

@@ -62,6 +62,19 @@ describe("tools/gates/unsafe-boundary.mjs", () => {
     }
   });
 
+  it("the crates of Windows belong into lith-core as well", () => {
+    const root = tree({
+      ...OK_ROOTS,
+      "crates/lith-core/src/com.rs": "use windows_core::IUnknown;\n",
+      "crates/lith-io/src/net.rs": "use windows_sys::core::GUID;\nfn f() { windows_core::IUnknown::from_raw(p); }\nuse windows_metadata::reader;\n",
+    });
+    try {
+      assert.deepEqual(check(root).problems, [1, 2, 3].map(line => `crates/lith-io/src/net.rs:${line}: windows-sys (FFI is allowed only in crates/lith-core or crates/lapis-host)`));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("stripRust removes the content of comments, strings and raw strings, keeping line numbers", () => {
     const src = 'a // extern "C" {\n/* extern "C" { */ b\nlet s = r#"extern "C" {"#; let c = \'"\';\nextern "C" {\n';
     const out = stripRust(src);

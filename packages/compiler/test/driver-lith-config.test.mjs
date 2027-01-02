@@ -103,7 +103,7 @@ test('lith.lib expands every ${triple} relative to its package and rejects other
   assert.equal(resolveLib('native/${triple}/lib-${triple}.a'), archive);
   assert.equal(resolveLib(archive), archive);
   assert.equal(resolveLib(undefined), undefined);
-  assert.throws(() => resolveLib('greeter'), /"lith\.lib" must be an explicit \.a archive path, got "greeter"/);
+  assert.throws(() => resolveLib('greeter'), /"lith\.lib" must be an explicit \.a or \.lib archive path, got "greeter"/);
   assert.throws(() => resolveLib([archive]), /"lith\.lib"/);
   assert.throws(() => resolveLib('native/${triple}/${arch}/../lib.a'), /"lith\.lib" unknown placeholder \$\{arch\}/);
 });
@@ -204,14 +204,14 @@ test('e2e: package.json "lith": { "lib": "..." } works without CLI --lib, and CL
 
     const named = await runLith(['check', entry, '--lib', 'lapis']);
     assert.equal(named.code, 1);
-    assert.match(named.stderr, /--lib must be an explicit \.a archive path, got "lapis"/);
+    assert.match(named.stderr, /--lib must be an explicit \.a or \.lib archive path, got "lapis"/);
 
     // Even an existing extensionless file cannot act as a variant or archive.
     writeFileSync(join(dir, 'lapis'), '');
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'lib-from-pkgjson', lith: { lib: 'lapis' } }));
     const inPackage = await runLith(['check', entry]);
     assert.equal(inPackage.code, 1);
-    assert.match(inPackage.stderr, /"lith\.lib" must be an explicit \.a archive path, got "lapis"/);
+    assert.match(inPackage.stderr, /"lith\.lib" must be an explicit \.a or \.lib archive path, got "lapis"/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(cache, { recursive: true, force: true });

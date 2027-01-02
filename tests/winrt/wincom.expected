@@ -1,0 +1,9 @@
+a class by its identifier, and another interface of the object: 00021401-0000-0000-c000-000000000046 0
+a string that the callee makes: true true
+the shortcut, read again: C:\Windows\notepad.exe notes.txt 3
+its properties: Example.Notes true null
+through a stream in TypeScript: true C:\Windows\regedit.exe /m
+a dialog, on the thread with a message loop: true true notes.txt
+a class that is not there: WincomError 0x80040154, with a message
+an interface that it does not have: TypeError: The object is no IFileDialog
+a failure: WincomError 0x80070003, with a message

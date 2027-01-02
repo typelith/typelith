@@ -1969,6 +1969,7 @@ version = "0.1.0"
 dependencies = [
  "lith-bus-rt",
  "lith-bytes-rt",
+ "lith-com-rt",
  "lith-core",
  "lith-crypto",
  "lith-crypto-rt",
@@ -2028,6 +2029,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lith-com-rt"
+version = "0.1.0"
+dependencies = [
+ "lith-core",
+ "lith-macros",
+ "parking_lot",
+ "tokio",
+]
+
+[[package]]
 name = "lith-core"
 version = "0.1.0"
 dependencies = [
@@ -2046,6 +2057,8 @@ dependencies = [
  "parking_lot",
  "rustix",
  "tokio",
+ "windows-core",
+ "windows-metadata",
  "windows-sys 0.61.2",
  "zeroize",
 ]
@@ -3997,15 +4010,21 @@ dependencies = [
 
 [[package]]
 name = "windows-link"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+
+[[package]]
+name = "windows-link"
 version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
 
 [[package]]
-name = "windows-link"
-version = "0.2.1"
+name = "windows-metadata"
+version = "0.102.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+checksum = "c2273170091edfe338bd42860f569d8714e59c25dade78e8a8e586a062aa8fe3"
 
 [[package]]
 name = "windows-numerics"

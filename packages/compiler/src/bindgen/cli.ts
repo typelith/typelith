@@ -19,6 +19,7 @@ import { parseSwiftInterface, SwiftSyntaxError } from "./swift/swift-syntax.ts";
 import { emitWinRtTable, lowerWinmd, WinmdRootError, type WinRtLowered } from "./windows/winmd-lower.ts";
 import { lowerImports } from "./windows/win32.ts";
 import { emitData, lowerData, type DataDecl } from "./windows/win32-data.ts";
+import { emitWindowsClasses, type WindowsClasses } from "./windows/winmd-emit.ts";
 import { readWinmd, WinmdFormatError, type Winmd } from "./windows/winmd-read.ts";
 import { NATIVE_KINDS, type NativeKind } from "../util/native-kind.ts";
 
@@ -79,7 +80,10 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       ABI parameters, struct offsets); roots take full WinRT names or short names; members that cannot be projected are listed one by one (including delegates that return a value or take floats / structs or two or more parameters: the runtime has only one kind of delegate). The module name defaults to winrt.
       For static Win32 DLL exports use the method name or <namespace>.<type>.<method>; they are written to src/gen/windows.gen.ts under the package root.
       Win32Metadata standard COM (Windows.Win32.winmd): a root is a CLSID name (the interface is I<name>) or <CLSID>=<interface> (such as
-      TaskbarList=ITaskbarList3), create() = CoCreateInstance, and all members run on the STA (Promise).`;
+      TaskbarList=ITaskbarList3), create() = CoCreateInstance, and all members run on the STA (Promise).
+  lith bindgen winmd <metadata.winmd> [<more.winmd> …] --ffi --roots <type name,…> [--members <type>=<name,…>]… [--main <type>]… [--implement <interface>]… [-o <output directory>] [--name <file.gen.ts>]
+      Writes only <file>.gen.ts, with a class for each root over winrt and wincom of lith:ffi: no Transport, no call table and no runtime. --main: it belongs to the thread
+      with a message loop, and its members return promises. --implement: a function that makes an object with an interface of COM from functions of the program.`;
 
 /** The Clang target of each platform when the command runs on another one. */
 const CLANG_TARGETS: Readonly<Record<string, string>> = {
@@ -132,6 +136,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   const extraClasses: string[] = [];
   const swiftSources: string[] = [];
   const mains: string[] = [];
+  const implemented: string[] = [];
   const policies = new Map<string, string>();
   let batch = true;
   const projected = new Map<string, Set<string>>();
@@ -187,7 +192,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     else if ((frontend === "c" || frontend === "objc") && a === "--") { clangArgs = argv.slice(i + 1); break; }
     else if ((frontend === "swift" || frontend === "c" || frontend === "objc") && a === "--platform") platform = value();
     else if (frontend !== "ir" && frontend !== "dbus" && a === "--module") module = value();
-    else if ((frontend === "android" || frontend === "objc") && a === "--ffi") ffi = true;
+    else if ((frontend === "android" || frontend === "objc" || frontend === "winmd") && a === "--ffi") ffi = true;
     else if (frontend === "dbus" && a === "--timeouts") timeouts = true;
     else if (frontend === "android" && a === "--jni-out") nativeOut = value();
     else if ((frontend === "android" || frontend === "winmd" || frontend === "dbus" || frontend === "swift" || frontend === "objc") && (a === "--members" || a === "--members-file")) {
@@ -223,7 +228,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     }
     else if (frontend === "swift" && a === "--swift-out") nativeOut = value();
     else if (frontend === "swift" && a === "--swift-source") swiftSources.push(value());
-    else if (frontend === "objc" && a === "--main") mains.push(value());
+    else if (frontend === "winmd" && a === "--implement") implemented.push(value());
+    else if ((frontend === "objc" || frontend === "winmd") && a === "--main") mains.push(value());
     else if (a.startsWith("-")) throw new BindgenUsageError(`bindgen: unknown option ${a}`);
     else if (input === undefined) input = a;
     else if (frontend === "winmd") more.push(a);
@@ -294,6 +300,12 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       if (!host.exists(p)) throw new BindgenUsageError(`bindgen: declaration file does not exist: ${p}`);
       files.push(parseInput(p, () => readWinmd(host.readFile(p))));
     }
+    if (ffi) {
+      if (kind !== undefined || module !== undefined || casts.size > 0) throw new BindgenUsageError("bindgen winmd: --ffi takes --roots, --members, --main, --implement, --name, --package and -o only");
+      const named = roots;
+      return writeClasses(host, "winmd", out, packageMode, name ?? "windows.gen.ts", () => emitWindowsClasses(files, named, projected, mains, implemented));
+    }
+    if (mains.length > 0 || implemented.length > 0) throw new BindgenUsageError("bindgen winmd: --main and --implement need --ffi");
     try {
       const imported = lowerImports(files, roots);
       const lowered = lowerData(files, imported.rest);
@@ -460,8 +472,8 @@ function bindObjc(host: BindgenHost, input: string, platform: string, clangArgs:
 }
 
 /** The one file of `--ffi`. */
-function writeClasses(host: BindgenHost, source: string, out: string, packageMode: boolean, name: string, emit: () => DBusClasses | JavaClasses | ObjcClasses): number {
-  let classes: DBusClasses | JavaClasses | ObjcClasses;
+function writeClasses(host: BindgenHost, source: string, out: string, packageMode: boolean, name: string, emit: () => DBusClasses | JavaClasses | ObjcClasses | WindowsClasses): number {
+  let classes: DBusClasses | JavaClasses | ObjcClasses | WindowsClasses;
   try { classes = emit(); } catch (e) { throw e instanceof Unsupported ? new IrError(`bindgen ${source}: ${e.message}`) : e; }
   const dir = host.resolvePath(out), gen = packageMode ? host.join(dir, "src", "gen") : dir, file = host.join(gen, name);
   host.mkdirp(gen);

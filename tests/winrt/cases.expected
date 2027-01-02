@@ -1,0 +1,66 @@
+Boolean: true false | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateBoolean must be Boolean
+UInt8: 0 255 | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateUInt8 must be UInt8
+Int16: -32768 32767 | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateInt16 must be Int16
+UInt16: 65535 | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateUInt16 must be UInt16
+Int32: -2147483648 2147483647 | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateInt32 must be Int32
+UInt32: 4294967295 | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateUInt32 must be UInt32
+Int64: -9223372036854775808n 5n | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateInt64 must be Int64
+UInt64: 18446744073709551615n | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateUInt64 must be UInt64
+Single: 1.5 NaN | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateSingle must be Single
+Double: -0 Infinity | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateDouble must be Double, and not null
+Char16: "é" | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateChar16 must be Char16
+String: "" "a\u0000b" "😀" | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateString must be String, and not null
+Guid: "00021401-0000-0000-c000-000000000046" | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateGuid is no GUID, such as "9e365e57-48b2-4160-956f-c7385120bbfc"
+TimeSpan: 1500 -0.5 | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreateTimeSpan must be TimeSpan
+Point: { X: 1, Y: -2.5 } | TypeError: Argument 1 of Windows.Foundation.PropertyValue.CreatePoint, Y, must be Single
+DateTime: 1969-12-31T23:59:59.999Z TypeError: The value must be DateTime
+arrays: [ 1, 2 ] [ 'a', '' ] Uint8Array(1) [ 7 ] [] | TypeError: No object stands for Int32[]
+collections: [ 'a', 'b' ] Map(1) { 'a' => 1 }
+an interface with its own identifier: TypeError: The object is no IVectorView<Int32>
+"int32": TypeError: "int32" is no type that has a short name. Write the whole name, such as "Windows.Foundation.Uri"
+"Windows.Foundation.Collections.IVector<String>": TypeError: "Windows.Foundation.Collections.IVector" is written "IVector" here
+"IVector<String": TypeError: "IVector<String" is not a type as it is written here: "Int32", "String", "Windows.Foundation.Uri", "enum Windows.System.Power.BatteryStatus", "IVectorView<String>", "UInt8[]", and "Windows.Foundation.Uri?" for one that can be null
+"Array<String>": TypeError: "Array" is no type that has a short name. Write the whole name, such as "Windows.Foundation.Uri"
+"enum": TypeError: "enum" is no type that has a short name. Write the whole name, such as "Windows.Foundation.Uri"
+false true
+Error: This version of Windows has no Windows.No.Such. A type has its full name, such as Windows.Foundation.Uri
+TypeError: Windows.Foundation.Uri has no CombineURI
+TypeError: new Windows.Foundation.Uri is declared as () returns Windows.Foundation.Uri, and there are (String) returns Windows.Foundation.Uri; (String, String) returns Windows.Foundation.Uri
+TypeError: Windows.Foundation.Uri has no put_Port
+TypeError: Windows.Foundation.Uri.get_Host: the result is String, and is declared as Int32
+TypeError: Windows.System.Power.PowerManager.get_BatteryStatus: the result is enum Windows.System.Power.BatteryStatus, and is declared as Windows.System.Power.BatteryStatus: the type has to say what it is
+TypeError: Windows.UI.ColorHelper.ToDisplayName: argument 1 is the struct Windows.UI.Color, whose fields are { A: UInt8, R: UInt8, G: UInt8, B: UInt8 }
+TypeError: Windows.System.Power.PowerManager.add_PowerSupplyStatusChanged: argument 1 is EventHandler<Object>, and is declared as TypedEventHandler<Object, Object>
+TypeError: The object of Windows.Foundation.Uri.get_Host must be one of Windows | TypeError: The object has no Windows.Foundation.Uri.get_Host: it is a Windows.Foundation.Collections.PropertySet
+TypeError: The object is closed | TypeError: The object is closed
+out of an event: true
+out of an operation: true
+out of an event: true
+out of an operation: true
+a delegate that is an object: 2 TypeError: The object is closed
+three at once: [ 'a', 'b', 'c' ]
+nobody waits for ever: nothing, but undefined true
+aborted before: Error: before it began
+the same object: true from the program from the program
+after close: WinrtError 0x80010108, with a message | TypeError: The object is closed
+no function for a method: WinrtError 0x80004001, with a message
+a wrong function: TypeError: Windows.Foundation.IStringable.ToString: it takes 0 arguments, and is declared with 1
+no such method: TypeError: Windows.Foundation.IStringable has no toString with the signature () returns String
+events after the end: 1
+an object of the main thread: 1 | TypeError: The object is not agile. It came from a call with thread: "main", and can be used only in such calls
+closed: TypeError: The object is closed
+numbers: 2.5 200 502
+strings: é-b -null
+structs: {
+  id: '5d2d0c5e-5a3c-4b8e-9d1d-2f6a3f1a7c01',
+  pair: { a: 1.5, b: 2 },
+  flag: true
+}
+an array with its length: [ 0, 1, 4, 9 ] 4 undefined
+variants: object null, string a | bigint 5, number 0.5 | boolean true, object null
+itself: true
+its error: true
+that of a method without an HRESULT: true
+an entry without a function: WincomError 0x80004001, with a message
+by its address: true null TypeError: The object is no IOther
+entries: TypeError: entry 2 of IOwn: the first three entries are those of IUnknown, which are not for programs | TypeError: "no" is no identifier of an interface, such as "000214F9-0000-0000-C000-000000000046"

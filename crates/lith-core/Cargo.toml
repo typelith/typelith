@@ -19,7 +19,7 @@ tokio = ["dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "tokio/time", "tokio/
 # kill(2), fd mapping and setsid in the child (Command::pre_exec), signal handlers (self-pipe)
 process = ["dep:gethostname", "tokio", "tokio/net"]
 # lith:ffi: dlopen / dlsym and calls of C functions by signature table (kernel/ffi.rs); enabled through lith's feature ffi
-ffi = ["rt", "dep:libloading", "dep:objc2"]
+ffi = ["rt", "dep:libloading", "dep:objc2", "dep:windows-core", "dep:windows-metadata"]
 # Node-API runtime (versions 1 to 10) (src/napi/): only for programs that use Node-API
 napi = ["rt", "tokio"]
 # the fake JavaVM / JNIEnv of src/jni/fake.rs outside lith-core's own tests (the jni_loopback example that
@@ -53,6 +53,9 @@ nix = { version = "=0.31.4", default-features = false, features = ["feature", "s
 # `exception` brings the one compiled `@try`
 objc2 = { version = "0.6.5", default-features = false, features = ["std", "exception"], optional = true }
 [target.'cfg(windows)'.dependencies]
+windows-core = { version = "0.62.2", optional = true }
+# the files in which Windows describes its own types (src/com/metadata.rs)
+windows-metadata = { version = "0.102", default-features = false, optional = true }
 windows-sys = { version = "0.61.2", default-features = false, features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -73,6 +76,9 @@ windows-sys = { version = "0.61.2", default-features = false, features = [
     "Win32_System_Kernel",
     # the STA queue of src/winrt/sta.rs (CoInitializeEx, MsgWaitForMultipleObjectsEx + PeekMessageW)
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Ole",
     "Win32_UI_WindowsAndMessaging",
 ] }
 

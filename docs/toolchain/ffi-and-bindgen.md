@@ -1,6 +1,6 @@
 # FFI and bindgen
 
-This document describes the ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons, D-Bus, Java and Objective-C, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
+This document describes the ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons, D-Bus, Java, Objective-C, the Windows Runtime and COM, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
 
 | Way | Use for | Checked at compile time |
 | --- | --- | --- |
@@ -8,6 +8,8 @@ This document describes the ways a program reaches native code: `lith:ffi` for C
 | `dbus` of `lith:ffi` | A service on a D-Bus | The types of each signature |
 | `jni` of `lith:ffi` | Classes of Java or Android, and a jar | The types of each signature |
 | `objc` of `lith:ffi` | Frameworks of macOS and iOS | The types of each signature |
+| `winrt` of `lith:ffi` | The Windows Runtime | The types of each signature |
+| `wincom` of `lith:ffi` | COM, as in the Windows shell | The types of each signature |
 | `lith:ffi` with a Node-API addon | An existing `.node` file | The export types you write |
 | Native module (Rust) | New capabilities with safe code | Declarations generated from Rust |
 | `lith bindgen` | Platform SDKs (Swift, Android, WinRT, D-Bus, C headers) | Generated from the SDK's metadata |
@@ -358,6 +360,135 @@ NSXMLParser.method("parse", { arguments: [], return: "BOOL" })(parser);
 
 `lith bindgen objc <framework> --ffi --roots <names>` writes a class for each class, functions for each protocol, and a function for each C function that is named, over the same functions; it needs the SDK. A program that does not use `objc` contains none of it. `tests/objc/tour.ts` is a longer example. For Swift APIs that are not visible to Objective-C there is [`lith bindgen swift`](#swift-interfaces). What cannot be called are methods with vectors, unions or a variable number of arguments.
 
+## `lith:ffi`: Windows Runtime
+
+`winrt` calls the classes of the Windows Runtime, which are the newer system APIs of Windows, and makes delegates and objects that they call. The older ones have [COM](#lithffi-com).
+
+```ts
+import { winrt } from "lith:ffi";
+
+const Uri = winrt.find("Windows.Foundation.Uri");
+const createUri = Uri.constructorMethod({ arguments: ["String"] });
+const host = Uri.property("Host", "String");
+const combine = Uri.method("CombineUri", { arguments: ["String"], return: "Windows.Foundation.Uri" });
+using base = createUri("https://example.org/a/b");
+console.log(host.get(base), combine(base, "../c").toString()); // example.org https://example.org/c
+
+const parse = winrt.find("Windows.Data.Json.JsonArray").staticMethod("Parse", { arguments: ["String"], return: "Windows.Data.Json.JsonArray" });
+console.log(parse("[1, 2]").as("IIterable<Windows.Data.Json.IJsonValue>").length); // 2
+try {
+  parse("[1,");
+} catch (e) {
+  if (e instanceof winrt.WinrtError) console.log(e.hresult.toString(16)); // 83750007
+}
+
+const PropertySet = winrt.find("Windows.Foundation.Collections.PropertySet");
+const insert = PropertySet.method("Insert", { arguments: ["String", "Object?"], return: "Boolean" });
+const onChange = PropertySet.event("MapChanged", "MapChangedEventHandler<String, Object>");
+const changedKey = winrt.find("IMapChangedEventArgs<String>").property("Key", "String");
+using settings = PropertySet.constructorMethod({ arguments: [] })();
+{
+  using _subscription = onChange(settings, (_sender, change) => {
+    console.log(changedKey.get(change)); // city
+  });
+  insert(settings, "city", "London");
+}
+
+const ThreadPool = winrt.find("Windows.System.Threading.ThreadPool");
+const WorkItem = { delegate: "Windows.System.Threading.WorkItemHandler", arguments: ["IAsyncAction"] } as const;
+const run = ThreadPool.staticMethod("RunAsync", { arguments: [WorkItem], return: "IAsyncAction" });
+await run(() => {
+  console.log("called by another thread"); // called by another thread
+}, { signal: AbortSignal.timeout(10_000) });
+```
+
+`find`, `method`, `property` and `event` look nothing up before the first use, so they can stand at the top of a file. `exists` of a class says whether this version of Windows has it. On other systems the types are the same, and every call is an error that says there is no Windows Runtime.
+
+Types have the names of Microsoft's documentation, as string literals. Those of an application are written in full; what every API uses has its short name, such as `IVectorView<String>` and `TypedEventHandler<…>`. The types of arguments and results follow from them:
+
+| Windows Runtime | TypeScript |
+| --- | --- |
+| `Boolean` | `boolean` |
+| `Int8` to `UInt32`, `Single`, `Double` | `number` |
+| `Int64`, `UInt64` | `bigint`; arguments also take safe integers |
+| `String`, `Char16`, `Guid` | `string` |
+| `"enum Windows.System.Power.BatteryStatus"` | `number` |
+| `DateTime`, `TimeSpan` | `Date`, and a number of milliseconds |
+| `Point`, `Size`, `Rect` | object with the fields |
+| `{ struct: "Windows.UI.Color", fields: { A: "UInt8", … } }` | any other struct, with its fields in their order |
+| `IReference<Int32>` | `number \| null` |
+| `UInt8[]`, `String[]` | `Uint8Array`, array |
+| `IVectorView<T>`, `IIterable<T>`, `IMapView<K, V>` | array, array, `Map`, copied |
+| `IVector<T>`, `IMap<K, V>` | as arguments also array and `Map`; a result is the object, and `as("IVectorView<T>")` copies it |
+| `IAsyncAction`, `IAsyncOperation<T>`, and both with progress | as a result a promise |
+| `{ delegate: "Full.Name", arguments: […], return: … }`, `TypedEventHandler<…>`, `EventHandler<…>` | function; with `nullable: true` also `null` |
+| `{ out: "Int32" }` | `winrt.Cell`, an object with `value`, which is written |
+| a class or an interface, `Object` | `winrt.WinrtObject`, with its name as the type argument |
+| a type with `?`, such as `Object?` | the same, or `null` |
+
+- **Checks.** Windows describes its types in files that come with it. Before a method is called for the first time, the declaration is compared with them, and so are structs, delegates and the functions of `implement`. A wrong one is a `TypeError`, and nothing is called. The comparison also finds the interface of a method, its entry and the identifiers of generic interfaces, so none of them is written down. Classes of other libraries than Windows itself are not found.
+- **Null.** The metadata does not say what can be null. A null where the type has no `?` is a `TypeError`.
+- **Objects.** An object has the class that it was declared with. `as("Windows.Foundation.IClosable")` gives it another class or interface that it has, or a `TypeError`. `as("Int32")` gives the value of an object that stands for one, and `winrt.box("Int32", 5)` makes such an object. For an `Object`, a string or boolean is boxed.
+- **Operations.** The function takes `{ signal, progress }` as one more argument. When the signal is aborted, the operation is cancelled and the promise rejects with the reason.
+- **Events.** `event` and `staticEvent` give a function that adds a handler and returns a subscription, which ends with `using` or `close`. The program keeps running while it has one, unless its `unref()` is called.
+- **Errors.** A failed call throws a `winrt.WinrtError` with `hresult` and the message that Windows has for it.
+- **Threads.** A call runs on the thread of the program, which is in the multithreaded apartment, and waits. With `thread: "pool"` it runs on another thread and returns a promise: use that for everything that can block. With `thread: "main"` it runs on a thread with a message loop, in a single-threaded apartment, which pickers and other parts of the user interface need. An object that belongs to one apartment is refused in the other, and `object.as(type, { thread: "main" })` asks it there; most belong to none.
+- **Release.** Objects are released with `using`, with `close`, and when they are collected, each in its apartment. `close` does not call the `Close` of `IClosable`. A closed object is a `TypeError`.
+
+### Windows calls the program
+
+A function can be given for every delegate. `winrt.find("IIterable<String>").implement({ … })` makes an object with functions for the methods of an interface, by their names in the metadata: a property is `get_Current` and `put_Current`. A method without a function answers that it is not implemented. `winrt.delegate(type, call)` makes a delegate that can be closed.
+
+- **On which thread.** A function always runs on the thread of the program. When it is called there, inside a call of the program, it runs at once. Any other thread waits for the program to get to it.
+- **How long.** Such a thread waits 5 seconds, or as long as `timeout` beside `arguments` says. Then it gets the value of `otherwise`, else the error `RPC_E_TIMEOUT`, and a warning is printed. This also ends the wait when the program is itself inside a call that waits for that thread; give that call `thread: "pool"`. A `void` function with `timeout: 0` does not hold up its caller at all.
+- **Errors.** What a function throws goes to its caller as an HRESULT. When the call of the program, or the operation that it waits for, fails with that, the error is the same object that was thrown; throw a `winrt.WinrtError` to choose the HRESULT. Windows drops what the handler of an event returns, so an error there comes out of the call that the program is inside of, or is an uncaught one. The same goes for a method of COM that returns no HRESULT.
+- **How long they live.** A function that is given for a delegate lives as long as Windows holds it, and the program runs until then. The functions of `implement` live until `close` or `using`, or until nobody uses the object any more. They do not keep the program running; `ref()` does, until `unref()` or `close`.
+- **After `close`** a caller that Windows still has gets the error `RPC_E_DISCONNECTED`.
+
+`lith bindgen winmd <files> --ffi --roots <names>` writes a class for each class, over the same functions; `--main <name>` is for one that belongs to the thread with a message loop. The metadata of Windows is in `System32\WinMetadata`. `tests/winrt/tour.ts` is a longer example. A program that does not use `winrt` or `wincom` contains none of it. Not possible are classes that extend one of Windows, as XAML needs, and methods with more than eight words of arguments on the stack.
+
+## `lith:ffi`: COM
+
+`wincom` calls the older system APIs of Windows, which have no description that a program could ask. An interface is its identifier, and a method is its number in the table of the interface. Objects, threads, functions for Windows and their lives are as for `winrt`.
+
+```ts
+import { wincom } from "lith:ffi";
+
+const IPersist = wincom.find("0000010c-0000-0000-c000-000000000046", { name: "IPersist" });
+const IPersistFile = wincom.find("0000010b-0000-0000-c000-000000000046", { name: "IPersistFile", extends: IPersist });
+const IShellLink = wincom.find("000214f9-0000-0000-c000-000000000046", { name: "IShellLinkW" });
+const getClassId = IPersist.method(3, { arguments: [], return: "Guid" });
+const load = IPersistFile.method(5, { arguments: ["PCWSTR", "DWORD"], return: "void" });
+const getHotkey = IShellLink.method(12, { arguments: [], return: "WORD" });
+const setHotkey = IShellLink.method(13, { arguments: ["WORD"], return: "void" });
+
+using link = wincom.create("00021401-0000-0000-c000-000000000046", IShellLink, { context: "inproc" });
+setHotkey(link, 0x0641);
+console.log(getHotkey(link)); // 1601
+using file = link.as(IPersistFile);
+console.log(getClassId(file)); // 00021401-0000-0000-c000-000000000046
+try {
+  load(file, "C:\\no\\such\\file.lnk", 0);
+} catch (e) {
+  if (e instanceof wincom.WincomError) console.log(e.hresult.toString(16)); // 80070003
+}
+```
+
+**Nothing here can be checked.** The numbers and types are yours: a wrong entry calls another method, and a wrong type reads or writes memory that is not meant, which can end the program or corrupt it. Take them from the headers of the SDK, where the order of the methods counts and not that of the documentation, or better, let `lith bindgen winmd Windows.Win32.winmd --ffi` write them from Microsoft's metadata.
+
+- **Entries** count from `IUnknown`, which has 0 to 2, through every interface that is extended. So the first method of `IPersistFile` is 4, after the one of `IPersist`. `extends` lets a method of `IPersist` take an `IPersistFile`.
+- **Results.** Nearly every method returns an `HRESULT`. A failure is thrown, and `return` is the value that the last argument of C, an `[out, retval]` pointer, leads to, or `"void"`. With `hresult: false` the method itself returns `return`, such as `"ULONG"`, `"BOOL"` or `"void"`, or an `"HRESULT"` whose different successes matter.
+- **Types.** Besides those of `winrt` there are `BYTE`, `WORD`, `DWORD`, `UINT`, `ULONG`, `INT`, `LONG`, `LONGLONG`, `ULONGLONG`, `BOOL`, `HRESULT`, `HWND` and `pointer` (a `bigint`; arguments also take a `Uint8Array`), `REFIID`, `REFCLSID`, `REFGUID`, `IUnknown`, and an interface that `find` gave, which as `.orNull` can be null. A struct is `{ struct: "NAME", fields: { … } }`, and `{ in: type }` and `{ out: type }` are pointers to one value.
+- **Strings.** `PCWSTR` and `BSTR` are strings. A `PWSTR` or `BSTR` that the method gives is copied and freed. Where the caller gives the room, use `{ out: "UInt16[]", size: 1 }`: `size` is the index of the argument that has the length. `{ in: "UInt8[]", size: 1 }` is an array with its length beside it.
+- **Variants.** `VARIANT`, `PROPVARIANT` and `REFPROPVARIANT` take and give `null`, booleans, numbers, strings and objects. `wincom.variant("UInt32", 5)` says which number is meant. Arrays in them are not supported, and neither are calls by name through `IDispatch`.
+- **Classes.** `context` says where the object may live. With `thread: "main"` it is made on the thread with a message loop, and so must its methods be called; dialogs need this.
+- **For Windows.** `implement` takes the entry of each function beside its types, and an entry without one answers `E_NOTIMPL`. The object answers for its interface, for those that it extends and for `IUnknown`, and is free of apartments.
+- **With C.** `object.pointer` is the address for a function of `dlopen`, and `object.as(IStream).pointer` that of one interface. `wincom.fromPointer(IStream, address, { owned: true })` is the object that such a function gave.
+
+`lith bindgen winmd Windows.Win32.winmd --ffi` takes interfaces, and classes as `--roots ShellLink=IShellLinkW`. `--implement IStream` writes a function that makes an object with an interface. The file is in the NuGet package Microsoft.Windows.SDK.Win32Metadata.
+
+`tests/winrt/wincom.ts` makes and reads a shortcut, gives the shell a stream in TypeScript and sets up a dialog.
+
 ## `lith:ffi`: Node-API addons
 
 ```ts
@@ -522,7 +653,7 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | Objective-C headers of a framework | `lith bindgen objc <framework\|header> --ffi` |
 | D-Bus introspection XML | `lith bindgen dbus <xml>` (classes over `dbus` of `lith:ffi`) |
 | JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>`; with `--ffi` for any jar, over `jni` |
-| Windows metadata | `lith bindgen winmd <winmd>` |
+| Windows metadata | `lith bindgen winmd <winmd>`; with `--ffi` over `winrt` and `wincom` |
 | A prepared declaration IR | `lith bindgen ir <json>` |
 
 All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes, `--weave` for abstract Android classes, `--listener` for a pair of Android methods where one takes back the callback object the other was given, and `--package` for a package layout.

@@ -56,7 +56,7 @@ const FFI = [
   { kind: 'asm!', re: /\b(?:asm|global_asm)\s*!/g },
   { kind: 'libc', re: /(?:\blibc\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?libc\b)/g },
   { kind: 'objc2', re: /(?:\bobjc2(?:_[a-z_]+)?\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?objc2(?:_[a-z_]+)?\b)/g },
-  { kind: 'windows-sys', re: /(?:\bwindows_sys\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?windows_sys\b)/g },
+  { kind: 'windows-sys', re: /(?:\bwindows_(?:sys|core|metadata)\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?windows_(?:sys|core|metadata)\b)/g },
   { kind: 'libloading', re: /(?:\blibloading\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?libloading\b)/g },
 ];
 

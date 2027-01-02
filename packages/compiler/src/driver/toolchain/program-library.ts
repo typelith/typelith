@@ -118,16 +118,33 @@ export function loadLibrary(host: CliHost, load: (path: string) => LoadedProgram
     return load(file);
   } catch (first) {
     const dir = host.makeTempDir("lith-macro-exec-");
+    let program: LoadedProgram | undefined;
     try {
       const copy = host.join(dir, "macro.so");
       host.writeFileAtomic(copy, host.readFile(file), false, 0o600);
       if (host.fileSha256(copy) !== digest) throw new Error("the copy is not the library that was linked");
-      return load(copy);
+      program = load(copy);
     } catch {
       throw new Error(`cannot load the macro program ${file}: ${first instanceof Error ? first.message : String(first)}. `
         + "A file system mounted noexec cannot hold it: give --cache-dir and TMPDIR directories that allow execution");
     } finally {
-      host.removeDir(dir);
+      if (program === undefined) host.removeDir(dir);
     }
+    return removeLoaded(host, program, dir);
   }
+}
+
+/** Removes the directory that a library was loaded from. Windows does not remove a file that is loaded, so there it goes when the program is closed. */
+export function removeLoaded(host: CliHost, program: LoadedProgram, dir: string): LoadedProgram {
+  if (host.platform !== "win32") {
+    host.removeDir(dir);
+    return program;
+  }
+  return {
+    entries: program.entries,
+    close(): void {
+      program.close();
+      host.removeDir(dir);
+    },
+  };
 }
