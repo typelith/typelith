@@ -1,11 +1,15 @@
 use super::*;
 
+/// All secrets share one pool, which gives a freed slot to the next one. A test that looks at slots or arenas holds this.
+static POOL_TEST: Mutex<()> = Mutex::new(());
+
 fn pattern_byte(i: usize) -> u8 {
     ((i.wrapping_mul(131).wrapping_add(0x5d)) ^ (i >> 2)) as u8
 }
 
 #[test]
 fn small_keys_share_one_page_and_take_slice_clears_input() {
+    let _alone = POOL_TEST.lock();
     let page = page_len();
     let mut src = [0u8; 32];
     for (i, b) in src.iter_mut().enumerate() {
@@ -22,6 +26,7 @@ fn small_keys_share_one_page_and_take_slice_clears_input() {
 
 #[test]
 fn hundred_thousand_keys_and_batches_beyond_memlock_limit() {
+    let _alone = POOL_TEST.lock();
     for i in 0..100_000usize {
         let s = Secret::init(32, |out| out[0] = (i & 0xff) as u8);
         assert_eq!(s[0], (i & 0xff) as u8);
@@ -41,6 +46,7 @@ fn hundred_thousand_keys_and_batches_beyond_memlock_limit() {
 #[test]
 fn linux_dontdump_and_zeroed_in_proc_self_mem_after_drop() {
     use std::io::{Read, Seek, SeekFrom};
+    let _alone = POOL_TEST.lock();
 
     const N: usize = 64;
     let secret = Secret::init(N, |out| {
@@ -78,10 +84,11 @@ fn linux_dontdump_and_zeroed_in_proc_self_mem_after_drop() {
 
     drop(secret);
 
-    if mem.seek(SeekFrom::Start(addr as u64)).is_ok() && mem.read_exact(&mut probe).is_ok() {
-        assert!(!(0..N).all(|i| probe[i] == pattern_byte(i + 17)), "secret remained at its address after drop");
-        assert!(probe.iter().all(|&b| b == 0), "pooled slot must be all zero after drop");
-    }
+    // the pool keeps one empty arena, so the slot can still be read
+    mem.seek(SeekFrom::Start(addr as u64)).unwrap();
+    mem.read_exact(&mut probe).unwrap();
+    assert!(!(0..N).all(|i| probe[i] == pattern_byte(i + 17)), "secret remained at its address after drop");
+    assert!(probe.iter().all(|&b| b == 0), "pooled slot must be all zero after drop");
     probe.zeroize();
 }
 

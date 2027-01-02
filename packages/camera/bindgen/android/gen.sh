@@ -1,15 +1,48 @@
 #!/usr/bin/env bash
-# Regenerates the Android bindings of @lapisui/camera: src/gen/android.* (Camera2 through LapisCamera) and, for
-# @lapisui/camera/scanner alone, src/gen/android-scanner.* (LapisScanner). See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
+# Regenerates the Android bindings of @lapisui/camera over `jni` of `lith:ffi`:
+# src/gen/android.gen.ts (framework Camera2 + LapisCamera per-frame sink) and
+# src/gen/android-scanner.gen.ts (LapisScanner, for @lapisui/camera/scanner alone).
+# See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module camera_android ${1:+--dest "$1"} \
-  --classes 'lith/lapis/LapisContext lith/lapis/LapisHost lith/lapis/LapisHost$PermissionResultCallback lith/lapis/LapisCamera lith/lapis/LapisCamera$OpenCallback lith/lapis/LapisCamera$CaptureCallback android/content/Context' -- \
-  --jvm-class 'lith/lapis/LapisFrames' \
-  --roots LapisContext,LapisHost,LapisCamera,Context \
-  --members LapisHost=requestRuntimePermissions,permissionAsked \
-  --members Context=checkSelfPermission
-bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module camera_scanner_android --name android-scanner ${1:+--dest "$1"} \
-  --classes 'lith/lapis/LapisScanner lith/lapis/LapisScanner$Callback' -- \
-  --roots LapisScanner \
-  --members LapisScanner=scan,stop
+bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+  --classes 'lith/lapis/LapisCamera lith/lapis/LapisCamera$LifecycleCallback android/app/Application$ActivityLifecycleCallbacks android/content/Context android/graphics/ImageFormat android/hardware/camera2/CameraMetadata android/hardware/camera2/CameraManager android/hardware/camera2/CameraCharacteristics android/hardware/camera2/CameraCharacteristics$Key android/hardware/camera2/params/StreamConfigurationMap android/hardware/camera2/CameraDevice android/hardware/camera2/CameraDevice$StateCallback android/hardware/camera2/CameraCaptureSession android/hardware/camera2/CameraCaptureSession$StateCallback android/hardware/camera2/CameraCaptureSession$CaptureCallback android/hardware/camera2/CaptureFailure android/hardware/camera2/CaptureRequest android/hardware/camera2/CaptureRequest$Key android/hardware/camera2/CaptureRequest$Builder android/hardware/display/DisplayManager android/media/ImageReader android/media/ImageReader$OnImageAvailableListener android/os/Handler android/os/HandlerThread java/lang/Thread android/os/Looper android/util/Size android/view/Display android/view/Surface java/util/ArrayList java/util/AbstractList java/util/AbstractCollection java/util/List java/util/Collection' -- \
+  --roots 'LapisCamera,LapisCamera$LifecycleCallback,ImageFormat,CameraMetadata,CameraManager,CameraCharacteristics,StreamConfigurationMap,CameraDevice,CameraCaptureSession,CaptureFailure,CaptureRequest,CaptureRequest$Builder,DisplayManager,ImageReader,ImageReader$OnImageAvailableListener,Handler,HandlerThread,Size,Display,ArrayList' \
+  --members 'LapisCamera=<init>(IZLandroid/view/Display;)V,watchLifecycle,unwatchLifecycle,activityState,turn,openFrames,closeFrames,setSlot,endSink,acquireJpeg' \
+  --members 'LapisCamera$LifecycleCallback'=onState \
+  --members 'Application$ActivityLifecycleCallbacks'=- \
+  --members Context=- \
+  --members ImageFormat=JPEG,YUV_420_888 \
+  --members CameraMetadata=LENS_FACING_FRONT,LENS_FACING_BACK,CONTROL_AF_MODE_CONTINUOUS_PICTURE \
+  --members 'CameraManager=getCameraIdList,getCameraCharacteristics,openCamera(Ljava/lang/String;Landroid/hardware/camera2/CameraDevice$StateCallback;Landroid/os/Handler;)V' \
+  --members 'CameraCharacteristics=LENS_FACING,SENSOR_ORIENTATION,SCALER_STREAM_CONFIGURATION_MAP,get(Landroid/hardware/camera2/CameraCharacteristics$Key;)Ljava/lang/Object;' \
+  --members 'CameraCharacteristics$Key'=- \
+  --members 'StreamConfigurationMap=getOutputSizes(I)[Landroid/util/Size;' \
+  --members 'CameraDevice=TEMPLATE_PREVIEW,TEMPLATE_STILL_CAPTURE,createCaptureSession(Ljava/util/List;Landroid/hardware/camera2/CameraCaptureSession$StateCallback;Landroid/os/Handler;)V,createCaptureRequest,close' \
+  --members 'CameraDevice$StateCallback'=- \
+  --members 'CameraCaptureSession=setRepeatingRequest(Landroid/hardware/camera2/CaptureRequest;Landroid/hardware/camera2/CameraCaptureSession$CaptureCallback;Landroid/os/Handler;)I,stopRepeating,capture(Landroid/hardware/camera2/CaptureRequest;Landroid/hardware/camera2/CameraCaptureSession$CaptureCallback;Landroid/os/Handler;)I' \
+  --members 'CameraCaptureSession$StateCallback'=- \
+  --members 'CameraCaptureSession$CaptureCallback'=- \
+  --members CaptureFailure=getReason \
+  --members CaptureRequest=CONTROL_AF_MODE,JPEG_ORIENTATION \
+  --members 'CaptureRequest$Key'=- \
+  --members 'CaptureRequest$Builder=addTarget,set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V,build' \
+  --members DisplayManager=getDisplay \
+  --members 'ImageReader=newInstance(IIII)Landroid/media/ImageReader;,setOnImageAvailableListener,getSurface,close' \
+  --members 'ImageReader$OnImageAvailableListener'=onImageAvailable \
+  --members 'Handler=<init>(Landroid/os/Looper;)V' \
+  --members 'HandlerThread=<init>(Ljava/lang/String;)V,getLooper,quitSafely' \
+  --members Thread=setDaemon,start \
+  --members Looper=- \
+  --members Size=getWidth,getHeight \
+  --members Display=DEFAULT_DISPLAY \
+  --members Surface=- \
+  --members 'ArrayList=<init>()V,add(Ljava/lang/Object;)Z' \
+  --members AbstractList=- --members AbstractCollection=- --members List=- --members Collection=- \
+  --pool HandlerThread=getLooper
+bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --name android-scanner ${1:+--dest "$1"} \
+  --classes 'lith/lapis/LapisScanner lith/lapis/LapisScanner$Callback lith/lapis/LapisCamera' -- \
+  --roots 'LapisScanner,LapisScanner$Callback' \
+  --members LapisScanner=start,stop \
+  --members 'LapisScanner$Callback'=onResult \
+  --members LapisCamera=-

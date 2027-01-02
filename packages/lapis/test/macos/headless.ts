@@ -1,5 +1,5 @@
 // Stepping mode has a live surface and no platform window. It cannot show a window or request attention.
-import { PlatformError, View } from "@lapisui/core";
+import { PlatformError, View, type Window } from "@lapisui/core";
 import { renderNativeTest } from "@lapisui/core/native-test";
 import { activeWindow, windowClosing } from "@lapisui/core/window-runtime";
 import { requestWindowClose } from "../../src/window/owner.js";
@@ -15,7 +15,7 @@ async function refused(code: string, call: () => unknown): Promise<void> {
 
 if (activeWindow() !== undefined) throw new Error("expected no window before mount");
 const app = renderNativeTest(() => View({}), { mode: "step", width: 160, height: 100 });
-const win = activeWindow()!;
+const win = activeWindow<Window>()!;
 const closing = windowClosing(win)!;
 if (closing.aborted) throw new Error("already closed");
 

@@ -6,10 +6,12 @@ import test from "node:test";
 import { parseAppConfig } from "../src/driver/project/lith-config.ts";
 import { bundleFiles, callbackSources, weaveCallbacks } from "../src/driver/packaging/mobile.ts";
 import { nativeRequirements } from "../src/driver/project/app-modules.ts";
+import { extendedClasses } from "../src/driver/packaging/java-classes.ts";
 
 const apps = nativeAppModules();
+const android = file => compileSource(new URL(file, import.meta.url), { targetOs: "android", stdClosure: true }, {}, undefined, ["esnext", "lith.web", "lith"], apps);
 async function androidNeeds(file) {
-  const fe = await compileSource(new URL(file, import.meta.url), { targetOs: "android", stdClosure: true }, {}, undefined, ["esnext", "lith.web", "lith"], apps);
+  const fe = await android(file);
   return nativeRequirements(createNodeCliHost(process.env), fe.moduleFiles, fe.executedModules, "android", new Set());
 }
 
@@ -118,10 +120,11 @@ test("Android URI schemes, permissions and components are escaped and deduplicat
 });
 
 test("the optional Android job service gets a private process and the configured task table", async () => {
-  const needs = await androidNeeds("../../background/src/index.ts");
+  const background = "../../background/src/index.ts", needs = await androidNeeds(background);
   const { default: fw } = await import("../../../crates/lapis-host/android/firmware.json", { with: { type: "json" } });
   assert.ok(fw.optional.includes("lith/lapis/LapisJobService"));
-  assert.ok(needs.get("jvmClasses").includes("lith/lapis/LapisJobService"));
+  assert.ok(extendedClasses(await android(background)).referenced.includes("lith/lapis/LapisJobService"));
+  assert.equal(extendedClasses(await android("../../device/src/power.ts")).referenced.includes("lith/lapis/LapisJobService"), false);
   const xml = bundleFiles(app, "android", needs, fw).get("AndroidManifest.xml");
   assert.match(xml, /<service android:name="lith\.lapis\.LapisJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:process=":task" android:exported="true">/);
   assert.match(xml, /<meta-data android:name="task.example.reader.fetch" android:value="17"\/><meta-data android:name="job.17" android:value="sync"\/><\/service>/);

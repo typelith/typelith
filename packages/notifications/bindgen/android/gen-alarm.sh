@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# Regenerates src/gen/android-alarm.{gen,jni.gen}.ts of @lapisui/notifications/alarm (module notifications_alarm_android):
-# AlarmManager.setExactAndAllowWhileIdle / cancel, AppOpsManager.checkOpNoThrow (SCHEDULE_EXACT_ALARM), LapisReceiver alarm persistence.
-# Isolated in its own module so apps importing only @lapisui/notifications do not pull SCHEDULE_EXACT_ALARM into their manifest.
+# Regenerates src/gen/android-alarm.gen.ts of @lapisui/notifications/alarm over `jni` of `lith:ffi`:
+# AlarmManager.setExactAndAllowWhileIdle / cancel, AppOpsManager.checkOpNoThrow (SCHEDULE_EXACT_ALARM),
+# NotificationManager/NotificationChannel checks, and LapisReceiver alarm persistence.
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen-alarm.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module notifications_alarm_android --name android-alarm ${1:+--dest "$1"} \
-  --classes 'lith/lapis/LapisContext lith/lapis/LapisReceiver android/content/Context android/app/AlarmManager android/app/AppOpsManager android/app/NotificationManager android/app/NotificationChannel android/app/PendingIntent android/os/Process android/os/Build android/os/Build$VERSION' -- \
-  --roots LapisContext,LapisReceiver,Context,AlarmManager,AppOpsManager,NotificationManager,NotificationChannel,PendingIntent,Process,Build_VERSION \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --name android-alarm ${1:+--dest "$1"} \
+  --classes 'lith/lapis/LapisReceiver android/content/Context android/app/AlarmManager android/app/AppOpsManager android/app/NotificationManager android/app/NotificationChannel android/app/PendingIntent android/os/Process android/os/Build$VERSION' -- \
+  --roots 'LapisReceiver,Context,AlarmManager,AppOpsManager,NotificationManager,NotificationChannel,PendingIntent,Process,Build$VERSION' \
   --members LapisReceiver=alarmPendingIntent,saveAlarm,removeAlarm,setNoticeIcon \
-  --members Context=getSystemService,getPackageName \
-  --members AlarmManager=setExactAndAllowWhileIdle,cancel,RTC_WAKEUP \
-  --members AppOpsManager=checkOpNoThrow \
+  --members Context=getPackageName \
+  --members 'AlarmManager=setExactAndAllowWhileIdle,cancel(Landroid/app/PendingIntent;)V,RTC_WAKEUP' \
+  --members 'AppOpsManager=checkOpNoThrow(Ljava/lang/String;ILjava/lang/String;)I' \
   --members NotificationManager=areNotificationsEnabled,createNotificationChannel,getNotificationChannel \
-  --members NotificationChannel='<init>,getImportance' \
+  --members 'NotificationChannel=<init>(Ljava/lang/String;Ljava/lang/CharSequence;I)V,getImportance' \
   --members PendingIntent=cancel \
-  --members Process=myUid --members Build=MODEL --members 'Build$VERSION'=SDK_INT \
-  --cast Context.getSystemService=android.app.AlarmManager,android.app.AppOpsManager,android.app.NotificationManager
+  --members Process=myUid \
+  --members 'Build$VERSION'=SDK_INT \
+  --pool 'LapisReceiver=saveAlarm,removeAlarm,setNoticeIcon' \
+  --pool 'NotificationManager=createNotificationChannel,getNotificationChannel' \
+  --pool 'AlarmManager=setExactAndAllowWhileIdle,cancel(Landroid/app/PendingIntent;)V'

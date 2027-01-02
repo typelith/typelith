@@ -11,8 +11,9 @@ import { ComMember, type ComType } from "lith:internal:system";
 import {
   functionsOf, handled, Implementation, inbox, makeDelegate, Member, register, typeOf, typesOf, valueType, VOID, WinrtObject, type AnyType,
   type ArgumentTypes, type Arguments, type DelegateType, type Functions, type Input, type Instance, type Method, type MethodDefinition, type Nobody,
-  type Registration, type Result, type ResultTypes, type Returned, type StaticMethod, type Thread, type ThreadOption, type Type,
+  type Result, type ResultTypes, type Returned, type StaticMethod, type Thread, type ThreadOption, type Type,
 } from "./windows.js";
+import type { Registration } from "./calls.js";
 
 export { box, fromPointer, Implementation, WinrtError, WinrtObject } from "./windows.js";
 export type {
@@ -165,7 +166,7 @@ export class WinrtClass<C extends string> {
   implement(...args: Nobody): never;
   implement(methods: unknown): unknown {
     const list = handled(methods), handler = inbox().implement(this.#type, functionsOf(list));
-    return new Implementation(handler.object()!, this.name, register(handler, list, false, false));
+    return new Implementation(handler.object()!, this.name, register(handler, list, false));
   }
 }
 

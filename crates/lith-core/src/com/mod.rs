@@ -31,8 +31,9 @@ mod absent;
 #[cfg(not(windows))]
 pub use absent::{callback, runtime};
 
+use crate::called;
 use runtime::Reference;
-use std::sync::{mpsc, Arc};
+use std::sync::Arc;
 use std::time::Duration;
 use types::{Signature, Type};
 
@@ -64,25 +65,10 @@ pub enum Fail {
 }
 pub type Result<T> = std::result::Result<T, Fail>;
 
-/// The program that functions belong to: one isolate.
-pub trait Program: Send + Sync {
-    /// Runs the function now, on the thread of the program. Gives the call back when that thread is not inside a call to Windows.
-    fn run(&self, asked: Asked) -> std::result::Result<(), Asked>;
-    /// Has the program run it when it gets there.
-    fn post(&self, asked: Asked);
-    /// Nobody can call the functions any more.
-    fn collected(&self, id: u64);
-}
 /// The result and what is written through the pointers among the arguments, or the HRESULT and the message of what the function threw.
 pub type Answer = std::result::Result<Vec<Value>, (i32, String)>;
-/// A call that waits for an answer. Dropping it tells the caller that none will come.
-#[derive(Debug)]
-pub struct Asked {
-    pub id: u64,
-    pub method: u32,
-    pub values: Vec<Value>,
-    pub answer: mpsc::Sender<Answer>,
-}
+pub type Call = called::Call<Value, Answer>;
+pub type Program = called::Program<Value, Answer>;
 /// A function of the program.
 #[derive(Debug)]
 pub struct Function {

@@ -1,4 +1,4 @@
-// What `jni` and `objc` of lith:ffi have in common: the calls between the program and a foreign runtime that are not over, and what has
+// What `jni`, `objc`, and `winrt` with `wincom` of lith:ffi have in common: the calls between the program and a foreign runtime that are not over, and what has
 // functions of the program for it. Each has one of these for every thread of the program. Rust has the calls themselves (lith-core, called.rs).
 
 /** What has functions, and what its calls need. It does not hold the foreign object: that has to be free to go away. */

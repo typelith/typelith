@@ -13,8 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Probe network media and supply bytes for streams and policy-checked cleartext files. */
-final class MediaHttp extends MediaDataSource {
-    static final String REFUSED = "Cannot play unencrypted http:// media. Check android.cleartextMedia in lapis.app.json";
+public final class MediaHttp extends MediaDataSource {
+    public static final String REFUSED = "Cannot play unencrypted http:// media. Check android.cleartextMedia in lapis.app.json";
     private final String policy;
     private final Map<String, String> headers;
     private volatile URL url;
@@ -26,23 +26,30 @@ final class MediaHttp extends MediaDataSource {
     volatile String[] failure;
     volatile Runnable onFailure;
 
+    public MediaHttp(String url, String policy, Map<String, String> headers) throws IOException {
+        this(new URL(url), policy, headers);
+    }
+
     MediaHttp(URL url, String policy, Map<String, String> headers) {
         this.url = url;
         this.policy = policy;
         this.headers = headers;
     }
 
-    MediaHttp copy() {
+    public MediaHttp copy() {
         MediaHttp input = new MediaHttp(url, policy, headers);
         input.size = size;
         return input;
     }
-    String address() { return url.toString(); }
-    boolean encrypted() { return "https".equals(url.getProtocol()); }
-    boolean live() { return ring != null; }
+    public String address() { return url.toString(); }
+    public boolean encrypted() { return "https".equals(url.getProtocol()); }
+    public boolean live() { return ring != null; }
+    public String failureCode() { return failure == null ? null : failure[0]; }
+    public String failureMessage() { return failure == null ? null : failure[1]; }
+    public void setOnFailure(Runnable callback) { onFailure = callback; }
 
     // Extractors close their input. Limit this loan to bytes the player can read again.
-    MediaDataSource head() {
+    public MediaDataSource head() {
         return new MediaDataSource() {
             public long getSize() { return -1; }
             public int readAt(long pos, byte[] b, int start, int n) throws IOException {
@@ -89,7 +96,7 @@ final class MediaHttp extends MediaDataSource {
 
     // First request on a worker before setDataSource (getSize can run on the main thread).
     // Seeking reopens at the final URL, under the same rules, including each redirect.
-    void connect(long position) throws IOException {
+    public void connect(long position) throws IOException {
         boolean probe = size < 0;
         for (int hops = 0; hops <= 10; hops++) {
             URL target = url;

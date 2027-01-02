@@ -45,8 +45,8 @@ pub mod callback {
     use std::sync::Arc;
 
     pub fn forget(_: u64) {}
-    pub fn forget_all(_: &Arc<dyn Program>) {}
-    pub fn delegate(_: Arc<dyn Program>, _: &Type, _: Function) -> Result<(u64, Reference)> { none() }
-    pub fn implement(_: Arc<dyn Program>, _: &Type, _: Vec<Function>) -> Result<(u64, Reference)> { none() }
-    pub fn implement_entries(_: Arc<dyn Program>, _: &Interface, _: Vec<Function>) -> Result<(u64, Reference)> { none() }
+    pub fn forget_all(_: &Arc<Program>) {}
+    pub fn delegate(_: Arc<Program>, _: &Type, _: Function) -> Result<(u64, Reference)> { none() }
+    pub fn implement(_: Arc<Program>, _: &Type, _: Vec<Function>) -> Result<(u64, Reference)> { none() }
+    pub fn implement_entries(_: Arc<Program>, _: &Interface, _: Vec<Function>) -> Result<(u64, Reference)> { none() }
 }

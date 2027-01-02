@@ -1,23 +1,32 @@
-import { ensurePermissions } from "@typelith/bindgen-android/resources";
-// Android: @lapisui/audio/record (isolated RECORD_AUDIO module audio_record_android).
-// Uses pure framework MediaRecorder for record(); openPcmStream is NOT_IMPLEMENTED
-// because the optional real-time AAudio audio-rt SPSC micro-shard is not linked.
+// Android: @lapisui/audio/record over `jni` of `lith:ffi` (isolated RECORD_AUDIO permission, framework MediaRecorder, zero handwritten Java).
+// openPcmStream is NOT_IMPLEMENTED because the optional real-time AAudio audio-rt SPSC micro-shard is not linked.
 import type * as Contract from "../../contract.d.ts";
-import { ownBytes, PlatformError, type Bytes, type OwnedSource, type PlatformErrorCode } from "@lapisui/capability-types";
-import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
-import { JNI_TABLE } from "../../gen/android-record.jni.gen.js";
-import { Context, LapisAudio, LapisContext, LapisHost, installTransport } from "../../gen/android-record.gen.js";
+import { ownBytes, PlatformError, type Bytes, type OwnedSource } from "@lapisui/capability-types";
+import { application, ensurePermissions, hasPermission, permissionAsked } from "@typelith/bindgen-android/context";
+import { readdirSync, readStream, statSync, unlinkSync } from "lith:fs";
+import {
+  Context, MediaRecorder, MediaRecorder_AudioEncoder, MediaRecorder_AudioSource, MediaRecorder_OutputFormat,
+} from "../../gen/android-record.gen.js";
 
 const RECORD_AUDIO = "android.permission.RECORD_AUDIO";
-const PERMISSION_GRANTED = 0;
 const CHUNK_SIZE = 32768;
 
-const applicationContext = androidApplication(createAndroidBinding(JNI_TABLE, installTransport), () => LapisContext.application());
+let appContext: Context | undefined;
+const app = (): Context => appContext ??= new Context(application());
+let nextRecId = 1;
+let sweptRecordings = false;
 
-function toError(code: string | undefined, message: string | undefined): PlatformError {
-  const c: PlatformErrorCode = code === "PERMISSION_DENIED" || code === "HARDWARE_UNAVAILABLE"
-    || code === "UNSUPPORTED_OPTION" || code === "UNSUPPORTED_OS" ? code : "INTERNAL";
-  return new PlatformError(c, message ?? code);
+/** A finished recording belongs to the Source the application got; no Source outlives the process, so an earlier run's go now. */
+function sweepRecordings(dirPath: string): void {
+  if (sweptRecordings) return;
+  sweptRecordings = true;
+  try {
+    for (const name of readdirSync(dirPath)) {
+      if (name.startsWith("lith-rec-")) {
+        try { unlinkSync(`${dirPath}/${name}`); } catch {}
+      }
+    }
+  } catch {}
 }
 
 class RecordingSource implements OwnedSource {
@@ -37,48 +46,56 @@ class RecordingSource implements OwnedSource {
 
   async openStream(opts?: { signal?: AbortSignal }): Promise<ReadableStream<Bytes>> {
     opts?.signal?.throwIfAborted();
-    const path = this.#path;
     const signal = opts?.signal;
-    let offset = 0n;
+    const reader = readStream(this.#path, { chunkSize: CHUNK_SIZE }).getReader();
     return new ReadableStream<Bytes>({
-      pull(controller) {
+      async pull(controller) {
         if (signal?.aborted) {
+          await reader.cancel().catch(() => {});
           controller.error(signal.reason ?? new PlatformError("USER_CANCELLED", "stream aborted"));
           return;
         }
-        const chunk = LapisAudio.readFileChunk(path, offset, CHUNK_SIZE);
-        if (chunk === undefined || chunk.byteLength === 0) {
-          controller.close();
-          return;
-        }
-        offset += BigInt(chunk.byteLength);
-        controller.enqueue(ownBytes(chunk));
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else controller.enqueue(ownBytes(value));
       },
+      cancel() { return reader.cancel(); },
     });
   }
 }
 
 class AndroidAudioRecorder implements Contract.Recorder {
-  #id: number;
+  #mr: MediaRecorder | null;
+  readonly #path: string;
+  readonly #mime: string;
   #stopped: Promise<OwnedSource> | undefined = undefined;
   #closed = false;
 
-  constructor(id: number) {
-    this.#id = id;
+  constructor(mr: MediaRecorder, path: string, mime: string) {
+    this.#mr = mr;
+    this.#path = path;
+    this.#mime = mime;
   }
 
   stop(): Promise<OwnedSource> {
     if (this.#closed) return Promise.reject(new PlatformError("HARDWARE_UNAVAILABLE", "recorder is closed"));
     if (this.#stopped !== undefined) return this.#stopped;
-    const id = this.#id;
-    this.#id = 0;
-    this.#stopped = new Promise<OwnedSource>((resolve, reject) => {
-      LapisAudio.stopRecording(id, (path, mime, size, errCode, errMsg) => {
-        if (errCode !== undefined && errCode !== "") reject(toError(errCode, errMsg));
-        else if (path === undefined || path === "") reject(new PlatformError("INTERNAL", "missing recording output"));
-        else resolve(new RecordingSource(path, mime ?? "audio/mp4", Number(size)));
-      });
-    });
+    const mr = this.#mr;
+    this.#mr = null;
+    if (mr === null) return Promise.reject(new PlatformError("HARDWARE_UNAVAILABLE", "recorder is closed"));
+    const path = this.#path, mime = this.#mime;
+    this.#stopped = (async () => {
+      try {
+        await mr.stop();
+      } catch (e) {
+        try { await mr.release(); } catch {} finally { mr.close(); }
+        try { unlinkSync(path); } catch {}
+        throw new PlatformError("INTERNAL", e instanceof Error ? e.message : String(e));
+      }
+      try { await mr.release(); } catch {} finally { mr.close(); }
+      const size = statSync(path).size;
+      return new RecordingSource(path, mime, size);
+    })();
     return this.#stopped;
   }
 
@@ -86,26 +103,47 @@ class AndroidAudioRecorder implements Contract.Recorder {
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
-    const id = this.#id;
-    this.#id = 0;
-    if (id !== 0) LapisAudio.discardRecording(id);
+    const mr = this.#mr;
+    this.#mr = null;
+    if (mr === null) return;
+    try { await mr.stop(); } catch {}
+    try { await mr.release(); } catch {} finally { mr.close(); }
+    try { unlinkSync(this.#path); } catch {}
   }
 
   [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
 
 export const microphonePermission: typeof Contract.microphonePermission = async () => {
-  const app = applicationContext();
-  if (app.checkSelfPermission(RECORD_AUDIO) === PERMISSION_GRANTED) return "granted";
-  return LapisHost.permissionAsked(RECORD_AUDIO) ? "denied" : "prompt";
+  if (hasPermission(RECORD_AUDIO)) return "granted";
+  return permissionAsked(RECORD_AUDIO) ? "denied" : "prompt";
 };
 
-/** What LapisAudio.startRecording writes. */
+/** What record() writes with MediaRecorder. */
 const RECORDS = new Map<string, readonly string[]>([
   ["audio/mp4", ["mp4a.40.2", "aac"]],
   ["audio/3gpp", ["samr", "amr", "amr-nb"]],
   ["audio/ogg", ["opus"]],
 ]);
+
+interface FormatSpec {
+  readonly mime: string;
+  readonly format: number;
+  readonly encoder: number;
+  readonly rate: number;
+  readonly bits: number;
+  readonly ext: string;
+}
+
+function formatSpec(requested: string | undefined): FormatSpec {
+  if (requested === "audio/3gpp") {
+    return { mime: "audio/3gpp", format: MediaRecorder_OutputFormat.THREE_GPP, encoder: MediaRecorder_AudioEncoder.AMR_NB, rate: 8000, bits: 12200, ext: ".3gp" }; // the only rate of AMR-NB, and its best bit rate
+  }
+  if (requested === "audio/ogg") {
+    return { mime: "audio/ogg", format: MediaRecorder_OutputFormat.OGG, encoder: MediaRecorder_AudioEncoder.OPUS, rate: 48000, bits: 96000, ext: ".ogg" }; // Opus has no 44100
+  }
+  return { mime: "audio/mp4", format: MediaRecorder_OutputFormat.MPEG_4, encoder: MediaRecorder_AudioEncoder.AAC, rate: 44100, bits: 96000, ext: ".m4a" };
+}
 
 export const record: typeof Contract.record = async (options) => {
   const [mimeType, ...params] = options?.mimeType?.toLowerCase().split(";").map(s => s.trim()) ?? [];
@@ -119,12 +157,29 @@ export const record: typeof Contract.record = async (options) => {
       if (codec === undefined || !codecs.includes(codec)) throw new PlatformError("UNSUPPORTED_OPTION", "unsupported recording codec for " + mimeType);
     }
   }
-  const app = applicationContext();
-  await ensurePermissions(app, (names, done) => LapisHost.requestRuntimePermissions(names, done), [RECORD_AUDIO], "record audio");
-  let id: number;
-  try { id = LapisAudio.startRecording(app, mimeType); }
-  catch (error) { throw new PlatformError("HARDWARE_UNAVAILABLE", error); }
-  return new AndroidAudioRecorder(id);
+  await ensurePermissions([RECORD_AUDIO], "record audio");
+  const spec = formatSpec(mimeType);
+  using dir = app().getCacheDir();
+  if (dir === null) throw new PlatformError("HARDWARE_UNAVAILABLE", "missing cache directory");
+  const dirPath = dir.getPath();
+  sweepRecordings(dirPath);
+  const outPath = `${dirPath}/lith-rec-${nextRecId++}${spec.ext}`;
+  const mr = MediaRecorder.create();
+  try {
+    mr.setAudioSource(MediaRecorder_AudioSource.MIC);
+    mr.setOutputFormat(spec.format);
+    mr.setAudioEncoder(spec.encoder);
+    mr.setAudioSamplingRate(spec.rate);
+    mr.setAudioEncodingBitRate(spec.bits);
+    mr.setOutputFile(outPath);
+    await mr.prepare();
+    await mr.start();
+    return new AndroidAudioRecorder(mr, outPath, spec.mime);
+  } catch (error) {
+    try { await mr.release(); } catch {} finally { mr.close(); }
+    try { unlinkSync(outPath); } catch {}
+    throw new PlatformError("HARDWARE_UNAVAILABLE", error);
+  }
 };
 
 export const openPcmStream: typeof Contract.openPcmStream = async (options) => {

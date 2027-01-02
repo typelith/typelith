@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { adb, afterPrefix, buildApk, installAndStart, serveToApp, shell, skipReason, stopApp, waitLog, waitPixel } from "../../bindgen-android/test-support/e2e.mjs";
@@ -18,9 +18,9 @@ test("video surface, colour and transfer refusals on API 29–35", {
   const out = mkdtempSync(join(tmpdir(), "lith-video-"));
   t.after(() => rmSync(out, { recursive: true, force: true }));
   const stubs = join(PKG, "test/android/java");
-  const built = spawnSync(javac, ["-d", out, "-sourcepath", [stubs, join(PKG, "../audio/test/android/java")].join(delimiter),
+  const built = spawnSync(javac, ["-d", out, "-sourcepath", stubs,
     join(stubs, "lith/lapis/VideoMain.java"),
-    ...["LapisAudio", "MediaHttp", "LapisVideo"].map(name => resolve(PKG, "../../crates/lapis-host/android/lith/lapis/" + name + ".java"))], { encoding: "utf8" });
+    resolve(PKG, "../../crates/lapis-host/android/lith/lapis/LapisVideo.java")], { encoding: "utf8" });
   assert.equal(built.status, 0, built.stderr);
   const run = spawnSync(javac.replace(/javac$/, "java"), ["-cp", out, "lith.lapis.VideoMain"], { cwd: out, encoding: "utf8", timeout: 20_000 });
   assert.equal(run.status, 0, run.stderr);

@@ -19,6 +19,13 @@ impl Drop for IsolateReference {
         unsafe { abi::lithrt_isolate_reference_release(self.raw.as_ptr()) }
     }
 }
+/// The tests have no runtime, and no test has a reference to an isolate. But they reach types that hold one, and the linker of Windows asks for
+/// every function that is named, also where nothing calls it.
+#[cfg(test)]
+#[unsafe(no_mangle)]
+extern "C" fn lithrt_isolate_reference_release(_: *mut abi::IsolateReference) {
+    unreachable!("the tests of lith-core have no runtime")
+}
 impl Scope<'_> {
     pub fn isolate_reference(&self) -> Result<IsolateReference> {
         self.state.heap()?;

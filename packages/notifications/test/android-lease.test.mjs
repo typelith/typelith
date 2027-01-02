@@ -6,17 +6,21 @@ import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 test("the lease of a foreground service that ended neither stops nor changes the next one", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/foreground/android.ts", import.meta.url), `
     export const calls = [], service = {};
+    export const LapisService_Listener = {
+      implement(m) { return { ...m, ref() { return this; }, close() {}, [Symbol.dispose]() {} }; },
+    };
     export const LapisService = {
       reserve(listener) {
         if (service.state) return 0;
-        service.state = state => { if (state !== "started") service.state = undefined; listener(state); };
+        service.state = state => { if (state !== "started") service.state = undefined; listener.onState(state); };
         return 1;
       },
       cancelReservation() { service.state = undefined; },
-      start(...args) { calls.push("start " + args[3]); service.state("started"); },
-      stop() { calls.push("stop"); service.state("app"); }, update(app, token, stop, id) { calls.push("update " + id); },
+      async start(...args) { calls.push("start " + args[3]); service.state("started"); },
+      stop() { calls.push("stop"); service.state("app"); },
+      async update(app, token, stop, id) { calls.push("update " + id); },
     };
-    export const foregroundApplicationContext = () => ({});
+    export const application = () => ({});
   `);
   const options = id => ({ type: "dataSync", stopTitle: "Stop", notification: { id, title: "t", body: "b", channelId: "c" } });
   const first = await host.startForeground(options("a"));

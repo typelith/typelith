@@ -1,12 +1,31 @@
-// The status of a player on Android: the firmware's LapisAudio on a plain JVM (no device; needs a JDK: JAVAC, or javac on the PATH), and the
-// host module over a stubbed LapisAudio.
+// The status, focus, MediaSession, track queue and HTTP media of a player on Android:
+// MediaHttp on a plain JVM (needs a JDK) and the TypeScript host over realistic framework stubs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
+import { registerHooks } from "node:module";
+import "../../host-node/src/ts-loader.mjs";
+import "../../bindgen-android/test-support/jni-shim.mjs";
+
+async function importWithStubs(url, stubs, state) {
+  const id = crypto.randomUUID(), fresh = new URL(url);
+  fresh.search = "?stub=" + id;
+  (globalThis.__lithStubState ??= {})[id] = state;
+  const parts = new Set([fresh.href]);
+  const hook = registerHooks({ resolve(specifier, context, next) {
+    if (!parts.has(context.parentURL) || !Object.hasOwn(stubs, specifier)) return next(specifier, context);
+    if (stubs[specifier] === true) {
+      const resolved = new URL(specifier.replace(/\.js$/, ".ts"), context.parentURL).href + fresh.search;
+      parts.add(resolved);
+      return { url: resolved, shortCircuit: true };
+    }
+    return { url: "data:text/javascript," + encodeURIComponent(`const state = globalThis.__lithStubState["${id}"];\n${stubs[specifier]}`), shortCircuit: true };
+  } });
+  try { return await import(fresh.href); } finally { hook.deregister(); }
+}
 
 const javac = process.env.JAVAC ?? "javac";
 const skip = spawnSync(javac, ["-version"]).status === 0 ? false : "NOT RUN: no JDK (JAVAC, or javac on the PATH)";
@@ -16,7 +35,7 @@ function runJava(t, main) {
   t.after(() => rmSync(out, { recursive: true, force: true }));
   const stubs = join(import.meta.dirname, "android/java");
   const built = spawnSync(javac, ["-d", out, "-sourcepath", stubs, join(stubs, `lith/lapis/${main}.java`),
-    ...["LapisAudio", "MediaHttp"].map(name => resolve(import.meta.dirname, "../../../crates/lapis-host/android/lith/lapis/" + name + ".java"))], { encoding: "utf8" });
+    resolve(import.meta.dirname, "../../../crates/lapis-host/android/lith/lapis/MediaHttp.java")], { encoding: "utf8" });
   assert.equal(built.status, 0, built.stderr);
   const run = spawnSync(javac.replace(/javac$/, "java"), ["-cp", out, `lith.lapis.${main}`], { cwd: out, encoding: "utf8", timeout: 20_000 });
   assert.equal(run.status, 0, run.stderr);
@@ -27,133 +46,500 @@ test("HTTP media checks the whole DNS answer, names and every redirect", { skip 
   assert.deepEqual(runJava(t, "MediaHttpMain"), ["checked"]);
 });
 
-test("two framework players, requests, session actions, preparation races and release", { skip }, t => {
-  assert.deepEqual(runJava(t, "AudioQueueMain"), ["queue complete"]);
+/** Builds an in-memory Android framework (MediaPlayer, AudioManager, MediaSession, MediaHttp, BitmapFactory) for host unit tests. */
+async function createAudioEnv(overrides = {}) {
+  const state = {
+    cleartextPolicy: null,
+    audio: { refuse: false, held: null, focusCb: null },
+    receiver: null,
+    session: null,
+    players: [],
+    livePlayers: 0,
+    lastPlayer: null,
+    deferPrepare: false,
+    httpBehavior: null,
+    ...overrides,
+  };
+  const stubs = {
+    "./android-session.js": true,
+    "@typelith/bindgen-android/context": `
+      export const application = () => ({});
+      export const systemService = name => name === "audio" ? ({ as: () => ({}), close() {}, [Symbol.dispose]() {} }) : null;
+    `,
+    "../gen/android.gen.js": `
+      const disp = (o = {}) => ({ ...o, ref() { return this; }, unref() { return this; }, close() {}, [Symbol.dispose]() {} });
+      export class Context {
+        constructor() {}
+        getPackageManager() {
+          return disp({
+            getApplicationInfo: () => disp({ metaData: state.cleartextPolicy === null ? null : disp({ getString: k => k === "android.cleartextMedia" ? state.cleartextPolicy : null }) }),
+          });
+        }
+        getPackageName() { return "dev.typelith.test"; }
+        registerReceiver(r) { state.receiver = r; return null; }
+        unregisterReceiver() { state.receiver = null; }
+      }
+      export class PackageManager { static GET_META_DATA = 128; }
+      export class PackageItemInfo { constructor(info) { this.metaData = info.metaData; } }
+      export class Intent {
+        static $of(x) { return x === null ? null : disp({ getAction: () => x.action ?? x }); }
+      }
+      export const IntentFilter = { create: a => disp({ action: a }) };
+      export const Looper = { getMainLooper: () => disp() };
+      export const Handler = { create: () => disp() };
+      export const AudioAttributes = { USAGE_MEDIA: 1, CONTENT_TYPE_MUSIC: 2 };
+      export const AudioAttributes_Builder = { create: () => disp({ setUsage() { return null; }, setContentType() { return null; }, build: () => disp() }) };
+      export const AudioFocusRequest_Builder = {
+        create: () => disp({
+          setAudioAttributes() { return null; },
+          setOnAudioFocusChangeListener(cb) { state.audio.focusCb = cb; return null; },
+          build: () => disp({ tag: "focus" }),
+        }),
+      };
+      export class AudioManager {
+        static AUDIOFOCUS_GAIN = 1;
+        static AUDIOFOCUS_LOSS = -1;
+        static AUDIOFOCUS_LOSS_TRANSIENT = -2;
+        static AUDIOFOCUS_REQUEST_GRANTED = 1;
+        static ACTION_AUDIO_BECOMING_NOISY = "android.media.AUDIO_BECOMING_NOISY";
+        constructor() {}
+        requestAudioFocus(req) {
+          if (state.audio.refuse) return 0;
+          state.audio.held = req;
+          return 1;
+        }
+        abandonAudioFocusRequest() { state.audio.held = null; return 1; }
+        close() {}
+        [Symbol.dispose]() {}
+      }
+      export const AudioManager_OnAudioFocusChangeListener = { implement: methods => disp({ methods }) };
+      export const BitmapFactory_Options = { create: () => disp({ inJustDecodeBounds: false, inSampleSize: 1, outWidth: 0, outHeight: 0 }) };
+      export const BitmapFactory = {
+        decodeByteArray(bytes, _off, _len, opts) {
+          if (opts.inJustDecodeBounds) { opts.outWidth = 2048; opts.outHeight = 1024; return null; }
+          if (bytes.length === 0) return null;
+          return disp({ width: Math.trunc(2048 / opts.inSampleSize), height: Math.trunc(1024 / opts.inSampleSize) });
+        },
+      };
+      export const MediaMetadata = {
+        METADATA_KEY_TITLE: "title", METADATA_KEY_ARTIST: "artist", METADATA_KEY_ALBUM: "album", METADATA_KEY_ALBUM_ART: "art",
+      };
+      export const MediaMetadata_Builder = {
+        create() {
+          const m = {};
+          return disp({
+            putString(k, v) { m[k] = v; return null; },
+            putBitmap(k, v) { m[k] = v; return null; },
+            build: () => disp(m),
+          });
+        },
+      };
+      export const PlaybackState = {
+        STATE_PLAYING: 3, STATE_PAUSED: 2, STATE_ERROR: 7, PLAYBACK_POSITION_UNKNOWN: -1n,
+        ACTION_PLAY: 4n, ACTION_PAUSE: 2n, ACTION_SEEK_TO: 256n, ACTION_SKIP_TO_NEXT: 32n, ACTION_SKIP_TO_PREVIOUS: 16n,
+      };
+      export const PlaybackState_Builder = {
+        create() {
+          const s = { actions: 0n, state: 0, position: 0n, speed: 0 };
+          return disp({
+            setActions(a) { s.actions = BigInt(a); return null; },
+            setState(st, pos, sp) { s.state = st; s.position = BigInt(pos); s.speed = sp; return null; },
+            build: () => disp(s),
+          });
+        },
+      };
+      export const MediaSession = {
+        create(_ctx, tag) {
+          const sess = disp({
+            tag, callback: null, state: null, metadata: null, active: false,
+            setCallback(cb) { this.callback = cb; },
+            setPlaybackState(st) { this.state = st; },
+            setMetadata(m) { this.metadata = m; },
+            setActive(a) { this.active = a; },
+          });
+          state.session = sess;
+          return sess;
+        },
+      };
+      export const Uri = {
+        parse(raw) {
+          const m = new RegExp("^([a-zA-Z][a-zA-Z0-9+.-]*):(//[^/?#]*)?([^?#]*)").exec(raw);
+          return disp({ raw, getScheme: () => m ? m[1] : null, getPath: () => m ? m[3] : raw });
+        },
+      };
+      export const HashMap = {
+        create() {
+          const entries = new Map();
+          return disp({ entries, put(k, v) { entries.set(k, v); return null; } });
+        },
+      };
+      export const Runnable = { implement: methods => disp({ methods }) };
+      export const MediaHttp = {
+        REFUSED: "Cannot play unencrypted http:// media. Check android.cleartextMedia in lapis.app.json",
+        create(url, policy, headers) {
+          const cfg = state.httpBehavior?.(url, policy, headers?.entries ?? null) ?? {};
+          const inst = disp({
+            url, policy, headers: headers?.entries ? new Map(headers.entries) : null,
+            finalUrl: cfg.finalUrl ?? url,
+            isLive: cfg.live ?? false,
+            isEncrypted: cfg.encrypted ?? (cfg.finalUrl ?? url).startsWith("https:"),
+            failCode: cfg.failCode ?? null,
+            failMsg: cfg.failMsg ?? null,
+            onFailure: null,
+            async connect() {
+              if (cfg.connectError) throw cfg.connectError;
+            },
+            address() { return this.finalUrl; },
+            encrypted() { return this.isEncrypted; },
+            live() { return this.isLive; },
+            failureCode() { return this.failCode; },
+            failureMessage() { return this.failMsg; },
+            setOnFailure(cb) { this.onFailure = cb; },
+            triggerFailure(code, msg) { this.failCode = code; this.failMsg = msg; this.onFailure?.methods.run(); },
+            close_() { this.closedSource = true; },
+          });
+          state.lastHttp = inst;
+          return inst;
+        },
+      };
+      export const MediaPlayer_OnBufferingUpdateListener = { implement: methods => disp({ methods }) };
+      export const MediaPlayer_OnCompletionListener = { implement: methods => disp({ methods }) };
+      export const MediaPlayer_OnPreparedListener = { implement: methods => disp({ methods }) };
+      export const MediaPlayer = {
+        create() {
+          state.livePlayers++;
+          const mp = {
+            playing: false, released: false, broken: false, position: 0, duration: 8000,
+            next: null, source: null, address: null, headers: null,
+            onPrepared: null, onCompletion: null, onError: null, onBuffering: null,
+            setAudioAttributes() {},
+            async setDataSource(path) { this.address = path; },
+            setDataSourceMediaDataSource(src) { this.source = src; },
+            async setDataSourceContextUriMap(_ctx, uri, headers) { this.address = uri.raw; this.headers = headers?.entries ? new Map(headers.entries) : null; },
+            setOnPreparedListener(l) { this.onPrepared = l; },
+            setOnCompletionListener(l) { this.onCompletion = l; },
+            setOnErrorListener(l) { this.onError = l; },
+            setOnBufferingUpdateListener(l) { this.onBuffering = l; },
+            prepareAsync() {
+              if (!state.deferPrepare) queueMicrotask(() => { if (!this.released) this.ready(); });
+            },
+            ready() { this.onPrepared?.methods.onPrepared(null); },
+            start() {
+              if (this.broken) throw new Error("java.lang.IllegalStateException: start");
+              this.playing = true;
+            },
+            pause() { this.playing = false; },
+            isPlaying() { return this.playing; },
+            seekTo(ms) { this.position = ms; },
+            getCurrentPosition() { return this.position; },
+            getDuration() { return this.duration; },
+            setNextMediaPlayer(n) { this.next = n; },
+            release() { if (!this.released) { this.released = true; this.playing = false; state.livePlayers--; } },
+            end() { this.playing = false; if (this.next) this.next.playing = true; this.onCompletion?.methods.onCompletion(null); },
+            lateEnd() { this.onCompletion?.methods.onCompletion(null); },
+            handoff() { this.playing = false; if (this.next) this.next.playing = true; },
+            fail(what = 100, extra = 0) { this.playing = false; this.onError?.methods.onError.call(null, what, extra); },
+            close() {},
+            [Symbol.dispose]() {},
+          };
+          state.lastPlayer = mp;
+          state.players.push(mp);
+          return mp;
+        },
+      };
+    `,
+  };
+  const host = await importWithStubs(new URL("../src/host/android.ts", import.meta.url), stubs, state);
+  return { host, state };
+}
+
+test("a player that has played to the end no longer shows as playing and gives the audio focus back", async () => {
+  const { host, state } = await createAudioEnv();
+  const player = await host.openAudioPlayer("a");
+  await player.setNowPlaying({ title: "title" });
+  await player.play();
+  assert.equal(state.session.state.state, 3);
+  assert.ok(state.audio.held !== null);
+  state.lastPlayer.end();
+  assert.equal(state.session.state.state, 2);
+  assert.equal(state.audio.held, null);
+  await player.play();
+  assert.equal(state.session.state.state, 3);
+  assert.ok(state.audio.held !== null);
+  await player.close();
 });
 
-test("a player that has played to the end no longer shows as playing and gives the audio focus back", { skip }, t => {
-  assert.deepEqual(runJava(t, "AudioEndMain"), ["playing: session 3 focus true", "ended: session 2 focus false", "again: session 3 focus true"]);
-});
+test("a watch is told what the application, the system and the player itself do, and the last status is what the player does", async () => {
+  const { host, state } = await createAudioEnv();
+  const player = await host.openAudioPlayer("a");
+  await player.setNowPlaying({ title: "title" });
+  const it = player.changes()[Symbol.asyncIterator]();
+  const nextStatus = async () => (await it.next()).value;
 
-test("a watch is told what the application, the system and the player itself do, and the last status is what the player does", { skip }, t => {
-  assert.deepEqual(runJava(t, "AudioStatusMain"), [
-    "watched: paused",
-    "refused true paused",
-    "refused: ",
-    "play and seek: playing",
-    "system pause: paused",
-    "system play: playing",
-    "focus lost: paused",
-    "play, unplugged: playing paused",
-    "play, end, pause: playing ended",
-    "seek after the end: paused",
-    "play, an earlier end arrives: playing",
-    "after late end paused focus true",
-    "pause: paused",
-    "at once: plays false, status paused, session 2",
-    "at once: playing paused",
-    "cannot start: INTERNAL:java.lang.IllegalStateException: start, status paused, focus false",
-    "failed:INTERNAL:MediaPlayer error what=100 extra=0 again INTERNAL:MediaPlayer error what=100 extra=0",
-    "failed: playing failed=INTERNAL:MediaPlayer error what=100 extra=0",
-    "closed: HARDWARE_UNAVAILABLE:player is closed watch 0",
-    "watch over: paused",
-    "listeners kept 0",
-    "focus held false",
-  ]);
-});
+  assert.deepEqual(await nextStatus(), { state: "paused" });
 
-test("status() and changes() of a player, and what closing it ends", async () => {
-  const state = { status: "paused", watches: new Map(), next: 0 };
-  const { openAudioPlayer } = await importWithStubs(new URL("../src/host/android.ts", import.meta.url), {
-    "@typelith/bindgen-android": `export const androidApplication = () => () => ({}), createAndroidBinding = () => ({});`,
-    "../gen/android.jni.gen.js": `export const JNI_TABLE = "{}";`,
-    "../gen/android.gen.js": `export const Context = {}, LapisContext = {}, installTransport = () => {};
-      export const LapisAudio = {
-        openAudioPlayer(app, url, headers, done) { state.request = [url, headers]; done(1); },
-        progress: () => state.snapshot,
-        setNext(id, url, headers, done) { state.request = [url, headers]; done(); },
-        watchTracks(id, told) { state.track = told; told(0); return 40; },
-        watchCommands(id, told) { state.commands = told; return 41; },
-        playerStatus: () => state.status,
-        play: () => state.error,
-        watchPlayer(id, told) { state.watches.set(++state.next, told); told("paused"); return state.next; },
-        unwatchPlayer(id, watch) { state.watches.delete(watch); },
-        closePlayer() {},
-      };`,
-  }, state);
-  for (const headers of [{ "": "secret" }, { "bad\r": "secret" }, { "bad\n": "secret" }, { name: "secret\n" }, { name: "secret\r" }]) {
-    await assert.rejects(openAudioPlayer({ url: "a", headers }), e => e.code === "UNSUPPORTED_OPTION" && !e.message.includes("secret"));
-  }
-  assert.equal(state.request, undefined);
-  const headers = { Authorization: "example" };
-  const player = await openAudioPlayer({ url: "a", headers });
-  assert.deepEqual(state.request, ["a", new Map([["Authorization", "example"]])]);
-  await assert.rejects(player.setNext({ url: "b", headers: { "": "x" } }), { code: "UNSUPPORTED_OPTION" });
-  await player.setNext({ url: "b", headers });
-  assert.deepEqual(state.request, ["b", new Map([["Authorization", "example"]])]);
-  await player.setNext(null);
-  assert.deepEqual(state.request, [undefined, undefined]);
-  state.snapshot = [250, -1, 400, 0, 0];
-  assert.equal(player.connection(), null);
-  state.snapshot[4] = 1;
-  assert.deepEqual(player.connection(), { encrypted: false });
-  state.snapshot[4] = 2;
-  assert.deepEqual(player.connection(), { encrypted: true });
-  assert.deepEqual(await player.progress(), { position: .25, duration: null, buffered: .4, track: 0 });
-  const tracks = player.tracks()[Symbol.asyncIterator](), commands = player.commands()[Symbol.asyncIterator]();
-  assert.equal((await tracks.next()).value, 0);
-  state.track(1);
-  state.track(2);
-  assert.equal((await tracks.next()).value, 2);
-  state.commands("next");
-  state.commands("previous");
-  assert.equal((await commands.next()).value, "next");
-  assert.equal((await commands.next()).value, "previous");
-  state.commands("next");
+  state.audio.refuse = true;
+  await assert.rejects(player.play(), { code: "SYSTEM_POLICY" });
   assert.deepEqual(await player.status(), { state: "paused" });
-  state.status = "failed:INTERNAL:MediaPlayer error what=1";
-  assert.deepEqual(await player.status(), { state: "failed", code: "INTERNAL", message: "MediaPlayer error what=1" });
-  state.error = "TIMED_OUT:media read";
-  state.status = "failed:" + state.error;
-  await assert.rejects(player.play(), { code: "TIMED_OUT" });
-  assert.deepEqual(await player.status(), { state: "failed", code: "TIMED_OUT", message: "media read" });
+
+  state.audio.refuse = false;
+  await player.play();
+  await player.seek(0.5);
+  assert.deepEqual(await nextStatus(), { state: "playing" });
+
+  // System pause & play via MediaSession.Callback
+  state.session.callback.def.methods.onPause.call({ close() {} });
+  assert.deepEqual(await nextStatus(), { state: "paused" });
+  state.session.callback.def.methods.onPlay.call({ close() {} });
+  assert.deepEqual(await nextStatus(), { state: "playing" });
+
+  // Audio focus lost
+  state.audio.focusCb.methods.onAudioFocusChange(-1);
+  assert.deepEqual(await nextStatus(), { state: "paused" });
+
+  // Play then becoming-noisy broadcast (unplugged headphones)
+  await player.play();
+  assert.deepEqual(await nextStatus(), { state: "playing" });
+  state.receiver.def.methods.onReceive.call({ close() {} }, null, { action: "android.media.AUDIO_BECOMING_NOISY" });
+  assert.deepEqual(await nextStatus(), { state: "paused" });
+
+  // Play, end, pause, seek after end
+  await player.play();
+  assert.deepEqual(await nextStatus(), { state: "playing" });
+  state.lastPlayer.end();
+  await player.pause();
+  assert.deepEqual(await nextStatus(), { state: "ended" });
+  await player.seek(0);
+  assert.deepEqual(await nextStatus(), { state: "paused" });
+
+  // Late end while playing or paused is ignored
+  await player.play();
+  assert.deepEqual(await nextStatus(), { state: "playing" });
+  state.lastPlayer.lateEnd();
+  assert.deepEqual(await player.status(), { state: "playing" });
+  await player.pause();
+  assert.deepEqual(await nextStatus(), { state: "paused" });
+  state.lastPlayer.lateEnd();
+  assert.deepEqual(await player.status(), { state: "paused" });
+  assert.ok(state.audio.held !== null);
+
+  // Start failure releases focus and keeps paused
+  state.lastPlayer.broken = true;
+  await assert.rejects(player.play(), { code: "INTERNAL" });
+  assert.deepEqual(await player.status(), { state: "paused" });
+  assert.equal(state.audio.held, null);
+
+  // Decoder error moves to failed and stays failed
+  state.lastPlayer.broken = false;
+  await player.play();
+  state.lastPlayer.fail(100, 0);
+  assert.deepEqual(await player.status(), { state: "failed", code: "INTERNAL", message: "MediaPlayer error what=100 extra=0" });
+  await assert.rejects(player.play(), { code: "INTERNAL", message: "MediaPlayer error what=100 extra=0" });
+  assert.deepEqual(await nextStatus(), { state: "failed", code: "INTERNAL", message: "MediaPlayer error what=100 extra=0" });
+
+  await player.close();
+  assert.equal((await it.next()).done, true);
+  await assert.rejects(player.status(), { code: "HARDWARE_UNAVAILABLE" });
+  assert.equal(state.audio.held, null);
+  assert.equal(state.livePlayers, 0);
+});
+
+test("two framework players, requests, session actions, preparation races and release", async () => {
+  const url = "https://example.invalid/secure";
+  const headers = { Authorization: "Bearer example", "X-Empty": "" };
+  const { host, state } = await createAudioEnv({
+    httpBehavior(u, _p, h) {
+      if (u.endsWith("/broken")) return { failCode: "INTERNAL", failMsg: "broken" };
+      if (u.endsWith("/secure") && !h?.has("Authorization")) return { failCode: "INTERNAL", failMsg: "401" };
+      return {};
+    },
+  });
+
+  await assert.rejects(host.openAudioPlayer(url), { code: "INTERNAL" });
+  const player = await host.openAudioPlayer({ url, headers });
+  const a = state.lastPlayer;
+  assert.equal(a.headers.get("android-allow-cross-domain-redirect"), "0");
+  assert.equal(a.headers.get("Authorization"), "Bearer example");
+  assert.equal(a.headers.get("X-Empty"), "");
+  assert.equal(Object.keys(headers).length, 2, "caller headers not mutated");
+
+  await player.play();
+  await player.setNowPlaying({ title: "a", artwork: new Uint8Array([1]) });
+  assert.equal(state.session.metadata.art.width, 512, "artwork downscaled to 512");
+  const skips = 16n | 32n;
+  assert.equal(state.session.state.actions & skips, 0n, "no command reader");
+
+  const cmdFeed = player.commands();
+  const cmds = cmdFeed[Symbol.asyncIterator]();
+  assert.equal(state.session.state.actions & skips, skips, "command reader active");
+  state.session.callback.def.methods.onSkipToNext.call({ close() {} });
+  state.session.callback.def.methods.onSkipToPrevious.call({ close() {} });
+  assert.equal((await cmds.next()).value, "next");
+  assert.equal((await cmds.next()).value, "previous");
+  await cmdFeed.close();
+  assert.equal(state.session.state.actions & skips, 0n, "command reader left");
+
+  const tracks = player.tracks()[Symbol.asyncIterator]();
+  assert.equal((await tracks.next()).value, 0);
+
+  // Linked replacement & snapshot & handoff
+  await player.setNext({ url, headers });
+  const old = state.lastPlayer;
+  await player.setNext({ url, headers });
+  const b = state.lastPlayer;
+  assert.equal(old.released, true);
+  assert.equal(a.next, b);
+  a.onBuffering.methods.onBufferingUpdate(null, 75);
+  await player.seek(1.5);
+  assert.deepEqual(await player.progress(), { position: 1.5, duration: 8, buffered: 6, track: 0 });
+  assert.deepEqual(player.connection(), { encrypted: true });
+
+  a.end();
+  a.fail();
+  assert.equal(a.released, true);
+  assert.equal(b.playing, true);
+  assert.equal(state.session.metadata, null, "session metadata cleared on track change");
+  assert.equal((await tracks.next()).value, 1);
+
+  // Stale preparation cancelled with USER_CANCELLED, late handoff with no intermediate end
+  state.deferPrepare = true;
+  const staleP = player.setNext({ url, headers });
+  await Promise.resolve();
+  const stale = state.lastPlayer;
+  const cP = player.setNext({ url, headers });
+  await assert.rejects(staleP, { code: "USER_CANCELLED" });
+  const c = state.lastPlayer;
+  stale.ready();
+  assert.equal(stale.released, true);
+  b.end();
+  assert.deepEqual(await player.status(), { state: "playing" }, "no intermediate end while waiting for next");
+  c.ready();
+  await cP;
+  assert.equal(c.playing, true);
+  assert.equal(b.released, true);
+  assert.equal((await tracks.next()).value, 2);
+
+  // Focus follows promoted current track
+  state.audio.focusCb.methods.onAudioFocusChange(-1);
+  assert.equal(c.playing, false);
+  assert.deepEqual(await player.status(), { state: "paused" });
+  await player.play();
+  c.end();
+  assert.deepEqual(await player.status(), { state: "ended" });
+  await player.close();
+  assert.equal(state.livePlayers, 0);
+  assert.equal(state.audio.held, null);
+
+  // Ready next fails -> retained and retried once at boundary; second failure fails player
+  state.deferPrepare = false;
+  const p2 = await host.openAudioPlayer({ url, headers });
+  const t1 = state.lastPlayer;
+  await p2.play();
+  await assert.rejects(p2.setNext("http://example.invalid/secure"), { code: "SYSTEM_POLICY" });
+  await assert.rejects(p2.setNext({ url: "https://example.invalid/broken", headers }), { code: "INTERNAL" });
+  assert.equal(t1.playing, true);
+  await p2.setNext({ url, headers });
+  const t2 = state.lastPlayer;
+  t2.fail();
+  assert.equal(t2.released, true);
+  assert.equal(t1.next, null);
+  assert.equal(t1.playing, true);
+  t1.end(); // retries t2 automatically
+  await new Promise(r => setTimeout(r, 10));
+  assert.notEqual(state.lastPlayer, t2);
+  assert.equal(state.lastPlayer.playing, true);
+  assert.equal((await p2.progress()).track, 1);
+  await p2.close();
+  assert.equal(state.livePlayers, 0);
+
+  // Handoff race: focus lost during framework handoff before completion arrives
+  const p3 = await host.openAudioPlayer({ url, headers });
+  const h1 = state.lastPlayer;
+  await p3.play();
+  await p3.setNext({ url, headers });
+  const h2 = state.lastPlayer;
+  h1.handoff();
+  state.audio.focusCb.methods.onAudioFocusChange(-1);
+  h1.lateEnd();
+  assert.equal(h2.playing, false);
+  assert.deepEqual(await p3.status(), { state: "paused" });
+  assert.equal((await p3.progress()).track, 1);
+  await p3.close();
+  assert.equal(state.livePlayers, 0);
+});
+
+test("HTTP media player integration: protocol upgrade, live stream seek refusal, truncation, 429 and timeout", async () => {
+  const { host, state } = await createAudioEnv({
+    cleartextPolicy: "hosts:nas.local",
+    httpBehavior(u) {
+      if (u === "http://nas.local/a") return { finalUrl: "https://media.example/b", encrypted: true };
+      if (u.endsWith("/short")) return { live: true, encrypted: true };
+      if (u.endsWith("/busy")) return { failCode: "INTERNAL", failMsg: "media request failed (HTTP 429)" };
+      if (u.endsWith("/stall")) return { live: true, encrypted: true };
+      return {};
+    },
+  });
+
+  // Final protocol reported after http -> https redirect
+  const p1 = await host.openAudioPlayer("http://nas.local/a");
+  assert.deepEqual(p1.connection(), { encrypted: true });
+  await p1.close();
+
+  // Live stream refuses seek and fails on truncation
+  const p2 = await host.openAudioPlayer("https://media.example/short");
+  assert.equal((await p2.progress()).duration, null);
+  await assert.rejects(p2.seek(1), { code: "UNSUPPORTED_OPTION" });
+  state.lastHttp.triggerFailure("INTERNAL", "incomplete media response");
+  assert.equal((await p2.status()).state, "failed");
+  await p2.close();
+
+  // HTTP 429 fails open with status message
+  await assert.rejects(host.openAudioPlayer("https://media.example/busy"), e => e.code === "INTERNAL" && /429/.test(e.message));
+
+  // Socket timeout on stream fails with TIMED_OUT
+  const p3 = await host.openAudioPlayer("https://media.example/stall");
+  state.lastHttp.triggerFailure("TIMED_OUT", "media request timed out");
+  assert.deepEqual(await p3.status(), { state: "failed", code: "TIMED_OUT", message: "media request timed out" });
+  await assert.rejects(p3.play(), { code: "TIMED_OUT" });
+  await p3.close();
+});
+
+test("status() and changes() of a player, header validation, HDR error parsing, and close cleanup", async () => {
+  const { host, state } = await createAudioEnv();
+  for (const headers of [{ "": "secret" }, { "bad\r": "secret" }, { "bad\n": "secret" }, { name: "secret\n" }, { name: "secret\r" }]) {
+    await assert.rejects(host.openAudioPlayer({ url: "a", headers }), e => e.code === "UNSUPPORTED_OPTION" && !e.message.includes("secret"));
+  }
+  assert.equal(state.players.length, 0);
+
+  const player = await host.openAudioPlayer("a");
+  await assert.rejects(player.setNext({ url: "b", headers: { "": "x" } }), { code: "UNSUPPORTED_OPTION" });
+  await assert.rejects(player.setNext({ url: "a", headers: { Authorization: "x" } }), { code: "UNSUPPORTED_OPTION" });
+  await assert.rejects(player.setNext({ url: "https://example.invalid/b", headers: { Host: "evil" } }), { code: "UNSUPPORTED_OPTION" });
+
+  // HDR refusal structured parsing via parseError
+  for (const transfer of ["pq", "hlg"]) {
+    const message = `HDR (${transfer.toUpperCase()}) video is not supported`;
+    const err = host.parseError(`UNSUPPORTED_OPTION\ttransfer\t\t\t\t${transfer}\t1920\t1080:${message}`);
+    assert.equal(err.code, "UNSUPPORTED_OPTION");
+    assert.equal(err.message, message);
+    assert.deepEqual(err.unsupportedMedia, { reason: "transfer", transfer, width: 1920, height: 1080 });
+  }
 
   const one = player.changes()[Symbol.asyncIterator](), two = player.changes()[Symbol.asyncIterator]();
   assert.deepEqual((await one.next()).value, { state: "paused" });
-  for (const told of state.watches.values()) { told("playing"); told("failed", "SYSTEM_POLICY:a: b"); }
-  assert.deepEqual((await one.next()).value, { state: "failed", code: "SYSTEM_POLICY", message: "a: b" });
-  assert.deepEqual((await two.next()).value, { state: "failed", code: "SYSTEM_POLICY", message: "a: b" }, "only the last one is kept");
-  for (const transfer of ["pq", "hlg"]) {
-    const message = "HDR (" + transfer.toUpperCase() + ") video is not supported";
-    state.error = "UNSUPPORTED_OPTION\ttransfer\t\t\t\t" + transfer + "\t1920\t1080:" + message;
-    state.status = "failed:" + state.error;
-    const expected = { code: "UNSUPPORTED_OPTION", message, unsupportedMedia: { reason: "transfer", transfer, width: 1920, height: 1080 } };
-    await assert.rejects(player.play(), expected);
-    assert.deepEqual(await player.status(), { state: "failed", ...expected });
-    for (const told of state.watches.values()) told("failed", state.error);
-    assert.deepEqual((await one.next()).value, { state: "failed", ...expected });
-  }
+  await player.play();
+  state.lastPlayer.fail(1, 0);
+  assert.deepEqual((await one.next()).value, { state: "failed", code: "INTERNAL", message: "MediaPlayer error what=1 extra=0" });
+  assert.deepEqual((await two.next()).value, { state: "failed", code: "INTERNAL", message: "MediaPlayer error what=1 extra=0" }, "only the last one is kept");
   await two.return();
-  assert.equal(state.watches.size, 1);
 
   const waiting = one.next();
   await player.close();
   assert.deepEqual(await waiting, { done: true, value: undefined });
-  assert.equal(state.watches.size, 0);
-  for (const reader of [tracks, commands]) assert.equal((await reader.next()).done, true);
-  for (const fn of [() => player.tracks(), () => player.commands()]) assert.throws(fn, { code: "HARDWARE_UNAVAILABLE" });
+  for (const fn of [() => player.tracks(), () => player.commands(), () => player.connection(), () => player.changes()]) {
+    assert.throws(fn, { code: "HARDWARE_UNAVAILABLE" });
+  }
   await assert.rejects(player.setNext(null), { code: "HARDWARE_UNAVAILABLE" });
   await assert.rejects(player.progress(), { code: "HARDWARE_UNAVAILABLE" });
-  assert.throws(() => player.connection(), { code: "HARDWARE_UNAVAILABLE" });
   await assert.rejects(player.status(), { code: "HARDWARE_UNAVAILABLE" });
-  assert.throws(() => player.changes(), { code: "HARDWARE_UNAVAILABLE" });
-});
-
-// An emulator records with 44100 for every encoder all the same, so its test does not show this.
-test("each recording format asks for a rate and a bit rate that its encoder has (LH-50)", { skip }, t => {
-  assert.deepEqual(runJava(t, "RecordFormatsMain"), [
-    "audio/mp4: encoder 3, rate 44100, bits 96000", // AAC
-    "audio/3gpp: encoder 1, rate 8000, bits 12200", // AMR-NB has this rate alone
-    "audio/ogg: encoder 7, rate 48000, bits 96000", // Opus has 8000, 12000, 16000, 24000 and 48000
-  ]);
 });

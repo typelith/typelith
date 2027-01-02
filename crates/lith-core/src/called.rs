@@ -1,4 +1,4 @@
-//! A foreign runtime calls functions of the program, from any thread: what is the same for Java and for Objective-C.
+//! A foreign runtime calls functions of the program, from any thread: what is the same for Java, Objective-C and Windows.
 //!
 //! Functions have a number in a [`Registry`], with the [`Caller`] that leads to their [`Program`], and the program takes each call from there
 //! by a ticket. `V` is a value of the foreign runtime, and `A` what a function answers.

@@ -490,32 +490,32 @@ impl LapisCompositor {
         let _ = ask;
         false
     }
-    /// 0: no window; 1: applied; 2: not implemented on this platform; 3: platform failure.
+    /// 0: unsupported or no window; 1: applied; 2: platform failure on a live window.
     pub fn set_window_state(&self, state: f64) -> u32 {
         #[cfg(target_os = "linux")]
         {
             let Some(session) = &self.session else { return 0 };
             if !session.has_window() { return 0; }
-            return if (0.0..=3.0).contains(&state) && state.fract() == 0.0 && session.set_window_state(state as u8) { 1 } else { 3 };
+            return if (0.0..=3.0).contains(&state) && state.fract() == 0.0 && session.set_window_state(state as u8) { 1 } else { 2 };
         }
         #[cfg(not(target_os = "linux"))]
         {
             let _ = state;
-            2
+            0
         }
     }
-    /// 0: no window; 1: applied; 2: not implemented on this platform; 3: platform failure.
+    /// 0: unsupported or no window; 1: applied; 2: platform failure on a live window.
     pub fn resize_window(&self, width: f64, height: f64) -> u32 {
         #[cfg(target_os = "linux")]
         {
             let Some(session) = &self.session else { return 0 };
             if !session.has_window() { return 0; }
-            return if session.resize_window(width.round() as i32, height.round() as i32) { 1 } else { 3 };
+            return if session.resize_window(width.round() as i32, height.round() as i32) { 1 } else { 2 };
         }
         #[cfg(not(target_os = "linux"))]
         {
             let _ = (width, height);
-            2
+            0
         }
     }
     /// Brings the window to the front after a user action, whose activation token is `token` (empty: none was given); without one it

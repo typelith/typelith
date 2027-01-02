@@ -8,6 +8,7 @@
 import {
   ComFunctions, ComInbox, ComInterface as NativeInterface, ComMember, ComObject as NativeObject, ComType, ComTypes, ComValues, type ComHandler,
 } from "lith:internal:system";
+import { Calls, patienceOf, type Registration, type Target as Kept } from "./calls.js";
 
 // ---- Types
 
@@ -804,7 +805,7 @@ export class WincomInterface<C extends string, I extends string = string> implem
   implement(...args: Nobody): never;
   implement(methods: unknown): unknown {
     const list = handled(methods), handler = inbox().implementEntries(this.#native, functionsOf(list));
-    return new Implementation(handler.object()!, this.label, register(handler, list, false, false));
+    return new Implementation(handler.object()!, this.label, register(handler, list, false));
   }
 }
 export interface EntryOptions extends FunctionOptions {
@@ -953,27 +954,17 @@ export const VOID = typeOf("void");
 
 interface Passing { readonly code: number; readonly text: string; readonly own: boolean; readonly error: unknown }
 /** What the program and Windows are doing with each other. Every thread of the program has its own. */
-class State {
-  /** Errors of the program that are on their way as an HRESULT. They come out as they went in. */
-  readonly passing: Passing[] = [];
+class State extends Calls<Passing, Target> {
   /** How many errors had a number of their own. */
   errors = 0;
-  /** Calls, in either direction, that are not over. */
-  open = 0;
-  /** Those of them that this thread is in. */
+  /** The open calls that this thread is in. */
   inside = 0;
   /** What a function threw that the innermost of them called, and nobody else hears of. */
   failed: { readonly error: unknown } | undefined = undefined;
-  /** What has functions, by the number that its calls come with. */
-  readonly targets = new Map<number, Target>();
   /** Where the calls arrive. It is there once something has functions. */
   inbox: ComInbox | undefined = undefined;
-  /** How many want the program to keep running. */
-  keeping = 0;
 
-  over(): void {
-    if (--this.open === 0) this.passing.length = 0;
-  }
+  override keepRunning(keep: boolean): void { inbox().keepRunning(keep); }
   rethrow(): void {
     if (this.failed !== undefined) throw this.failed.error;
   }
@@ -1021,9 +1012,7 @@ function handle(name: string, parameters: readonly AnyType[], returned: AnyType,
   return handleTypes(name, parameters.map(valueType), typeOf(returned), options);
 }
 function handleTypes(name: string, parameters: readonly Type[], returned: Type, { timeout = 5000, otherwise, entry = -1, hresult }: Pick<AnyFunction, "timeout" | "otherwise" | "entry" | "hresult">): Handled {
-  if (!(timeout >= 0 && timeout <= 0xffffffff)) throw new RangeError(`The timeout of ${name} must be a number of milliseconds`);
-  if (timeout === 0 && returned.code !== "v") throw new RangeError(`The timeout of ${name} must be more than 0: its caller waits for ${returned.name}`);
-  return { name, types: typesOf(parameters), parameters, returned, patience: timeout === 0 ? -1 : timeout, otherwise, entry, direct: hresult === false, mute: hresult === false && returned.name !== "HRESULT" };
+  return { name, types: typesOf(parameters), parameters, returned, patience: patienceOf(name, timeout, returned.code === "v" ? undefined : returned.name), otherwise, entry, direct: hresult === false, mute: hresult === false && returned.name !== "HRESULT" };
 }
 /** @internal */
 export function handled(methods: unknown): Bound[] {
@@ -1044,32 +1033,22 @@ export function functionsOf(methods: readonly Bound[]): ComFunctions {
   return functions;
 }
 
-interface Target {
+interface Target extends Kept {
   readonly methods: readonly Bound[];
   /** Nobody hears of an error: an event of Windows drops what its handlers return. */
   readonly unheard: boolean;
-  /** The program keeps running for it. */
-  kept: boolean;
 }
 /** @internal */
 export function inbox(): ComInbox { return state.inbox ??= ComInbox.open(receive); }
-function keep(target: Target, kept: boolean): void {
-  if (target.kept === kept) return;
-  target.kept = kept;
-  state.keeping += kept ? 1 : -1;
-  if (state.keeping === (kept ? 1 : 0)) inbox().keepRunning(kept);
-}
 /** @internal */
-export function register(handler: ComHandler, methods: readonly Bound[], unheard: boolean, kept: boolean): Registration {
-  const target: Target = { methods, unheard, kept: false };
-  state.targets.set(handler.id(), target);
-  keep(target, kept);
-  return new Registration(handler, target);
+export function register(handler: ComHandler, methods: readonly Bound[], unheard: boolean): Registration {
+  return state.register(handler.id(), { methods, unheard, kept: false }, () => { handler.close(); });
 }
 /** @internal */
 export function makeDelegate(type: Type, call: AnyFunctionOf, kept: boolean, unheard = false): { readonly object: NativeObject; readonly registration: Registration } {
-  const methods = [{ handled: type.call!, call }], handler = inbox().delegate(type.native, functionsOf(methods));
-  return { object: handler.object()!, registration: register(handler, methods, unheard || type.call!.patience < 0, kept) };
+  const methods = [{ handled: type.call!, call }], handler = inbox().delegate(type.native, functionsOf(methods)), registration = register(handler, methods, unheard || type.call!.patience < 0);
+  if (kept) registration.keep(true);
+  return { object: handler.object()!, registration };
 }
 /** A delegate of Windows as a function. */
 function functionOf(delegate: NativeObject, type: Type): AnyFunctionOf {
@@ -1083,11 +1062,7 @@ export function receive(ticket: number): void {
   const call = state.inbox?.take(ticket);
   if (call === undefined) return;
   const target = state.targets.get(call.id()), method = call.method();
-  if (method < 0) {
-    if (target !== undefined) keep(target, false);
-    state.targets.delete(call.id());
-    return;
-  }
+  if (method < 0) return state.ended(call.id());
   const m = target?.methods[method];
   // closed after it was called and before it came here: the caller hears what it hears from then on (RPC_E_DISCONNECTED)
   if (target === undefined || m === undefined) return call.throw(0x80010108 | 0, "The program closed the function");
@@ -1117,22 +1092,6 @@ export function receive(ticket: number): void {
     state.failed ??= { error };
   } finally {
     state.over();
-  }
-}
-
-/** @internal What has functions for Windows. It ends with `close` or `using`, or when nobody can call it any more. */
-export class Registration {
-  readonly #handler: ComHandler;
-  readonly #target: Target;
-  constructor(handler: ComHandler, target: Target) {
-    this.#handler = handler;
-    this.#target = target;
-  }
-  keep(kept: boolean): void { keep(this.#target, kept); }
-  end(): void {
-    this.keep(false);
-    this.#handler.close();
-    state.targets.delete(this.#handler.id());
   }
 }
 

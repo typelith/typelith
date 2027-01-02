@@ -30,17 +30,20 @@ export const dbus = {
 };
 
 const GUARD = Symbol.for("lith.test.dbus-shim");
-const FFI_URL = new URL("../../../host-node/src/lith/ffi.mjs", import.meta.url).href;
 const SELF_URL = import.meta.url;
-const BRIDGE_URL = "data:text/javascript," + encodeURIComponent(
-  `export * from ${JSON.stringify(FFI_URL)}; export { dbus } from ${JSON.stringify(SELF_URL)};`,
-);
 
 if (!globalThis[GUARD]) {
   globalThis[GUARD] = true;
   registerHooks({
     resolve(specifier, context, next) {
-      return specifier === "lith:ffi" ? { url: BRIDGE_URL, shortCircuit: true } : next(specifier, context);
+      if (specifier !== "lith:ffi") return next(specifier, context);
+      const base = next(specifier, context).url; // the shim of `jni` may be there already
+      return {
+        url: "data:text/javascript," + encodeURIComponent(
+          `export * from ${JSON.stringify(base)}; export { dbus } from ${JSON.stringify(SELF_URL)};`,
+        ),
+        shortCircuit: true,
+      };
     },
   });
 }
