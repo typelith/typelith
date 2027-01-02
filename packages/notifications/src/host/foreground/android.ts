@@ -13,7 +13,7 @@ const TYPES = { dataSync: 1, connectedDevice: 16 } as const; // ServiceInfo.FORE
 
 const rows = (notice: Contract.Notice): string[] => (notice.actions ?? []).map(encodeActionRow);
 
-export const startForeground: typeof Contract.startForeground = async options => {
+export const start: typeof Contract.start = async options => {
   const { notification: notice, stopTitle } = options;
   checkNotice(notice);
   if (stopTitle === "") throw new PlatformError("UNSUPPORTED_OPTION", "a foreground service has a stop button");

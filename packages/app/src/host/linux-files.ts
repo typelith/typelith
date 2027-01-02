@@ -8,7 +8,7 @@ import { homedir } from "lith:os";
 import { join, resolve } from "lith:path";
 import { env, execPath } from "lith:process";
 import { sessionBus } from "@typelith/bindgen-dbus/bus";
-import { busError } from "@typelith/bindgen-dbus/errors";
+import { withBusError } from "@typelith/bindgen-dbus/errors";
 import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
 import { FileManager1 } from "../gen/linux.gen.js";
 import { entryName, fileUri, oldEntryName } from "./linux-map.js";
@@ -66,11 +66,7 @@ export async function revealFile(pathOrFile: string | Source): Promise<void> {
   if (typeof pathOrFile !== "string") throw new PlatformError("UNSUPPORTED_OPTION", "a Source has no path to reveal");
   const path = resolve(pathOrFile);
   if (!existsSync(path)) throw new PlatformError("UNSUPPORTED_OPTION", `no such file: ${path}`);
-  try {
-    await new FileManager1(await sessionBus(), "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1").showItems([fileUri(path)], "");
-  } catch (error) {
-    throw busError(error);
-  }
+  await withBusError(async () => new FileManager1(await sessionBus(), "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1").showItems([fileUri(path)], ""));
 }
 revealFile satisfies typeof Contract.revealFile;
 

@@ -15,10 +15,10 @@ Use the same copy of `@lapisui/core` as your application so clicking a notice ca
 ```tsx
 // src/main.tsx
 import { Text, Window } from "@lapisui/core";
-import { requestPermission, show } from "@lapisui/notifications";
+import { permission, show } from "@lapisui/notifications";
 
 async function notify(): Promise<void> {
-  if (await requestPermission() === "granted") {
+  if (await permission.request() === "granted") {
     await show({ id: "export", title: "Export complete", body: "Your report is ready." });
   }
 }
@@ -26,7 +26,7 @@ const win = Window.open(() => <Text onClick={() => { void notify(); }}>Notify me
 await win.closed;
 ```
 
-Use the same id to replace the notice. To receive clicks, open `interactions()` before showing the notice, call `ack()` on each interaction you handle and close the feed when done.
+Use the same id to replace the notice. To receive clicks, open `interactions()` before showing the notice, call `finish()` on each interaction you handle and close the feed when done.
 
 ## Platforms
 
@@ -37,7 +37,7 @@ Local notifications work on Android, Linux, macOS and Windows. On the Web a serv
 | notifications/alarm | Linux | Scheduled alarms |
 | notifications/push | Android, macOS | Push notifications are available only on the Web |
 
-`@lapisui/notifications/alarm` schedules a notice on Android and macOS. Call `canScheduleExactAlarms()` before `scheduleExact(notice, epochMs)`. Use `cancelExact(notice.id)` to cancel it before delivery.
+`@lapisui/notifications/alarm` schedules a notice on Android and macOS. Call `available()` before `schedule(notice, epochMs)`. Use `cancel(notice.id)` to cancel it before delivery.
 
 On macOS, [package the application](https://github.com/typelith/typelith/blob/main/docs/platforms/apple.md#packaging) and ask for notification permission. An alarm keeps its target instant across time zones. It does not wake a sleeping Mac. The notice arrives when the Mac wakes.
 

@@ -134,24 +134,6 @@ test("linux-keepawake cleans up timer, D-Bus match, and AbortSignal listeners on
   globalThis.__lithTestKeepAwake = state;
   const genStub = "data:text/javascript," + encodeURIComponent(`
     export class Request {
-      onResponse(opts) {
-        const queued = []; let wait; let done = false;
-        const end = () => { if (done) return; done = true; globalThis.__lithTestKeepAwake.matchClosed++; wait?.resolve({ done: true, value: undefined }); wait = undefined; };
-        if (opts?.signal?.aborted) end();
-        else opts?.signal?.addEventListener("abort", end, { once: true });
-        globalThis.__lithTestKeepAwake.answer = (code) => {
-          if (done) return;
-          const v = [code, new Map()];
-          if (wait) { const r = wait; wait = undefined; r.resolve({ done: false, value: v }); }
-          else queued.push(v);
-        };
-        return {
-          async next() { if (queued.length) return { done: false, value: queued.shift() }; if (done) return { done: true, value: undefined }; wait = Promise.withResolvers(); return wait.promise; },
-          async return() { end(); return { done: true, value: undefined }; },
-          [Symbol.dispose]() { end(); },
-          [Symbol.asyncIterator]() { return this; },
-        };
-      }
       async close() { globalThis.__lithTestKeepAwake.dbusClosed++; }
     }
     export class Inhibit {
@@ -159,15 +141,49 @@ test("linux-keepawake cleans up timer, D-Bus match, and AbortSignal listeners on
     }
   `);
   const ffiStub = "data:text/javascript," + encodeURIComponent(`export const dbus = { variant: (s, v) => ({ signature: s, value: v }) };`);
-  const busStub = "data:text/javascript," + encodeURIComponent(`export const sessionBus = async () => ({ uniqueName: ":1.42", closed: false });`);
+  const busStub = "data:text/javascript," + encodeURIComponent(`
+    export const sessionBus = async () => ({
+      uniqueName: ":1.42",
+      closed: false,
+      object: () => ({
+        interface: () => ({
+          signal: (_name, _sig, opts) => {
+            const queued = []; let wait; let done = false;
+            const end = () => { if (done) return; done = true; globalThis.__lithTestKeepAwake.matchClosed++; wait?.resolve({ done: true, value: undefined }); wait = undefined; };
+            if (opts?.signal?.aborted) end();
+            else opts?.signal?.addEventListener("abort", end, { once: true });
+            globalThis.__lithTestKeepAwake.answer = (code) => {
+              if (done) return;
+              const v = [code, new Map()];
+              if (wait) { const r = wait; wait = undefined; r.resolve({ done: false, value: v }); }
+              else queued.push(v);
+            };
+            return {
+              async next() { if (queued.length) return { done: false, value: queued.shift() }; if (done) return { done: true, value: undefined }; wait = Promise.withResolvers(); return wait.promise; },
+              async return() { end(); return { done: true, value: undefined }; },
+              [Symbol.dispose]() { end(); },
+              [Symbol.asyncIterator]() { return this; },
+            };
+          },
+          method: () => async () => { globalThis.__lithTestKeepAwake.dbusClosed++; },
+        }),
+      }),
+    });
+  `);
   const errStub = "data:text/javascript," + encodeURIComponent(`export function busError(err) { return err; }`);
+  const portalUrl = new URL("../../bindgen-dbus/src/portal.ts?test=wp20-4", import.meta.url).href;
   const hook = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/device/src/host/power/linux-keepawake.ts")) {
         if (specifier === "lith:ffi") return { url: ffiStub, shortCircuit: true };
         if (specifier === "../../gen/linux.gen.js") return { url: genStub, shortCircuit: true };
-        if (specifier === "@typelith/bindgen-dbus/bus") return { url: busStub, shortCircuit: true };
         if (specifier === "@typelith/bindgen-dbus/errors") return { url: errStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/portal") return { url: portalUrl, shortCircuit: true };
+      }
+      if (context.parentURL?.includes("/bindgen-dbus/src/portal.ts?test=wp20-4")) {
+        if (specifier === "lith:ffi") return { url: ffiStub, shortCircuit: true };
+        if (specifier === "./bus.js") return { url: busStub, shortCircuit: true };
+        if (specifier === "./errors.js") return { url: errStub, shortCircuit: true };
       }
       return next(specifier, context);
     },

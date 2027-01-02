@@ -1,30 +1,24 @@
 // Windows (@lapisui/picker): classic COM IFileOpenDialog / IFileSaveDialog, projected from
-// Windows.Win32.winmd into ../gen/windows.gen.ts via `lith bindgen winmd` (roots in ../../bindgen/windows/com.roots)
-// and executed on the STA queue through @typelith/bindgen-windows' WinRtTransport.
+// Windows.Win32.winmd into ../gen/windows.gen.ts via `lith bindgen winmd --ffi` with `thread: "main"`.
 import type * as Contract from "../contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
+import { wincom } from "lith:ffi";
 import { readdirSync, realpathSync, statSync } from "lith:fs";
-import { winrtTransport } from "@typelith/bindgen-windows";
 import { desktopFile, selection } from "./desktop-file.js";
 import { nativeWindow, windowClosing } from "@lapisui/core/window-runtime";
 import { GetWindow, PostMessageW } from "../gen/win32/windows.gen.js";
 import { exportTo, savedFile } from "./saved-file.js";
-import * as TABLE from "../gen/windows.winrt.gen.js";
 import {
-  FileOpenDialog, FileSaveDialog, installTransport,
-  type COMDLG_FILTERSPEC,
+  FILEOPENDIALOGOPTIONS, FileOpenDialog, FileSaveDialog, SIGDN,
 } from "../gen/windows.gen.js";
 
-installTransport(winrtTransport(TABLE));
-
-const FOS_OVERWRITEPROMPT = 0x00000002;
-const FOS_NOCHANGEDIR = 0x00000008;
-const FOS_PICKFOLDERS = 0x00000020;
-const FOS_FORCEFILESYSTEM = 0x00000040;
-const FOS_ALLOWMULTISELECT = 0x00000200;
-const FOS_PATHMUSTEXIST = 0x00000800;
-const FOS_FILEMUSTEXIST = 0x00001000;
+const ERROR_CANCELLED = 0x800704c7;
 const GW_ENABLEDPOPUP = 6, WM_CLOSE = 0x0010;
+
+interface FilterSpec {
+  readonly pszName: string;
+  readonly pszSpec: string;
+}
 
 function ownedDialog() {
   const owner = nativeWindow();
@@ -59,9 +53,9 @@ function guessMime(name: string): string {
   return (dot < 0 ? undefined : MIME.get(name.slice(dot + 1).toLowerCase())) ?? "application/octet-stream";
 }
 
-function toFilterSpecs(types?: Contract.FileType[]): COMDLG_FILTERSPEC[] {
+function toFilterSpecs(types?: Contract.FileType[]): FilterSpec[] {
   if (!types || types.length === 0) return [];
-  const specs: COMDLG_FILTERSPEC[] = [];
+  const specs: FilterSpec[] = [];
   for (const t of types) {
     const exts: string[] = [];
     for (const [mime, list] of Object.entries(t.accept) as [string, string[]][]) {
@@ -82,7 +76,8 @@ function toFilterSpecs(types?: Contract.FileType[]): COMDLG_FILTERSPEC[] {
 }
 
 function isCancelled(err: unknown): boolean {
-  return err instanceof PlatformError && err.code === "USER_CANCELLED";
+  return (err instanceof PlatformError && err.code === "USER_CANCELLED")
+    || (err instanceof wincom.WincomError && err.hresult === ERROR_CANCELLED);
 }
 
 function wrapError(err: unknown): PlatformError {
@@ -168,39 +163,33 @@ function pickedDirectory(rootPath: string, writable: boolean, chosen = rootPath)
 
 async function openDialog(multiple: boolean, types?: Contract.FileType[]): Promise<Contract.PickedFile[] | null> {
   const show = ownedDialog();
-  const dialog = await FileOpenDialog.create();
   try {
+    using dialog = await FileOpenDialog.create();
     const cur = await dialog.getOptions();
-    const flags = cur | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NOCHANGEDIR | (multiple ? FOS_ALLOWMULTISELECT : 0);
+    const flags = cur | FILEOPENDIALOGOPTIONS.FOS_FORCEFILESYSTEM | FILEOPENDIALOGOPTIONS.FOS_FILEMUSTEXIST
+      | FILEOPENDIALOGOPTIONS.FOS_NOCHANGEDIR | (multiple ? FILEOPENDIALOGOPTIONS.FOS_ALLOWMULTISELECT : 0);
     await dialog.setOptions(flags);
     const specs = toFilterSpecs(types);
-    if (specs.length > 0) await dialog.setFileTypes(specs);
+    if (specs.length > 0) await dialog.setFileTypes(specs.length, specs);
     try {
       await show(dialog);
     } catch (err) {
       if (isCancelled(err)) return null;
       throw wrapError(err);
     }
-    const results = await dialog.getResults();
-    try {
-      const count = await results.getCount();
-      const paths: string[] = [];
-      for (let i = 0; i < count; i++) {
-        const item = await results.getItemAt(i);
-        try {
-          paths.push(await item.getDisplayName({ kind: "SIGDN_FILESYSPATH" }));
-        } finally {
-          await item.close();
-        }
-      }
-      return paths.length === 0 ? null : paths.map(path => pickedFile(path));
-    } finally {
-      await results.close();
+    using results = await dialog.getResults();
+    if (results === null) return null;
+    const count = await results.getCount();
+    const paths: string[] = [];
+    for (let i = 0; i < count; i++) {
+      using item = await results.getItemAt(i);
+      if (item === null) continue;
+      const path = await item.getDisplayName(SIGDN.SIGDN_FILESYSPATH);
+      if (path !== null) paths.push(path);
     }
+    return paths.length === 0 ? null : paths.map(path => pickedFile(path));
   } catch (err) {
     throw wrapError(err);
-  } finally {
-    await dialog.close();
   }
 }
 
@@ -220,58 +209,49 @@ openFiles satisfies typeof Contract.openFiles;
 
 export async function openDirectory(opts?: { mode?: "read" | "readwrite" }): Promise<Contract.PickedDirectory | null> {
   const show = ownedDialog();
-  const dialog = await FileOpenDialog.create();
   try {
+    using dialog = await FileOpenDialog.create();
     const cur = await dialog.getOptions();
-    await dialog.setOptions(cur | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+    await dialog.setOptions(cur | FILEOPENDIALOGOPTIONS.FOS_PICKFOLDERS | FILEOPENDIALOGOPTIONS.FOS_FORCEFILESYSTEM
+      | FILEOPENDIALOGOPTIONS.FOS_PATHMUSTEXIST | FILEOPENDIALOGOPTIONS.FOS_NOCHANGEDIR);
     try {
       await show(dialog);
     } catch (err) {
       if (isCancelled(err)) return null;
       throw wrapError(err);
     }
-    const item = await dialog.getResult();
-    try {
-      const path = await item.getDisplayName({ kind: "SIGDN_FILESYSPATH" });
-      return pickedDirectory(path, opts?.mode === "readwrite");
-    } finally {
-      await item.close();
-    }
+    using item = await dialog.getResult();
+    const path = item === null ? null : await item.getDisplayName(SIGDN.SIGDN_FILESYSPATH);
+    if (path === null) throw new PlatformError("INTERNAL", new Error("FileOpenDialog returned no directory path"));
+    return pickedDirectory(path, opts?.mode === "readwrite");
   } catch (err) {
     throw wrapError(err);
-  } finally {
-    await dialog.close();
   }
 }
 openDirectory satisfies typeof Contract.openDirectory;
 
 export async function saveFile(opts: Contract.SaveOptions = {}): Promise<Contract.SavedFile | null> {
   const show = ownedDialog();
-  const dialog = await FileSaveDialog.create();
   try {
+    using dialog = await FileSaveDialog.create();
     const cur = await dialog.getOptions();
-    await dialog.setOptions(cur | FOS_OVERWRITEPROMPT | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR);
+    await dialog.setOptions(cur | FILEOPENDIALOGOPTIONS.FOS_OVERWRITEPROMPT | FILEOPENDIALOGOPTIONS.FOS_FORCEFILESYSTEM
+      | FILEOPENDIALOGOPTIONS.FOS_NOCHANGEDIR);
     if (opts.suggestedName) await dialog.setFileName(opts.suggestedName);
     const specs = toFilterSpecs(opts.types);
-    if (specs.length > 0) await dialog.setFileTypes(specs);
+    if (specs.length > 0) await dialog.setFileTypes(specs.length, specs);
     try {
       await show(dialog);
     } catch (err) {
       if (isCancelled(err)) return null;
       throw wrapError(err);
     }
-    const item = await dialog.getResult();
-    let targetPath: string;
-    try {
-      targetPath = await item.getDisplayName({ kind: "SIGDN_FILESYSPATH" });
-    } finally {
-      await item.close();
-    }
+    using item = await dialog.getResult();
+    const targetPath = item === null ? null : await item.getDisplayName(SIGDN.SIGDN_FILESYSPATH);
+    if (targetPath === null) throw new PlatformError("INTERNAL", new Error("FileSaveDialog returned no file path"));
     return await savedFile(targetPath, baseName(targetPath));
   } catch (err) {
     throw wrapError(err);
-  } finally {
-    await dialog.close();
   }
 }
 saveFile satisfies typeof Contract.saveFile;

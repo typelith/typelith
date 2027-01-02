@@ -3,7 +3,7 @@
 // first. Reading a property that was not fetched raises, so only the keys in KEYS are read.
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { objcError } from "@lapisui/capability-types/objc";
+import { objcError, objcResult } from "@lapisui/capability-types/objc";
 import { objc } from "lith:ffi";
 import { execPath } from "lith:process";
 import * as CN from "../../gen/macos.gen.js";
@@ -35,12 +35,7 @@ async function requestPermission(): Promise<Contract.ContactsPermission> {
   if (!execPath.includes(".app/Contents/MacOS/")) throw new PlatformError("BUNDLE_REQUIRED", "contacts access needs an application bundle");
   using store = CN.CNContactStore.init();
   try {
-    await new Promise<boolean>((resolve, reject) => {
-      store.requestAccessForEntityTypeCompletionHandler(CN.CNEntityTypeContacts, (granted, error) => {
-        if (error !== null) reject(error);
-        else resolve(granted);
-      });
-    });
+    await objcResult<boolean>(done => store.requestAccessForEntityTypeCompletionHandler(CN.CNEntityTypeContacts, done));
   } catch (error) {
     // a refusal comes as an error too: what the user chose is the answer
     if (await getPermission() === "prompt") throw objcError(error);

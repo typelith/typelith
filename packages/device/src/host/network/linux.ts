@@ -3,7 +3,7 @@
 // Read-only: no probe is sent; "validated" only when NetworkManager's own connectivity check is on.
 import type * as Contract from "../../network/contract.ts";
 import { latest } from "@lapisui/capability-types/feed";
-import { busError } from "@typelith/bindgen-dbus/errors";
+import { withBusError } from "@typelith/bindgen-dbus/errors";
 import { systemBus } from "@typelith/bindgen-dbus/bus";
 import { NetworkManager, Properties } from "../../gen/linux.gen.js";
 import { internetOf, meteredOf } from "./linux-map.js";
@@ -21,18 +21,11 @@ async function snapshot(nm: NetworkManager): Promise<Contract.NetworkStatus> {
   return { internet: internetOf(state, available && enabled), metered: meteredOf(metered) };
 }
 
-export async function status() {
-  try {
-    return await snapshot(new NetworkManager(await systemBus(), NM, PATH));
-  } catch (error) {
-    throw busError(error);
-  }
-}
-status satisfies typeof Contract.status;
+export const status: typeof Contract.status = () => withBusError(async () => snapshot(new NetworkManager(await systemBus(), NM, PATH)));
 
 /** Emits what `read` gives, now and whenever one of `watched` has changed. */
-async function follow<T>(watched: readonly string[], read: (nm: NetworkManager) => Promise<T>, emit: (value: T) => void, signal: AbortSignal): Promise<void> {
-  try {
+function follow<T>(watched: readonly string[], read: (nm: NetworkManager) => Promise<T>, emit: (value: T) => void, signal: AbortSignal): Promise<void> {
+  return withBusError(async () => {
     const bus = await systemBus();
     const nm = new NetworkManager(bus, NM, PATH);
     // Subscribe before the first read so a change in between is not lost.
@@ -43,9 +36,7 @@ async function follow<T>(watched: readonly string[], read: (nm: NetworkManager) 
       if (!watched.some(name => changed.has(name) || invalidated.includes(name))) continue;
       emit(await read(nm));
     }
-  } catch (error) {
-    throw busError(error);
-  }
+  });
 }
 
 export function watch(opts?: { signal?: AbortSignal }) { return latest<Contract.NetworkStatus>((emit, signal) => follow(WATCHED, snapshot, emit, signal), opts?.signal); }

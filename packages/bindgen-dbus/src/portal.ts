@@ -14,7 +14,11 @@ const REQUEST = "org.freedesktop.portal.Request";
 export interface PortalResponse {
   readonly code: number;
   readonly results: Map<string, dbus.Variant>;
+  /** The Request object path that emitted this Response; empty when cancelled before one arrived. */
+  readonly path: string;
 }
+
+const cancelled = (): PortalResponse => ({ code: 1, results: new Map(), path: "" });
 
 export interface PortalOptions {
   readonly signal?: AbortSignal | undefined;
@@ -28,7 +32,7 @@ export async function portalRequest(
   opts: PortalOptions = {},
 ): Promise<PortalResponse> {
   const { signal, timeoutMs, mapError = busError } = opts;
-  if (signal?.aborted) return { code: 1, results: new Map() };
+  if (signal?.aborted) return cancelled();
   const token = "lith" + Math.random().toString(36).slice(2, 12);
   const { promise: answered, resolve, reject } = Promise.withResolvers<PortalResponse>();
   answered.catch(() => {}); // avoid an unhandled rejection if `call` throws before `answered` is awaited
@@ -37,27 +41,27 @@ export async function portalRequest(
   let closing: Promise<void> | undefined;
   let closeRequest: (() => Promise<void>) | undefined;
   let done = false;
+  let listening = false;
   const finish = (response: PortalResponse) => {
     if (done) return;
     done = true;
-    signal?.removeEventListener("abort", cancel);
     resolve(response);
   };
   const cancel = () => {
     if (done) return;
     closing = closeRequest?.().catch(() => {});
-    finish({ code: 1, results: new Map() });
+    finish(cancelled());
   };
   try {
     const bus = await sessionBus();
-    if (signal?.aborted) return { code: 1, results: new Map() };
+    if (signal?.aborted) return cancelled();
     const closeAt = (at: string) => () => bus.object(PORTAL, at).interface(REQUEST).method("Close", { arguments: [], return: "", noReply: true })();
     const subscribe = (at: string) => {
       const responses = bus.object(PORTAL, at).interface(REQUEST).signal("Response", "ua{sv}", { signal: stop.signal });
       void (async () => {
         try {
           for await (const [code, results] of responses) {
-            finish({ code, results });
+            finish({ code, results, path: at });
             return;
           }
         } catch (error) {
@@ -69,7 +73,7 @@ export async function portalRequest(
     const sender = bus.uniqueName.slice(1).replaceAll(".", "_");
     const path = PORTAL_PATH + "/request/" + sender + "/" + token;
     closeRequest = subscribe(path);
-    if (signal?.aborted) return { code: 1, results: new Map() };
+    if (signal?.aborted) return cancelled();
     const options = new Map<string, dbus.Variant>(opts.options);
     options.set("handle_token", dbus.variant("s", token));
     const handle = await call(bus, options);
@@ -79,7 +83,7 @@ export async function portalRequest(
     }
     // Close only the returned handle, even if the window closed during the call.
     if (signal?.aborted) cancel();
-    else signal?.addEventListener("abort", cancel, { once: true });
+    else if (signal !== undefined) { signal.addEventListener("abort", cancel, { once: true }); listening = true; }
     if (timeoutMs === undefined) return await answered;
     const timeout = new Promise<PortalResponse>((_, fail) => {
       timer = setTimeout(() => {
@@ -90,11 +94,11 @@ export async function portalRequest(
     });
     return await Promise.race([answered, timeout]);
   } catch (error) {
-    if (signal?.aborted) return { code: 1, results: new Map() };
+    if (signal?.aborted) return cancelled();
     throw mapError(error);
   } finally {
     clearTimeout(timer);
-    signal?.removeEventListener("abort", cancel);
+    if (listening) signal?.removeEventListener("abort", cancel);
     if (closing) {
       // Wait for Close to finish (bounded to 1 s) before dropping the signal subscription.
       let closeTimer: ReturnType<typeof setTimeout> | undefined;

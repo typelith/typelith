@@ -1,11 +1,11 @@
 // By hand in a macOS app bundle, allow notifications, minimize and switch apps, check the Dock bounce, then press Restore on the notice.
 import { View, Window } from "@lapisui/core";
 import { effect } from "@lapisui/core/signals";
-import { createChannel, interactions, requestPermission, show } from "../../../notifications/src/index.js";
+import { createChannel, interactions, permission, show } from "../../../notifications/src/index.js";
 
-if (await requestPermission() !== "granted") throw new Error("notification permission required");
+if (await permission.request() !== "granted") throw new Error("notification permission required");
 await createChannel({ id: "quiet", name: "Window", importance: "low" });
-const notices = await interactions();
+const notices = interactions();
 let asked = false;
 const win = Window.open(w => {
   let prevActive: boolean | undefined;
@@ -38,7 +38,7 @@ async function restore(): Promise<void> {
   for await (const action of notices) {
     try {
       if (action.actionId === "restore") await win.activate(action.userAction);
-    } finally { await action.ack(); }
+    } finally { await action.finish(); }
   }
 }
 void restore();

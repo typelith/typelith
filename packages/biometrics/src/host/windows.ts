@@ -1,14 +1,10 @@
-// Windows (@lapisui/biometrics): Windows Hello via WinRT Windows.Security.Credentials.UI.UserConsentVerifier
-//, projected from Windows.Security.winmd into ../gen/windows.gen.ts via `lith bindgen winmd`.
+// Windows (@lapisui/biometrics): Windows Hello via WinRT Windows.Security.Credentials.UI.UserConsentVerifier,
+// projected from Windows.Security.winmd into ../gen/windows.gen.ts via `lith bindgen winmd --ffi`.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { winrtTransport } from "@typelith/bindgen-windows";
-import * as TABLE from "../gen/windows.winrt.gen.js";
 import {
-  UserConsentVerifier, installTransport,
+  UserConsentVerificationResult, UserConsentVerifier, UserConsentVerifierAvailability,
 } from "../gen/windows.gen.js";
-
-installTransport(winrtTransport(TABLE));
 
 function wrapError(err: unknown): PlatformError {
   if (err instanceof PlatformError) return err;
@@ -17,14 +13,10 @@ function wrapError(err: unknown): PlatformError {
 
 export async function status(): Promise<Contract.BiometricStatus> {
   try {
-    const avail = await UserConsentVerifier.checkAvailabilityAsync();
-    switch (avail.kind) {
-      case "available": return "available";
-      case "notConfiguredForUser": return "not-enrolled";
-      case "deviceNotPresent":
-      case "disabledByPolicy":
-      case "deviceBusy":
-      case "unrecognized": return "unavailable";
+    switch (await UserConsentVerifier.checkAvailabilityAsync()) {
+      case UserConsentVerifierAvailability.Available: return "available";
+      case UserConsentVerifierAvailability.NotConfiguredForUser: return "not-enrolled";
+      default: return "unavailable";
     }
   } catch (err) {
     throw wrapError(err);
@@ -39,24 +31,23 @@ export async function authenticate(options: Contract.Challenge): Promise<boolean
   }
   try {
     const avail = await UserConsentVerifier.checkAvailabilityAsync();
-    if (avail.kind === "deviceNotPresent" || avail.kind === "notConfiguredForUser") {
-      throw new PlatformError("HARDWARE_UNAVAILABLE", new Error("Windows Hello status: " + avail.kind));
+    if (avail === UserConsentVerifierAvailability.DeviceNotPresent || avail === UserConsentVerifierAvailability.NotConfiguredForUser) {
+      throw new PlatformError("HARDWARE_UNAVAILABLE", new Error("Windows Hello status: " + String(avail)));
     }
-    if (avail.kind === "disabledByPolicy") {
+    if (avail === UserConsentVerifierAvailability.DisabledByPolicy) {
       throw new PlatformError("SYSTEM_POLICY", new Error("Windows Hello is disabled by system policy"));
     }
     const result = await UserConsentVerifier.requestVerificationAsync(options.reason);
-    switch (result.kind) {
-      case "verified": return true;
-      case "canceled": return null;
-      case "retriesExhausted": throw new PlatformError("LOCKED", new Error("Windows Hello verification: retriesExhausted"));
-      case "deviceNotPresent":
-      case "notConfiguredForUser":
-        throw new PlatformError("HARDWARE_UNAVAILABLE", new Error("Windows Hello verification: " + result.kind));
-      case "disabledByPolicy":
+    switch (result) {
+      case UserConsentVerificationResult.Verified: return true;
+      case UserConsentVerificationResult.Canceled: return null;
+      case UserConsentVerificationResult.RetriesExhausted: throw new PlatformError("LOCKED", new Error("Windows Hello verification: retries exhausted"));
+      case UserConsentVerificationResult.DeviceNotPresent:
+      case UserConsentVerificationResult.NotConfiguredForUser:
+        throw new PlatformError("HARDWARE_UNAVAILABLE", new Error("Windows Hello verification: " + String(result)));
+      case UserConsentVerificationResult.DisabledByPolicy:
         throw new PlatformError("SYSTEM_POLICY", new Error("Windows Hello is disabled by system policy"));
-      case "deviceBusy":
-      case "unrecognized":
+      default:
         return false;
     }
   } catch (err) {

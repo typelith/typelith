@@ -37,54 +37,82 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
-/** The share thread with the platform stubbed; `state.share(data)` sends it a request and gives its reply. */
+/** The STA share thread with Win32 and wincom/winrt stubbed; `state.send(req)` runs one share and resolves to its reply. */
 async function shareThread(state) {
-  Object.assign(state, { now: 0n, peeks: 0, log: [], callbacks: 0, classes: [] });
+  Object.assign(state, { now: 0n, peeks: 0, log: [], callbacks: 0, classes: [], closedSubs: 0 });
   await importWithStubs(new URL("../src/host/windows-share-thread.ts", import.meta.url), {
-    "lith:process": `export const sleepSync = (ms) => { state.now += BigInt(ms); state.log.push("sleep"); };`,
-    "lith:worker": `export const parentPort = { postMessage(m) { state.reply = m; }, on(event, listener) { state.share = (data) => { listener(data); return state.reply; }; } };`,
+    "lith:worker": `export const parentPort = { postMessage(m) { state.resolve?.(m); }, on(event, listener) { state.send = (data) => new Promise(resolve => { state.resolve = resolve; listener(data); }); } };`,
     "lith:ffi": `
-      export class FfiCallback { pointer = BigInt(++state.callbacks); closed = false; constructor(signature, call) { (state.fns ??= []).push(call); (state.cbs ??= []).push(this); } close() { this.closed = true; } }
-      export const fromPointer = () => (...args) => state.onCall ? state.onCall(...args) : 0, toBuffer = (pointer, size) => new Uint8Array(size);`,
+      const disp = () => ({ close() {}, [Symbol.dispose]() {} });
+      export class FfiCallback { pointer = BigInt(++state.callbacks); closed = false; constructor(signature, call) { (state.fns ??= []).push(call); } close() { this.closed = true; } }
+      export const wincom = { fromPointer: () => disp() };
+      export const winrt = { fromPointer: () => disp() };`,
     "@typelith/bindgen-windows/win32": `
-      const block = (size) => { const b = { address: 1n, freed: false, view: () => new Uint8Array(size), free() { this.freed = true; } }; (state.blocks ??= []).push(b); return b; };
-      export const NativeBlock = { alloc: block, of: () => block(0) }, guid = () => new Uint8Array(16), lastError = () => 0, readPointer = () => 1n,
-        wide = (text) => text, writePointer = () => {}, writeU32 = () => {};`,
-    "../gen/windows-winrt.winrt.gen.js": `export const WINRT_MEMBERS = new Proxy({}, { get: () => ({ iid: "", slot: 1, params: [{ delegate: "" }] }) });`,
+      const block = () => ({ address: 1n, free() {} });
+      export const NativeBlock = { of: block }, guid = () => new Uint8Array(16), lastError = () => 0,
+        readPointer = () => 1n, wide = (text) => text, writePointer = () => {}, writeU32 = () => {};`,
     "../gen/windows.gen.js": `
       const at = { offset: 0 };
       export const MSG = { size: 48 }, WNDCLASSEXW = { size: 80, fields: { cbSize: at, lpfnWndProc: at, hInstance: at, lpszClassName: at } };
       export const CreateWindowExW = (style, name) => { state.classes.push(name); return 5n; }, DefWindowProcW = () => 0n, GetModuleHandleW = () => 1n,
         RegisterClassExW = () => { state.log.push("register"); return 1; }, SetForegroundWindow = () => 1, ShowWindow = () => 1,
-        TranslateMessage = () => 1, RoGetActivationFactory = () => state.failing === "uriFactory" && state.named === "Windows.Foundation.Uri" ? -1 : 0, RoInitialize = () => state.roInitHr ?? 0,
-        WindowsCreateString = (text) => { state.named = text; return 0; }, WindowsDeleteString = () => 0,
-        GetTickCount64 = () => ++state.now, // a loop that never sleeps still ends, and is then counted
+        TranslateMessage = () => 1, RoInitialize = () => state.roInitHr ?? 0, RoGetActivationFactory = () => 0,
+        WindowsCreateString = () => 0, WindowsDeleteString = () => 0,
+        GetTickCount64 = () => { state.now += 50n; return state.now; },
         PeekMessageW = () => { state.peeks++; if (!(state.queue[0] <= state.now)) return 0; state.queue.shift(); return 1; },
-        DispatchMessageW = () => { state.log.push("dispatch"); if (state.failing) state.fns[4](0n, 0n, 9n); return 0n; }, DestroyWindow = () => { state.log.push("destroy"); return 1; };`,
+        DispatchMessageW = () => { state.log.push("dispatch"); return 0n; }, DestroyWindow = () => { state.log.push("destroy"); return 1; };`,
+    "../gen/windows-com.gen.js": `
+      export const IDataTransferManagerInterop = { from: () => ({
+        getForWindow: () => 2n,
+        showShareUIForWindow() {
+          if (state.invokeOnShow) state.handler?.(null, {});
+        },
+        close() {}, [Symbol.dispose]() {},
+      }) };`,
+    "../gen/windows-winrt.gen.js": `
+      const disp = (x = {}) => ({ ...x, close() {}, [Symbol.dispose]() {} });
+      export class DataTransferManager {
+        constructor() {}
+        onDataRequested(handler) {
+          state.handler = handler;
+          return { close() { state.closedSubs++; }, [Symbol.dispose]() { this.close(); } };
+        }
+        close() {} [Symbol.dispose]() {}
+      }
+      export const DataRequestedEventArgs = { $of: (x) => x && disp({
+        request: disp({
+          getDeferral: () => disp({ complete() {} }),
+          data: disp({ properties: disp({ title: "" }), setText() {}, setWebLink() {} }),
+        }),
+      }) };
+      export const Uri = { createUri: (url) => { if (state.failing === "uri") throw new Error("Uri failed: " + url); return disp(); } };`,
   }, state);
   return state;
 }
 
-test("the share thread sleeps while idle and keeps its window until the last message is dispatched", async () => {
-  const state = await shareThread({ queue: [5n, 2600n] });
-  assert.deepEqual(state.share({ title: "t", text: "x" }), { ok: true, dataRequested: false });
-  const sleeps = state.log.filter((x) => x === "sleep").length;
-  assert.ok(sleeps > 0 && state.peeks <= sleeps + 2, `${state.peeks} polls for ${sleeps} sleeps: the idle loop spins`);
-  assert.deepEqual(state.log.filter((x) => x !== "sleep"), ["register", "dispatch", "dispatch", "destroy"]);
+test("the share thread yields while idle and keeps its window until the last message is dispatched", async () => {
+  const state = await shareThread({ queue: [0n, 100n], invokeOnShow: true });
+  assert.deepEqual(await state.send({ title: "t" }), { ok: true, dataRequested: true });
+  assert.ok(state.peeks <= 10, `${state.peeks} polls: the idle loop spins`);
+  assert.deepEqual(state.log, ["register", "dispatch", "dispatch", "destroy"]);
+  assert.equal(state.closedSubs, 1);
 });
 
 test("a second share takes no more callbacks and no second window class", async () => {
-  const state = await shareThread({ queue: [] });
+  const state = await shareThread({ queue: [], invokeOnShow: true });
   const callbacks = state.callbacks;
-  for (const title of ["one", "two"]) assert.equal(state.share({ title }).ok, true);
+  for (const title of ["one", "two"]) {
+    assert.deepEqual(await state.send({ title }), { ok: true, dataRequested: true });
+  }
   assert.equal(state.callbacks, callbacks);
-  assert.deepEqual(state.log.filter((x) => x !== "sleep"), ["register", "destroy", "destroy"]);
+  assert.equal(callbacks, 1);
+  assert.deepEqual(state.log, ["register", "destroy", "destroy"]);
   assert.equal(state.classes[0], state.classes[1]);
   assert.match(state.classes[0], /^LithLapisShareHost\d+$/, "a name that no earlier thread of the process has registered");
 });
 
 test("shares use one thread, one at a time, that does not keep the process; one that ended is replaced", async () => {
-  const state = { threads: [], refs: 0, open: 0 };
+  const state = { threads: [], refs: 0, running: 0 };
   const { share } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:worker": `export class Worker {
       listeners = { message: new Set(), error: new Set(), exit: new Set() };
@@ -94,8 +122,8 @@ test("shares use one thread, one at a time, that does not keep the process; one 
       ref() { state.refs++; } unref() { state.refs--; }
       emit(event, value) { for (const listener of this.listeners[event]) listener(value); }
       postMessage(data) {
-        if (++state.open > 1) throw new Error("two at a time");
-        setTimeout(() => { state.open--; if (data.title === "end") this.emit("exit", 1); else this.emit("message", { ok: true, dataRequested: true }); });
+        if (++state.running > 1) throw new Error("two at a time");
+        setTimeout(() => { state.running--; if (data.title === "end") this.emit("exit", 1); else this.emit("message", { ok: true, dataRequested: true }); });
       } }`,
   }, state);
   const results = await Promise.all(Array.from({ length: 20 }, (_, i) => share({ title: "t" + i })));
@@ -108,10 +136,11 @@ test("shares use one thread, one at a time, that does not keep the process; one 
 });
 
 test("a share that Windows never asked the data of is a failure, and a bad payload is refused the same everywhere", async () => {
+  const state = { reply: { ok: true, dataRequested: false } };
   const { canShare, prepare, share } = await importWithStubs(new URL("../src/host/windows.ts?answers", import.meta.url), {
     "lith:worker": `export class Worker { on(event, listener) { if (event === "message") this.message = listener; return this; } off() { return this; } ref() {} unref() {}
-      postMessage() { setTimeout(() => this.message({ ok: true, dataRequested: false })); } }`,
-  }, {});
+      postMessage() { setTimeout(() => this.message(state.reply)); } }`,
+  }, state);
   await assert.rejects(share({ text: "x" }), { code: "INTERNAL" });
   assert.equal(canShare({ url: "not a url" }), false);
   assert.equal(canShare({ url: "https://example.org/" }), true);
@@ -121,37 +150,15 @@ test("a share that Windows never asked the data of is a failure, and a bad paylo
 });
 
 test("a link Windows cannot take fails the share instead of leaving it out", async () => {
-  const state = await shareThread({ queue: [1n] });
-  state.failing = "uriFactory";
-  assert.match(state.share({ title: "t", url: "https://example.org/" }).error ?? "", /Uri/);
+  const state = await shareThread({ queue: [], invokeOnShow: true, failing: "uri" });
+  const reply = await state.send({ title: "t", url: "https://example.org/" });
+  assert.equal(reply.ok, false);
+  assert.match(reply.error ?? "", /Uri/);
 });
 
-test("RoInitialize failure is reported and a COM handler held past timeout is only freed once refCount reaches 0", async () => {
+test("RoInitialize failure is reported", async () => {
   const failedInit = await shareThread({ queue: [], roInitHr: -2147417850 });
-  const initReply = failedInit.share({ title: "t" });
+  const initReply = await failedInit.send({ title: "t" });
   assert.equal(initReply.ok, false);
   assert.match(initReply.error ?? "", /RoInitialize failed: 0x80010106/);
-
-  const state = await shareThread({ queue: [] });
-  // fns: [0]=wndproc, [1]=cbQI, [2]=cbAddRef, [3]=cbRelease, [4]=cbInvoke
-  const firstHandlerCbs = state.cbs.slice(1, 5);
-  const firstVtbl = state.blocks[0];
-  const firstObj = state.blocks[1];
-  // Simulate COM AddRef during add_DataRequested and NOT releasing before timeout/drain completes.
-  assert.equal(state.fns[2](1n), 2);
-  assert.deepEqual(state.share({ title: "timed-out" }), { ok: true, dataRequested: false });
-  // Shell still holds 1 reference (our base ref dropped: 2 -> 1), so vtable and callbacks MUST stay alive!
-  assert.equal(firstVtbl.freed, false);
-  assert.equal(firstObj.freed, false);
-  assert.ok(firstHandlerCbs.every((cb) => !cb.closed));
-
-  // Next share allocates a fresh handler without reusing the still-held one.
-  assert.deepEqual(state.share({ title: "next" }), { ok: true, dataRequested: false });
-  assert.equal(state.callbacks, 9);
-
-  // Now Windows shell finally calls Release() on the retired first handler -> refCount hits 0 and frees it.
-  assert.equal(state.fns[3](1n), 0);
-  assert.equal(firstVtbl.freed, true);
-  assert.equal(firstObj.freed, true);
-  assert.ok(firstHandlerCbs.every((cb) => cb.closed));
 });

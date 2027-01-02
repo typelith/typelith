@@ -1,4 +1,4 @@
-import type { Feed, Lease, Source, UserAction } from "@lapisui/capability-types";
+import type { Feed, Lease, Permission, Source, UserAction } from "@lapisui/capability-types";
 
 // iOS rejects with NOT_IMPLEMENTED. Limits that no error reports:
 // - Android 15 and later put several notices of an application into one group. A click on the group opens the application, and no
@@ -9,7 +9,7 @@ import type { Feed, Lease, Source, UserAction } from "@lapisui/capability-types"
 // - Linux: GNOME lets a click raise the window only of an installed program: one with a .desktop file that has the name of the program's
 //   file, or that name as its StartupWMClass. The window of another program asks for attention instead.
 // - macOS: activateWindow: false has no effect.
-export type NotificationPermission = "prompt" | "granted" | "denied";
+export type NotificationPermission = "prompt" | "granted" | "denied" | "restricted";
 export interface Channel { id: string; name: string; importance: "low" | "default" | "high" }
 export interface Notice {
   /** Windows: at most 124 characters, UNSUPPORTED_OPTION. */
@@ -37,7 +37,7 @@ export interface Notice {
   /** 0 to 1, or a bar that only moves (UNSUPPORTED_OPTION in a browser; any progress is UNSUPPORTED_OPTION on macOS). Showing the notice again updates it without another sound. */
   progress?: number | "indeterminate";
 }
-// Durable at-least-once delivery including cold starts, where the platform can: Android. Only ack completes the OS callback.
+// Durable at-least-once delivery including cold starts, where the platform can: Android. Only finish completes the OS callback.
 // Windows delivers a click only to a program that is running and subscribed (or has a window) when the notice is shown: call
 // interactions() before show(); a click after the program ended is lost. Linux delivers to the running program only. A browser
 // page with an active service worker handles `notificationclick` itself.
@@ -48,10 +48,9 @@ export interface Interaction {
   reply: string | null;
   /** For `Window.prototype.activate` of @lapisui/core, to show the window after a button was pressed. Valid once, for a short time. */
   userAction: UserAction;
-  ack(): Promise<void>;
+  finish(): Promise<void>;
 }
-export declare function getPermission(): Promise<NotificationPermission>;
-export declare function requestPermission(): Promise<NotificationPermission>;
+export declare const permission: Permission<NotificationPermission>;
 export declare function createChannel(channel: Channel): Promise<void>;
 /** Replaces the notice shown under the same id. */
 export declare function show(notice: Notice): Promise<void>;
@@ -62,8 +61,9 @@ export interface InteractionOptions {
    * calls interactions(). False while this feed is open: the application calls activate() itself, or not. Android and browsers
    * open the application on a click whatever this says. */
   activateWindow?: boolean;
+  signal?: AbortSignal;
 }
-export declare function interactions(options?: InteractionOptions): Promise<Feed<Interaction>>;
+export declare function interactions(options?: InteractionOptions): Feed<Interaction>;
 /** Whether a button can have `authenticationRequired`: true on Android 12 and later, false on older Android, Windows, Linux, macOS and in a browser.
  * When false, say in the notice that the answer is given in the application. */
 export declare function canRequireAuthentication(): Promise<boolean>;
@@ -71,10 +71,9 @@ export declare function canRequireAuthentication(): Promise<boolean>;
 // /alarm: Android and macOS (NOT_IMPLEMENTED on iOS, Windows and Linux, UNSUPPORTED_OS on the Web).
 // Android checks SCHEDULE_EXACT_ALARM and re-registers at boot. A sleeping Mac delivers the notice when it wakes.
 // A time that has passed is delivered at once.
-// scheduleExact rejects with PERMISSION_DENIED while exact alarms or notifications are not allowed: ask for the latter with requestPermission().
-export declare function canScheduleExactAlarms(): Promise<boolean>;
-export declare function scheduleExact(notice: Notice, epochMs: number): Promise<void>;
-export declare function cancelExact(id: string): Promise<void>;
+// schedule rejects with PERMISSION_DENIED while exact alarms or notifications are not allowed: ask for the latter with permission.request().
+export declare function available(): Promise<boolean>;
+export declare function schedule(notice: Notice, epochMs: number): Promise<void>;
 
 // /foreground: Android only (UNSUPPORTED_OS elsewhere): a foreground service keeps the process and its connections alive while the application is in the background.
 // Importing /foreground is what declares the service and its permissions.
@@ -95,7 +94,7 @@ export interface ForegroundService extends Lease {
   readonly ended: Promise<ForegroundEnd>;
 }
 /** One at a time. Android refuses to start one from the background: SYSTEM_POLICY. */
-export declare function startForeground(options: ForegroundOptions): Promise<ForegroundService>;
+export declare function start(options: ForegroundOptions): Promise<ForegroundService>;
 
 /** Web only: the subscription of the page's service worker, which also receives the messages. Android, iOS, macOS and Windows reject with
  * NOT_IMPLEMENTED, because nothing there hands a received message to the application yet; Linux has no push service (UNSUPPORTED_OS). */

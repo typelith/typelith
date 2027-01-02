@@ -2,12 +2,12 @@
 // bindgen dbus` of bindgen/linux/org.freedesktop.Notifications.xml). The specification has no
 // permission model (always "granted" while a server is there; no server → UNSUPPORTED_OS), no channels (a channel is
 // its importance → the urgency hint), and no durable cold-start journal: an Interaction is delivered to the live feed
-// and `ack` only ends it. Inline replies have no spec equivalent: such an action is a plain button (reply null).
+// and `finish` only ends it. Inline replies have no spec equivalent: such an action is a plain button (reply null).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
-import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
+import { aborted, queued } from "@lapisui/capability-types/feed";
 import { listen as listenSignals, sessionBus } from "@typelith/bindgen-dbus/bus";
-import { busError } from "@typelith/bindgen-dbus/errors";
+import { withBusError } from "@typelith/bindgen-dbus/errors";
 import { programName } from "@typelith/bindgen-dbus/service";
 import { Notifications } from "../gen/linux.gen.js";
 import { iconUrl } from "./icon-file.js";
@@ -29,24 +29,15 @@ async function server(): Promise<Notifications> {
   return new Notifications(await sessionBus(), DEST, PATH);
 }
 
-async function guarded<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    throw busError(error);
-  }
-}
-
-export async function getPermission(): Promise<Contract.NotificationPermission> {
-  await guarded(async () => (await server()).getServerInformation());
-  return "granted";
-}
-getPermission satisfies typeof Contract.getPermission;
-
-export async function requestPermission(): Promise<Contract.NotificationPermission> {
-  return getPermission();
-}
-requestPermission satisfies typeof Contract.requestPermission;
+export const permission: typeof Contract.permission = {
+  async get() {
+    await withBusError(async () => (await server()).getServerInformation());
+    return "granted";
+  },
+  async request() {
+    return permission.get();
+  },
+};
 
 export async function createChannel(channel: Contract.Channel): Promise<void> {
   if (channel.id === "") throw new PlatformError("UNSUPPORTED_OPTION");
@@ -76,11 +67,12 @@ async function present(notice: Contract.Notice): Promise<void> {
   }
   const actions = shownActions(notice, false);
   const icon = notice.icon === undefined ? "" : await iconUrl(notice.icon);
-  await guarded(async () => {
+  await withBusError(async () => {
     watchWindow(() => { void release(); });
     inFlightShows++;
     try {
       if (hasWindow()) await listen();
+      else if (clicks !== undefined) await clicks.ready.catch(() => {});
       const proxy = await server();
       const capabilities = await proxy.getCapabilities();
       const id = await proxy.notify(
@@ -104,7 +96,7 @@ async function withdraw(id: string): Promise<void> {
   if (shown === undefined) return;
   serverIds.delete(id);
   // Until the server has done it, a button may have been pressed.
-  try { await guarded(async () => (await server()).closeNotification(shown)); } finally {
+  try { await withBusError(async () => (await server()).closeNotification(shown)); } finally {
     noticeIds.delete(shown);
     if (noticeIds.size === 0) void release();
   }
@@ -112,7 +104,7 @@ async function withdraw(id: string): Promise<void> {
 
 /** What the server reports, as long as somebody needs it: a feed, or a window that a click brings to the front. An open match keeps the program running. */
 class Clicks {
-  readonly feeds = new Set<EventFeed<Contract.Interaction>>();
+  readonly feeds = new Set<(item: Contract.Interaction) => void>();
   readonly #tokens = new Map<number, string>();
   readonly #stop = new AbortController();
   #closed = false;
@@ -148,7 +140,7 @@ class Clicks {
     const actionId = actionIdOf(key);
     clicked(actionId, userAction);
     const deliveryId = `${id}:${delivery++}`;
-    for (const feed of this.feeds) feed.push({ deliveryId, notificationId, actionId, reply: null, userAction, ack: async () => {} });
+    for (const emit of this.feeds) emit({ deliveryId, notificationId, actionId, reply: null, userAction, finish: async () => {} });
   }
   async close(): Promise<void> {
     this.#closed = true;
@@ -157,13 +149,13 @@ class Clicks {
 }
 let clicks: { readonly it: Clicks; readonly ready: Promise<void> } | undefined;
 
-async function listen(feed?: EventFeed<Contract.Interaction>): Promise<void> {
+async function listen(emit?: (item: Contract.Interaction) => void): Promise<void> {
   if (clicks === undefined) {
     const it = new Clicks();
     clicks = { it, ready: it.open() };
   }
   const current = clicks;
-  if (feed) current.it.feeds.add(feed);
+  if (emit) current.it.feeds.add(emit);
   try {
     await current.ready;
   } catch (error) {
@@ -180,20 +172,18 @@ async function release(): Promise<void> {
   await it.close();
 }
 
-export async function interactions(options: Contract.InteractionOptions = {}): Promise<Feed<Contract.Interaction>> {
-  const feed: EventFeed<Contract.Interaction> = queuedFeed<Contract.Interaction>(async () => {
-    manual.delete(feed);
-    clicks?.it.feeds.delete(feed);
-    await release();
-  }, { discardOnClose: true });
-  if (options.activateWindow === false) manual.add(feed);
-  try {
-    await guarded(() => listen(feed));
-  } catch (error) {
-    manual.delete(feed);
-    throw error;
-  }
-  return feed;
+export function interactions(options: Contract.InteractionOptions = {}): Feed<Contract.Interaction> {
+  return queued(async (emit, signal) => {
+    if (options.activateWindow === false) manual.add(emit);
+    try {
+      await withBusError(() => listen(emit));
+      await aborted(signal);
+    } finally {
+      manual.delete(emit);
+      clicks?.it.feeds.delete(emit);
+      await release();
+    }
+  }, options.signal, { discardOnClose: true });
 }
 interactions satisfies typeof Contract.interactions;
 

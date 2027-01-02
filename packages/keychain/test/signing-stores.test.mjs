@@ -217,7 +217,7 @@ test("Linux keeps each program's secrets apart, and sends one in clear only to a
           close() {},
         };
       }`,
-    "@typelith/bindgen-dbus/bus": `export const sessionBus = async () => ({});`,
+    "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => ({});`,
     "@typelith/bindgen-dbus/service": 'export const sandboxId = () => null, programName = () => "myapp";',
     "../gen/linux.gen.js": `
       import { dbus } from "lith:ffi";

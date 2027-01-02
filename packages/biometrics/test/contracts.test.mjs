@@ -91,8 +91,8 @@ for (const [pkg, names] of Object.entries(entries)) {
       const api = await import(new URL(path, base));
       for (const [name, fn] of Object.entries(api)) {
         if (name === "PlatformError") continue;
-        // location and location/background have a permission and a watch each
-        assert.ok(pkg === "location" || !seen.has(name), name);
+        // location and location/background share permission/watch; notifications and notifications/alarm share cancel
+        assert.ok(pkg === "location" || pkg === "notifications" || !seen.has(name), name);
         seen.add(name);
         for (const call of refusals(fn)) await assert.rejects(call, (e) => e instanceof api.PlatformError && e.code === "UNSUPPORTED_OS");
       }

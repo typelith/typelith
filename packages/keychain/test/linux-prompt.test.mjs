@@ -11,7 +11,7 @@ const stubs = {
         close() { state.handshakeClosed = true; },
       };
     }`,
-  "@typelith/bindgen-dbus/bus": `export const sessionBus = async () => ({});`,
+  "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => ({});`,
   "@typelith/bindgen-dbus/service": 'export const sandboxId = () => null, programName = () => "app";',
   "../gen/linux.gen.js": `
     import { dbus } from "lith:ffi";

@@ -307,9 +307,6 @@ importers:
       '@typelith/bindgen-runtime':
         specifier: workspace:*
         version: link:../bindgen-runtime
-      '@typelith/bindgen-windows':
-        specifier: workspace:*
-        version: link:../bindgen-windows
 
   packages/bluetooth:
     dependencies:
@@ -632,9 +629,6 @@ importers:
       '@typelith/bindgen-runtime':
         specifier: workspace:*
         version: link:../bindgen-runtime
-      '@typelith/bindgen-windows':
-        specifier: workspace:*
-        version: link:../bindgen-windows
 
   packages/play-billing:
     dependencies:

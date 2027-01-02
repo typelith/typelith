@@ -28,8 +28,7 @@
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
-    "@typelith/bindgen-dbus": "workspace:*",
-    "@typelith/bindgen-windows": "workspace:*"
+    "@typelith/bindgen-dbus": "workspace:*"
   },
   "scripts": {
     "test": "node --test --test-concurrency=1 test/*.test.mjs"

@@ -22,7 +22,7 @@ import * as bluetooth from "@lapisui/bluetooth";
 import { PlatformError } from "@lapisui/capability-types";
 const code = (e: unknown): string => e instanceof PlatformError ? e.code : String(e);
 async function main(): Promise<void> {
-  try { await notifications.getPermission(); console.log("notifications ok"); } catch (e) { console.log("notifications", code(e)); }
+  try { await notifications.permission.get(); console.log("notifications ok"); } catch (e) { console.log("notifications", code(e)); }
   console.log("biometrics", await biometrics.status());
   // nothing is heard: an empty utterance, and a voice and a language no machine has
   console.log("voices", (await speech.voices()).length > 0);

@@ -46,10 +46,10 @@ test("bundled notification center permission and refusal through LaunchServices"
   writeFileSync(join(dir, "main.ts"), `import * as notifications from "@lapisui/notifications";
 import { PlatformError } from "@lapisui/capability-types";
 const code = (e: unknown): string => e instanceof PlatformError ? e.code : String(e);
-console.log("permission", await notifications.getPermission());
+console.log("permission", await notifications.permission.get());
 try { await notifications.show({ id: "a", title: "t" }); console.log("shown"); } catch (e) { console.log("show", code(e)); }
 await notifications.cancel("a");
-const feed = await notifications.interactions();
+const feed = notifications.interactions();
 await feed.close();
 console.log("interactions closed", await notifications.canRequireAuthentication());
 `);

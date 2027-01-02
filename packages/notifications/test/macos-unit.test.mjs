@@ -33,7 +33,7 @@ async function application() {
   const state = { status: 0n, added: [], removed: [], delivered: [], refs: 0, created: 0, calls: [] };
   const host = await importWithStubs(new URL("../src/host/macos.ts", import.meta.url), {
     "lith:process": 'export const execPath = "/Test.app/Contents/MacOS/Test";',
-    "@lapisui/capability-types/objc": 'export const objcError = e => e;',
+    "@lapisui/capability-types/objc": 'export const objcError = e => e, objcResult = f => new Promise((ok, no) => f((v, e) => e !== null ? no(e) : ok(v))), objcVoid = f => new Promise((ok, no) => f(e => e !== null ? no(e) : ok()));',
     "lith:ffi": `
       export const objc = {
         find: () => ({
@@ -97,7 +97,7 @@ async function application() {
   }, state);
   // The two public entries share the same center and channel registry.
   const alarm = await importWithStubs(new URL("../src/host/alarm/macos.ts", import.meta.url), {
-    "../macos.js": "export const { removeNotice, getPermission, addNotice } = state;",
+    "../macos.js": "export const { removeNotice, permission, addNotice } = state;",
   }, host);
   return { alarm, host, state };
 }
@@ -108,27 +108,27 @@ test("alarms require permission, including at the point the center accepts a req
   const future = Date.now() + 60000;
   for (const status of [0n, 1n]) {
     state.status = status;
-    assert.equal(await alarm.canScheduleExactAlarms(), false);
-    await assert.rejects(alarm.scheduleExact(notice, future), { code: "PERMISSION_DENIED" });
+    assert.equal(await alarm.available(), false);
+    await assert.rejects(alarm.schedule(notice, future), { code: "PERMISSION_DENIED" });
     await assert.rejects(host.show(notice), { code: "PERMISSION_DENIED" });
   }
   state.status = 3n;
-  assert.equal(await alarm.canScheduleExactAlarms(), true);
+  assert.equal(await alarm.available(), true);
   state.fail = true;
-  await assert.rejects(alarm.scheduleExact(notice, future), { code: "PERMISSION_DENIED" });
+  await assert.rejects(alarm.schedule(notice, future), { code: "PERMISSION_DENIED" });
   assert.deepEqual(state.added, []);
 });
 
 test("show and alarms share channels, buttons and the center's replacement identifier", async () => {
   const { alarm, host, state } = await application();
   state.status = 2n;
-  assert.equal(await alarm.canScheduleExactAlarms(), true);
+  assert.equal(await alarm.available(), true);
   const notice = { id: "a", channelId: "quiet", title: "Tea", body: "Ready",
     actions: [{ id: body, title: "Go" }, { id: "lock", title: "Lock", authenticationRequired: true }] };
   await host.createChannel({ id: "quiet", name: "Quiet", importance: "low" });
   await host.show(notice);
-  await alarm.scheduleExact(notice, Date.now() + 30000);
-  await alarm.scheduleExact({ ...notice, title: "Coffee" }, Date.now() + 60000);
+  await alarm.schedule(notice, Date.now() + 30000);
+  await alarm.schedule({ ...notice, title: "Coffee" }, Date.now() + 60000);
   const [immediate, first, second] = state.added;
   assert.equal(immediate.trigger, undefined);
   assert.deepEqual(first.content, immediate.content);
@@ -140,17 +140,17 @@ test("show and alarms share channels, buttons and the center's replacement ident
   assert.equal(first.trigger.repeats, false);
   assert.ok(first.trigger.seconds > 0 && first.trigger.seconds < second.trigger.seconds);
   assert.deepEqual(state.removed, []);
-  await alarm.cancelExact("a");
-  await alarm.cancelExact("a");
+  await alarm.cancel("a");
+  await alarm.cancel("a");
   assert.deepEqual(state.removed, [["a"], ["a"]]);
   assert.deepEqual(state.delivered, []);
   await host.cancel("a");
   assert.deepEqual(state.delivered, [["a"]]);
 });
 
-test("the last feed releases the delegate and a button is acknowledged once", async () => {
+test("the last feed releases the delegate and a button is finished once", async () => {
   const { host, state } = await application();
-  const a = await host.interactions(), b = await host.interactions();
+  const a = host.interactions(), b = host.interactions();
   await a.close();
   await a.close();
   assert.equal(state.created, 1);
@@ -165,8 +165,8 @@ test("the last feed releases the delegate and a button is acknowledged once", as
   const next = b[Symbol.asyncIterator]();
   const { value } = await next.next();
   assert.deepEqual([value.notificationId, value.actionId, answers], ["alarm", dismiss, 0]);
-  await value.ack();
-  await value.ack();
+  await value.finish();
+  await value.finish();
   assert.equal(answers, 1);
   await b.close();
   await b.close();
@@ -180,24 +180,27 @@ test("a slower first request cannot undo its replacement or cancellation", async
   state.status = 2n;
   const time = Date.now() + 30000;
   await Promise.all([
-    alarm.scheduleExact({ id: "a", title: "First", actions: [{ id: "go", title: "Go" }] }, time),
-    alarm.scheduleExact({ id: "a", title: "Second" }, time),
-    alarm.cancelExact("a"),
+    alarm.schedule({ id: "a", title: "First", actions: [{ id: "go", title: "Go" }] }, time),
+    alarm.schedule({ id: "a", title: "Second" }, time),
+    alarm.cancel("a"),
   ]);
   assert.deepEqual(state.calls, ["First", "Second", "cancel"]);
 });
 
-test("a feed opened while the last one closes re-attaches the delegate", async () => {
+test("a feed opened while the last one closes re-attaches the delegate, and signal abort releases it", async () => {
   const { host, state } = await application();
-  const first = await host.interactions();
+  const first = host.interactions();
   const original = state.delegate;
   const closing = first.close();
-  const second = await host.interactions();
+  const stop = new AbortController();
+  const second = host.interactions({ signal: stop.signal });
   await closing;
   assert.equal(state.delegate, original);
   assert.equal(state.created, 1);
   assert.equal(state.refs, 1);
-  await second.close();
+  stop.abort();
+  assert.equal((await second[Symbol.asyncIterator]().next()).done, true);
+  await new Promise(r => setTimeout(r, 0));
   assert.equal(state.delegate, null);
   assert.equal(state.refs, 0);
 });

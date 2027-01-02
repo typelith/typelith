@@ -15,6 +15,20 @@ export function objcError(error: unknown, map?: ObjcErrorMapper): PlatformError 
   return new PlatformError("INTERNAL", error);
 }
 
+/** Turns an Objective-C `(value, error)` completion handler into a Promise. */
+export function objcResult<T>(invoke: (done: (value: T, error: objc.ObjcError | null) => void) => void): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    invoke((value, error) => { if (error !== null) reject(error); else resolve(value); });
+  });
+}
+
+/** Turns an Objective-C `(error)` completion handler into a Promise. */
+export function objcVoid(invoke: (done: (error: objc.ObjcError | null) => void) => void): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    invoke(error => { if (error !== null) reject(error); else resolve(); });
+  });
+}
+
 const NOTIFICATION_BLOCK = { block: ["NSNotification"], return: "void" } as const;
 
 function makeCenterApi() {

@@ -13,9 +13,9 @@ test("requires explicit grant and refuses to discard channel or action semantics
     close() { shown.push('closed'); }
   };
   const notice = { id: "1", title: "Hi", body: "Hello" };
-  assert.equal(await notices.getPermission(), "prompt");
+  assert.equal(await notices.permission.get(), "prompt");
   await assert.rejects(notices.show(notice), { code: "PERMISSION_DENIED" });
-  assert.equal(await notices.requestPermission(), "granted");
+  assert.equal(await notices.permission.request(), "granted");
   await notices.show(notice);
   await assert.rejects(notices.show({ ...notice, channelId: "news" }), { code: "UNSUPPORTED_OPTION" });
   await assert.rejects(notices.show({ ...notice, actions: [{ id: "a", title: "Reply" }] }),
@@ -31,7 +31,10 @@ test("requires explicit grant and refuses to discard channel or action semantics
   assert.equal(await notices.canRequireAuthentication(), false);
   await notices.show({ ...notice, id: "2", actions: [locked] });
   assert.deepEqual(shown[2], ["Hi", { body: "Hello", tag: "2", data: { id: "2" } }], "without the button");
-  await assert.rejects(notices.interactions(), { code: "UNSUPPORTED_OS" });
+  const feed = notices.interactions();
+  await assert.rejects(feed[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OS" });
+  const aborted = notices.interactions({ signal: AbortSignal.abort() });
+  assert.equal((await aborted[Symbol.asyncIterator]().next()).done, true);
 });
 
 test("push retains subscription encryption keys and unregisters", async () => {

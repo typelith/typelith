@@ -1,5 +1,5 @@
 import { PlatformError } from "@lapisui/capability-types";
-import { objcError } from "@lapisui/capability-types/objc";
+import { objcError, objcVoid } from "@lapisui/capability-types/objc";
 import { objc } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import * as App from "../gen/macos.gen.js";
@@ -31,12 +31,7 @@ async function set(enabled: boolean, opts?: { args?: readonly string[] }): Promi
   }
   if (!enabled && state !== App.SMAppServiceStatusNotRegistered) {
     try {
-      await new Promise<void>((resolve, reject) => {
-        service.unregisterWithCompletionHandler(error => {
-          if (error !== null) reject(error);
-          else resolve();
-        });
-      });
+      await objcVoid(done => service.unregisterWithCompletionHandler(done));
     } catch (error) {
       throw objcError(error);
     }

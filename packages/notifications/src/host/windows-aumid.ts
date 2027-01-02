@@ -1,47 +1,20 @@
 // Windows Start-menu shortcut & AUMID registration for desktop WinRT ToastNotificationManager:
 // unpackaged Win32 apps must set a process AUMID (SetCurrentProcessExplicitAppUserModelID) and have a
 // Start Menu Programs `.lnk` carrying System.AppUserModel.ID (PKEY_AppUserModel_ID) pointing to the exe.
-// Uses CoCreateInstance(CLSID_ShellLink) -> IShellLinkW::SetPath -> IPropertyStore::SetValue/Commit -> IPersistFile::Save.
-import { fromPointer, toBuffer } from "lith:ffi";
+// Uses wincom ShellLink -> IPersistFile -> IPropertyStore from ../gen/windows-com.gen.ts.
 import { existsSync } from "lith:fs";
 import { PlatformError } from "@lapisui/capability-types";
-import { NativeBlock, executableName, fromWide, guid, lastError, readPointer, readWide, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
+import { executableName, fromWide, lastError, readPointer, readWide, wide } from "@typelith/bindgen-windows/win32";
 import {
-  CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, FOLDERID_Programs, GetCurrentPackageFamilyName,
+  CoTaskMemFree, FOLDERID_Programs, GetCurrentPackageFamilyName,
   GetModuleFileNameW, SHGetKnownFolderPath, SetCurrentProcessExplicitAppUserModelID,
 } from "../gen/windows.gen.js";
+import { IPersistFile, IPropertyStore, STGM, ShellLink } from "../gen/windows-com.gen.js";
 
-const CLSCTX_INPROC_SERVER = 1;
-const COINIT_APARTMENTTHREADED = 0x2;
 const ERROR_SUCCESS = 0;
 const ERROR_INSUFFICIENT_BUFFER = 122;
 const APPMODEL_ERROR_NO_PACKAGE = 15700;
-
-const CLSID_SHELL_LINK = guid("{00021401-0000-0000-C000-000000000046}");
-const IID_ISHELL_LINK_W = guid("{000214F9-0000-0000-C000-000000000046}");
-const IID_IPROPERTY_STORE = guid("{886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}");
-const IID_IPERSIST_FILE = guid("{0000010b-0000-0000-C000-000000000046}");
-const PKEY_APP_USER_MODEL_ID_FMTID = guid("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}");
-const VT_LPWSTR = 31;
-
-function vtableSlot(obj: bigint, index: number): bigint {
-  const vtbl = readPointer(toBuffer(obj, 8), 0);
-  return readPointer(toBuffer(vtbl + BigInt(index * 8), 8), 0);
-}
-
-function comRelease(obj: bigint): void {
-  if (obj === 0n) return;
-  const release = fromPointer(vtableSlot(obj, 2), { arguments: ["pointer"], return: "uint32" } as const);
-  release(obj);
-}
-
-function comQueryInterface(obj: bigint, iid: Uint8Array): bigint {
-  const qi = fromPointer(vtableSlot(obj, 0), { arguments: ["pointer", "pointer", "pointer"], return: "int32" } as const);
-  const out = new Uint8Array(8);
-  const hr = qi(obj, iid, out);
-  if (hr < 0) throw new PlatformError("INTERNAL", new Error("QueryInterface failed: HRESULT 0x" + (hr >>> 0).toString(16)));
-  return readPointer(out, 0);
-}
+const PKEY_APP_USER_MODEL_ID = { fmtid: "9f4c2855-9f79-4b39-a8d0-e1d42de1d5f3", pid: 5 } as const;
 
 function packageFamily(): string | null {
   const len = new Uint32Array([0]);
@@ -94,61 +67,33 @@ export function ensureAumid(): RegisteredAumid {
   let lnkPath = programsDir().replace(/\\+$/, "") + "\\" + app + ".lnk";
   const target = exePath();
 
-  const initHr = CoInitializeEx(0n, COINIT_APARTMENTTHREADED);
-  const shouldUninit = initHr === 0 || initHr === 1;
-  let shellLink = 0n;
-  let propStore = 0n;
-  let persistFile = 0n;
-  const aumidBlock = NativeBlock.of(wide(aumid));
   try {
-    const out = new Uint8Array(8);
-    const hrCreate = CoCreateInstance(CLSID_SHELL_LINK, 0n, CLSCTX_INPROC_SERVER, IID_ISHELL_LINK_W, out);
-    if (hrCreate < 0) throw new PlatformError("INTERNAL", new Error("CoCreateInstance(ShellLink) failed: 0x" + (hrCreate >>> 0).toString(16)));
-    shellLink = readPointer(out, 0);
-    persistFile = comQueryInterface(shellLink, IID_IPERSIST_FILE);
+    using link = ShellLink.create({ context: "inproc" });
+    using persistFile = IPersistFile.from(link);
 
-    // A shortcut of this name may be there. If it starts this program, keep what is in it (IPersistFile::Load, slot 5, then
-    // IShellLinkW::GetPath, slot 3); if it starts another, leave it alone and take a name of our own.
+    // A shortcut of this name may be there. If it starts this program, keep what is in it;
+    // if it starts another, leave it alone and take a name of our own.
     if (existsSync(lnkPath)) {
-      const load = fromPointer(vtableSlot(persistFile, 5), { arguments: ["pointer", "pointer", "uint32"], return: "int32" } as const);
-      const getPath = fromPointer(vtableSlot(shellLink, 3), { arguments: ["pointer", "pointer", "int32", "pointer", "uint32"], return: "int32" } as const);
-      const had = new Uint8Array(32768 * 2);
-      if (load(persistFile, wide(lnkPath), 2) < 0 || getPath(shellLink, had, 32768, 0n, 0) < 0 || fromWide(had).toLowerCase() !== target.toLowerCase()) {
-        lnkPath = lnkPath.slice(0, -".lnk".length) + " (" + aumid + ").lnk";
-      }
+      let same = false;
+      try {
+        persistFile.load(lnkPath, STGM.STGM_READWRITE);
+        const buf = Array.from({ length: 4096 }, () => 0);
+        if (link.getPath(buf, buf.length, 0n, 0) >= 0) {
+          const nul = buf.indexOf(0);
+          const had = String.fromCharCode(...(nul < 0 ? buf : buf.slice(0, nul)));
+          same = had.toLowerCase() === target.toLowerCase();
+        }
+      } catch { /* unreadable shortcut: keep a name of our own */ }
+      if (!same) lnkPath = lnkPath.slice(0, -".lnk".length) + " (" + aumid + ").lnk";
     }
 
-    // IShellLinkW::SetPath (slot 20)
-    const setPath = fromPointer(vtableSlot(shellLink, 20), { arguments: ["pointer", "pointer"], return: "int32" } as const);
-    const hrPath = setPath(shellLink, wide(target));
-    if (hrPath < 0) throw new PlatformError("INTERNAL", new Error("IShellLinkW::SetPath failed: 0x" + (hrPath >>> 0).toString(16)));
-
-    // IPropertyStore::SetValue (slot 6) & Commit (slot 7)
-    propStore = comQueryInterface(shellLink, IID_IPROPERTY_STORE);
-    const pkey = new Uint8Array(20);
-    pkey.set(PKEY_APP_USER_MODEL_ID_FMTID, 0);
-    writeU32(pkey, 16, 5);
-    const propvar = new Uint8Array(24);
-    propvar[0] = VT_LPWSTR & 0xff;
-    propvar[1] = (VT_LPWSTR >>> 8) & 0xff;
-    writePointer(propvar, 8, aumidBlock.address);
-    const setValue = fromPointer(vtableSlot(propStore, 6), { arguments: ["pointer", "pointer", "pointer"], return: "int32" } as const);
-    const hrVal = setValue(propStore, pkey, propvar);
-    if (hrVal < 0) throw new PlatformError("INTERNAL", new Error("IPropertyStore::SetValue failed: 0x" + (hrVal >>> 0).toString(16)));
-    const commit = fromPointer(vtableSlot(propStore, 7), { arguments: ["pointer"], return: "int32" } as const);
-    const hrCommit = commit(propStore);
-    if (hrCommit < 0) throw new PlatformError("INTERNAL", new Error("IPropertyStore::Commit failed: 0x" + (hrCommit >>> 0).toString(16)));
-
-    // IPersistFile::Save (slot 6)
-    const save = fromPointer(vtableSlot(persistFile, 6), { arguments: ["pointer", "pointer", "int32"], return: "int32" } as const);
-    const hrSave = save(persistFile, wide(lnkPath), 1);
-    if (hrSave < 0) throw new PlatformError("INTERNAL", new Error("IPersistFile::Save failed: 0x" + (hrSave >>> 0).toString(16)));
-  } finally {
-    aumidBlock.free();
-    comRelease(persistFile);
-    comRelease(propStore);
-    comRelease(shellLink);
-    if (shouldUninit) CoUninitialize();
+    link.setPath(target);
+    using propStore = IPropertyStore.from(link);
+    propStore.setValue(PKEY_APP_USER_MODEL_ID, aumid);
+    propStore.commit();
+    persistFile.save(lnkPath, true);
+  } catch (err) {
+    throw err instanceof PlatformError ? err : new PlatformError("INTERNAL", err);
   }
 
   cached = { aumid, packaged: false, shortcutPath: lnkPath };

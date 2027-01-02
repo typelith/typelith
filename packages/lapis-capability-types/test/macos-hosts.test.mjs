@@ -103,7 +103,7 @@ test("a refusal that comes as an error is answered as denied: contacts, calendar
     UNUserNotificationCenter: { currentNotificationCenter: () => center },
     UNNotificationSettings: class { constructor(o) { return o; } },
   };
-  assert.equal(await (await host("notifications/src/host/macos.ts")).requestPermission(), "denied");
+  assert.equal(await (await host("notifications/src/host/macos.ts")).permission.request(), "denied");
 });
 
 test("a macOS scan that fails gives the manager back", async () => {

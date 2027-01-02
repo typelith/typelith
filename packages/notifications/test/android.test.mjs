@@ -94,10 +94,10 @@ for (const mode of ["dev", "release"]) {
       assert.equal(before.permission, "prompt", "not granted, not asked");
       assert.equal(before.show, "PERMISSION_DENIED");
       assert.equal(before.exact, false);
-      assert.equal(before.scheduleDenied, "PERMISSION_DENIED", "scheduleExact refuses without SCHEDULE_EXACT_ALARM");
+      assert.equal(before.scheduleDenied, "PERMISSION_DENIED", "schedule refuses without SCHEDULE_EXACT_ALARM");
       assert.deepEqual(postedRecords(), []);
 
-      // 1. Drive the REAL Android PermissionController dialog shown by requestPermission()
+      // 1. Drive the REAL Android PermissionController dialog shown by permission.request()
       waitLog(ls => ls.includes("requesting_perm") || undefined, "requesting_perm");
       const allowBtn = findUiCenter(/<node[^>]*resource-id="com\.android\.permissioncontroller:id\/permission_allow_button"[^>]*>/, 15);
       assert.ok(allowBtn, "Android PermissionController Allow button appeared on screen");
@@ -158,7 +158,7 @@ for (const mode of ["dev", "release"]) {
       const ch = channels();
       assert.deepEqual(ch.find(c => c.id === "e2e.high"), { id: "e2e.high", name: "E2E High", importance: 4 });
 
-      // 4. Grant SCHEDULE_EXACT_ALARM app-op, verify scheduleExact / cancelExact in dumpsys alarm, and assert alarm-fire fires!
+      // 4. Grant SCHEDULE_EXACT_ALARM app-op, verify schedule / cancel in dumpsys alarm, and assert alarm-fire fires!
       adb("shell", "appops", "set", APP, "SCHEDULE_EXACT_ALARM", "allow");
       assert.equal(JSON.parse(waitLog(afterPrefix("exact_allowed "), "exact_allowed")), true);
       waitLog(ls => ls.includes("alarms_scheduled") || undefined, "alarms_scheduled");
@@ -172,7 +172,7 @@ for (const mode of ["dev", "release"]) {
       assert.match(alarmDumpBefore, /lith\.alarm\.alarm-cancel/, "pending alarms contain alarm-cancel");
       waitLog(ls => ls.includes("alarm_cancelled") || undefined, "alarm_cancelled");
       const rawAfter = shell("dumpsys", "alarm");
-      assert.doesNotMatch(pendingSection(rawAfter), /lith\.alarm\.alarm-cancel/, "cancelExact removed alarm-cancel from pending alarms");
+      assert.doesNotMatch(pendingSection(rawAfter), /lith\.alarm\.alarm-cancel/, "cancel removed alarm-cancel from pending alarms");
       assert.match(rawAfter.slice(rawAfter.indexOf("Removal history:")), /lith\.alarm\.alarm-cancel/, "AlarmManager Removal history records alarm-cancel");
 
       // Wait for alarm-fire to trigger via AlarmManager -> LapisReceiver -> NotificationManager

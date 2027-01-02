@@ -50,3 +50,12 @@ export function busError(error: unknown, names?: Readonly<Record<string, Platfor
   }
   return new PlatformError("INTERNAL", error);
 }
+
+/** Runs `work`, translating any thrown error through `busError`. */
+export async function withBusError<T>(work: () => Promise<T>, names?: Readonly<Record<string, PlatformErrorCode>>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    throw busError(error, names);
+  }
+}

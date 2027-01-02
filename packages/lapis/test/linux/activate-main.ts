@@ -11,7 +11,7 @@ const notice = { id: "n", channelId: "urgent", title: "done", body: "the task is
 
 async function manual(): Promise<void> {
   let clicks = 0;
-  for await (const { actionId, userAction } of await interactions({ activateWindow: false })) {
+  for await (const { actionId, userAction } of interactions({ activateWindow: false })) {
     clicks++;
     if (clicks === 2) await win.activate();
     if (clicks === 3) await win.activate(userAction);
@@ -22,7 +22,7 @@ async function manual(): Promise<void> {
 }
 if (mode === "manual") void manual();
 async function buttons(): Promise<void> {
-  for await (const { actionId } of await interactions()) if (actionId !== null) console.log("pressed", actionId);
+  for await (const { actionId } of interactions()) if (actionId !== null) console.log("pressed", actionId);
 }
 if (mode === "buttons") void buttons();
 if (mode !== "other") await show(notice);

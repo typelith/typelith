@@ -3,8 +3,8 @@
 // A click that started the program is not delivered (notification cold start).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
-import { queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
-import { objcError } from "@lapisui/capability-types/objc";
+import { aborted, queued } from "@lapisui/capability-types/feed";
+import { objcError, objcResult, objcVoid } from "@lapisui/capability-types/objc";
 import { objc } from "lith:ffi";
 import { execPath } from "lith:process";
 import * as UN from "../gen/macos.gen.js";
@@ -17,7 +17,7 @@ const PRESENT = 26n;
 
 const channels = new Map<string, Contract.Channel>();
 let updates = Promise.resolve();
-const feeds = new Set<EventFeed<Contract.Interaction>>();
+const feeds = new Set<(item: Contract.Interaction) => void>();
 let shared: UN.UNUserNotificationCenter | undefined;
 let listening = false;
 let delivery = 0;
@@ -74,31 +74,25 @@ function center(): UN.UNUserNotificationCenter {
   return shared;
 }
 
-export async function getPermission(): Promise<Contract.NotificationPermission> {
-  const c = center();
-  using settings = await new Promise<UN.UNNotificationSettings>(resolve => {
-    c.getNotificationSettingsWithCompletionHandler(s => resolve(new UN.UNNotificationSettings(s)));
-  });
-  return permissionOf(settings.authorizationStatus);
-}
-getPermission satisfies typeof Contract.getPermission;
-
-export async function requestPermission(): Promise<Contract.NotificationPermission> {
-  const c = center();
-  try {
-    await new Promise<boolean>((resolve, reject) => {
-      c.requestAuthorizationWithOptionsCompletionHandler(AUTHORIZE, (granted, error) => {
-        if (error !== null) reject(error);
-        else resolve(granted);
-      });
+export const permission: typeof Contract.permission = {
+  async get() {
+    const c = center();
+    using settings = await new Promise<UN.UNNotificationSettings>(resolve => {
+      c.getNotificationSettingsWithCompletionHandler(s => resolve(new UN.UNNotificationSettings(s)));
     });
-  } catch (error) {
-    // a refusal may come as an error: what the user chose is the answer
-    if (await getPermission() === "prompt") throw objcError(error);
-  }
-  return getPermission();
-}
-requestPermission satisfies typeof Contract.requestPermission;
+    return permissionOf(settings.authorizationStatus);
+  },
+  async request() {
+    const c = center();
+    try {
+      await objcResult<boolean>(done => c.requestAuthorizationWithOptionsCompletionHandler(AUTHORIZE, done));
+    } catch (error) {
+      // a refusal may come as an error: what the user chose is the answer
+      if (await permission.get() === "prompt") throw objcError(error);
+    }
+    return permission.get();
+  },
+};
 
 export async function createChannel(channel: Contract.Channel): Promise<void> {
   if (channel.id === "") throw new PlatformError("UNSUPPORTED_OPTION");
@@ -147,20 +141,15 @@ async function submit(notice: Contract.Notice, epochMs?: number): Promise<void> 
     channel = channels.get(notice.channelId);
     if (channel === undefined) throw new PlatformError("UNSUPPORTED_OPTION", `unknown channel ${notice.channelId}`);
   }
-  if (await getPermission() !== "granted") throw new PlatformError("PERMISSION_DENIED", "notifications are not allowed");
+  if (await permission.get() !== "granted") throw new PlatformError("PERMISSION_DENIED", "notifications are not allowed");
   const category = actions.length > 0 ? await categoryOf(actions) : undefined;
   using request = await requestFor(notice, channel?.importance === "low", category, epochMs);
   try {
     // The center replaces a pending request with this identifier in one operation.
-    await new Promise<void>((resolve, reject) => {
-      center().addNotificationRequestWithCompletionHandler(request, error => {
-        if (error !== null) reject(error);
-        else resolve();
-      });
-    });
+    await objcVoid(done => center().addNotificationRequestWithCompletionHandler(request, done));
   } catch (error) {
     // Permission can change between notificationSettings and add.
-    if (await getPermission() !== "granted") throw new PlatformError("PERMISSION_DENIED", error);
+    if (await permission.get() !== "granted") throw new PlatformError("PERMISSION_DENIED", error);
     throw objcError(error);
   }
 }
@@ -199,7 +188,7 @@ export function cancel(id: string): Promise<void> {
 }
 cancel satisfies typeof Contract.cancel;
 
-/** `completion` answers the system; only `ack` does, when somebody is there to take the interaction. */
+/** `completion` answers the system; only `finish` does, when somebody is there to take the interaction. */
 function received(response: UN.UNNotificationResponse, completion: () => void): void {
   using resp = response;
   using notification = resp.notification;
@@ -207,15 +196,15 @@ function received(response: UN.UNNotificationResponse, completion: () => void): 
   const notificationId = request.identifier;
   const actionId = actionIdOf(resp.actionIdentifier);
   let answered = false;
-  const ack = async (): Promise<void> => {
+  const finish = async (): Promise<void> => {
     if (answered) return;
     answered = true;
     completion();
   };
-  if (actionId === undefined || feeds.size === 0) { void ack(); return; }
+  if (actionId === undefined || feeds.size === 0) { void finish(); return; }
   const interaction = { deliveryId: `${notificationId}:${delivery++}`, notificationId, actionId,
-    reply: null, userAction: {}, ack };
-  for (const feed of feeds) feed.push(interaction);
+    reply: null, userAction: {}, finish };
+  for (const emit of feeds) emit(interaction);
 }
 
 /** The delegate: banners while the program is in front, and what the user does with a notice. */
@@ -227,17 +216,21 @@ function listen(): void {
   listening = true;
 }
 
-export async function interactions(_options?: Contract.InteractionOptions): Promise<Feed<Contract.Interaction>> {
-  listen();
-  const feed: EventFeed<Contract.Interaction> = queuedFeed<Contract.Interaction>(async () => {
-    feeds.delete(feed);
-    if (feeds.size > 0 || !listening) return;
-    listening = false;
-    center().delegate = null;
-    delegateClass?.unref();
-  });
-  feeds.add(feed);
-  return feed;
+export function interactions(options?: Contract.InteractionOptions): Feed<Contract.Interaction> {
+  return queued(async (emit, signal) => {
+    listen();
+    feeds.add(emit);
+    try {
+      await aborted(signal);
+    } finally {
+      feeds.delete(emit);
+      if (feeds.size === 0 && listening) {
+        listening = false;
+        center().delegate = null;
+        delegateClass?.unref();
+      }
+    }
+  }, options?.signal);
 }
 interactions satisfies typeof Contract.interactions;
 

@@ -3,28 +3,26 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { Worker } from "lith:worker";
-import type { ShareRequestData } from "./windows-share-thread.js";
+import type { ShareRequestData, ShareThreadReply } from "./windows-share-thread.js";
 
 const preparedPayloads = new WeakMap<Contract.PreparedShare, { data: ShareRequestData; closed: boolean }>();
 
-type Reply = { ok: boolean; dataRequested?: boolean; error?: string };
-
-/** The STA thread, kept for the next share: each new one would take native callback slots, of which a process has a fixed number (see
+/** The STA thread, kept for the next share: each new one would take a native callback slot, of which a process has a fixed number (see
  *  FfiCallback). While it waits it does not keep the process alive. */
 let thread: Worker | null = null;
 let last: Promise<unknown> = Promise.resolve();
 
 /** One share sheet at a time. */
-function request(data: ShareRequestData): Promise<Reply> {
+function request(data: ShareRequestData): Promise<ShareThreadReply> {
   const reply = last.then(() => ask(data));
   last = reply.catch(() => undefined);
   return reply;
 }
 
-async function ask(data: ShareRequestData): Promise<Reply> {
+async function ask(data: ShareRequestData): Promise<ShareThreadReply> {
   const worker = thread ??= new Worker(new URL("./windows-share-thread.ts", import.meta.url));
-  const done = Promise.withResolvers<Reply>();
-  const onMessage = (v: unknown): void => { done.resolve(v as Reply); };
+  const done = Promise.withResolvers<ShareThreadReply>();
+  const onMessage = (v: unknown): void => { done.resolve(v as ShareThreadReply); };
   const onError = (err: unknown): void => { thread = null; done.reject(err); };
   const onExit = (): void => {
     thread = null;

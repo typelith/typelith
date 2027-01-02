@@ -12,7 +12,7 @@ import { dbus } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { systemBus } from "@typelith/bindgen-dbus/bus";
-import { UNKNOWN_IS_FAULT, busError, dbusErrorName } from "@typelith/bindgen-dbus/errors";
+import { UNKNOWN_IS_FAULT, busError, dbusErrorName, withBusError } from "@typelith/bindgen-dbus/errors";
 import { programName } from "@typelith/bindgen-dbus/service";
 import { Client, Location, Manager } from "../gen/linux.gen.js";
 import { latest } from "@lapisui/capability-types/feed";
@@ -122,30 +122,26 @@ async function probe(): Promise<Contract.LocationPermission> {
 
 export const permission: typeof Contract.permission = { get: probe, request: probe };
 
-export const current: typeof Contract.current = async (options) => {
+export const current: typeof Contract.current = options => withBusError(async () => {
+  const session = await Session.open(options);
+  let signals: dbus.Signals<[old: string, next: string]> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const session = await Session.open(options);
-    let signals: dbus.Signals<[old: string, next: string]> | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      signals = session.client.onLocationUpdated();
-      const first = signals.next().then(r => r.done ? null : r.value[1]);
-      first.catch(() => undefined);
-      await session.start();
-      const known = await session.client.getLocation();
-      const path = known !== NO_LOCATION ? known : await Promise.race([first, new Promise<string | null>((_, reject) => {
-        timer = setTimeout(() => reject(new PlatformError("HARDWARE_UNAVAILABLE", "GeoClue gave no position in time")), options?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-      })]);
-      if (path === null) throw new PlatformError("HARDWARE_UNAVAILABLE", "GeoClue gave no position before closing");
-      return await positionAt(session.bus, path);
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-      try { if (signals !== undefined) signals[Symbol.dispose](); } finally { await session.close(); }
-    }
-  } catch (error) {
-    throw fail(error);
+    signals = session.client.onLocationUpdated();
+    const first = signals.next().then(r => r.done ? null : r.value[1]);
+    first.catch(() => undefined);
+    await session.start();
+    const known = await session.client.getLocation();
+    const path = known !== NO_LOCATION ? known : await Promise.race([first, new Promise<string | null>((_, reject) => {
+      timer = setTimeout(() => reject(new PlatformError("HARDWARE_UNAVAILABLE", "GeoClue gave no position in time")), options?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    })]);
+    if (path === null) throw new PlatformError("HARDWARE_UNAVAILABLE", "GeoClue gave no position before closing");
+    return await positionAt(session.bus, path);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    try { if (signals !== undefined) signals[Symbol.dispose](); } finally { await session.close(); }
   }
-};
+}, UNKNOWN_IS_FAULT);
 
 export const watch: typeof Contract.watch = (options) => latest<Contract.GeoPosition>(async (emit, signal) => {
   let opened: Session | undefined;

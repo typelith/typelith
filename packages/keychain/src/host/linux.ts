@@ -8,8 +8,8 @@ import { dbus } from "lith:ffi";
 import { start as startHandshake, type Cipher } from "lith:native:secret-service";
 import type * as Contract from "../contract.ts";
 import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
-import { sessionBus } from "@typelith/bindgen-dbus/bus";
-import { UNKNOWN_IS_FAULT, busError, dbusErrorName } from "@typelith/bindgen-dbus/errors";
+import { listen, sessionBus } from "@typelith/bindgen-dbus/bus";
+import { UNKNOWN_IS_FAULT, dbusErrorName, withBusError } from "@typelith/bindgen-dbus/errors";
 import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
 import { checkItem, type Interaction } from "./desktop.js";
 import { passwordOf, withPassword } from "./password.js";
@@ -26,9 +26,6 @@ const ERRORS: Readonly<Record<string, PlatformErrorCode>> = {
   "org.freedesktop.Secret.Error.IsLocked": "LOCKED",
   ...UNKNOWN_IS_FAULT,
 };
-
-/** A failure of the service in the package's vocabulary: absent → UNSUPPORTED_OS, locked → LOCKED. */
-const fail = (error: unknown): PlatformError => busError(error, ERRORS);
 
 /** An open Secret Service session; closing wipes the AES key and sends `Session.Close` with noReply. */
 class SecretSession implements Disposable {
@@ -95,42 +92,17 @@ async function prompted(bus: dbus.Bus, path: string, interaction: Interaction): 
     await prompt.dismiss().catch(() => undefined);
     throw new PlatformError("PERMISSION_DENIED", "the keyring needs a prompt and interaction is denied");
   }
-  type Answer = { dismissed: boolean; result: dbus.Variant };
-  let done: (r: Answer | null) => void = () => {};
-  const completed = new Promise<Answer | null>(resolve => { done = resolve; });
+  const { promise: completed, resolve: done } = Promise.withResolvers<{ dismissed: boolean; result: dbus.Variant } | null>();
   // A replacement cannot complete a prompt made by the previous owner. Subscribe before Prompt
   // so even a service that exits immediately after replying cannot strand the caller.
-  const daemon = new DBus(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus");
-  const owners = daemon.onNameOwnerChanged();
-  const completions = prompt.onCompleted();
-  try {
-    void (async () => {
-      try {
-        for await (const [name, previous] of owners) {
-          if (name === NAME && previous !== "") done(null);
-        }
-      } catch {
-        done(null);
-      }
-    })();
-    void (async () => {
-      try {
-        for await (const [dismissed, result] of completions) {
-          done({ dismissed, result });
-          break;
-        }
-      } catch {
-        done(null);
-      }
-    })();
-    const r = await Promise.race([completed, prompt.prompt("").then(() => completed)]);
-    if (r === null) throw new PlatformError("UNSUPPORTED_OS");
-    if (r.dismissed) throw new PlatformError("USER_CANCELLED");
-    return r.result;
-  } finally {
-    completions[Symbol.dispose]();
-    owners[Symbol.dispose]();
-  }
+  using owners = new DBus(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus").onNameOwnerChanged();
+  using completions = prompt.onCompleted();
+  void listen(owners, ([name, previous]) => { if (name === NAME && previous !== "") done(null); }).then(() => done(null));
+  void listen(completions, ([dismissed, result]) => { done({ dismissed, result }); }).then(() => done(null));
+  const r = await Promise.race([completed, prompt.prompt("").then(() => completed)]);
+  if (r === null) throw new PlatformError("UNSUPPORTED_OS");
+  if (r.dismissed) throw new PlatformError("USER_CANCELLED");
+  return r.result;
 }
 
 /** The default collection path. Only a write can ask the service to create it. */
@@ -161,9 +133,9 @@ function attributes(account: string, opts: Contract.KeychainOptions | undefined)
 }
 
 /** Runs with the default collection; null when there is none and it is not to be made. */
-async function withVault<T>(interaction: Interaction, create: boolean,
+function withVault<T>(interaction: Interaction, create: boolean,
   run: (bus: dbus.Bus, collection: Collection, session: SecretSession) => Promise<T>): Promise<T | null> {
-  try {
+  return withBusError(async () => {
     const bus = await sessionBus();
     const service = new Service(bus, NAME, SERVICE_PATH);
     using session = await openSession(bus, service);
@@ -172,9 +144,7 @@ async function withVault<T>(interaction: Interaction, create: boolean,
     const collection = new Collection(bus, NAME, path);
     await unlock(bus, service, collection, path, interaction);
     return await run(bus, collection, session);
-  } catch (error) {
-    throw fail(error);
-  }
+  }, ERRORS);
 }
 
 export async function readSecret(attrs: ReadonlyMap<string, string>, interaction: Interaction): Promise<Bytes | null> {

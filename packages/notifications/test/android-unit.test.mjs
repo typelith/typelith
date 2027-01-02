@@ -77,7 +77,9 @@ const recorded = (module, definitions) => androidHost(new URL(module, import.met
     [Symbol.dispose]() {}
   }
   export const NotificationChannel = { create: () => dispose() };
-  export const LapisReceiver_InteractionListener = {};
+  export const LapisReceiver_InteractionListener = {
+    implement(m) { return { ...m, ref() { return this; }, close() { calls.push(["close"]); } }; },
+  };
   ${definitions}
 `);
 
@@ -135,12 +137,12 @@ test("an alarm leaves its icon for the receiver, and clears the one of an earlie
     export const systemService = name => dispose({ as: () => name === "appops" ? { checkOpNoThrow: () => 0 } : name === "notification" ? manager : { async setExactAndAllowWhileIdle() {} } });
     export const LapisReceiver = { async setNoticeIcon(app, id, png) { calls.push(["icon", id, png !== null && png.length > 8]); }, async saveAlarm(app, id) { calls.push(["save", id]); }, alarmPendingIntent: () => dispose() };
   `);
-  await host.scheduleExact({ id: "a", title: "A", icon }, 1e12);
-  await host.scheduleExact({ id: "a", title: "A" }, 1e12);
+  await host.schedule({ id: "a", title: "A", icon }, 1e12);
+  await host.schedule({ id: "a", title: "A" }, 1e12);
   assert.deepEqual(calls, [["icon", "a", true], ["save", "a"], ["icon", "a", false], ["save", "a"]]);
 });
 
-/** scheduleExact with one of the calls it makes replaced; what reached AlarmManager is in `calls`. */
+/** schedule with one of the calls it makes replaced; what reached AlarmManager is in `calls`. */
 const alarmHost = async (tag, { enabled = true, save = "" } = {}) => recorded(`../src/host/alarm/android.ts?${tag}`, `
   ${ALARM_BASE}
   const nm = { ...manager, areNotificationsEnabled: () => ${enabled} };
@@ -151,13 +153,41 @@ const alarmHost = async (tag, { enabled = true, save = "" } = {}) => recorded(`.
 
 test("an alarm whose notice could not be shown is refused, not registered", async () => {
   const { host, fixture: { calls } } = await alarmHost("disabled", { enabled: false });
-  await assert.rejects(host.scheduleExact({ id: "a", title: "A" }, 1e12), { code: "PERMISSION_DENIED" });
+  await assert.rejects(host.schedule({ id: "a", title: "A" }, 1e12), { code: "PERMISSION_DENIED" });
   assert.deepEqual(calls, []);
   assert.ok(pkg.lith.android["./alarm"].permissions.includes("android.permission.POST_NOTIFICATIONS"));
 });
 
 test("an alarm that could not be saved is not registered", async () => {
   const { host, fixture: { calls } } = await alarmHost("unsaved", { save: `throw new Error("no space left");` });
-  await assert.rejects(host.scheduleExact({ id: "a", title: "A" }, 1e12), /no space left/);
+  await assert.rejects(host.schedule({ id: "a", title: "A" }, 1e12), /no space left/);
   assert.deepEqual(calls, []);
+});
+
+test("interactions delivers pending and live events, finishes via LapisReceiver, and releases on abort", async () => {
+  const { host, fixture: { calls, state } } = await recorded("../src/host/android.ts?interactions", `
+    export const application = () => ({});
+    export const systemService = () => dispose({ as: () => manager });
+    export const R_drawable = { ic_dialog_info: 7 }, Notification_Action_Builder = {}, RemoteInput_Builder = {}, Notification_BigTextStyle = {}, Icon = {}, Notification_Builder = {};
+    export const LapisReceiver = {
+      addInteractionListener(l) { calls.push(["add"]); state.listener = l; return 7; },
+      removeInteractionListener(t) { calls.push(["remove", t]); },
+      async pendingInteractions() { if (state.fail) throw new Error("boom"); return ["d1\\tn1\\tapprove\\t\\\\0"]; },
+      async ackInteraction(_app, id) { calls.push(["ack", id]); },
+    };
+  `);
+  const stop = new AbortController();
+  const feed = host.interactions({ signal: stop.signal });
+  const it = feed[Symbol.asyncIterator]();
+  const first = (await it.next()).value;
+  assert.deepEqual([first.deliveryId, first.notificationId, first.actionId, first.reply], ["d1", "n1", "approve", null]);
+  await first.finish();
+  stop.abort();
+  assert.equal((await it.next()).done, true);
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(calls, [["add"], ["ack", "d1"], ["remove", 7], ["close"]]);
+
+  state.fail = true;
+  const broken = host.interactions();
+  await assert.rejects(broken[Symbol.asyncIterator]().next(), { code: "INTERNAL" });
 });

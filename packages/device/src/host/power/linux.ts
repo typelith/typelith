@@ -4,7 +4,7 @@
 import type * as Contract from "../../power/contract.ts";
 import type { dbus } from "lith:ffi";
 import { latest } from "@lapisui/capability-types/feed";
-import { busError } from "@typelith/bindgen-dbus/errors";
+import { withBusError } from "@typelith/bindgen-dbus/errors";
 import { systemBus } from "@typelith/bindgen-dbus/bus";
 import { Device, PowerProfiles, Properties } from "../../gen/linux.gen.js";
 import { chargingOf, levelOf, thermalOf } from "./linux-map.js";
@@ -32,43 +32,32 @@ async function snapshot(bus: dbus.Bus): Promise<Contract.PowerStatus> {
   return { batteryLevel: levelOf(present, percentage), charging: chargingOf(present, state), thermal: await thermal(bus) };
 }
 
-export async function status() {
-  try {
-    return await snapshot(await systemBus());
-  } catch (error) {
-    throw busError(error);
-  }
-}
-status satisfies typeof Contract.status;
+export const status: typeof Contract.status = () => withBusError(async () => snapshot(await systemBus()));
 
 export function watch(opts?: { signal?: AbortSignal }) {
-  return latest<Contract.PowerStatus>(async (emit, signal) => {
-    try {
-      const bus = await systemBus();
-      const refresh = async () => {
-        if (!signal.aborted) emit(await snapshot(bus));
-      };
-      // Subscribe before the first read so a change in between is not lost.
-      using upower = new Properties(bus, UPOWER, DISPLAY_DEVICE).onPropertiesChanged({ signal });
-      using ppd = new Properties(bus, PPD, PPD_PATH).onPropertiesChanged({ signal });
-      await refresh();
-      const watch = async (
-        changes: dbus.Signals<[string, Map<string, dbus.Variant>, string[]]>,
-        iface: string,
-        names: readonly string[],
-      ) => {
-        for await (const [name, changed, invalidated] of changes) {
-          if (name === iface && names.some(n => changed.has(n) || invalidated.includes(n))) await refresh();
-        }
-      };
-      // No power-profiles-daemon: level and charging still follow UPower.
-      await Promise.all([
-        watch(upower, UPOWER_DEVICE, ["Percentage", "State", "IsPresent"]),
-        watch(ppd, PPD, ["PerformanceDegraded"]).catch(() => {}),
-      ]);
-    } catch (error) {
-      throw busError(error);
-    }
-  }, opts?.signal);
+  return latest<Contract.PowerStatus>((emit, signal) => withBusError(async () => {
+    const bus = await systemBus();
+    const refresh = async () => {
+      if (!signal.aborted) emit(await snapshot(bus));
+    };
+    // Subscribe before the first read so a change in between is not lost.
+    using upower = new Properties(bus, UPOWER, DISPLAY_DEVICE).onPropertiesChanged({ signal });
+    using ppd = new Properties(bus, PPD, PPD_PATH).onPropertiesChanged({ signal });
+    await refresh();
+    const watch = async (
+      changes: dbus.Signals<[string, Map<string, dbus.Variant>, string[]]>,
+      iface: string,
+      names: readonly string[],
+    ) => {
+      for await (const [name, changed, invalidated] of changes) {
+        if (name === iface && names.some(n => changed.has(n) || invalidated.includes(n))) await refresh();
+      }
+    };
+    // No power-profiles-daemon: level and charging still follow UPower.
+    await Promise.all([
+      watch(upower, UPOWER_DEVICE, ["Percentage", "State", "IsPresent"]),
+      watch(ppd, PPD, ["PerformanceDegraded"]).catch(() => {}),
+    ]);
+  }), opts?.signal);
 }
 watch satisfies typeof Contract.watch;

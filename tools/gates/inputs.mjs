@@ -48,6 +48,7 @@ const MEANS = new Map([
   // it reads all workspace manifests and packs public packages with their dependencies
   ["packages/lapis-compiler/test/packed-contracts.test.mjs", (file, inputs) => inputs.isPublished(file) || /^(?:LICENSE|packages\/[^/]+\/package\.json)$/.test(file)],
   ["packages/lapis-capability-types/test/conditions.test.mjs", /^packages\/[^/]+\/src\/(?:host\/.*(?:web|unsupported|unimplemented)|playback-web)\.ts$/],
+  ["packages/lapis-capability-types/test/contract-shape.test.mjs", /^packages\/[^/]+\/(?:package\.json|src\/[^/]+\.ts|src\/(?:network|power)\/contract\.ts)$/],
   // the plugin looks for the tsconfig above the file it transforms
   ["packages/web/test/serde.test.mjs", /^packages\/web\/tsconfig\.json$/],
   // cargo reads the manifests of the whole workspace

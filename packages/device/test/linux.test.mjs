@@ -42,7 +42,7 @@ async function withFake(fake, work) {
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/device/src/host/network/linux.ts")) {
         if (specifier === "@typelith/bindgen-dbus/bus") return js(`export const systemBus = async () => ({ closed: false });`);
-        if (specifier === "@typelith/bindgen-dbus/errors") return js(`export const busError = e => e;`);
+        if (specifier === "@typelith/bindgen-dbus/errors") return js(`export const busError = e => e, withBusError = f => f();`);
         if (specifier === "../../gen/linux.gen.js") return js(`const nm = globalThis.__lithTestNm;
           export class NetworkManager {
             async getConnectivity() { return nm.at.connectivity; }

@@ -1,21 +1,17 @@
 // Windows (@lapisui/device/power): Win32 GetSystemPowerStatus + PowerCreateRequest / PowerSetRequest / PowerClearRequest
 // (../../gen/windows.gen.ts from Windows.Win32.winmd) paired with WinRT Windows.System.Power.PowerManager change events
-// (../../gen/windows-power.gen.ts from Windows.System.winmd).
+// (../../gen/windows-power.gen.ts from Windows.System.winmd via `lith bindgen winmd --ffi`).
 // - thermal: Windows user-mode APIs do not expose a standardized thermal level, reported honestly as "unknown".
 // - keepAwake: acquires a handle-scoped PowerRequestDisplayRequired + PowerRequestSystemRequired power request.
 import type * as Contract from "../../power/contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { winrtTransport } from "@typelith/bindgen-windows";
 import { NativeBlock, lastError, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
 import {
   CloseHandle, GetSystemPowerStatus, POWER_REQUEST_TYPE, PowerClearRequest, PowerCreateRequest, PowerSetRequest,
   REASON_CONTEXT, SYSTEM_POWER_STATUS,
 } from "../../gen/windows.gen.js";
-import * as TABLE from "../../gen/windows-power.winrt.gen.js";
-import { PowerManager, installTransport } from "../../gen/windows-power.gen.js";
+import { PowerManager } from "../../gen/windows-power.gen.js";
 import { aborted, latest } from "@lapisui/capability-types/feed";
-
-installTransport(winrtTransport(TABLE));
 
 const POWER_REQUEST_CONTEXT_VERSION = 0;
 const POWER_REQUEST_CONTEXT_SIMPLE_STRING = 1;
@@ -43,18 +39,16 @@ status satisfies typeof Contract.status;
 
 export function watch(opts?: { signal?: AbortSignal }) {
   return latest<Contract.PowerStatus>(async (emit, signal) => {
-    const push = (): void => { if (!signal.aborted) emit(readPower()); };
-    const tBattery = PowerManager.onBatteryStatusChanged(push);
-    const tCharge = PowerManager.onRemainingChargePercentChanged(push);
-    const tSupply = PowerManager.onPowerSupplyStatusChanged(push);
-    try {
-      emit(readPower());
-      await aborted(signal);
-    } finally {
-      PowerManager.offBatteryStatusChanged(tBattery);
-      PowerManager.offRemainingChargePercentChanged(tCharge);
-      PowerManager.offPowerSupplyStatusChanged(tSupply);
-    }
+    const push = (sender: { close(): void } | null, args: { close(): void } | null): void => {
+      sender?.close();
+      args?.close();
+      if (!signal.aborted) emit(readPower());
+    };
+    using _battery = PowerManager.onBatteryStatusChanged(push);
+    using _charge = PowerManager.onRemainingChargePercentChanged(push);
+    using _supply = PowerManager.onPowerSupplyStatusChanged(push);
+    emit(readPower());
+    await aborted(signal);
   }, opts?.signal);
 }
 watch satisfies typeof Contract.watch;

@@ -1,8 +1,8 @@
 // Android alarms (@lapisui/notifications/alarm) over `jni` of `lith:ffi`:
-//   canScheduleExactAlarms  SCHEDULE_EXACT_ALARM app-op (API 31+ special app access; always true below)
-//   scheduleExact           verifies SCHEDULE_EXACT_ALARM and that notifications are allowed (PERMISSION_DENIED if not, never downgrades),
-//                           persists to LapisReceiver for cold-start delivery + BOOT_COMPLETED recovery, schedules AlarmManager.setExactAndAllowWhileIdle
-//   cancelExact             removes persisted alarm + cancels matching PendingIntent on AlarmManager
+//   available  SCHEDULE_EXACT_ALARM app-op (API 31+ special app access; always true below)
+//   schedule   verifies SCHEDULE_EXACT_ALARM and that notifications are allowed (PERMISSION_DENIED if not, never downgrades),
+//              persists to LapisReceiver for cold-start delivery + BOOT_COMPLETED recovery, schedules AlarmManager.setExactAndAllowWhileIdle
+//   cancel     removes persisted alarm + cancels matching PendingIntent on AlarmManager
 import { jni } from "lith:ffi";
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
@@ -25,7 +25,7 @@ const API_S = 31;
 let appContext: Context | undefined;
 const app = (): Context => appContext ??= new Context(application());
 
-export const canScheduleExactAlarms: typeof Contract.canScheduleExactAlarms = async () => {
+export const available: typeof Contract.available = async () => {
   try {
     const ctx = app();
     if (Build_VERSION.SDK_INT < API_S) return true;
@@ -38,11 +38,11 @@ export const canScheduleExactAlarms: typeof Contract.canScheduleExactAlarms = as
   }
 };
 
-export const scheduleExact: typeof Contract.scheduleExact = async (notice, epochMs) => {
+export const schedule: typeof Contract.schedule = async (notice, epochMs) => {
   checkNotice(notice);
   if (notice.ongoing === true || notice.progress !== undefined) throw new PlatformError("UNSUPPORTED_OPTION", "an alarm does not post an ongoing or progress notice");
   const triggerAt = checkAlarmTime(epochMs);
-  if (!(await canScheduleExactAlarms())) throw new PlatformError("PERMISSION_DENIED", "SCHEDULE_EXACT_ALARM is not granted");
+  if (!(await available())) throw new PlatformError("PERMISSION_DENIED", "SCHEDULE_EXACT_ALARM is not granted");
   const icon = notice.icon === undefined ? null : await iconBytes(notice.icon);
   const rawApp = application();
   try {
@@ -50,7 +50,7 @@ export const scheduleExact: typeof Contract.scheduleExact = async (notice, epoch
       using rawNm = systemService(NOTIFICATION_SERVICE);
       if (rawNm === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
       using nm = new NotificationManager(rawNm.as("android.app.NotificationManager"));
-      if (!nm.areNotificationsEnabled()) throw new PlatformError("PERMISSION_DENIED", "the user has not allowed notifications: ask with requestPermission() of @lapisui/notifications");
+      if (!nm.areNotificationsEnabled()) throw new PlatformError("PERMISSION_DENIED", "the user has not allowed notifications: ask with permission.request() of @lapisui/notifications");
       if (notice.channelId === undefined) {
         using ch = NotificationChannel.create(DEFAULT_CHANNEL.id, DEFAULT_CHANNEL.name, IMPORTANCE[DEFAULT_CHANNEL.importance]);
         await nm.createNotificationChannel(ch);
@@ -76,7 +76,7 @@ export const scheduleExact: typeof Contract.scheduleExact = async (notice, epoch
   }
 };
 
-export const cancelExact: typeof Contract.cancelExact = async id => {
+export const cancel: typeof Contract.cancel = async id => {
   if (id === "") throw new PlatformError("UNSUPPORTED_OPTION", "an alarm id is required");
   const rawApp = application();
   try {

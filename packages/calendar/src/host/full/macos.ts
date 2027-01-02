@@ -2,7 +2,7 @@
 // Only permission.request() shows the system's dialog: every other call checks the grant first.
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { objcError } from "@lapisui/capability-types/objc";
+import { objcError, objcResult } from "@lapisui/capability-types/objc";
 import { execPath } from "lith:process";
 import * as EK from "../../gen/macos.gen.js";
 
@@ -21,12 +21,7 @@ async function requestPermission(): Promise<Contract.CalendarPermission> {
   if (!execPath.includes(".app/Contents/MacOS/")) throw new PlatformError("BUNDLE_REQUIRED", "calendar access needs an application bundle");
   using store = EK.EKEventStore.init();
   try {
-    await new Promise<boolean>((resolve, reject) => {
-      store.requestFullAccessToEventsWithCompletion((granted, error) => {
-        if (error !== null) reject(error);
-        else resolve(granted);
-      });
-    });
+    await objcResult<boolean>(done => store.requestFullAccessToEventsWithCompletion(done));
   } catch (error) {
     // a refusal may come as an error: what the user chose is the answer
     if (await getPermission() === "prompt") throw objcError(error);

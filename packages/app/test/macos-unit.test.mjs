@@ -61,7 +61,7 @@ test("registration respects a login item that needs approval", async () => {
   const state = { status: 0n, calls: [] };
   const host = await importWithStubs(new URL("../src/host/macos-autostart.ts", import.meta.url), {
     "lith:ffi": 'export const objc = { load() {} };',
-    "@lapisui/capability-types/objc": 'export const objcError = e => e;',
+    "@lapisui/capability-types/objc": 'export const objcError = e => e, objcVoid = f => new Promise((ok, no) => f(e => e !== null ? no(e) : ok()));',
     "./macos-files.js": 'export const isBundled = () => true;',
     "../gen/macos.gen.js": `
       export const SMAppServiceStatusNotRegistered = 0n, SMAppServiceStatusEnabled = 1n, SMAppServiceStatusRequiresApproval = 2n, SMAppServiceStatusNotFound = 3n;

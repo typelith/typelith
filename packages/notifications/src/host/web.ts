@@ -10,16 +10,17 @@ function state(value: NotificationPermission): Contract.NotificationPermission {
   return value === "default" ? "prompt" : value;
 }
 
-export async function getPermission() {
-  if (!globalThis.Notification) unsupported();
-  return state(Notification.permission);
-}
-
-export async function requestPermission() {
-  if (!globalThis.Notification?.requestPermission) unsupported();
-  try { return state(await Notification.requestPermission()); }
-  catch (error) { throw webError(error); }
-}
+export const permission: typeof Contract.permission = {
+  async get() {
+    if (!globalThis.Notification) unsupported();
+    return state(Notification.permission);
+  },
+  async request() {
+    if (!globalThis.Notification?.requestPermission) unsupported();
+    try { return state(await Notification.requestPermission()); }
+    catch (error) { throw webError(error); }
+  },
+};
 
 /** A browser says nothing about notices on a locked screen. */
 export async function canRequireAuthentication() { return false; }
@@ -31,7 +32,7 @@ export async function show(notice: Contract.Notice) {
     // No durable ack/reply journal in the page context; no progress bar in the Notifications API.
     throw new PlatformError("UNSUPPORTED_OPTION");
   }
-  if (await getPermission() !== "granted") throw new PlatformError("PERMISSION_DENIED");
+  if (await permission.get() !== "granted") throw new PlatformError("PERMISSION_DENIED");
   const options: NotificationOptions = { tag: notice.id, data: { id: notice.id } };
   if (notice.body !== undefined) options.body = notice.body;
   if (notice.icon !== undefined) {
@@ -52,8 +53,7 @@ export async function cancel(id: string) {
   for (const n of await worker?.getNotifications?.({ tag: id }) ?? []) n.close();
 }
 
-getPermission satisfies typeof Contract.getPermission;
-requestPermission satisfies typeof Contract.requestPermission;
+permission satisfies typeof Contract.permission;
 createChannel satisfies typeof Contract.createChannel;
 show satisfies typeof Contract.show;
 cancel satisfies typeof Contract.cancel;

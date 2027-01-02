@@ -6,7 +6,7 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { systemBus } from "@typelith/bindgen-dbus/bus";
-import { busError } from "@typelith/bindgen-dbus/errors";
+import { withBusError } from "@typelith/bindgen-dbus/errors";
 import { Device, Manager } from "../gen/linux.gen.js";
 import { outcomeOf, statusOfError } from "./linux-map.js";
 
@@ -39,33 +39,31 @@ status satisfies typeof Contract.status;
 export async function authenticate(_options: Contract.Challenge): Promise<boolean | null> {
   const now = await status();
   if (now !== "available") throw new PlatformError("HARDWARE_UNAVAILABLE", now);
-  let device: Device;
-  try {
-    device = await defaultDevice();
-    await device.claim("");
-  } catch (error) {
-    throw busError(error, CLAIM_ERRORS);
-  }
+  const device = await withBusError(async () => {
+    const d = await defaultDevice();
+    await d.claim("");
+    return d;
+  }, CLAIM_ERRORS);
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let started = false;
   let timedOut = false;
   try {
-    using statuses = device.onVerifyStatus({ signal: stop.signal });
-    await device.verifyStart("any");
-    started = true;
-    timer = setTimeout(() => { timedOut = true; stop.abort(); }, VERIFY_MS);
-    for await (const [result, done] of statuses) {
-      const outcome = outcomeOf(result, done);
-      if (outcome !== undefined) {
-        if (outcome === "error") throw new PlatformError("INTERNAL", "fprintd reported an error while verifying");
-        return outcome;
+    return await withBusError(async () => {
+      using statuses = device.onVerifyStatus({ signal: stop.signal });
+      await device.verifyStart("any");
+      started = true;
+      timer = setTimeout(() => { timedOut = true; stop.abort(); }, VERIFY_MS);
+      for await (const [result, done] of statuses) {
+        const outcome = outcomeOf(result, done);
+        if (outcome !== undefined) {
+          if (outcome === "error") throw new PlatformError("INTERNAL", "fprintd reported an error while verifying");
+          return outcome;
+        }
       }
-    }
-    if (timedOut) return null;
-    throw new PlatformError("INTERNAL", "fprintd verify stream ended");
-  } catch (error) {
-    throw busError(error);
+      if (timedOut) return null;
+      throw new PlatformError("INTERNAL", "fprintd verify stream ended");
+    });
   } finally {
     clearTimeout(timer);
     stop.abort();

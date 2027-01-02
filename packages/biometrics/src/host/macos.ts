@@ -2,7 +2,7 @@
 // status() only asks whether the policy could be evaluated and never shows anything; authenticate() shows the system's dialog.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { objcError } from "@lapisui/capability-types/objc";
+import { objcError, objcResult } from "@lapisui/capability-types/objc";
 import { objc } from "lith:ffi";
 import * as LA from "../gen/macos.gen.js";
 
@@ -44,13 +44,7 @@ export async function authenticate(options: Contract.Challenge): Promise<boolean
   if (now !== "available") throw new PlatformError("HARDWARE_UNAVAILABLE", now);
   if (options.cancelLabel !== undefined && options.cancelLabel !== "") c.localizedCancelTitle = options.cancelLabel;
   try {
-    const ok = await new Promise<boolean>((resolve, reject) => {
-      c.evaluatePolicyLocalizedReasonReply(policy, options.reason, (success, error) => {
-        if (error !== null) reject(error);
-        else resolve(success);
-      });
-    });
-    return ok;
+    return await objcResult<boolean>(done => c.evaluatePolicyLocalizedReasonReply(policy, options.reason, done));
   } catch (error) {
     switch (laCode(error)) {
       case -1: return false;
