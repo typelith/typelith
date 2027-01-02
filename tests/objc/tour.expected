@@ -1,0 +1,22 @@
+a method of a class, and a string: Unicode (UTF-8)
+init, a property, and null: example.org b=c true
+a property that is set: 2.5
+data: Uint8Array(2) [ 195, 169 ]
+an array: [ 'fig', 'pear' ]
+a dictionary: 1 2.5 true
+a struct by value: { location: 4n, length: 3n }
+and a larger one: { origin: { x: 1, y: 2 }, size: { width: 3.5, height: 4 } }
+a pointer that is written: true 3.25
+an NSError: NSCocoaErrorDomain 260 because of NSPOSIXErrorDomain 2
+an NSException: NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 3 beyond bounds for empty array
+a wrong declaration: TypeError: Argument 1 of -[NSArray objectAtIndex:] is uint64, and is declared as double
+a closed object: TypeError: The object of Objective-C is closed
+a block with a result, on our own thread: [ 'fig', 'cherry', 'banana' ]
+a function that throws: RangeError: these cannot be compared
+and from threads of the system: [ false, true ]
+blocks on a queue: 3
+a delegate: status 200, hello from TypeScript, complete
+a class that extends another: 42! null
+the program went on while the call slept: true
+the main thread: false true
+may this program use the camera: true

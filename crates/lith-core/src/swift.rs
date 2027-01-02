@@ -111,28 +111,9 @@ fn failed(f: &Fail) -> Vec<u8> { frame(&[], &envelope_err(f)) }
 /// Whether work sent to the main actor will run: the main thread is in its run loop (a Lapis host). A program without
 /// one runs TypeScript on the main thread, or has nothing there that drains the main queue.
 fn main_runs() -> Result<(), Fail> {
-    type GetMain = unsafe extern "C" fn() -> *mut c_void;
-    type CurrentMode = unsafe extern "C" fn(*mut c_void) -> *const c_void;
-    type Release = unsafe extern "C" fn(*const c_void);
-    let refuse = || Fail::new("SYSTEM_POLICY", "swift: this call belongs to the main actor, and no main run loop is running in this program");
     // SAFETY: pthread_main_np takes nothing.
-    if unsafe { libc::pthread_main_np() } != 0 { return Err(refuse()); }
-    // SAFETY: the CoreFoundation functions of these names and signatures; the mode is owned (Copy) and released.
-    unsafe {
-        let main = std::mem::transmute::<*mut c_void, GetMain>(symbol("CFRunLoopGetMain")?)();
-        let mode = std::mem::transmute::<*mut c_void, CurrentMode>(symbol("CFRunLoopCopyCurrentMode")?);
-        let release = std::mem::transmute::<*mut c_void, Release>(symbol("CFRelease")?);
-        // a host starts the program's thread just before it enters its loop
-        for _ in 0..40 {
-            let m = mode(main);
-            if !m.is_null() {
-                release(m);
-                return Ok(());
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-    }
-    Err(refuse())
+    if unsafe { libc::pthread_main_np() } == 0 && crate::platform::main_loop_runs() { return Ok(()); }
+    Err(Fail::new("SYSTEM_POLICY", "swift: this call belongs to the main actor, and no main run loop is running in this program"))
 }
 
 /// A synchronous call on the calling thread: the framed reply envelope.

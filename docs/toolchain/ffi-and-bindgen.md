@@ -1,12 +1,13 @@
 # FFI and bindgen
 
-This document describes the ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons, D-Bus and Java, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
+This document describes the ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons, D-Bus, Java and Objective-C, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
 
 | Way | Use for | Checked at compile time |
 | --- | --- | --- |
 | `lith:ffi` with a definitions table | An existing C library | Signature shape only |
 | `dbus` of `lith:ffi` | A service on a D-Bus | The types of each signature |
 | `jni` of `lith:ffi` | Classes of Java or Android, and a jar | The types of each signature |
+| `objc` of `lith:ffi` | Frameworks of macOS and iOS | The types of each signature |
 | `lith:ffi` with a Node-API addon | An existing `.node` file | The export types you write |
 | Native module (Rust) | New capabilities with safe code | Declarations generated from Rust |
 | `lith bindgen` | Platform SDKs (Swift, Android, WinRT, D-Bus, C headers) | Generated from the SDK's metadata |
@@ -195,6 +196,113 @@ console.log(words.toString()); // [hello!]
 
 `lith bindgen android <jar> --ffi --roots <names>` writes a class for each Java class, over the same functions, for a jar of any kind. It does not read Kotlin metadata. A program that does not use `jni` contains none of it. `tests/jni/tour.ts` is a longer example.
 
+## `lith:ffi`: Objective-C
+
+`objc` calls the classes of Objective-C, which are the system APIs of macOS and iOS, and makes objects, blocks and classes that they call.
+
+```ts
+import { objc } from "lith:ffi";
+
+const NSArray = objc.find("NSArray");
+const sorted = NSArray.method("sortedArrayUsingSelector:", { arguments: ["SEL"], return: "NSArray<NSString>" });
+using fruit = objc.box("NSArray<NSString>", ["pear", "fig"]);
+console.log(sorted(fruit, "compare:").join(" ")); // fig pear
+
+const NSURL = objc.find("NSURL");
+const createUrl = NSURL.constructorMethod("initWithString:", { arguments: ["NSString"] });
+const host = NSURL.property("host", "NSString?");
+using url = createUrl("https://example.org/a");
+console.log(host.get(url)); // example.org
+
+const compare = { block: ["id", "id"], return: "NSInteger" } as const;
+const sortedWith = NSArray.method("sortedArrayUsingComparator:", { arguments: [compare], return: "NSArray<NSString>" });
+console.log(sortedWith(fruit, (a, b) => a.as("NSString").length - b.as("NSString").length).join(" ")); // fig pear
+
+const read = objc.find("NSString").staticMethod("stringWithContentsOfFile:encoding:error:", {
+  arguments: ["NSString", "NSUInteger", "NSError**"], return: "NSString",
+});
+try {
+  read("/no/such/file", 4);
+} catch (e) {
+  if (e instanceof objc.ObjcError) console.log(e.domain, e.code); // NSCocoaErrorDomain 260
+}
+
+objc.load("AVFoundation");
+const status = objc.find("AVCaptureDevice").staticMethod("authorizationStatusForMediaType:", { arguments: ["NSString"], return: "NSInteger" });
+console.log(typeof status(objc.constant("AVMediaTypeVideo", "NSString"))); // bigint
+```
+
+`objc.load` loads a framework by its name, or any library by its path; Foundation is always there. `find`, `method` and `property` look nothing up before the first use, so they can stand at the top of a file. `exists` of a class says whether this version of the system has it. On other systems the types are the same, and every call is an error that says there is no Objective-C runtime.
+
+A method has the name of its selector, with every colon. Types are those of Apple's documentation, without `*`, as string literals. The types of arguments and results follow from them:
+
+| Objective-C | TypeScript |
+| --- | --- |
+| `BOOL`, `bool` | `boolean` |
+| `int8` to `uint32`, `float`, `double`, `CGFloat`, `NSTimeInterval` | `number` |
+| `NSInteger`, `NSUInteger`, `int64`, `uint64` | `bigint`; arguments also take safe integers |
+| `NSString`, `SEL` | `string` |
+| `NSData` | `Uint8Array`, a copy |
+| `NSNumber` | `boolean`, `number`, or `bigint` for an integer that is not a safe one |
+| `NSArray<T>`, `NSSet<T>`, `NSDictionary<K, V>` | array, `Set`, `Map`, copied; without `<…>` of any objects |
+| `NSError` | `objc.ObjcError` |
+| `CGPoint`, `CGSize`, `CGRect`, `NSRange` | object with the fields |
+| `{ struct: { value: "int64", timescale: "int32" } }` | any other struct by value, with its fields in their order |
+| `{ block: ["NSData?", "NSError?"], return: "void" }` | function; with `nullable: true` also `null` |
+| `NSError**` | no argument: the error is thrown |
+| `{ out: "BOOL" }`, a pointer to one value | `objc.Cell`, an object with `value`, which is written |
+| `pointer`, every other pointer | `bigint` address, as in the rest of `lith:ffi`; arguments also take a `Uint8Array`, which the call can fill |
+| `NSURL`, `id<NSCopying>`, `id`, `Class`, `CFTypeRef` | `objc.ObjcObject`, with the names of its classes as the type argument |
+| a type with `?`, such as `NSString?` | the same, or `null` |
+
+- **Checks.** Before a method of a class is called for the first time, the declaration is compared with the signature that the runtime has for it. A wrong one is a `TypeError`, and nothing is called. The runtime knows numbers, structs, pointers and that something is an object; it does not know which class. A block is compared when it was compiled with its signature, as nearly all are. Nothing is known of the type of an `objc.constant`: a wrong one reads wrong memory.
+- **Objects.** An object has the class that it was declared with, and `id`. `as("NSHTTPURLResponse")` gives it another class that it has, and `as("NSString")` the value that it stands for. A result of another class than the declared one is a `TypeError`. For a method that wants an `id`, a string, number, boolean or `Uint8Array` is made into an object; `objc.box("NSArray<NSString>", […])` makes one where the object itself is needed.
+- **Inheritance.** Call an inherited method through the class of the object: `objc.find("NSMutableArray").method("count", …)`.
+- **Constructors.** `constructorMethod("initWithFrame:", …)` gives a function that allocates and initializes. `nullable: true` is for one that can give `nil`. `alloc`, `retain`, `release` and the like are refused.
+- **Properties.** `property` and `staticProperty` give `get` and `set`. A getter of another name, such as `isEnabled` for `enabled`, is found.
+- **Errors.** A method with an `NSError**` that fails throws an `objc.ObjcError` with `domain`, `code`, `message` and `cause`. An `NSException` is an `objc.ObjcException` with its `name`. Cocoa throws one for a mistake of the program, and does not promise to work well after it.
+- **Threads.** A call runs on the thread of the program, which waits for it. With `thread: "pool"` it runs on another thread and returns a promise: use that for everything that can block. With `thread: "main"` it runs on the main thread, which AppKit and UIKit need. What needs a run loop, such as a timer, belongs there too, because the thread of the program has none.
+- **Release.** Objects are released with `using`, with `close`, and when they are collected. Ownership follows the names of methods, as in ARC. What came on the main thread is released there.
+- **With C.** `object.pointer` is the address for a function of `dlopen`. `objc.fromPointer("id", address)` is the object at one; `{ owned: true }` is for a function with Create or Copy in its name.
+
+### Objective-C calls the program
+
+A function can be given for every block. `objc.protocol(…).implement` makes an object with functions for the methods of a protocol, such as a delegate. `extend` makes a class that extends another one; each function gets the object first. `superMethod` calls a method as the parent has it:
+
+```ts
+const NSNumberFormatter = objc.find("NSNumberFormatter");
+const format = { arguments: ["NSNumber"], return: "NSString?" } as const;
+const superFormat = NSNumberFormatter.superMethod("stringFromNumber:", format);
+using Loud = NSNumberFormatter.extend({
+  methods: { "stringFromNumber:": { ...format, call(self, n) { return `${superFormat(self, n)}!`; } } },
+});
+using loud = Loud.constructorMethod("init", { arguments: [] })();
+console.log(NSNumberFormatter.method("stringFromNumber:", format)(loud, 42)); // 42!
+
+using delegate = objc.protocol("NSXMLParserDelegate").implement({
+  "parser:foundCharacters:": {
+    arguments: ["NSXMLParser", "NSString"], return: "void",
+    call(_parser, text) {
+      console.log(text); // hello
+    },
+  },
+});
+const NSXMLParser = objc.find("NSXMLParser");
+using parser = NSXMLParser.constructorMethod("initWithData:", { arguments: ["NSData"] })(new TextEncoder().encode("<a>hello</a>"));
+NSXMLParser.property("delegate", "id<NSXMLParserDelegate>?").set(parser, delegate);
+NSXMLParser.method("parse", { arguments: [], return: "BOOL" })(parser);
+```
+
+- **On which thread.** A function always runs on the thread of the program. When it is called there, inside a call of the program, it runs at once. Any other thread, such as one of a dispatch queue, waits for the program to get to it.
+- **How long.** Such a thread waits 5 seconds, or as long as `timeout` beside `call` or in the type of the block says. Then it gets the value of `otherwise`, else zero, which is `false` or `nil`, and a warning is printed. This is also what ends the wait when the program is itself inside a call that waits for that thread; give that call `thread: "pool"`. A `void` function with `timeout: 0` does not hold up its caller at all.
+- **Errors.** No exception passes through the frames of the system. An error that a function throws comes out of the call that the program is inside of, as the same object, and Objective-C goes on with `otherwise`, else with zero. On another thread there is no such call, and the error is an uncaught one. A function for a method with an `NSError**` gives the error to its caller instead: throw `new objc.ObjcError("org.example", 1, "no disk")`.
+- **Checks.** The functions are compared with the protocol or the class as methods are. `implement` refuses a method that the protocol does not have, and an object without one that is required. It needs a protocol that a loaded library uses. For one that is not known, extend `NSObject` with functions for the methods: new methods of a class are not compared with anything.
+- **How long they live.** Most delegates are not held by what calls them: keep the object as long as it is needed. Its functions live until `close` or `using`, or until nobody uses the object any more. They do not keep the program running; `ref()` does, until `unref()` or `close`. A function that is given for a block lives as long as somebody holds the block, and the program runs until then, as it does for a timer. `objc.block(type, call)` makes a block without that, and its `close` ends a cycle between a block and what holds it.
+- **After `close`** a caller gets zero, and a warning is printed.
+- **A class stays** until the program ends, so make it once and not for each object. `name` in `extend` gives it a name by which the system can find it, and `protocols` what it conforms to.
+
+`lith bindgen objc <framework> --ffi --roots <names>` writes a class for each class and functions for each protocol, over the same functions; it needs the SDK. A program that does not use `objc` contains none of it. `tests/objc/tour.ts` is a longer example. Swift APIs that are not visible to Objective-C cannot be called, and neither can methods with vectors, unions or a variable number of arguments.
+
 ## `lith:ffi`: Node-API addons
 
 ```ts
@@ -356,6 +464,7 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | --- | --- |
 | C headers (through Clang's JSON AST) | `lith bindgen c <header> --library <lib> --platform <os>` |
 | Swift interfaces | `lith bindgen swift <interface> --platform ios\|macos` |
+| Objective-C headers of a framework | `lith bindgen objc <framework\|header> --ffi` |
 | D-Bus introspection XML | `lith bindgen dbus <xml> --ffi`; without `--ffi` for the Transport of `@typelith/bindgen-dbus` |
 | JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>`; with `--ffi` for any jar, over `jni` |
 | Windows metadata | `lith bindgen winmd <winmd>` |

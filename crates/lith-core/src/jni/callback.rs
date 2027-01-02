@@ -8,6 +8,7 @@
 use super::member::{Class, Kind, Member};
 use super::sys::{jclass, jobject, jobjectArray, jvalue, native_method, Env, JNIEnv, JNINativeMethod};
 use super::value::Value;
+use crate::seat::Seat;
 use super::vm::{core, env, framed, name_of, result, Fail, Reference, Result};
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -95,26 +96,6 @@ pub fn forget_all(program: &Arc<dyn Program>) {
     drop(gone);
 }
 
-// ---- Which thread is inside Java
-
-/// The calls to Java that a thread is in, for the warning of a caller that waits for that thread.
-#[derive(Default)]
-struct Seat(Mutex<Vec<Arc<str>>>);
-thread_local! {
-    static SEAT: Arc<Seat> = Arc::default();
-}
-pub(super) struct Inside(Arc<Seat>);
-pub(super) fn inside(label: &Arc<str>) -> Inside {
-    let seat = SEAT.with(Arc::clone);
-    seat.0.lock().push(label.clone());
-    Inside(seat)
-}
-impl Drop for Inside {
-    fn drop(&mut self) {
-        self.0 .0.lock().pop();
-    }
-}
-
 // ---- Making objects
 
 struct Handler {
@@ -173,7 +154,7 @@ pub fn handler(program: Arc<dyn Program>, class: &Class, functions: Vec<Function
         methods.push(Handled { member, patience: f.patience, otherwise: f.otherwise });
     }
     let env = env()?;
-    let id = register(Entry::Functions(Arc::new(Functions { program, seat: SEAT.with(Arc::clone), methods, extends, others: Mutex::default() })));
+    let id = register(Entry::Functions(Arc::new(Functions { program, seat: Seat::current(), methods, extends, others: Mutex::default() })));
     new_handler(env, id).map(|object| (id, object)).inspect_err(|_| forget(id))
 }
 /// The object that implements the interface with a handler.
@@ -327,7 +308,7 @@ impl Functions {
         let asked = Asked { object, method: index, values, answer };
         let given = |a: Answer| a.map_err(|t| t.thrown().map_or_else(|e| e, Fail::Java));
         let none = || Err(Fail::Missing(format!("The program gave no answer to {}: it has ended", m.member.label)));
-        if SEAT.with(|s| Arc::ptr_eq(s, &self.seat)) {
+        if self.seat.is_current() {
             if !self.program.run(asked) {
                 return Err(Fail::Missing(format!("{} was called on the thread of the program while it was not inside a call to Java", m.member.label)));
             }
@@ -340,7 +321,7 @@ impl Functions {
             Err(mpsc::RecvTimeoutError::Disconnected) => none(),
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 let (label, ms) = (&m.member.label, patience.as_millis());
-                let busy = match self.seat.0.lock().last() {
+                let busy = match self.seat.call() {
                     Some(call) => format!("; its thread is inside {call}, which should have thread: \"pool\" if it waits for this"),
                     None => String::new(),
                 };

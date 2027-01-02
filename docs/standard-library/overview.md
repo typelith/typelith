@@ -62,7 +62,7 @@ The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not 
 | `lith:test` | `test`, `describe`, hooks, mocks, assertions, `bench` |
 | `lith:reflect` | Type reflection |
 | `lith:scalar` | Fixed-width integer and single-precision operations, and the types `i64` and `u64`; part of `esnext` |
-| `lith:ffi` | Calling C libraries, the services of a D-Bus and the classes of Java; see [FFI and bindgen](../toolchain/ffi-and-bindgen.md) |
+| `lith:ffi` | Calling C libraries, the services of a D-Bus and the classes of Java and Objective-C; see [FFI and bindgen](../toolchain/ffi-and-bindgen.md) |
 
 The declarations in `packages/std/src/lith/` are the reference for signatures.
 

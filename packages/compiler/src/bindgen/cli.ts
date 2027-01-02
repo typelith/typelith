@@ -1,6 +1,7 @@
 // Each frontend supplies a declaration IR and optional platform tables.
 // C and static DLL exports share a single FFI surface in the generated package.
 import { emitExports, lowerC, type SymbolDecl } from "./clang/c.ts";
+import { categoriesOf, emitObjcClasses, parseDeclarations, type Headers, type ObjcClasses, type ObjcNode } from "./clang/objc.ts";
 import { reachable } from "./closure.ts";
 import { emitTs, RUNTIME_FILES, vendoredRuntime } from "./emit-ts.ts";
 import { IrError, ScopeNamer, Unsupported, parseIr, memberId, type Ir } from "./ir.ts";
@@ -48,6 +49,11 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       Projects from a Swift textual interface (the .swiftinterface of a pure Swift framework, or the interface the Swift clang importer synthesizes for an @objc framework): the same .gen.ts
       and other outputs, plus the native side <swift-out>/<module>.gen.swift (@_cdecl entries; swift-out defaults to <output directory>/swift);
       declarations that cannot be projected are listed one by one. --module is needed when the interface has no -module-name header.
+  lith bindgen objc <framework|header.h> --ffi --roots <class or protocol,…> [--platform ios|macos] [--members <class or protocol>=<name,…>]… [--main <class>]… [-o <output directory>] [--name <file.gen.ts>] [-- <clang args…>]
+      Writes only <file>.gen.ts, with a class for each class of Objective-C over objc of lith:ffi, and for a protocol an interface and a function that implements it: no Swift and no runtime.
+      Clang reads the headers of the SDK that xcrun names. A class has the methods of the classes above it up to NSObject, and those of its categories. A name joins the parts of a selector:
+      parser:foundCharacters: is parserFoundCharacters. Name the methods of a protocol with --members: each of them has to have a function, and a delegate without a method is not one with an
+      empty one. --main: the class belongs to the main thread, so its members return promises.
   lith bindgen dbus <introspection.xml> --roots <class or interface name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--export-decls | --ffi]
       Projects from D-Bus Introspection XML (interface → class, method / property / signal → Promise): the same .gen.ts and other outputs, plus the member table
       <file>.dbus.gen.ts (the D-Bus Transport sends and receives by signature through the built-in Wire core; no native code); members that cannot be projected are listed one by one.
@@ -125,8 +131,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     return argv.length === 0 ? 2 : 0;
   }
   const frontend = argv[0];
-  if (frontend !== "c" && frontend !== "ir" && frontend !== "swift" && frontend !== "dbus" && frontend !== "android" && frontend !== "winmd")
-    throw new BindgenUsageError(`bindgen: unknown declaration source "${frontend}" (available: c, ir, swift, dbus, android, winmd)`);
+  if (frontend !== "c" && frontend !== "objc" && frontend !== "ir" && frontend !== "swift" && frontend !== "dbus" && frontend !== "android" && frontend !== "winmd")
+    throw new BindgenUsageError(`bindgen: unknown declaration source "${frontend}" (available: c, objc, ir, swift, dbus, android, winmd)`);
   let input: string | undefined;
   const more: string[] = [];
   let roots: string[] | undefined;
@@ -193,13 +199,13 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       policies.set(pair[0], pair[1]!);
     }
     else if (frontend === "c" && a === "--library") library = value();
-    else if (frontend === "c" && a === "--") { clangArgs = argv.slice(i + 1); break; }
-    else if ((frontend === "swift" || frontend === "c") && a === "--platform") platform = value();
+    else if ((frontend === "c" || frontend === "objc") && a === "--") { clangArgs = argv.slice(i + 1); break; }
+    else if ((frontend === "swift" || frontend === "c" || frontend === "objc") && a === "--platform") platform = value();
     else if (frontend !== "ir" && a === "--module") module = value();
     else if (frontend === "dbus" && a === "--export-decls") exportDecls = true;
-    else if ((frontend === "dbus" || frontend === "android") && a === "--ffi") ffi = true;
+    else if ((frontend === "dbus" || frontend === "android" || frontend === "objc") && a === "--ffi") ffi = true;
     else if (frontend === "android" && a === "--jni-out") nativeOut = value();
-    else if ((frontend === "android" || frontend === "winmd" || frontend === "dbus" || frontend === "swift") && (a === "--members" || a === "--members-file")) {
+    else if ((frontend === "android" || frontend === "winmd" || frontend === "dbus" || frontend === "swift" || frontend === "objc") && (a === "--members" || a === "--members-file")) {
       const source = value();
       const selectors = a === "--members" ? [source] : decode(host.readFile(host.resolvePath(source))).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (!selectors.length) throw new BindgenUsageError("empty --members-file");
@@ -241,7 +247,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     else if (frontend === "swift" && a === "--implement") implemented.push(value());
     else if (frontend === "swift" && a === "--init") inits.push(value());
     else if (frontend === "swift" && a === "--mutable") mutables.push(value());
-    else if (frontend === "swift" && a === "--main") mains.push(value());
+    else if ((frontend === "swift" || frontend === "objc") && a === "--main") mains.push(value());
     else if (a.startsWith("-")) throw new BindgenUsageError(`bindgen: unknown option ${a}`);
     else if (input === undefined) input = a;
     else if (frontend === "winmd") more.push(a);
@@ -250,6 +256,11 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   if (input === undefined) throw new BindgenUsageError(`bindgen ${frontend}: missing declaration file`);
   if (roots === undefined) throw new BindgenUsageError(`bindgen ${frontend}: missing --roots (only the reachable closure of the named roots is projected)`);
   if (frontend === "swift" && platform !== "ios" && platform !== "macos") throw new BindgenUsageError("bindgen swift: --platform ios or --platform macos");
+  if (frontend === "objc") {
+    if (!ffi || kind !== undefined || module !== undefined) throw new BindgenUsageError("bindgen objc: give --ffi, and no --kind or --module");
+    const named = roots;
+    return bindObjc(host, input, platform ?? "macos", clangArgs, framework => writeClasses(host, "objc", out, packageMode, name ?? `${platform ?? "macos"}.gen.ts`, () => emitObjcClasses(framework.headers, framework.name, named, projected, new Set(mains))));
+  }
   const path = host.resolvePath(input);
   if (!host.exists(path)) throw new BindgenUsageError(`bindgen: declaration file does not exist: ${path}`);
   if (frontend === "c") {
@@ -475,9 +486,36 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   return 0;
 }
 
+/** Calls `write` with the headers of a framework, or with one header, which Clang reads as often as it is asked. */
+function bindObjc(host: BindgenHost, input: string, platform: string, clangArgs: readonly string[], write: (framework: { name: string; headers: Headers }) => number): number {
+  if (platform !== "macos" && platform !== "ios") throw new BindgenUsageError("bindgen objc: --platform ios or --platform macos");
+  const run = (cmd: string, args: readonly string[]): string => {
+    const r = host.run(cmd, args);
+    if (r.status !== 0) throw new IrError(`bindgen objc: ${cmd}: ${r.stderr}`);
+    return r.stdout;
+  };
+  const own = clangArgs.some(a => /^(--sysroot|-isysroot)/.test(a)), sdk = own ? undefined : run("xcrun", ["--sdk", platform === "ios" ? "iphoneos" : "macosx", "--show-sdk-path"]).trim();
+  const isHeader = input.endsWith(".h");
+  if (!isHeader && sdk === undefined) throw new BindgenUsageError("bindgen objc: give the path of the header together with a sysroot");
+  const header = isHeader ? host.resolvePath(input) : host.join(sdk!, "System", "Library", "Frameworks", `${input}.framework`, "Headers", `${input}.h`);
+  if (!host.exists(header)) throw new BindgenUsageError(`bindgen: declaration file does not exist: ${header}`);
+  const args = ["-x", "objective-c", "-fobjc-arc", `--target=${CLANG_TARGETS[platform]!}`, ...sdk === undefined ? [] : ["-isysroot", sdk], ...clangArgs];
+  const known = new Map<string, readonly ObjcNode[]>();
+  let categories: Map<string, string[]> | undefined;
+  // a header of one's own is of a library that the program links or loads itself
+  return write({ name: isHeader ? /([^/]+)\.framework\/Headers\//.exec(header)?.[1] ?? "" : input, headers: {
+    declarations(name) {
+      const found = known.get(name) ?? parseDeclarations(run("clang", [...args, "-fsyntax-only", "-Xclang", "-ast-dump=json", "-Xclang", `-ast-dump-filter=${name}`, header]));
+      known.set(name, found);
+      return found;
+    },
+    categories(of) { return (categories ??= categoriesOf(run("clang", [...args, "-E", "-P", header]))).get(of) ?? []; },
+  } });
+}
+
 /** The one file of `--ffi`. */
-function writeClasses(host: BindgenHost, source: string, out: string, packageMode: boolean, name: string, emit: () => DBusClasses | JavaClasses): number {
-  let classes: DBusClasses | JavaClasses;
+function writeClasses(host: BindgenHost, source: string, out: string, packageMode: boolean, name: string, emit: () => DBusClasses | JavaClasses | ObjcClasses): number {
+  let classes: DBusClasses | JavaClasses | ObjcClasses;
   try { classes = emit(); } catch (e) { throw e instanceof Unsupported ? new IrError(`bindgen ${source}: ${e.message}`) : e; }
   const dir = host.resolvePath(out), gen = packageMode ? host.join(dir, "src", "gen") : dir, file = host.join(gen, name);
   host.mkdirp(gen);

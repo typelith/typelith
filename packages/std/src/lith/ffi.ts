@@ -1,7 +1,8 @@
 // lith:ffi — calling C functions of a shared library:
 // node:ffi's `dlopen(path, { name: { arguments, return } })`, `toString`, `toBuffer`, plus Lith's `FfiCallback` (C function
 // pointers to TS functions), C function pointers called directly (`fromPointer`), variadic callees (`fixedArgs`)
-// and `dlopen`'s `{ global }` option. `dbus`, the services of a D-Bus, is ./dbus.ts, and `jni`, the classes of a Java VM, is ./jni.ts.
+// and `dlopen`'s `{ global }` option. `dbus`, the services of a D-Bus, is ./dbus.ts, `jni`,
+// the classes of a Java VM, is ./jni.ts, and `objc`, those of Objective-C, is ./objc.ts.
 //
 //   import { dlopen, toString } from "lith:ffi";
 //   const { lib, functions } = dlopen("libc.so.6", { strdup: { arguments: ["string"], return: "pointer" } });
@@ -43,10 +44,12 @@ import { queueMicrotask } from "../async/timers.js";
 import { __isPromise } from "../async/promise.js";
 import * as dbus from "./dbus.js";
 import * as jni from "./jni.js";
+import * as objc from "./objc.js";
 import { Error as RtError, RangeError as RtRangeError, TypeError as RtTypeError } from "../values/errors.js";
 
 export { dbus };
 export { jni };
+export { objc };
 
 /** What a pointer-class argument accepts (as node:ffi). */
 export type FfiPointerInput = bigint | string | ArrayBufferView | ArrayBuffer;

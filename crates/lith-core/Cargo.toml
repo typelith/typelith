@@ -19,7 +19,7 @@ tokio = ["dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "tokio/time", "tokio/
 # kill(2), fd mapping and setsid in the child (Command::pre_exec), signal handlers (self-pipe)
 process = ["dep:gethostname", "tokio", "tokio/net"]
 # lith:ffi: dlopen / dlsym and calls of C functions by signature table (kernel/ffi.rs); enabled through lith's feature ffi
-ffi = ["rt", "dep:libloading"]
+ffi = ["rt", "dep:libloading", "dep:objc2"]
 # Node-API runtime (versions 1 to 10) (src/napi/): only for programs that use Node-API
 napi = ["rt", "tokio"]
 # the fake JavaVM / JNIEnv of src/jni/fake.rs outside lith-core's own tests (the jni_loopback example that
@@ -48,6 +48,9 @@ libc = "0.2"
 gethostname = { version = "1.1", optional = true }
 rustix = { version = "1", features = ["net", "fs"] }
 nix = { version = "=0.31.4", default-features = false, features = ["feature", "signal"] }
+[target.'cfg(target_vendor = "apple")'.dependencies]
+# `exception` brings the one compiled `@try`
+objc2 = { version = "0.6.5", default-features = false, features = ["std", "exception"], optional = true }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", default-features = false, features = [
     "Win32_Foundation",

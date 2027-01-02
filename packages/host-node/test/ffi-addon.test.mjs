@@ -14,6 +14,7 @@ const imports = new Map([
   ["../async/promise.js", "export const __isPromise=v=>v instanceof Promise"],
   ["./dbus.js", "export {}"], // no part of the projector
   ["./jni.js", "export {}"],
+  ["./objc.js", "export {}"],
   ["lith:internal:system", "export let ffiBind,ffiCallbackClose,ffiCallbackPointer,ffiClose,ffiOpen,ffiReadBytes,ffiReadString,ffiSymbol,ffiViewBytes"],
 ]);
 const hooks = registerHooks({

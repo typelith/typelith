@@ -44,6 +44,24 @@ describe("tools/gates/unsafe-boundary.mjs", () => {
     }
   });
 
+  it("lith-core may call the runtime of Objective-C, and no framework of Apple", () => {
+    const root = tree({
+      ...OK_ROOTS,
+      "crates/lith-core/src/objc.rs": "use objc2::ffi;\nuse objc2_app_kit::NSView;\n",
+      "crates/lith-core/Cargo.toml": "[dependencies]\nobjc2 = \"0.6\"\nobjc2-app-kit = \"0.3\"\n",
+      "crates/lith-io/src/net.rs": "use objc2::ffi;\n",
+    });
+    try {
+      assert.deepEqual(check(root).problems.sort(), [
+        "crates/lith-core/Cargo.toml: direct GUI dependencies and reverse dependencies are forbidden",
+        "crates/lith-core/src/objc.rs:2: GUI is allowed only in crates/lapis-host",
+        "crates/lith-io/src/net.rs:1: objc2 (FFI is allowed only in crates/lith-core or crates/lapis-host)",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("stripRust removes the content of comments, strings and raw strings, keeping line numbers", () => {
     const src = 'a // extern "C" {\n/* extern "C" { */ b\nlet s = r#"extern "C" {"#; let c = \'"\';\nextern "C" {\n';
     const out = stripRust(src);

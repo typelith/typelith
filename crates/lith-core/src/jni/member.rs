@@ -1,6 +1,6 @@
 //! Classes, and the calls of their methods, constructors and fields. A [`Member`] is found by name and descriptor, and a call compares
 //! the values with that descriptor, so neither can reach Java with the wrong type.
-use super::callback::inside;
+use crate::seat::inside;
 use super::sys::{jfieldID, jmethodID, jvalue, Env};
 use super::value::{Type, Value};
 use super::vm::{class_named, core, env, framed, result, Fail, Reference, Result};

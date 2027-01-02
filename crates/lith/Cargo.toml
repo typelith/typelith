@@ -35,8 +35,8 @@ vfs = ["io", "tokio", "lith-io/vfs"]
 compress = ["io", "lith-io/compress"]
 # WHATWG legacy encodings of TextDecoder (text-encoding.ts: gbk, big5, shift_jis, windows-125x, utf-16 …; encoding_rs) and IDNA for URL host names (idna)
 encoding = ["rt", "lith-bytes-rt/encoding"]
-# lith:ffi (dlopen and calling C functions by a signature table; the cross-boundary call is in lith_core::kernel::ffi) and its `dbus` and `jni`
-ffi = ["rt", "tokio", "lith-core/ffi", "dep:lith-bus-rt", "dep:lith-jni-rt"]
+# lith:ffi (dlopen and calling C functions by a signature table; the cross-boundary call is in lith_core::kernel::ffi) and its `dbus`, `jni` and `objc`
+ffi = ["rt", "tokio", "lith-core/ffi", "dep:lith-bus-rt", "dep:lith-jni-rt", "dep:lith-objc-rt"]
 # Digests and random bytes
 crypto = ["rt", "tokio", "dep:lith-crypto", "dep:lith-crypto-rt"]
 # Native Intl (lith_intl / ICU4X): intl* of lith:internal:system; the data is linked with the program by the compiler according to lith.locales
@@ -55,6 +55,7 @@ lith-intl-rt = { path = "../lith-intl-rt", optional = true }
 lith-bytes-rt = { path = "../lith-bytes-rt", default-features = false, optional = true }
 lith-bus-rt = { path = "../lith-bus-rt", optional = true }
 lith-jni-rt = { path = "../lith-jni-rt", optional = true }
+lith-objc-rt = { path = "../lith-objc-rt", optional = true }
 # The runtime itself (feature runtime): an ordinary std crate; the global allocator type over lithalloc_*, lith::runtime::RuntimeAllocator, is installed by the root crate (--allocator applies)
 lith-runtime = { path = "../lith-runtime", optional = true }
 lith-hot = { path = "../lith-hot", optional = true }

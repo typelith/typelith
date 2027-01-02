@@ -536,6 +536,118 @@ declare module "lith:internal:system" {
     static resolveDns(name: string, record_type: string, transports: Array<string>, hosts: Array<string>, ports: Array<number>, server_names: Array<string>, cas: Array<string>, timeout_ms: number): Promise<DnsResult>;
     static upgradeTlsSocket(read_id: number, write_id: number, server_name: string, alpn: Array<string>, ca: string): Promise<SocketConnection>;
   }
+  export class ObjcCall {
+    private constructor();
+    answer(result: ObjcValues): void;
+    id(): number;
+    method(): number;
+    throw(error: ObjcValues): void;
+    values(): ObjcValues;
+  }
+  export class ObjcCallable {
+    private constructor();
+    call(block: ObjcObject, values: ObjcValues, receive: unknown): void;
+    callElsewhere(block: ObjcObject, values: ObjcValues, main: boolean): Promise<ObjcValues>;
+    static of(parameters: ObjcTypes, result: ObjcType): ObjcCallable;
+  }
+  export class ObjcClass {
+    private constructor();
+    accessor(property: string, fixed: boolean, set: boolean): string;
+    static exists(name: string): boolean;
+    static find(name: string): ObjcClass;
+    member(selector: string, parameters: ObjcTypes, result: ObjcType, kind: number): ObjcMember;
+    object(): ObjcObject;
+  }
+  export class ObjcFunctions {
+    add(selector: string, parameters: ObjcTypes, result: ObjcType, patience: number, otherwise: ObjcValues): void;
+    constructor();
+  }
+  export class ObjcHandler {
+    private constructor();
+    class(): (ObjcClass | undefined);
+    close(): void;
+    id(): number;
+    object(): (ObjcObject | undefined);
+  }
+  export class ObjcInbox {
+    private constructor();
+    block(functions: ObjcFunctions): ObjcHandler;
+    extend(parent: ObjcClass, name: string, protocols: ObjcProtocols, functions: ObjcFunctions): ObjcHandler;
+    implement(protocols: ObjcProtocols, functions: ObjcFunctions): ObjcHandler;
+    keepRunning(keep: boolean): void;
+    static open(receive: (value: number) => void): ObjcInbox;
+    take(ticket: number): (ObjcCall | undefined);
+  }
+  export class ObjcMember {
+    private constructor();
+    call(values: ObjcValues, receive: unknown): void;
+    callElsewhere(values: ObjcValues, main: boolean): Promise<ObjcValues>;
+    static ofProtocol(owner: string, selector: string, parameters: ObjcTypes, result: ObjcType): ObjcMember;
+  }
+  export class ObjcObject {
+    private constructor();
+    address(): bigint;
+    static at(address: bigint, owned: boolean): (ObjcObject | undefined);
+    className(): string;
+    close(): void;
+    convert(of: ObjcType): ObjcValues;
+    description(): ObjcValues;
+    isSame(other: ObjcObject): boolean;
+    static make(values: ObjcValues, of: ObjcType): ObjcObject;
+    responds(selector: string): boolean;
+  }
+  export class ObjcProtocol {
+    private constructor();
+    static find(name: string): (ObjcProtocol | undefined);
+  }
+  export class ObjcProtocols {
+    add(protocol: ObjcProtocol): void;
+    constructor();
+  }
+  export class ObjcRuntime {
+    private constructor();
+    static constant(name: string, of: ObjcType): ObjcValues;
+    static load(name: string): void;
+  }
+  export class ObjcType {
+    private constructor();
+    static array(of: ObjcType): ObjcType;
+    static block(parameters: ObjcTypes, result: ObjcType): ObjcType;
+    static dictionary(key: ObjcType, value: ObjcType): ObjcType;
+    static object(name: string): ObjcType;
+    static out(of: ObjcType): ObjcType;
+    static plain(number: number): ObjcType;
+    static scalar(number: number): ObjcType;
+    static set(of: ObjcType): ObjcType;
+    static structure(fields: ObjcTypes): ObjcType;
+  }
+  export class ObjcTypes {
+    add(of: ObjcType): void;
+    constructor();
+  }
+  export class ObjcValues {
+    boolean(): boolean;
+    bytes(): Uint8Array;
+    failed(): number;
+    kind(): number;
+    list(): number;
+    long(): bigint;
+    constructor();
+    number(): number;
+    object(): ObjcObject;
+    putBoolean(value: boolean): void;
+    putBytes(value: (ArrayBuffer | Uint8Array)): void;
+    putList(count: number): void;
+    putLong(value: bigint): void;
+    putNull(): void;
+    putNumber(value: number): void;
+    putObject(object: ObjcObject): void;
+    putText(value: string): void;
+    putUnsigned(value: bigint): void;
+    takeNull(): boolean;
+    text(): string;
+    unsigned(): bigint;
+  }
   export class Os {
     private constructor();
     static architecture(): string;

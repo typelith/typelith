@@ -64,6 +64,9 @@ pub mod event_source;
 pub mod fake_support;
 // the Android JNI bridge of `lith bindgen android` (compiled everywhere; tested against a fake env).
 pub mod jni;
+#[cfg(feature = "ffi")]
+pub mod objc;
+mod seat;
 
 #[cfg(any(feature = "rt", feature = "embed"))]
 mod post;

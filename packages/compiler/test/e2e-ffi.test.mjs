@@ -330,7 +330,7 @@ it("generated editor declarations expose only the public FFI exports", async () 
     "DlopenOptions", "DynamicLibrary", "FfiArgs", "FfiCallback", "FfiCallbackArgs", "FfiCallbackDefinition", "FfiCallbackFn",
     "FfiCallbackFnOf", "FfiCallbackParamOf", "FfiCallbackSignature", "FfiDefinition", "FfiFieldType", "FfiFnOf", "FfiFunction", "FfiFunctions",
     "FfiParamOf", "FfiParamType", "FfiPointerInput", "FfiReturnOf", "FfiReturnType", "FfiScalarType", "FfiStructDefinition",
-    "FfiStructOf", "dbus", "dlopen", "fromPointer", "jni", "toBuffer", "toString",
+    "FfiStructOf", "dbus", "dlopen", "fromPointer", "jni", "objc", "toBuffer", "toString",
   ]);
   // dlopen has exactly its two overloads, the Node-API one first
   const overloads = [...body.matchAll(/^  export function dlopen(.*)$/gm)].map(m => m[1]);
