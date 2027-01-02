@@ -3,6 +3,6 @@ import * as host from "#host/network";
 
 export type * from "./network/contract.ts";
 export { PlatformError } from "@lapisui/capability-types";
-export const networkStatus: typeof Contract.networkStatus = host.networkStatus;
-export const watchNetwork: typeof Contract.watchNetwork = host.watchNetwork;
-export const watchDefaultNetwork: typeof Contract.watchDefaultNetwork = host.watchDefaultNetwork;
+export const status: typeof Contract.status = host.status;
+export const watch: typeof Contract.watch = host.watch;
+export const watchDefault: typeof Contract.watchDefault = host.watchDefault;

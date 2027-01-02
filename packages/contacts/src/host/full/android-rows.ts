@@ -1,4 +1,4 @@
-// What updateContact changes of a contact, row by row (data of ContactsContract). A contact joins the raw contacts of several accounts and
+// What update() changes of a contact, row by row (data of ContactsContract). A contact joins the raw contacts of several accounts and
 // a row holds more than the value the API shows (a phone's "work" label, "preferred"), so a row whose value stays is not touched, and one
 // whose value changed keeps the rest.
 import type { ContactData } from "../../contract.d.ts";

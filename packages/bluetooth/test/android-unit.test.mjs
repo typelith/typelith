@@ -1,10 +1,37 @@
 // @lapisui/bluetooth on Android, what needs no device: the mappings and the host over calls that the test answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
 
 import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 import { GattEpochQueue } from "../src/host/android-map.ts";
+
+const BT_STUB_BASE = `
+  const dispose = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() {} });
+  export const Build_VERSION = { SDK_INT: 33 };
+  export const application = () => ({});
+  export const ensurePermissions = async () => {};
+  export const BluetoothDevice = { TRANSPORT_LE: 2 };
+  export const BluetoothGatt = { GATT_SUCCESS: 0 };
+  export const BluetoothGattCharacteristic = { WRITE_TYPE_DEFAULT: 2 };
+  export const BluetoothProfile = { STATE_CONNECTED: 2, STATE_DISCONNECTED: 0 };
+  export const ScanSettings = { SCAN_MODE_LOW_LATENCY: 2 };
+  export const ArrayList = { create: () => dispose({ items: [], add(x) { this.items.push(x); return true; } }) };
+  export const ScanSettings_Builder = { create: () => dispose({ setScanMode() { return dispose({ build: () => dispose() }); }, build: () => dispose() }) };
+  export const UUID = { fromString: s => dispose({ s }) };
+  export class ScanResult {
+    constructor(obj) { this._obj = obj; }
+    getDevice() { return this._obj.device; }
+    getScanRecord() { return this._obj.record ?? null; }
+    close() {}
+    [Symbol.dispose]() {}
+  }
+  export class BluetoothManager {
+    constructor(svc) { this._svc = svc; }
+    getAdapter() { return this._svc.getAdapter(); }
+    close() {}
+    [Symbol.dispose]() {}
+  }
+`;
 
 test("GattEpochQueue serializes operations, poisons on timeout, rejects queued work and ignores late callbacks", async () => {
   let closed = 0;
@@ -46,30 +73,40 @@ test("an operation that cannot start fails alone: the next one runs and the conn
 });
 
 test("scan() gives Android full service UUIDs for short ones", async () => {
-  const { host } = await androidHost(new URL("../src/host/android.ts?test=uuid", import.meta.url), `
-    export const Build_VERSION = { SDK_INT: () => 33 };
-    export const applicationContext = () => ({ checkSelfPermission: () => 0 });
-    export const LapisHost = {}, LapisBluetooth = { startScan(_app, services) { globalThis.__e2eServices = [...services]; return 1; }, stopScan() {} };
+  const { host, fixture } = await androidHost(new URL("../src/host/android.ts?test=uuid", import.meta.url), `
+    ${BT_STUB_BASE}
+    export const seenUuids = [];
+    export const ParcelUuid = { fromString: s => { seenUuids.push(s); return dispose({ s }); } };
+    export const ScanFilter_Builder = { create: () => dispose({ setServiceUuid() { return dispose({ build: () => dispose() }); }, build: () => dispose() }) };
+    const scanner = dispose({ async startScan() {}, async stopScan() {} });
+    const adapter = dispose({ isEnabled: () => true, getBluetoothLeScanner: () => scanner });
+    export const systemService = () => dispose({ as: () => ({ getAdapter: () => adapter }) });
   `);
-  await (await host.scan({ services: ["180D", "0000180f-0000-1000-8000-00805f9b34fb"] })).close();
-  assert.deepEqual(globalThis.__e2eServices, ["0000180d-0000-1000-8000-00805f9b34fb", "0000180f-0000-1000-8000-00805f9b34fb"]);
-  delete globalThis.__e2eServices;
+  const feed = host.scan({ services: ["180D", "0000180f-0000-1000-8000-00805f9b34fb"] });
+  await new Promise(resolve => setImmediate(resolve));
+  await feed.close();
+  assert.deepEqual(fixture.seenUuids, ["0000180d-0000-1000-8000-00805f9b34fb", "0000180f-0000-1000-8000-00805f9b34fb"]);
 });
 
 test("BLE scan feed drains queued devices, throws error once, then returns done", async () => {
   const { host } = await androidHost(new URL("../src/host/android.ts?test=r2-feed", import.meta.url), `
-    export const Build_VERSION = { SDK_INT: () => 33 };
-    export const applicationContext = () => ({ checkSelfPermission: () => 0 });
-    export const LapisHost = {}, LapisBluetooth = {
-      startScan(_app, _services, cb) {
-        cb(0, "AA:BB:CC:DD:EE:FF", "Sensor");
-        cb(1, "HARDWARE_UNAVAILABLE", "adapter turned off");
-        return 1;
+    ${BT_STUB_BASE}
+    export const ParcelUuid = { fromString: s => dispose({ s }) };
+    export const ScanFilter_Builder = { create: () => dispose({ setServiceUuid() { return dispose({ build: () => dispose() }); }, build: () => dispose() }) };
+    const scanner = dispose({
+      async startScan(_filters, _settings, cb) {
+        const self = dispose();
+        cb.def.methods.onScanResult.call(self, 1, {
+          device: dispose({ getAddress: () => "AA:BB:CC:DD:EE:FF", getName: () => "Sensor" }),
+        });
+        cb.def.methods.onScanFailed.call(self, 2);
       },
-      stopScan() {},
-    };
+      async stopScan() {},
+    });
+    const adapter = dispose({ isEnabled: () => true, getBluetoothLeScanner: () => scanner });
+    export const systemService = () => dispose({ as: () => ({ getAdapter: () => adapter }) });
   `);
-  const feed = await host.scan();
+  const feed = host.scan();
   const it = feed[Symbol.asyncIterator]();
   const first = await it.next();
   assert.equal(first.done, false);
@@ -80,36 +117,59 @@ test("BLE scan feed drains queued devices, throws error once, then returns done"
   await feed.close();
 });
 
-test("BLE scan keeps its package-specific error allowlist (maps CORRUPT to INTERNAL)", async () => {
-  const { host } = await androidHost(new URL("../src/host/android.ts?test=r2-allow", import.meta.url), `
-    export const Build_VERSION = { SDK_INT: () => 33 };
-    export const applicationContext = () => ({ checkSelfPermission: () => 0 });
-    export const LapisHost = {}, LapisBluetooth = {
-      startScan(_app, _services, cb) {
-        cb(1, "CORRUPT", "not in ble allowlist");
-        return 1;
-      },
-      stopScan() {},
-    };
+test("BLE scan maps SecurityException to PERMISSION_DENIED and other scan failures to HARDWARE_UNAVAILABLE", async () => {
+  const { host, fixture } = await androidHost(new URL("../src/host/android.ts?test=r2-err", import.meta.url), `
+    ${BT_STUB_BASE}
+    import { jni } from "lith:ffi";
+    export const state = { err: null };
+    export const ParcelUuid = { fromString: s => dispose({ s }) };
+    export const ScanFilter_Builder = { create: () => dispose({ setServiceUuid() { return dispose({ build: () => dispose() }); }, build: () => dispose() }) };
+    const scanner = dispose({
+      async startScan() { if (state.err) throw state.err; },
+      async stopScan() {},
+    });
+    const adapter = dispose({ isEnabled: () => true, getBluetoothLeScanner: () => scanner });
+    export const systemService = () => dispose({ as: () => ({ getAdapter: () => adapter }) });
+    export { jni };
   `);
-  const feed = await host.scan();
-  await assert.rejects(feed[Symbol.asyncIterator]().next(), e => e.code === "INTERNAL" && e.message === "not in ble allowlist");
-  await feed.close();
+  fixture.state.err = new fixture.jni.JavaException("java.lang.SecurityException", "missing BLUETOOTH_SCAN");
+  const denied = host.scan();
+  await assert.rejects(denied[Symbol.asyncIterator]().next(), { code: "PERMISSION_DENIED" });
+  fixture.state.err = new fixture.jni.JavaException("java.lang.IllegalStateException", "BT not ready");
+  const broken = host.scan();
+  await assert.rejects(broken[Symbol.asyncIterator]().next(), { code: "HARDWARE_UNAVAILABLE", message: /BT not ready/ });
 });
 
 test("a scan stops by itself without a timeoutMs, and refuses one that is no duration before it starts", async t => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts?test=timeout", import.meta.url), `
+    ${BT_STUB_BASE}
     export const log = [];
-    export const Build_VERSION = { SDK_INT: () => 33 };
-    export const applicationContext = () => ({ checkSelfPermission: () => 0 });
-    export const LapisHost = {}, LapisBluetooth = { startScan() { log.push("start"); return 1; }, stopScan() { log.push("stop"); } };
+    export const ParcelUuid = { fromString: s => dispose({ s }) };
+    export const ScanFilter_Builder = { create: () => dispose({ setServiceUuid() { return dispose({ build: () => dispose() }); }, build: () => dispose() }) };
+    const scanner = dispose({
+      async startScan() { log.push("start"); },
+      async stopScan() { log.push("stop"); },
+    });
+    const adapter = dispose({ isEnabled: () => true, getBluetoothLeScanner: () => scanner });
+    export const systemService = () => dispose({ as: () => ({ getAdapter: () => adapter }) });
   `);
-  await assert.rejects(host.scan({ timeoutMs: -1 }), { code: "UNSUPPORTED_OPTION" });
+  const bad = host.scan({ timeoutMs: -1 });
+  await assert.rejects(bad[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OPTION" });
   assert.deepEqual(fixture.log, []);
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const feed = await host.scan();
+  const feed = host.scan();
+  await new Promise(resolve => setImmediate(resolve));
   t.mock.timers.tick(10_000);
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(fixture.log, ["start", "stop"]);
   await feed.close();
+
+  const caller = new AbortController();
+  const bySignal = host.scan({ signal: caller.signal });
+  await new Promise(resolve => setImmediate(resolve));
+  const waiting = bySignal[Symbol.asyncIterator]().next();
+  caller.abort();
+  assert.equal((await waiting).done, true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(fixture.log, ["start", "stop", "start", "stop"]);
 });

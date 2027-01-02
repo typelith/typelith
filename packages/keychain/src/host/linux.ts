@@ -228,4 +228,4 @@ export async function removeSecret(attrs: ReadonlyMap<string, string>, interacti
     }
   });
 }
-export const deleteItem: typeof Contract.deleteItem = async (account, opts) => removeSecret(attributes(account, opts), opts?.interaction ?? "allow");
+export const remove: typeof Contract.remove = async (account, opts) => removeSecret(attributes(account, opts), opts?.interaction ?? "allow");

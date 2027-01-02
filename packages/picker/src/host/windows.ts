@@ -6,7 +6,7 @@ import { PlatformError } from "@lapisui/capability-types";
 import { readdirSync, realpathSync, statSync } from "lith:fs";
 import { winrtTransport } from "@typelith/bindgen-windows";
 import { desktopFile, selection } from "./desktop-file.js";
-import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { nativeWindow, windowClosing } from "@lapisui/core/window-runtime";
 import { GetWindow, PostMessageW } from "../gen/win32/windows.gen.js";
 import { exportTo, savedFile } from "./saved-file.js";
 import * as TABLE from "../gen/windows.winrt.gen.js";
@@ -27,9 +27,8 @@ const FOS_FILEMUSTEXIST = 0x00001000;
 const GW_ENABLEDPOPUP = 6, WM_CLOSE = 0x0010;
 
 function ownedDialog() {
-  const window = currentLifecycle();
-  const owner = window?.nativeWindow() ?? 0n;
-  const signal = window?.mounted ? window.closing : undefined;
+  const owner = nativeWindow();
+  const signal = windowClosing();
   const cancel = () => {
     if (owner === 0n) return;
     const popup = GetWindow(owner, GW_ENABLEDPOPUP);
@@ -167,19 +166,19 @@ function pickedDirectory(rootPath: string, writable: boolean, chosen = rootPath)
   };
 }
 
-export async function openFiles(opts: Contract.OpenOptions = {}): Promise<Contract.FileSelection> {
+async function openDialog(multiple: boolean, types?: Contract.FileType[]): Promise<Contract.PickedFile[] | null> {
   const show = ownedDialog();
   const dialog = await FileOpenDialog.create();
   try {
     const cur = await dialog.getOptions();
-    const flags = cur | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NOCHANGEDIR | (opts.multiple ? FOS_ALLOWMULTISELECT : 0);
+    const flags = cur | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NOCHANGEDIR | (multiple ? FOS_ALLOWMULTISELECT : 0);
     await dialog.setOptions(flags);
-    const specs = toFilterSpecs(opts.types);
+    const specs = toFilterSpecs(types);
     if (specs.length > 0) await dialog.setFileTypes(specs);
     try {
       await show(dialog);
     } catch (err) {
-      if (isCancelled(err)) return selection([]);
+      if (isCancelled(err)) return null;
       throw wrapError(err);
     }
     const results = await dialog.getResults();
@@ -194,7 +193,7 @@ export async function openFiles(opts: Contract.OpenOptions = {}): Promise<Contra
           await item.close();
         }
       }
-      return selection(paths.map(path => pickedFile(path)));
+      return paths.length === 0 ? null : paths.map(path => pickedFile(path));
     } finally {
       await results.close();
     }
@@ -203,6 +202,19 @@ export async function openFiles(opts: Contract.OpenOptions = {}): Promise<Contra
   } finally {
     await dialog.close();
   }
+}
+
+export async function openFile(opts: Contract.OpenOptions = {}): Promise<Contract.PickedFile | null> {
+  const files = await openDialog(false, opts.types);
+  if (files === null) return null;
+  await Promise.all(files.slice(1).map(f => f.close()));
+  return files[0]!;
+}
+openFile satisfies typeof Contract.openFile;
+
+export async function openFiles(opts: Contract.OpenOptions = {}): Promise<Contract.FileSelection | null> {
+  const files = await openDialog(true, opts.types);
+  return files === null ? null : selection(files);
 }
 openFiles satisfies typeof Contract.openFiles;
 
@@ -264,14 +276,14 @@ export async function saveFile(opts: Contract.SaveOptions = {}): Promise<Contrac
 }
 saveFile satisfies typeof Contract.saveFile;
 
-export async function exportFile(source: Contract.Input, opts: Contract.SaveOptions = {}): Promise<"written" | "submitted" | "cancelled"> {
+export async function exportFile(source: Contract.Source | Blob, opts: Contract.SaveOptions = {}): Promise<"written" | "submitted" | null> {
   const suggestedName = opts.suggestedName ?? (source as { readonly name?: string }).name;
   const saved = await saveFile(suggestedName === undefined ? opts : { ...opts, suggestedName });
-  return saved === null ? "cancelled" : exportTo(saved, source);
+  return saved === null ? null : exportTo(saved, source);
 }
 exportFile satisfies typeof Contract.exportFile;
 
-export async function pickMedia(opts: Contract.MediaOptions = {}): Promise<Contract.FileSelection> {
+export async function pickMedia(opts: Contract.MediaOptions = {}): Promise<Contract.FileSelection | null> {
   const wanted = opts.mediaTypes ?? ["image", "video"];
   const max = opts.maxItems ?? 1;
   if (!Number.isSafeInteger(max) || max < 1 || wanted.length === 0) throw new PlatformError("UNSUPPORTED_OPTION");
@@ -279,16 +291,14 @@ export async function pickMedia(opts: Contract.MediaOptions = {}): Promise<Contr
   if (wanted.includes("image")) accept["image/*"] = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"];
   if (wanted.includes("video")) accept["video/*"] = [".mp4", ".mkv", ".mov", ".webm", ".avi"];
   if (wanted.includes("audio")) accept["audio/*"] = [".mp3", ".wav", ".flac", ".ogg", ".m4a"];
-  const sel = await openFiles({
-    multiple: (opts.maxItems ?? 1) > 1,
-    types: [{ description: "Media files", accept }],
-  });
-  if (opts.maxItems !== undefined && sel.files.length > opts.maxItems) {
-    const keep = sel.files.slice(0, opts.maxItems);
-    const drop = sel.files.slice(opts.maxItems);
+  const files = await openDialog(max > 1, [{ description: "Media files", accept }]);
+  if (files === null) return null;
+  if (opts.maxItems !== undefined && files.length > opts.maxItems) {
+    const keep = files.slice(0, opts.maxItems);
+    const drop = files.slice(opts.maxItems);
     await Promise.all(drop.map(f => f.close()));
     return selection(keep);
   }
-  return sel;
+  return selection(files);
 }
 pickMedia satisfies typeof Contract.pickMedia;

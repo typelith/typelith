@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { mediaIntentSpec, mimeTypesOf } from "../src/host/android-map.ts";
+import { androidHost, cursorHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("MIME extraction and Photo Picker vs SAF selection", () => {
   assert.deepEqual(mimeTypesOf([{ accept: { "text/plain": [".txt"], "image/png": [".png"] } }]), ["text/plain", "image/png"]);
@@ -19,8 +20,6 @@ test("MIME extraction and Photo Picker vs SAF selection", () => {
   assert.throws(() => mediaIntentSpec({ maxItems: 0 }, 35), { code: "UNSUPPORTED_OPTION" });
 });
 
-import { androidHost, cursorHost } from "../../bindgen-android/test-support/host.mjs";
-
 test("Cursor closes before releasing the JNI handle on read failure", async () => {
   const { host, fixture } = await cursorHost(new URL("../src/host/android.ts", import.meta.url), "read");
   await assert.rejects(host.openFiles(), /read/);
@@ -33,20 +32,41 @@ const documentHost = () => androidHost(new URL(`../src/host/android.ts?document=
   export const calls = [], pending = [];
   export let opened = 0, flags = 0;
   export const documentFlags = { value: 7n };
-  const stream = { write() {}, writeByteArray() {}, flush() {}, close_() {}, close: async () => {} };
-  const cursor = { moveToFirst: () => true, getColumnIndex: () => 0, isNull: () => false, getLong: () => documentFlags.value, getString: () => "old.txt", close_() {}, async close() {} };
-  const uri = { close: async () => {}, getLastPathSegment: () => "old.txt", toString: () => "content://old" };
-  const resolver = { close: async () => {}, getType: () => "text/plain", query: () => cursor,
-    openInputStream() { opened++; return stream; }, openOutputStreamUriString() { opened++; return stream; } };
-  const intent = { close: async () => {}, getData: () => uri, getClipData() {}, addCategory() {}, setType() {}, addFlags(f) { flags = f; }, putExtraStringString() {}, putExtraStringBoolean() {}, putExtraStringInt() {} };
-  export const applicationContext = () => ({ getContentResolver: () => resolver });
-  export const Intent = { initString: () => intent }, Build_VERSION = { SDK_INT: () => 35 }, DocumentsContract = {};
-  export const LapisHost = { launchIntentForResult(i, cb) { cb(-1, intent); return true; } };
-  export const LapisFileProvider = { readChunk: () => undefined };
+  const noop = { close() {}, [Symbol.dispose]() {} };
+  const stream = { write() {}, flush() {}, close_() {}, close() {}, [Symbol.dispose]() {} };
+  const cursor = { moveToFirst: () => true, getColumnIndex: () => 0, isNull: () => false, getLong: () => documentFlags.value, getString: () => "old.txt", close_() {}, close() {}, [Symbol.dispose]() {} };
+  const uri = { close() {}, [Symbol.dispose]() {}, getLastPathSegment: () => "old.txt", toString: () => "content://old" };
+  const resolver = { close() {}, [Symbol.dispose]() {}, getType: () => "text/plain", query: () => cursor,
+    openInputStream() { opened++; return stream; }, openOutputStream() { opened++; return stream; } };
+  const intent = {
+    close() {}, [Symbol.dispose]() {}, getData: () => uri, getClipData: () => null,
+    addCategory: () => noop, setType: () => noop, addFlags(f) { flags = f; return noop; },
+    putExtra: () => noop, putExtraStringBoolean: () => noop, putExtraStringInt: () => noop, putExtraStringStringArray: () => noop,
+  };
+  export const application = () => ({});
+  export class Context { getContentResolver() { return resolver; } }
+  export const launchActivityForResult = async () => ({ resultCode: -1, data: intent });
+  export const Intent = Object.assign(
+    class Intent { constructor(x) { Object.assign(this, x); } static create() { return intent; } },
+    { ACTION_OPEN_DOCUMENT: "OPEN", ACTION_OPEN_DOCUMENT_TREE: "TREE", ACTION_CREATE_DOCUMENT: "CREATE",
+      CATEGORY_OPENABLE: "OPENABLE", EXTRA_ALLOW_MULTIPLE: "MULT", EXTRA_MIME_TYPES: "MIME", EXTRA_TITLE: "TITLE",
+      FLAG_GRANT_READ_URI_PERMISSION: 1, FLAG_GRANT_WRITE_URI_PERMISSION: 2 },
+  );
+  export const Build_VERSION = { SDK_INT: 35 }, DocumentsContract = {};
+  export const LapisDocument_Callback = {
+    implement(methods) {
+      return { onResult: methods.onResult, ref() { return this; }, close() {} };
+    },
+  };
   export const LapisDocument = { at: () => ({
-    open(done) { calls.push("open"); pending.push(done); }, read(n, done) { calls.push("read"); pending.push(done); }, release() { calls.push("release"); },
-    write(b) { calls.push("write " + b.length); if (b.length === 13) throw new Error("disk full"); }, commit(done) { calls.push("commit"); pending.push(done); }, discard() { calls.push("discard"); },
-    close: async () => { calls.push("close"); } }) };
+    open(done) { calls.push("open"); pending.push((b, c, m) => done.onResult(b ?? null, c ?? null, m ?? null)); },
+    read(n, done) { calls.push("read"); pending.push((b, c, m) => done.onResult(b ?? null, c ?? null, m ?? null)); },
+    release() { calls.push("release"); },
+    write(b) { calls.push("write " + b.length); if (b.length === 13) throw new Error("disk full"); },
+    commit(done) { calls.push("commit"); pending.push((b, c, m) => done.onResult(b ?? null, c ?? null, m ?? null)); },
+    discard() { calls.push("discard"); },
+    close() { calls.push("close"); },
+  }) };
 `);
 
 test("a save that is abandoned or fails half-way never touches the document", async () => {
@@ -114,14 +134,21 @@ test("a picked file is saved back through its document, and only where the user 
 test("every URI of an answer is released once, also those over the limit and those of a choice that fails (IP-09)", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts?uris", import.meta.url), `
     export const state = { items: 3, failItem: -1, failMeta: -1, taken: [], released: [] };
-    const thing = { async close() {}, addCategory() {}, setType() {}, addFlags() {}, putExtraStringStringArray() {}, putExtraStringBoolean() {} };
-    const uri = i => { state.taken.push(i); return { id: i, getLastPathSegment: () => "f" + i, close() { state.released.push(i); return Promise.resolve(); } }; };
-    const clip = { getItemCount: () => state.items, async close() {}, getItemAt: i => { if (i === state.failItem) throw new Error("item"); return { getUri: () => i === state.textItem ? undefined : uri(i), async close() {} }; } };
-    const answer = { getClipData: () => clip, getData: () => undefined, async close() {} };
-    const resolver = { async close() {}, getType: u => { if (u.id === state.failMeta) throw new Error("meta"); return "image/png"; }, query: () => undefined };
-    export const applicationContext = () => ({ getContentResolver: () => resolver });
-    export const LapisHost = { launchIntentForResult(intent, done) { done(-1, answer); return true; } };
-    export const Intent = { initString: () => thing }, Build_VERSION = { SDK_INT: () => 31 }, DocumentsContract = {}, LapisDocument = {};
+    const noop = { close() {}, [Symbol.dispose]() {} };
+    const thing = { close() {}, [Symbol.dispose]() {}, addCategory: () => noop, setType: () => noop, addFlags: () => noop, putExtraStringStringArray: () => noop, putExtraStringBoolean: () => noop };
+    const uri = i => { state.taken.push(i); return { id: i, getLastPathSegment: () => "f" + i, close() { state.released.push(i); }, [Symbol.dispose]() { this.close(); } }; };
+    const clip = { getItemCount: () => state.items, close() {}, [Symbol.dispose]() {}, getItemAt: i => { if (i === state.failItem) throw new Error("item"); return { getUri: () => i === state.textItem ? null : uri(i), close() {}, [Symbol.dispose]() {} }; } };
+    const answer = { getClipData: () => clip, getData: () => null, close() {}, [Symbol.dispose]() {} };
+    const resolver = { close() {}, [Symbol.dispose]() {}, getType: u => { if (u.id === state.failMeta) throw new Error("meta"); return "image/png"; }, query: () => null };
+    export const application = () => ({});
+    export class Context { getContentResolver() { return resolver; } }
+    export const launchActivityForResult = async () => ({ resultCode: -1, data: answer });
+    export const Intent = Object.assign(
+      class Intent { constructor(x) { Object.assign(this, x); } static create() { return thing; } },
+      { ACTION_OPEN_DOCUMENT: "OPEN", CATEGORY_OPENABLE: "OPENABLE", EXTRA_ALLOW_MULTIPLE: "MULT", EXTRA_MIME_TYPES: "MIME",
+        FLAG_GRANT_READ_URI_PERMISSION: 1, FLAG_GRANT_WRITE_URI_PERMISSION: 2 },
+    );
+    export const Build_VERSION = { SDK_INT: 31 }, DocumentsContract = {}, LapisDocument = {}, LapisDocument_Callback = {};
   `);
   const { state } = fixture;
   const run = async work => { state.taken = []; state.released = []; await work(); assert.deepEqual(state.released, state.taken); return state.taken.length; };
@@ -144,8 +171,39 @@ test("every URI of an answer is released once, also those over the limit and tho
   assert.equal(await run(() => assert.rejects(host.pickMedia({ maxItems: 1 }), /item/)), 1, "the next item must be checked for overflow");
   state.textItem = -1;
   state.failItem = 1;
-  assert.equal(await run(() => assert.rejects(host.openFiles({ multiple: true }), /item/)), 1);
+  assert.equal(await run(() => assert.rejects(host.openFiles(), /item/)), 1);
   state.failItem = -1;
   state.failMeta = 1;
-  assert.equal(await run(() => assert.rejects(host.openFiles({ multiple: true }), /meta/)), 3);
+  assert.equal(await run(() => assert.rejects(host.openFiles(), /meta/)), 3);
+  state.failMeta = -1;
+  state.items = 1;
+  assert.equal(await run(async () => {
+    const one = await host.openFile();
+    assert.equal(one.name, "f0");
+    await one.close();
+  }), 1, "openFile opens and releases a single URI");
+});
+
+test("cancelling Android picker calls returns null", async () => {
+  const { host } = await androidHost(new URL("../src/host/android.ts?cancel", import.meta.url), `
+    const noop = { close() {}, [Symbol.dispose]() {} };
+    const thing = { close() {}, [Symbol.dispose]() {}, addCategory: () => noop, setType: () => noop, addFlags: () => noop,
+      putExtra: () => noop, putExtraStringBoolean: () => noop, putExtraStringInt: () => noop, putExtraStringStringArray: () => noop };
+    export const application = () => ({});
+    export class Context { getContentResolver() { return null; } }
+    export const launchActivityForResult = async () => ({ resultCode: 0, data: null });
+    export const Intent = Object.assign(
+      class Intent { constructor(x) { Object.assign(this, x); } static create() { return thing; } },
+      { ACTION_OPEN_DOCUMENT: "OPEN", ACTION_OPEN_DOCUMENT_TREE: "TREE", ACTION_CREATE_DOCUMENT: "CREATE",
+        CATEGORY_OPENABLE: "OPENABLE", EXTRA_ALLOW_MULTIPLE: "MULT", EXTRA_MIME_TYPES: "MIME", EXTRA_TITLE: "TITLE",
+        FLAG_GRANT_READ_URI_PERMISSION: 1, FLAG_GRANT_WRITE_URI_PERMISSION: 2 },
+    );
+    export const Build_VERSION = { SDK_INT: 35 }, DocumentsContract = {}, LapisDocument = {}, LapisDocument_Callback = {};
+  `);
+  assert.equal(await host.openFile(), null);
+  assert.equal(await host.openFiles(), null);
+  assert.equal(await host.openDirectory(), null);
+  assert.equal(await host.saveFile(), null);
+  assert.equal(await host.exportFile(new Blob(["x"])), null);
+  assert.equal(await host.pickMedia(), null);
 });

@@ -29,7 +29,7 @@ static REGISTRY: Mutex<Registry> = Mutex::new(Registry { last: 0, all: None });
 fn register(program: Arc<dyn Program>, methods: Vec<Patience>) -> Arc<Functions> {
     let mut r = REGISTRY.lock();
     r.last += 1;
-    let f = Arc::new(Functions { id: r.last, program: Mutex::new(Some(program)), seat: Seat::current(), methods });
+    let f = Arc::new(Functions { id: r.last, program: Mutex::new(Some(program)), seat: Seat::of_functions(), methods });
     r.all.get_or_insert_default().insert(f.id, f.clone());
     f
 }

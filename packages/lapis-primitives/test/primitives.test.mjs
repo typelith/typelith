@@ -34,7 +34,8 @@ test('dismiss leaves at exit start, returns on cancellation and leaves on refres
 
 test('each headless component has a public subpath and core has no private exports', async () => {
   const core = JSON.parse(readFileSync(new URL('../../lapis/package.json', import.meta.url)));
-  assert.deepEqual(core.dependencies, {});
+  // `@typelith/bindgen-runtime` is the one dependency of core so `Window` and the capability packages throw the same `PlatformError` class.
+  assert.deepEqual(core.dependencies, { '@typelith/bindgen-runtime': 'workspace:*' });
   for (const path of ['native','host','compositor','dom','text-input','input','components','ecosystem'])
     assert.equal(core.exports['./' + path], undefined);
   for (const name of 'Dialog AlertDialog Sheet Popover HoverCard Menu ContextMenu Tooltip Toast Toaster Select Combobox Tabs Accordion Collapsible Checkbox Switch RadioGroup ToggleGroup Slider Progress ScrollArea Field Label Form Swipeable Separator'.split(' ')) {

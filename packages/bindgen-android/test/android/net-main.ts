@@ -1,12 +1,14 @@
 // ../android.test.mjs: network and provider I/O without runtime permissions.
 import { existsSync, readdirSync, statSync, utimesSync } from "lith:fs";
-import { androidTransport } from "../../../bindgen-android/src/index.js";
-import { JNI_TABLE } from "../../../app/src/gen/android.jni.gen.js";
-import { installTransport, LapisContext, LapisDocument, Uri } from "../../../app/src/gen/android.gen.js";
+import { application } from "../../../bindgen-android/src/context.js";
+import { ffiDocument } from "../../../bindgen-android/src/document.js";
+import { LapisDocument, LapisDocument_Callback, Uri } from "../../../app/src/gen/android.gen.js";
 import { prepare, share } from "../../../share/src/index.js";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+const makeCallback = (onResult: (chunk: Uint8Array | null, code: string | null, message: string | null) => void) =>
+  LapisDocument_Callback.implement({ onResult }, 0);
 
 async function providers(): Promise<void> {
   const root = "/data/user/0/dev.typelith.e2enet/cache/lith-shared";
@@ -25,23 +27,26 @@ async function providers(): Promise<void> {
   if (!existsSync(file)) throw new Error("expired a live preparation");
 
   // Simulate the provider's open job starting after the abort has already released the document.
-  installTransport(androidTransport(JNI_TABLE));
-  const app = LapisContext.application()!;
-  const uri = Uri.parse("content://dev.typelith.e2enet.lith.fileprovider/" + token + "/" + name)!;
-  const control = LapisDocument.at(app, uri)!;
-  await new Promise<void>((resolve, reject) => control.open((_chunk, code) => {
-    if (code === undefined) resolve();
-    else reject(new Error("control open failed " + code));
-  }));
-  control.release();
-  await control.close();
-  const doc = LapisDocument.at(app, uri)!;
-  doc.release();
-  const error = await new Promise<string | undefined>(resolve => doc.open((_chunk, code) => resolve(code)));
-  if (error !== "INTERNAL") throw new Error("opened a released document");
-  await doc.close();
-  await uri.close();
-  await app.close();
+  const app = application();
+  {
+    using uri = Uri.parse("content://dev.typelith.e2enet.lith.fileprovider/" + token + "/" + name)!;
+    {
+      using rawControl = LapisDocument.at(app, uri)!;
+      const control = ffiDocument(rawControl, makeCallback);
+      await new Promise<void>((resolve, reject) => control.open((_chunk, code) => {
+        if (code === undefined) resolve();
+        else reject(new Error("control open failed " + code));
+      }));
+      control.release();
+    }
+    {
+      using rawDoc = LapisDocument.at(app, uri)!;
+      const doc = ffiDocument(rawDoc, makeCallback);
+      doc.release();
+      const error = await new Promise<string | undefined>(resolve => doc.open((_chunk, code) => resolve(code)));
+      if (error !== "INTERNAL") throw new Error("opened a released document");
+    }
+  }
 
   await cancelled("/data/user/0/dev.typelith.e2enet/cache/");
 
@@ -66,9 +71,11 @@ async function providers(): Promise<void> {
 async function cancelled(cache: string): Promise<void> {
   logLine("pipes wanted");
   while (!existsSync(cache + "held")) await sleep(100);
-  const app = LapisContext.application()!;
+  const app = application();
   for (const what of ["held", "silent"]) { // one has a writer that writes nothing, the other has nobody at its other end: opening it waits
-    const uri = Uri.parse("file://" + cache + what)!, doc = LapisDocument.at(app, uri)!;
+    using uri = Uri.parse("file://" + cache + what)!;
+    using rawDoc = LapisDocument.at(app, uri)!;
+    const doc = ffiDocument(rawDoc, makeCallback);
     const said = new Promise<string | undefined>(resolve => {
       if (what === "silent") doc.open((_chunk, code) => resolve(code));
       else doc.open((_chunk, code) => { if (code === undefined) doc.read(16, (_c, end) => resolve(end)); else resolve("open " + code); });
@@ -80,10 +87,7 @@ async function cancelled(cache: string): Promise<void> {
     if (what === "silent") logLine("released silent");
     const end = await Promise.race([said, sleep(15000).then(() => "still waiting")]);
     logLine(`cancelled ${what} ${end} ${took < 500 ? "at once" : took + " ms"}`);
-    await doc.close();
-    await uri.close();
   }
-  await app.close();
 }
 
 try {

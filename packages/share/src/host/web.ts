@@ -88,7 +88,7 @@ export async function prepare(payload: Contract.SharePayload): Promise<Contract.
   }
 }
 
-export async function share(input: Contract.SharePayload | Contract.PreparedShare): Promise<Contract.ShareResult> {
+export async function share(input: Contract.SharePayload | Contract.PreparedShare): Promise<Contract.ShareResult | null> {
   const mail = "prepared" in input ? null : draft(input);
   if (mail === null && !("prepared" in input) && !canShare()) unsupported();
   const data = mail ?? ("prepared" in input ? input instanceof Prepared && input.data : direct(input));
@@ -103,7 +103,7 @@ export async function share(input: Contract.SharePayload | Contract.PreparedShar
   } catch (error) {
     const failure = webError(error);
     if (failure.code !== "USER_CANCELLED") throw failure;
-    return { status: "cancelled", channel: "web", target: null };
+    return null;
   }
 }
 

@@ -51,18 +51,15 @@ class Inbox<T> {
     let observer: Lease | undefined;
     const feed = queuedFeed<E>(() => {
       this.listeners.delete(listen);
-      signal?.removeEventListener("abort", abort);
       return observer?.close();
-    }, { discardOnClose: true });
-    const abort = (): void => { void feed.close(); };
+    }, { discardOnClose: true, signal });
     const listen = ({ value, acked }: { readonly value: T; readonly acked: Set<string> }): void => {
       if (!acked.has(consumer)) feed.push(event(value, async () => { acked.add(consumer); }));
     };
-    if (signal?.aborted) { abort(); return feed; }
+    if (feed.closed) return feed;
     observer = watch?.(error => feed.fail(error));
     if (pending) this.items.forEach(listen);
     this.listeners.add(listen);
-    signal?.addEventListener("abort", abort, { once: true });
     return feed;
   }
 }

@@ -2,7 +2,7 @@
 // Uses pure framework MediaPlayer, AudioManager focus/noisy coordinator, and android.media.session.MediaSession.
 import type * as Contract from "../contract.d.ts";
 import { mediaRequest, PlatformError, type MediaRequest, type Feed, type PlaybackStatus } from "@lapisui/capability-types";
-import { latest, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
+import { aborted, latest, queued } from "@lapisui/capability-types/feed";
 import { androidApplication, createAndroidBinding } from "@typelith/bindgen-android";
 import { JNI_TABLE } from "../gen/android.jni.gen.js";
 import { Context, LapisAudio, LapisContext, installTransport } from "../gen/android.gen.js";
@@ -76,22 +76,18 @@ class AndroidAudioPlayer implements Contract.AudioPlayer {
     const id = this.#checkOpen();
     return latest<number>(async (emit, signal) => {
       const watch = LapisAudio.watchTracks(id, emit);
-      signal.addEventListener("abort", () => LapisAudio.unwatchPlayer(id, watch), { once: true });
+      try { await aborted(signal); } finally { LapisAudio.unwatchPlayer(id, watch); }
     }, this.#open.signal);
   }
 
   commands(): Feed<Contract.PlaybackCommand> {
     const id = this.#checkOpen();
-    const close = () => { void feed.close(); };
-    const feed: EventFeed<Contract.PlaybackCommand> = queuedFeed(() => {
-      this.#open.signal.removeEventListener("abort", close);
-      LapisAudio.unwatchPlayer(id, watch);
-    }, { discardOnClose: true });
-    const watch = LapisAudio.watchCommands(id, command => {
-      if (command === "next" || command === "previous") feed.push(command);
-    });
-    this.#open.signal.addEventListener("abort", close, { once: true });
-    return feed;
+    return queued<Contract.PlaybackCommand>(async (emit, signal) => {
+      const watch = LapisAudio.watchCommands(id, command => {
+        if (command === "next" || command === "previous") emit(command);
+      });
+      try { await aborted(signal); } finally { LapisAudio.unwatchPlayer(id, watch); }
+    }, this.#open.signal, { discardOnClose: true });
   }
 
   async setNowPlaying(metadata: Contract.NowPlaying | null): Promise<void> {
@@ -112,7 +108,7 @@ class AndroidAudioPlayer implements Contract.AudioPlayer {
     const id = this.#checkOpen();
     return latest<PlaybackStatus>(async (emit, signal) => {
       const watch = LapisAudio.watchPlayer(id, (state, error) => { if (!signal.aborted) emit(statusOf(state, error)); });
-      signal.addEventListener("abort", () => { LapisAudio.unwatchPlayer(id, watch); }, { once: true });
+      try { await aborted(signal); } finally { LapisAudio.unwatchPlayer(id, watch); }
     }, this.#open.signal);
   }
 

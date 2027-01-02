@@ -9,7 +9,7 @@ const icon = { name: "i.png", mimeType: "image/png", size: png.length, replay: "
 
 test("icons that follow one another share a thread, icons at the same time do not", async () => {
   const state = { threads: [], refs: 0 };
-  const { createTray } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
+  const { open } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:worker": `export class Worker {
       listeners = { message: new Set(), error: new Set(), exit: new Set() };
       constructor() { state.threads.push(this); this.hwnd = String(state.threads.length); }
@@ -25,9 +25,14 @@ test("icons that follow one another share a thread, icons at the same time do no
     "@typelith/bindgen-windows/win32": `export const NativeBlock = {};`,
   }, state);
   for (let i = 0; i < 20; i++) {
-    const tray = await createTray({ icon });
+    const tray = await open({ icon });
     const events = tray.events()[Symbol.asyncIterator]();
     if (i === 0) {
+      const caller = new AbortController();
+      const bySignal = tray.events({ signal: caller.signal })[Symbol.asyncIterator]();
+      const waiting = bySignal.next();
+      caller.abort();
+      assert.equal((await waiting).done, true);
       state.threads[0].emit("message", { type: "restored", error: 5 });
       const waits = new Promise(resolve => setTimeout(resolve, 1000, { done: false }).unref());
       assert.equal((await Promise.race([events.next(), waits])).done, true, "an icon that did not come back after the taskbar restarted has no more events");
@@ -36,16 +41,16 @@ test("icons that follow one another share a thread, icons at the same time do no
     assert.equal((await events.next()).done, true, "its events end with it");
   }
   assert.deepEqual([state.threads.length, state.refs], [1, 0]);
-  await assert.rejects(createTray({ icon, tooltip: "bad" }), { code: "INTERNAL" });
+  await assert.rejects(open({ icon, tooltip: "bad" }), { code: "INTERNAL" });
   assert.deepEqual([state.threads.length, state.refs], [1, 0], "an icon that did not come gives its thread back too");
-  const both = await Promise.all([createTray({ icon }), createTray({ icon })]);
+  const both = await Promise.all([open({ icon }), open({ icon })]);
   assert.deepEqual([state.threads.length, state.refs], [2, 2]);
   await Promise.all(both.map(tray => tray.close()));
   assert.deepEqual([state.threads.length, state.refs], [2, 0]);
-  const lost = await createTray({ icon }), left = lost.events()[Symbol.asyncIterator](), thread = state.threads.find(t => t.listeners.error.size > 0);
+  const lost = await open({ icon }), left = lost.events()[Symbol.asyncIterator](), thread = state.threads.find(t => t.listeners.error.size > 0);
   thread.emit("error", new Error("nothing caught this"));
   assert.equal((await left.next()).done, true, "the events end with an error of the thread");
-  const next = await Promise.all([createTray({ icon }), createTray({ icon })]);
+  const next = await Promise.all([open({ icon }), open({ icon })]);
   assert.deepEqual([state.threads.length, thread.listeners.error.size], [3, 0], "no icon gets a thread that failed");
   await Promise.all(next.map(tray => tray.close()));
   assert.ok(state.threads.every(t => Object.values(t.listeners).every(listeners => listeners.size === 0)));

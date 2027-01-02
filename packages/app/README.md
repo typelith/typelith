@@ -14,12 +14,12 @@ Follow [Getting started](https://github.com/typelith/typelith/blob/main/docs/get
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 import { info } from "@lapisui/app";
 
 const application = await info();
-const app = render(() => <Text>{application.packaging}</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text>{application.packaging}</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms

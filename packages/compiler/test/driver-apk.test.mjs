@@ -84,7 +84,7 @@ test("the firmware descriptor is read and validated only for an APK build", () =
   const ok = androidFirmware(host(JSON.stringify(FIRMWARE)), "/pfx", true);
   assert.equal(ok.dir, "/pfx/lib/lith/android/firmware");
   assert.deepEqual(ok.sources, ["lith/lapis"]);
-  assert.deepEqual(ok.optional, ["lith/lapis/LapisBroadcast", "lith/lapis/LapisCamera", "lith/lapis/LapisFrames", "lith/lapis/LapisJobService", "lith/lapis/LapisMedia", "lith/lapis/LapisScanner", "lith/lapis/LapisSigning", "lith/lapis/LapisVideo"]);
+  assert.deepEqual(ok.optional, ["lith/lapis/LapisBroadcast", "lith/lapis/LapisCamera", "lith/lapis/LapisFrames", "lith/lapis/LapisJobService", "lith/lapis/LapisScanner", "lith/lapis/LapisVideo"]);
   assert.throws(() => androidFirmware({ ...host(""), exists: () => false }, "/pfx", true), /firmware\.json/);
   for (const bad of [{}, { ...FIRMWARE, backgroundRunner: 1 }, { ...FIRMWARE, receiver: "a b" }, { ...FIRMWARE, application: "a b" }, { ...FIRMWARE, components: [] }, { ...FIRMWARE, sources: ["../x"] }, { ...FIRMWARE, sources: ["/abs"] }, { ...FIRMWARE, optional: "x" }]) {
     assert.throws(() => androidFirmware(host(JSON.stringify(bad)), "/pfx", true), /expected \{ application/);
@@ -208,17 +208,17 @@ test("a shared library beside the archive goes into the APK if the program needs
 });
 
 test("an APK carries an optional firmware class only when a module of the program requires it", async () => {
-  const sources = async (jvmClasses) => {
+  const sources = async (jvmClasses, referenced = []) => {
     const { host, calls } = recorder({ "o.apk.bundle/AndroidManifest.xml": new Uint8Array([1]), "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)) });
-    await finishApkBuild({ ...host, assetDirectory: () => ["LapisSigning.java", "LapisScanner.java", "LapisCamera.java", "LapisMedia.java", "LapisJobService.java", "LapisActivity.java", "LapisVideo.java", "LapisFrames.java"], stderr() {} },
-      "o.apk", "l.so", "/pfx", "aarch64-linux-android", false, new Map([["jvmClasses", jvmClasses]]));
+    await finishApkBuild({ ...host, assetDirectory: () => ["LapisBroadcast.java", "LapisScanner.java", "LapisCamera.java", "LapisJobService.java", "LapisActivity.java", "LapisVideo.java", "LapisFrames.java"], stderr() {} },
+      "o.apk", "l.so", "/pfx", "aarch64-linux-android", false, new Map([["jvmClasses", jvmClasses]]), undefined, [], undefined, { classes: new Map(), jars: [], receivers: [], referenced, resources: undefined });
     return calls.find(c => c[0].endsWith("javac")).filter(a => a.endsWith(".java")).map(f => f.slice(f.lastIndexOf("/") + 1));
   };
   assert.deepEqual(await sources([]), ["LapisActivity.java"]);
-  assert.deepEqual(await sources(["lith/lapis/LapisSigning"]), ["LapisActivity.java", "LapisSigning.java"]);
+  assert.deepEqual(await sources(["lith/lapis/LapisBroadcast"]), ["LapisActivity.java", "LapisBroadcast.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisVideo", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisFrames.java", "LapisVideo.java"]);
-  assert.deepEqual(await sources(["lith/lapis/LapisMedia"]), ["LapisActivity.java", "LapisMedia.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisJobService"]), ["LapisActivity.java", "LapisJobService.java"]);
+  assert.deepEqual(await sources([], ["lith/lapis/LapisJobService"]), ["LapisActivity.java", "LapisJobService.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisCamera", "lith/lapis/LapisHost", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisScanner", "lith/lapis/LapisCamera", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java", "LapisScanner.java"]);
 });

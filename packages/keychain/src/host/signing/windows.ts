@@ -76,7 +76,8 @@ function withKey<T>(id: string, create: boolean, use?: (key: bigint, hardware: b
         key = open(provider, name, make);
         if (!key) continue;
         if (use) return use(key, provider === platform);
-        check(win.NCryptDeleteKey(key, silent));
+        // Not silent: the provider of the TPM refuses the flag here (NTE_BAD_FLAGS), and a key without a UI policy asks nobody.
+        check(win.NCryptDeleteKey(key, 0));
         key = 0n; // success frees the key
         return null;
       }
@@ -98,9 +99,9 @@ function describe(key: bigint, hardware: boolean): SigningKey {
   return { publicKey, protection: hardware ? "hardware" : "system" };
 }
 
-export async function getSigningKey(id: string): Promise<SigningKey | null> { return withKey(id, false, describe); }
-export async function createSigningKey(id: string): Promise<SigningKey> { return withKey(id, true, describe)!; }
-export async function deleteSigningKey(id: string): Promise<void> { withKey(id, false); }
+export async function getKey(id: string): Promise<SigningKey | null> { return withKey(id, false, describe); }
+export async function createKey(id: string): Promise<SigningKey> { return withKey(id, true, describe)!; }
+export async function removeKey(id: string): Promise<void> { withKey(id, false); }
 export async function sign(id: string, data: Uint8Array): Promise<Bytes> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data.slice()));
   const signature = withKey(id, false, key => {

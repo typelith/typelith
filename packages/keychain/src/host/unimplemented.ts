@@ -9,4 +9,4 @@ export const setPassword: typeof Contract.setPassword = async () => { throw new 
 
 export const setBytes: typeof Contract.setBytes = async () => { throw new PlatformError("NOT_IMPLEMENTED"); };
 
-export const deleteItem: typeof Contract.deleteItem = async () => { throw new PlatformError("NOT_IMPLEMENTED"); };
+export const remove: typeof Contract.remove = async () => { throw new PlatformError("NOT_IMPLEMENTED"); };

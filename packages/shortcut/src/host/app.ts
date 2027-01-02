@@ -4,7 +4,7 @@
 import type * as Contract from "../contract.d.ts";
 import { subscribeWindowKeys, type WindowKeyEvent } from "@lapisui/core/window-runtime";
 import { type Accelerator, canonicalKey, keysymOf, normalize, parseAccelerator } from "#shortcut/accel";
-import { Changes } from "#shortcut/changes";
+import { Channel } from "#shortcut/changes";
 
 export { canonicalKey };
 
@@ -18,35 +18,33 @@ export function matchesAppShortcut(event: WindowKeyEvent, a: Accelerator, allowI
   return true;
 }
 
-export async function registerAppShortcut(
+export async function openAppShortcut(
   accelerator: string,
-  handler: () => void,
   options?: Contract.ShortcutOptions,
-): Promise<Contract.ShortcutRegistration> {
+): Promise<Contract.Shortcut> {
   const a = parseAccelerator(accelerator);
   // Validate the key against the same supported key set as global shortcuts.
   keysymOf(a.key);
   const allowInTextInput = options?.allowInTextInput === true;
-  const changes = new Changes();
+  const presses = new Channel<void>();
+  const changes = new Channel<string>();
   let closed = false;
   const unsubscribe = subscribeWindowKeys((event) => {
     if (!matchesAppShortcut(event, a, allowInTextInput)) return;
     event.preventDefault();
-    try {
-      handler();
-    } catch (e) {
-      console.error("shortcut handler failed:", e);
-    }
+    presses.push(undefined);
   });
   async function close(): Promise<void> {
     if (closed) return;
     closed = true;
     unsubscribe();
+    presses.end();
     changes.end();
   }
   return {
-    effectiveAccelerator: normalize(a),
-    changes: () => changes,
+    accelerator: normalize(a),
+    presses: opts => presses.feed(opts),
+    changes: opts => changes.feed(opts),
     close,
     [Symbol.asyncDispose]: close,
   };

@@ -1,5 +1,7 @@
 // The pickers: Android. /full: Android and macOS. iOS, Windows, and the pickers on macOS and the Web reject with NOT_IMPLEMENTED.
 // Linux (no system address book) and /full on the Web reject with UNSUPPORTED_OS.
+import type { Permission } from "@lapisui/capability-types";
+
 /** One picker grant covers only the requested field. Cancellation returns null. */
 export interface ContactSummary { readonly displayName: string }
 export interface PhoneSelection extends ContactSummary { readonly phone: string }
@@ -15,9 +17,8 @@ export interface ContactData extends ContactSummary {
   readonly emails: readonly string[];
 }
 export interface Contact extends ContactData { readonly id: string }
-export declare function getPermission(): Promise<ContactsPermission>;
-export declare function requestPermission(): Promise<ContactsPermission>;
-export declare function listContacts(): Promise<readonly Contact[]>;
-export declare function createContact(data: ContactData): Promise<Contact>;
-export declare function updateContact(id: string, data: ContactData): Promise<void>;
-export declare function deleteContact(id: string): Promise<void>;
+export declare const permission: Permission<ContactsPermission>;
+export declare function list(): Promise<readonly Contact[]>;
+export declare function create(data: ContactData): Promise<Contact>;
+export declare function update(id: string, data: ContactData): Promise<void>;
+export declare function remove(id: string): Promise<void>;

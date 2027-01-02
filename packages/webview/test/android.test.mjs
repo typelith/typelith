@@ -10,7 +10,7 @@ const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ewebview";
 
 for (const mode of ["dev", "release"]) {
-  test(`createWebView reports NOT_IMPLEMENTED (${mode})`, { skip: skipReason() }, async () => {
+  test(`open reports NOT_IMPLEMENTED (${mode})`, { skip: skipReason() }, async () => {
     const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/webview-main.ts"), appId: APP, name: "E2EWebView", mode });
     try {
       installAndStart(built.apk, APP);

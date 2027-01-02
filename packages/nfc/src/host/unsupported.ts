@@ -4,6 +4,6 @@ import { PlatformError } from "@lapisui/capability-types";
 function fail(): never { throw new PlatformError("UNSUPPORTED_OS"); }
 async function reject(): Promise<never> { return fail(); }
 
-export const readingAvailable: typeof Contract.readingAvailable = reject;
-export const openSession: typeof Contract.openSession = reject;
-export const writeNdef: typeof Contract.writeNdef = reject;
+export const available: typeof Contract.available = reject;
+export const open: typeof Contract.open = reject;
+export const write: typeof Contract.write = reject;

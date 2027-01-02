@@ -17,7 +17,9 @@ use windows_sys::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GdiFlush, GetDC, ReleaseDC,
     SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, SRCCOPY,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    PostMessageW, SetWindowDisplayAffinity, SetWindowTextW, WDA_EXCLUDEFROMCAPTURE, WDA_MONITOR, WDA_NONE, WM_APP,
+};
 
 pub use crate::input::{drain_inputs, push_input, Input, LithPointerSample, Wheel};
 
@@ -207,6 +209,29 @@ impl Window {
     pub fn activate(&self, action: Option<&str>) -> bool {
         // SAFETY: as in set_cursor.
         self.shared.hwnd().is_some_and(|hwnd| unsafe { PostMessageW(hwnd, WM_LITH_ACTIVATE, action.is_some().into(), 0) } != 0)
+    }
+    pub fn set_title(&self, title: &str) -> bool {
+        let Some(hwnd) = self.shared.hwnd() else { return false };
+        let text = pump::wide(title);
+        // SAFETY: `text` is NUL-terminated and outlives the call; a destroyed handle makes Win32 return 0.
+        unsafe { SetWindowTextW(hwnd, text.as_ptr()) != 0 }
+    }
+    /// 0 no window, 1 enforced, 2 limited (`WDA_MONITOR` fallback), 3 Win32 error.
+    pub fn protect_from_capture(&self, on: bool) -> u32 {
+        let Some(hwnd) = self.shared.hwnd() else { return 0 };
+        // SAFETY: `hwnd` belongs to this process; an unsupported or destroyed handle makes Win32 return 0.
+        unsafe {
+            if !on {
+                return if SetWindowDisplayAffinity(hwnd, WDA_NONE) != 0 { 1 } else { 3 };
+            }
+            if SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0 {
+                return 1;
+            }
+            if SetWindowDisplayAffinity(hwnd, WDA_MONITOR) != 0 {
+                return 2;
+            }
+            3
+        }
     }
     /// Copies a premultiplied RGBA8 frame (memory order R, G, B, A) of
     /// `w * h` device pixels to the client area through a DIB section.

@@ -3,6 +3,6 @@ import * as host from "#host/power";
 
 export type * from "./power/contract.ts";
 export { PlatformError } from "@lapisui/capability-types";
-export const powerStatus: typeof Contract.powerStatus = host.powerStatus;
-export const watchPower: typeof Contract.watchPower = host.watchPower;
+export const status: typeof Contract.status = host.status;
+export const watch: typeof Contract.watch = host.watch;
 export const keepAwake: typeof Contract.keepAwake = host.keepAwake;

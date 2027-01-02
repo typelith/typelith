@@ -31,7 +31,7 @@ test("fprintd errors and verify statuses map onto the contract", () => {
   assert.equal(statusOfError(failure("net.reactivated.Fprint.Error.NoEnrolledPrints")), "not-enrolled");
   assert.throws(() => statusOfError(failure("org.freedesktop.DBus.Error.Failed")));
   assert.deepEqual([["verify-match", true], ["verify-no-match", true], ["verify-disconnected", true], ["verify-unknown-error", true], ["verify-retry-scan", false], ["verify-swipe-too-short", false]].map(([r, d]) => outcomeOf(r, d)),
-    ["authenticated", "failed", "cancelled", "error", undefined, undefined]);
+    [true, false, null, "error", undefined, undefined]);
 });
 
 /** What busctl says about fprintd on the system bus: "absent", "no-device", or the number of prints. */
@@ -101,12 +101,12 @@ async function verifyWith(finger, enrolled) {
 test("authenticate matches the enrolled finger on a real fprintd", { skip: live }, async () => {
   const r = await verifyWith("alice", true);
   assert.equal(r.enrolledFingers, 'as 1 "right-index-finger"', "ground truth: fprintd lists the print");
-  assert.equal(r.out, "status available\nauthenticate authenticated\n", r.err);
+  assert.equal(r.out, "status available\nauthenticate true\n", r.err);
 });
 
 test("authenticate fails for another finger on a real fprintd", { skip: live }, async () => {
   const r = await verifyWith("bob", true);
-  assert.equal(r.out, "status available\nauthenticate failed\n", r.err);
+  assert.equal(r.out, "status available\nauthenticate false\n", r.err);
 });
 
 test("a real fprintd with nothing enrolled is not-enrolled and authenticate is HARDWARE_UNAVAILABLE", { skip: live }, async () => {

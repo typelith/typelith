@@ -54,7 +54,7 @@ function verification(value: SK.VerificationResult_Transaction): Contract.Verifi
   } };
 }
 
-export async function purchase(productId: string, options?: Contract.PurchaseOptions): Promise<Contract.PurchaseResult> {
+export async function purchase(productId: string, options?: Contract.PurchaseOptions): Promise<Contract.VerificationResult | "pending" | null> {
   inBundle();
   if (options?.confirmIn !== undefined || options?.promotionalOffer !== undefined) throw new PlatformError("NOT_IMPLEMENTED", "confirmIn and promotional offers");
   try {
@@ -64,19 +64,21 @@ export async function purchase(productId: string, options?: Contract.PurchaseOpt
     if (options?.appAccountToken !== undefined) chosen.push(SK.Product_PurchaseOption.appAccountToken(options.appAccountToken));
     if (options?.quantity !== undefined) chosen.push(SK.Product_PurchaseOption.quantity(options.quantity));
     const done = await product.purchase(chosen);
-    return done.kind === "success" ? { type: "success", result: verification(done._0) }
-      : { type: done.kind === "pending" ? "pending" : "cancelled" };
+    if (done.kind === "success") return verification(done._0);
+    return done.kind === "pending" ? "pending" : null;
   } catch (error) { throw refused(error); }
 }
 purchase satisfies typeof Contract.purchase;
 
 /** The framework's sequence as a Feed: closing it cancels the pending next(). */
-function feed(open: () => SK.Transaction_Transactions): Feed<Contract.VerificationResult> {
-  inBundle();
-  const cursor = open();
-  const out = queuedFeed<Contract.VerificationResult>(async () => { cursor.close(); });
+function feed(open: () => SK.Transaction_Transactions, signal?: AbortSignal): Feed<Contract.VerificationResult> {
+  let cursor: SK.Transaction_Transactions | undefined;
+  const out = queuedFeed<Contract.VerificationResult>(() => { cursor?.close(); }, { signal });
+  if (out.closed) return out;
   void (async () => {
     try {
+      inBundle();
+      cursor = open();
       for await (const v of cursor) out.push(verification(v));
       out.end();
       cursor.close();
@@ -85,11 +87,25 @@ function feed(open: () => SK.Transaction_Transactions): Feed<Contract.Verificati
   return out;
 }
 
-export function updates(): Feed<Contract.VerificationResult> { return feed(() => SK.Transaction.updates); }
+export function updates(opts?: { signal?: AbortSignal }): Feed<Contract.VerificationResult> { return feed(() => SK.Transaction.updates, opts?.signal); }
 updates satisfies typeof Contract.updates;
-export function currentEntitlements(): Feed<Contract.VerificationResult> { return feed(() => SK.Transaction.currentEntitlements); }
-currentEntitlements satisfies typeof Contract.currentEntitlements;
-export function unfinished(): Feed<Contract.VerificationResult> { return feed(() => SK.Transaction.unfinished); }
+
+export async function entitlements(): Promise<readonly Contract.VerificationResult[]> {
+  inBundle();
+  const cursor = SK.Transaction.currentEntitlements;
+  const out: Contract.VerificationResult[] = [];
+  try {
+    for await (const v of cursor) out.push(verification(v));
+    return out;
+  } catch (error) {
+    throw refused(error);
+  } finally {
+    cursor.close();
+  }
+}
+entitlements satisfies typeof Contract.entitlements;
+
+export function unfinished(opts?: { signal?: AbortSignal }): Feed<Contract.VerificationResult> { return feed(() => SK.Transaction.unfinished, opts?.signal); }
 unfinished satisfies typeof Contract.unfinished;
 
 export async function sync(): Promise<void> {
@@ -98,7 +114,7 @@ export async function sync(): Promise<void> {
 }
 sync satisfies typeof Contract.sync;
 
-export async function beginRefundRequest(_transactionId: bigint, _sceneId: string): Promise<"success" | "userCancelled"> {
+export async function requestRefund(_transactionId: bigint): Promise<"submitted" | null> {
   throw new PlatformError("NOT_IMPLEMENTED", "a refund request needs a window");
 }
-beginRefundRequest satisfies typeof Contract.beginRefundRequest;
+requestRefund satisfies typeof Contract.requestRefund;

@@ -75,7 +75,7 @@ test("a watch whose start, subscription or end is refused still deletes its clie
   ]) {
     const { host, state } = await geoclue(refused);
     const failure = await (async () => {
-      const feed = await host.watch(), it = feed[Symbol.asyncIterator]();
+      const feed = host.watch(), it = feed[Symbol.asyncIterator]();
       assert.equal((await it.next()).value.latitude, 1);
       await feed.close();
     })().then(() => null, error => String(error.cause ?? error));
@@ -97,22 +97,25 @@ test("current() deletes its client when leaving the subscription fails", async (
   assert.equal(none.state.open, 0);
 });
 
-test("positions of a long watch leave no subscriptions", async () => {
+test("positions of a long watch leave no subscriptions, and { signal } ends and deletes the client", async () => {
   const { host, state } = await geoclue();
-  const feed = await host.watch(), it = feed[Symbol.asyncIterator]();
+  const ac = new AbortController();
+  const feed = host.watch({ signal: ac.signal }), it = feed[Symbol.asyncIterator]();
   await it.next();
   const open = state.open;
   for (let i = 0; i < 100; i++) await state.moved("/old", "/new");
   assert.equal(state.open, open);
-  await feed.close();
+  ac.abort();
+  assert.equal((await it.next()).done, true);
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(state.open, 0);
 });
 
 test("asking for the permission or a position does not stop a watch that is running", async () => {
   const { host, state } = await geoclue();
-  const feed = await host.watch(), it = feed[Symbol.asyncIterator]();
+  const feed = host.watch(), it = feed[Symbol.asyncIterator]();
   await it.next();
-  await host.getPermission();
+  await host.permission.get();
   await host.current();
   assert.ok(!state.stopped.includes("/c1") && !state.stopped.includes("/c"), `stopped: ${state.stopped}`);
   await feed.close();

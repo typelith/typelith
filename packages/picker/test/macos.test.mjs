@@ -53,7 +53,7 @@ for (const mode of ["dev", "release"]) {
       ["cycle", "."], ["sub/up", ".."], ["sub/inside", "../text"]]) symlinkSync(target, join(folder, name));
     const output = execFileSync(exe, [dir], { encoding: "utf8", timeout: 30_000 });
     assert.equal(output, [
-      "cancel 0 0 true true cancelled",
+      "cancel true true true true true true",
       "options UNSUPPORTED_OPTION UNSUPPORTED_OPTION UNSUPPORTED_OPTION",
       "wildcards public.image,public.movie,public.audio,public.text",
       "tags public.png,public.jpeg public.plain-text true",

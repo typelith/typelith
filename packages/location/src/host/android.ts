@@ -1,37 +1,39 @@
-import { requestRuntimePermissions } from "@typelith/bindgen-android/resources";
-// Android: @lapisui/location over the real JNI bridge (@typelith/bindgen-android): LocationManager (Context.getSystemService --cast),
-// woven multi-method LocationListener, and LapisHost.requestRuntimePermissions for ACCESS_FINE/COARSE_LOCATION.
+// Android: @lapisui/location over `jni` of `lith:ffi`: LocationManager, LocationListener.implement (timeout: 0 on main Looper),
+// and shared permission helpers from @typelith/bindgen-android/context.
+import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/capability-types";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { latestFeed } from "@lapisui/capability-types/feed";
-import { LapisHost, Lith_android_location_LocationListener, LocationManager, Looper } from "../gen/android.gen.js";
-import { applicationContext } from "./android-bridge.js";
-import { permissionOf, toPosition, chooseProvider } from "./android-map.js";
+import { hasPermission, permissionAsked, requestPermissions, systemService } from "@typelith/bindgen-android/context";
+import { javaError } from "@typelith/bindgen-android/errors";
+import { LocationListener, LocationManager, Looper } from "../gen/android.gen.js";
+import { chooseProvider, permissionOf, toPosition } from "./android-map.js";
 
 const LOCATION_SERVICE = "location"; // Context.LOCATION_SERVICE
 const ACCESS_FINE_LOCATION = "android.permission.ACCESS_FINE_LOCATION";
 const ACCESS_COARSE_LOCATION = "android.permission.ACCESS_COARSE_LOCATION";
-const PERMISSION_GRANTED = 0;
 
 function manager(): LocationManager {
-  const lm = applicationContext().getSystemService(LOCATION_SERVICE);
-  if (lm === undefined) throw new PlatformError("HARDWARE_UNAVAILABLE");
-  return lm;
+  using raw = systemService(LOCATION_SERVICE);
+  if (raw === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
+  return new LocationManager(raw.as("android.location.LocationManager"));
 }
 
-export const getPermission: typeof Contract.getPermission = async () => {
-  const app = applicationContext();
-  const fine = app.checkSelfPermission(ACCESS_FINE_LOCATION) === PERMISSION_GRANTED;
-  const coarse = app.checkSelfPermission(ACCESS_COARSE_LOCATION) === PERMISSION_GRANTED;
-  const asked = !fine && !coarse && (LapisHost.permissionAsked(ACCESS_FINE_LOCATION) || LapisHost.permissionAsked(ACCESS_COARSE_LOCATION));
+async function getPermission(): Promise<Contract.LocationPermission> {
+  const fine = hasPermission(ACCESS_FINE_LOCATION);
+  const coarse = hasPermission(ACCESS_COARSE_LOCATION);
+  const asked = !fine && !coarse && (permissionAsked(ACCESS_FINE_LOCATION) || permissionAsked(ACCESS_COARSE_LOCATION));
   return permissionOf(fine, coarse, asked);
-};
+}
 
-export const requestForeground: typeof Contract.requestForeground = async () => {
-  const currentPerm = await getPermission();
-  if (currentPerm.state === "granted") return currentPerm;
-  await requestRuntimePermissions((names, done) => LapisHost.requestRuntimePermissions(names, done), [ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION], "request location permission");
-  return getPermission();
+export const permission: typeof Contract.permission = {
+  get: getPermission,
+  request: async () => {
+    const currentPerm = await getPermission();
+    if (currentPerm.state === "granted") return currentPerm;
+    await requestPermissions([ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION], "request location permission");
+    return getPermission();
+  },
 };
 
 export const current: typeof Contract.current = async (options = {}) => {
@@ -40,7 +42,7 @@ export const current: typeof Contract.current = async (options = {}) => {
   const lm = manager();
   const provider = chooseProvider(lm, options.highAccuracy === true, perm.accuracy === "full");
   if (provider === undefined) {
-    void lm.close();
+    lm.close();
     throw new PlatformError("HARDWARE_UNAVAILABLE", "no enabled location provider");
   }
   const timeoutMs = options.timeoutMs ?? 15000;
@@ -56,31 +58,36 @@ export const current: typeof Contract.current = async (options = {}) => {
       try {
         if (registered) lm.removeUpdates(listener);
       } catch { /* the answer is there; a late fix finds it settled */ } finally {
-        void listener.close();
-        void looper?.close();
-        void lm.close();
+        listener.close();
+        looper?.close();
+        lm.close();
         done();
       }
     };
-    const listener = Lith_android_location_LocationListener.from(loc => {
-      if (loc === undefined) return;
-      const pos = toPosition(loc);
-      void loc.close();
-      settle(() => { resolve(pos); });
-    });
+    // Delivered on the main Looper (Android's UI thread): timeout: 0 ensures location fixes never stall the UI thread.
+    const listener = LocationListener.implement({
+      onLocationChanged(loc) {
+        if (loc === null) return;
+        using _l = loc;
+        const pos = toPosition(loc);
+        settle(() => { resolve(pos); });
+      },
+      onStatusChanged(_provider, _status, extras) { extras?.close(); },
+      onProviderEnabled() {},
+      onProviderDisabled() {},
+    }, 0).ref();
     try {
       registered = true;
-      lm.requestLocationUpdatesStringLongFloatLocationListenerLooper(provider, 0n, 0, listener, looper);
+      lm.requestLocationUpdates(provider, 0n, 0, listener, looper);
       if (settled) return;
       // Also accept a fresh cached fix (< 5s old) if the provider already has one (e.g. geo fix sent just before current()).
-      const last = lm.getLastKnownLocation(provider);
-      if (last !== undefined) {
+      using last = lm.getLastKnownLocation(provider);
+      if (last !== null) {
         const pos = toPosition(last);
-        void last.close();
         if (Math.abs(Date.now() - pos.epochMs) < 5000) settle(() => { resolve(pos); });
       }
     } catch (e) {
-      settle(() => { reject(e); });
+      settle(() => { reject(e instanceof jni.JavaException ? javaError(e) : e); });
     }
     if (settled) return;
     timer = setTimeout(() => {
@@ -89,37 +96,55 @@ export const current: typeof Contract.current = async (options = {}) => {
   });
 };
 
-function watchProvider(lm: LocationManager, provider: string, minTimeMs: bigint) {
-  const feed = latestFeed<Contract.GeoPosition>(async () => {
-    try { lm.removeUpdates(listener); } finally {
-      try { await listener.close(); } finally { await lm.close(); }
-    }
-  });
-  const listener = Lith_android_location_LocationListener.from(loc => {
-    if (loc === undefined) return;
-    try { feed.push(toPosition(loc)); } finally { void loc.close(); }
-  });
-  const looper = Looper.getMainLooper();
-  try {
-    lm.requestLocationUpdatesStringLongFloatLocationListenerLooper(provider, minTimeMs, 0, listener, looper);
-    return feed;
-  } catch (e) {
-    void listener.close();
-    void lm.close();
-    throw e;
-  } finally {
-    void looper?.close();
-  }
-}
+export const watch: typeof Contract.watch = (options = {}): Feed<Contract.GeoPosition> => {
+  let release: (() => void) | undefined;
+  const feed = latestFeed<Contract.GeoPosition>(() => {
+    const fn = release;
+    release = undefined;
+    fn?.();
+  }, { signal: options.signal });
+  if (feed.closed) return feed;
 
-export const watch: typeof Contract.watch = async (options = {}) => {
-  const perm = await getPermission();
-  if (perm.state !== "granted") throw new PlatformError("PERMISSION_DENIED");
-  const lm = manager();
-  const provider = chooseProvider(lm, options.highAccuracy === true, perm.accuracy === "full");
-  if (provider === undefined) {
-    void lm.close();
-    throw new PlatformError("HARDWARE_UNAVAILABLE", "no enabled location provider");
-  }
-  return watchProvider(lm, provider, options.highAccuracy === true ? 500n : 2000n);
+  void (async () => {
+    const perm = await getPermission();
+    if (feed.closed) return;
+    if (perm.state !== "granted") throw new PlatformError("PERMISSION_DENIED");
+    const lm = manager();
+    const provider = chooseProvider(lm, options.highAccuracy === true, perm.accuracy === "full");
+    if (provider === undefined) {
+      lm.close();
+      throw new PlatformError("HARDWARE_UNAVAILABLE", "no enabled location provider");
+    }
+    // Delivered on the main Looper (Android's UI thread): timeout: 0 ensures location fixes never stall the UI thread.
+    const listener = LocationListener.implement({
+      onLocationChanged(loc) {
+        if (loc === null) return;
+        using _l = loc;
+        feed.push(toPosition(loc));
+      },
+      onStatusChanged(_provider, _status, extras) { extras?.close(); },
+      onProviderEnabled() {},
+      onProviderDisabled() {},
+    }, 0).ref();
+    const stop = (): void => {
+      try { lm.removeUpdates(listener); } finally {
+        try { listener.close(); } finally { lm.close(); }
+      }
+    };
+    using looper = Looper.getMainLooper();
+    try {
+      lm.requestLocationUpdates(provider, options.highAccuracy === true ? 500n : 2000n, 0, listener, looper);
+    } catch (e) {
+      listener.close();
+      lm.close();
+      throw e instanceof jni.JavaException ? javaError(e) : e;
+    }
+    if (feed.closed) {
+      stop();
+      return;
+    }
+    release = stop;
+  })().catch(e => { feed.fail(e instanceof jni.JavaException ? javaError(e) : e); });
+
+  return feed;
 };

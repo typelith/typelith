@@ -14,13 +14,13 @@ Follow [Getting started](https://github.com/typelith/typelith/blob/main/docs/get
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
-import { powerStatus } from "@lapisui/device/power";
+import { Text, Window } from "@lapisui/core";
+import { status } from "@lapisui/device/power";
 
-const power = await powerStatus();
+const power = await status();
 const label = power.batteryLevel === null ? "Battery level unavailable" : Math.round(power.batteryLevel * 100) + "%";
-const app = render(() => <Text>{label}</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text>{label}</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms

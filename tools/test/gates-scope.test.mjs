@@ -163,7 +163,7 @@ describe("what a changed file reaches", () => {
 
   it("what a build reads beside the sources runs the tests of the program", () => {
     does("packages/i18n/test/fixtures/basic/src/locales/ru.po", "packages/i18n/test/order.test.mjs", "packages/i18n/test/trans.test.mjs");
-    does("packages/window/src/host/web.ts", "packages/lapis-capability-types/test/conditions.test.mjs");
+    does("packages/webview/src/host/web.ts", "packages/lapis-capability-types/test/conditions.test.mjs");
     does("crates/lith-runtime/allocator/lithalloc.h", "packages/llvm/test/hello-link.test.mjs");
     does("crates/lapis/src/wire_sab.gen.rs", "packages/lapis/test/motion/ui-wire.test.mjs");
     does("packages/i18n/compiler/edits.ts", "packages/web/test/cases.test.mjs"); // a program in a string imports it

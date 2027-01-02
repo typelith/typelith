@@ -143,16 +143,34 @@ export class Hosts {
     return out;
   }
 
-  /** What a name is: the codes of a function that can only throw, "constant" for one that only answers a literal, or undefined. */
+  /** What a name is: the codes of a function or object of functions that can only throw, "constant" for one that only answers a literal, or undefined. */
   #value(module, name) {
     if (module.stubs.has(name)) return module.stubs.get(name);
     module.stubs.set(name, undefined); // a function that calls itself
     let value;
     const local = bare(module.locals.get(name)), imported = module.imports.get(name);
-    if (local) value = local.kind === SyntaxKind.Identifier ? this.#value(module, local.text) : FUNCTIONS.has(local.kind) ? this.#function(module, local) : undefined;
+    if (local) value = this.#expr(module, local);
     else if (imported) value = this.#exports(this.#resolve(module.file, imported.from)).get(imported.name);
     module.stubs.set(name, value);
     return value;
+  }
+
+  #expr(module, node) {
+    if (node.kind === SyntaxKind.Identifier) return this.#value(module, node.text);
+    if (FUNCTIONS.has(node.kind)) return this.#function(module, node);
+    if (node.kind === SyntaxKind.ObjectLiteralExpression && node.properties.length > 0) {
+      const codes = new Set();
+      for (const prop of node.properties) {
+        let member;
+        if (prop.kind === SyntaxKind.ShorthandPropertyAssignment) member = this.#value(module, prop.name.text);
+        else if (prop.kind === SyntaxKind.PropertyAssignment) member = this.#expr(module, bare(prop.initializer));
+        else if (prop.kind === SyntaxKind.MethodDeclaration) member = this.#function(module, prop);
+        if (!(member instanceof Set)) return undefined;
+        for (const code of member) codes.add(code);
+      }
+      return codes;
+    }
+    return undefined;
   }
 
   #function(module, fn) {
@@ -175,11 +193,22 @@ export class Hosts {
     return !answers && ends && codes.size ? codes : undefined;
   }
 
-  /** The codes of a call that does not come back. */
+  /** The codes of a call that does not come back, or of a feed whose start only throws. */
   #thrown(module, node) {
     if (node.kind !== SyntaxKind.CallExpression || node.expression.kind !== SyntaxKind.Identifier) return undefined;
     const value = this.#value(module, node.expression.text);
-    return value instanceof Set ? value : undefined;
+    if (value instanceof Set) return value;
+    const imported = module.imports.get(node.expression.text);
+    if (imported && node.arguments.length >= 1 && (imported.name === "latest" || imported.name === "queued")
+      && this.#resolve(module.file, imported.from) === join(this.root, "packages/lapis-capability-types/src/feed.ts")) {
+      const start = bare(node.arguments[0]);
+      if (start.kind === SyntaxKind.Identifier) {
+        const startValue = this.#value(module, start.text);
+        return startValue instanceof Set ? startValue : undefined;
+      }
+      if (FUNCTIONS.has(start.kind)) return this.#function(module, start);
+    }
+    return undefined;
   }
 
   #code(node) {

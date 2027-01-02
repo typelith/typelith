@@ -273,27 +273,22 @@ const LOCALE_POLL_MS = 2000;
 
 /** Asks every two seconds: WM_SETTINGCHANGE, which tells of a change, reaches only the windows and their thread. Begins with the first read. */
 export const watchLocale: typeof Contract.watchLocale = opts => {
-  const signal = opts?.signal;
   let timer: ReturnType<typeof setInterval> | undefined;
-  let last = "", closed = false;
+  let last = "";
   const feed = latestFeed<Contract.Locale>(() => {
-    closed = true;
     clearInterval(timer);
-    signal?.removeEventListener("abort", close);
-  });
+  }, { signal: opts?.signal });
   const close = (): Promise<void> => feed.close();
   const check = (): void => {
     const now = readLocale(), key = JSON.stringify(now);
     if (key !== last) feed.push(now);
     last = key;
   };
-  signal?.addEventListener("abort", close, { once: true });
-  if (signal?.aborted) void close();
   return {
     close, [Symbol.asyncDispose]: close,
     [Symbol.asyncIterator]: () => ({
       next: () => {
-        if (timer === undefined && !closed) {
+        if (timer === undefined && !feed.closed) {
           check();
           timer = setInterval(check, LOCALE_POLL_MS);
         }

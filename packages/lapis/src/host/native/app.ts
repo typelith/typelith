@@ -19,7 +19,8 @@ import { dispatchValueEvent } from "../../motion/values.js";
 import { guard } from "../../runtime/callbacks.js";
 import { dispatchGestureEvent, nativeGestureNodes } from "../../interaction/drag.js";
 import { a11yAction, a11yFrame, INPUT_A11Y_ACTION } from "./native-a11y.js";
-import { windowDataOf } from "../../window/window.js";
+import { windowDataOf, type WindowStateKind } from "../../window/window.js";
+import { bindWindowDriver, PlatformError, requestWindowClose, type UserAction } from "../../window/owner.js";
 import { styleTable } from "../../generated/style-table.js";
 import { WindowMetricsReader, type WindowMetrics } from "../../protocol/window-metrics.gen.js";
 
@@ -36,6 +37,8 @@ export interface RunOptions {
   checksum?: boolean;
   /** Cache directory for asset variants derived on demand. Default: `<app>/lith-assets` under the system cache directory (macOS `~/Library/Caches/…`), created on first use. */
   cacheDir?: string;
+  /** True when the application draws its own title bar (Wayland pre-first-commit). */
+  customTitleBar?: boolean;
 }
 
 /** The app returned by run(): the window entry uses it to advance frames, capture and stop; the test driver (host/native/driver.ts) also uses state directly. */
@@ -217,7 +220,7 @@ function closeNow(app: UiApp, st: AppState, unread: boolean): void {
   const host = getNativeHost();
   if (!host.closeRequested()) return;
   if (!unread) {
-    getNativeSession().lifecycle.request(() => host.cancelClose());
+    requestWindowClose(getNativeSession().window, () => host.cancelClose());
     return;
   }
   // The thread may have been busy all the time: what has come is read here. That, and what a long frame read just before this
@@ -251,7 +254,7 @@ const surfacePage: MetricsSource = out => {
 const metricsRow: WindowMetrics = {
   innerWidth: 0, innerHeight: 0, devicePixelRatio: 1, maxFps: 0, safeAreaTop: 0, safeAreaRight: 0, safeAreaBottom: 0, safeAreaLeft: 0,
   keyboardHeight: 0, keyboardDurationMs: 0, keyboardCurve: 0, fontScale: 1, dark: false, highContrast: false, reducedMotion: false,
-  active: true, primaryPointer: 0, canHover: true,
+  active: true, primaryPointer: 0, canHover: true, state: 0,
 };
 function syncSurface(st: AppState, source: MetricsSource = surfacePage): void {
   if (st.stepping) return;
@@ -274,10 +277,6 @@ function syncSurface(st: AppState, source: MetricsSource = surfacePage): void {
   }
   input.environment = windowDataOf(m);
   I.setWindowMetrics(st.vw, st.vh, m.devicePixelRatio);
-  if (previous === undefined) return;
-  const { lifecycle } = getNativeSession();
-  if (previous.innerWidth !== st.vw || previous.innerHeight !== st.vh) lifecycle.notify('resize');
-  if (previous.active !== m.active) lifecycle.notify(m.active ? 'focus' : 'blur');
 }
 
 // Consume input, then process images, rAF, layout and the scene, and publish commands last.
@@ -940,36 +939,6 @@ function stopApp(st: AppState, root: number): void {
   }
 }
 
-/** Mount each UIKit scene on the same isolate with independent owner and frame loop. */
-export function runScenes(mount: (id: number) => UiApp): void {
-  const live = new Map<number, NativeWindowSession>();
-  const apps = new Map<number, UiApp>();
-  async function drive(id: number, owner: NativeWindowSession): Promise<void> {
-    try {
-      const app = mount(id);
-      apps.set(id, app);
-      while (live.has(id) && !app.stopped) await app.frameAsync();
-    } catch (error) {
-      if (live.has(id) && !owner.disposed) throw error;
-    } finally {
-      live.delete(id);
-      apps.delete(id);
-      if (!owner.disposed) owner.dispose();
-    }
-  }
-  if (!getNativeHost().watchScenes((id: number): void => {
-    if (id > 0) {
-      const owner = createNativeWindowSession(id);
-      live.set(id, owner);
-      void withSurface(owner, () => drive(id, owner));
-    } else {
-      const owner = live.get(-id);
-      live.delete(-id);
-      if (owner) withSurface(owner, (): void => { apps.get(-id)?.stop(); });
-    }
-  })) throw new Error("lapis: UIKit scene delegate unavailable");
-}
-
 /** Starts the compositor thread, creates the root node and mounts the UI. */
 export function run(code: () => number, opts: RunOptions): UiApp {
   const invalidStart = "lapis: run: could not start the compositor (already running, or a bad size)";
@@ -997,6 +966,7 @@ export function run(code: () => number, opts: RunOptions): UiApp {
   const clear = opts.clearColor === undefined ? 0xffffffff : opts.clearColor;
   const maxSceneSlots = 1 << 20;
   try {
+    getNativeHost().setCustomTitleBar(opts.customTitleBar === true);
     if (st.stepping) getNativeHost().start(opts.width, opts.height, 0, clear, maxSceneSlots);
     else {
       const owner = getNativeSession();
@@ -1012,13 +982,50 @@ export function run(code: () => number, opts: RunOptions): UiApp {
   st.active = true;
   if (windows++ === 0) setUncaughtExceptionFallback(reportUncaught);
   const owner = getNativeSession();
-  owner.lifecycle.bind(
-    () => withSurface(owner, () => app.stop()),
-    () => owner.disposed ? 0n : BigInt(owner.compositor.nativeWindow()),
-    title => !owner.disposed && owner.compositor.setTitle(title),
-    action => !owner.disposed && owner.compositor.activate(action !== undefined, action?.activationToken ?? ""),
-    ask => !owner.disposed && owner.compositor.titleBar(ask),
-  );
+  bindWindowDriver(owner.window, {
+    close: () => withSurface(owner, () => app.stop()),
+    nativeWindow: () => owner.disposed ? 0n : BigInt(owner.compositor.nativeWindow()),
+    setTitle(title: string) {
+      if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
+      const r = owner.compositor.setTitle(title);
+      if (r === 1) return;
+      throw new PlatformError(r === 2 ? "INTERNAL" : "NOT_IMPLEMENTED");
+    },
+    async setState(state: WindowStateKind) {
+      if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
+      const code = state === "normal" ? 0 : state === "maximized" ? 1 : state === "minimized" ? 2 : 3;
+      const r = owner.compositor.setWindowState(code);
+      if (r === 1) return;
+      throw new PlatformError(r === 2 ? "INTERNAL" : "NOT_IMPLEMENTED");
+    },
+    async resize(width: number, height: number) {
+      if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
+      const r = owner.compositor.resizeWindow(Math.round(width), Math.round(height));
+      if (r === 1) return;
+      throw new PlatformError(r === 2 ? "INTERNAL" : "NOT_IMPLEMENTED");
+    },
+    async activate(after?: UserAction) {
+      if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
+      if (!owner.compositor.activate(after !== undefined, after?.activationToken ?? "")) {
+        throw new PlatformError("UNSUPPORTED_OS", "there is no window that the desktop could bring to the front");
+      }
+    },
+    async protectFromCapture(on: boolean) {
+      if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
+      const r = owner.compositor.protectFromCapture(on);
+      if (r === 1) return "enforced";
+      if (r === 2) return "limited";
+      throw new PlatformError(r === 3 ? "INTERNAL" : "UNSUPPORTED_OS");
+    },
+    async beginMove() {
+      if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
+      if (!owner.compositor.titleBar(0)) throw new PlatformError("UNSUPPORTED_OS", "the title bar of this window is the desktop's");
+    },
+    async showMenu() {
+      if (owner.disposed) throw new PlatformError("SYSTEM_POLICY");
+      if (!owner.compositor.titleBar(1)) throw new PlatformError("UNSUPPORTED_OS", "the title bar of this window is the desktop's");
+    },
+  });
   try {
     // The Rust side resets to the default on stop (crates/lapis/src/assets.rs), so set it only when given.
     if (opts.cacheDir !== undefined) getNativeHost().setCacheDir(opts.cacheDir);

@@ -59,12 +59,15 @@ function readPath(path: objc.Instance<"NSObject">): PathInfo {
 }
 
 // currentPath can still be the initial unsatisfied placeholder. The first callback has the real path.
-function follow<T>(subscribe: (emit: (value: T) => void) => (path: PathInfo) => void): Feed<T> {
+function follow<T>(
+  subscribe: (emit: (value: T) => void) => (path: PathInfo) => void,
+  signal?: AbortSignal,
+): Feed<T> {
   let queue: objc.Instance<"NSObject"> | undefined;
   let monitor: objc.Instance<"NSObject"> | undefined;
   let started = false;
   const cancelled = Promise.withResolvers<void>();
-  const timeout = setTimeout(() => feed.fail(new PlatformError("TIMED_OUT", "no initial path from NWPathMonitor")), 30000);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   const feed: EventFeed<T> = latestFeed<T>(async () => {
     clearTimeout(timeout);
     try {
@@ -78,7 +81,9 @@ function follow<T>(subscribe: (emit: (value: T) => void) => (path: PathInfo) => 
       queue?.close();
       queue = undefined;
     }
-  });
+  }, { signal });
+  if (feed.closed) return feed;
+  timeout = setTimeout(() => feed.fail(new PlatformError("TIMED_OUT", "no initial path from NWPathMonitor")), 30000);
   const receive = subscribe(value => feed.push(value));
   try {
     queue = Device.dispatch_queue_create(QUEUE_LABEL, null);
@@ -97,7 +102,7 @@ function follow<T>(subscribe: (emit: (value: T) => void) => (path: PathInfo) => 
   return feed;
 }
 
-export function watchNetwork(): Feed<Contract.NetworkStatus> {
+export function watch(opts?: { signal?: AbortSignal }): Feed<Contract.NetworkStatus> {
   return follow<Contract.NetworkStatus>(emit => {
     let last: Contract.NetworkStatus | undefined;
     return path => {
@@ -106,22 +111,22 @@ export function watchNetwork(): Feed<Contract.NetworkStatus> {
       last = status;
       emit(status);
     };
-  });
+  }, opts?.signal);
 }
-watchNetwork satisfies typeof Contract.watchNetwork;
+watch satisfies typeof Contract.watch;
 
-export function watchDefaultNetwork(): Feed<string | null> {
+export function watchDefault(opts?: { signal?: AbortSignal }): Feed<string | null> {
   return follow<string | null>(emit => {
     const other = others(emit);
     return path => other(networkOf(path));
-  });
+  }, opts?.signal);
 }
-watchDefaultNetwork satisfies typeof Contract.watchDefaultNetwork;
+watchDefault satisfies typeof Contract.watchDefault;
 
-export async function networkStatus(): Promise<Contract.NetworkStatus> {
-  await using feed = watchNetwork();
+export async function status(): Promise<Contract.NetworkStatus> {
+  await using feed = watch();
   const first = await feed[Symbol.asyncIterator]().next();
   if (first.done) throw new PlatformError("INTERNAL", "NWPathMonitor ended before the first path");
   return first.value;
 }
-networkStatus satisfies typeof Contract.networkStatus;
+status satisfies typeof Contract.status;

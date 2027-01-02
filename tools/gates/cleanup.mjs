@@ -17,8 +17,7 @@ const infrastructure = new Set([
 ]);
 
 const queues = new Set([
-  // Keep these three distinct delivery/close contracts.
-  "packages/window/src/host/lifecycle.ts", // multiple pending next() readers
+  // Keep these distinct delivery/close contracts.
   "packages/tray/src/host/windows.ts", // Events fans out to independent subscriber queues
   "packages/app/src/host/windows-extra.ts", // ActivationFeed drains after end and closes the single-instance server
 ]);

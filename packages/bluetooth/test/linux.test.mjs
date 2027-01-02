@@ -64,7 +64,7 @@ test("GATT writes share one acquired channel, which closes once with the connect
         }
       }`,
   }, { objects, log });
-  const feed = await scan();
+  const feed = scan();
   const { value: device } = await feed[Symbol.asyncIterator]().next();
   await feed.close();
   assert.deepEqual([device.id, device.name], ["/a/d", "Sensor"]);
@@ -110,7 +110,7 @@ test("a refused request fails alone, a write with response is used where there i
         async writeValue() { state.log.push("write with response"); }
       }`,
   }, state);
-  const [found] = await (async () => { const feed = await scan(); const { value } = await feed[Symbol.asyncIterator]().next(); await feed.close(); return [value]; })();
+  const [found] = await (async () => { const feed = scan(); const { value } = await feed[Symbol.asyncIterator]().next(); await feed.close(); return [value]; })();
   const key = { service: "180f", characteristic: "2a19" };
   const connection = await found.connect();
   state.error = "org.bluez.Error.NotPermitted";
@@ -123,4 +123,12 @@ test("a refused request fails alone, a write with response is used where there i
   device.set("Connected", flag(false));
   await using again = await found.connect();
   await assert.rejects(connection.read(key), { code: "HARDWARE_UNAVAILABLE" });
+
+  const caller = new AbortController();
+  const bySignal = scan({ signal: caller.signal });
+  const it = bySignal[Symbol.asyncIterator]();
+  assert.equal((await it.next()).done, false);
+  const waiting = it.next();
+  caller.abort();
+  assert.equal((await waiting).done, true);
 });

@@ -1,6 +1,5 @@
 package lith.lapis;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentSender;
@@ -8,12 +7,13 @@ import android.content.SharedPreferences;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 
 /**
  * Foreground Activity hooks exposed to {@code @lapisui/*} capability packages via {@code lith bindgen android}:
  * Activity-result launching ({@link #launchIntentForResult}), runtime-permission requests
- * ({@link #requestRuntimePermissions}), native AlertDialog ({@link #showDialog}), and Activity resume hooks.
+ * ({@link #requestRuntimePermissions}), and Activity resume hooks.
  */
 public final class LapisHost {
     private LapisHost() {}
@@ -26,10 +26,6 @@ public final class LapisHost {
         void onResult(String[] permissions, int[] grantResults);
     }
 
-    public interface DialogCallback {
-        void onResult(boolean confirmed, String error);
-    }
-
     public interface ResumeListener {
         void onResumed();
     }
@@ -38,6 +34,13 @@ public final class LapisHost {
         final ResumeListener listener;
         boolean sawPause;
         ResumeEntry(ResumeListener listener) { this.listener = listener; }
+    }
+
+    private static final ConcurrentHashMap<String, Semaphore> locks = new ConcurrentHashMap<>();
+
+    /** A process-wide fair binary semaphore, so Workers (separate isolates) can serialize before taking a FileLock. */
+    public static Semaphore lock(String name) {
+        return locks.computeIfAbsent(name, k -> new Semaphore(1, true));
     }
 
     private static final Object RESUME_LOCK = new Object();
@@ -58,18 +61,26 @@ public final class LapisHost {
     }
 
     static void notifyResumed() {
+        List<Integer> tokens = null;
         List<ResumeListener> snap = null;
         synchronized (RESUME_LOCK) {
             if (resumeListeners.isEmpty()) return;
-            for (ResumeEntry e : resumeListeners.values()) {
-                if (e.sawPause) {
-                    if (snap == null) snap = new ArrayList<>();
-                    snap.add(e.listener);
+            for (java.util.Map.Entry<Integer, ResumeEntry> e : resumeListeners.entrySet()) {
+                if (e.getValue().sawPause) {
+                    if (snap == null) {
+                        tokens = new ArrayList<>();
+                        snap = new ArrayList<>();
+                    }
+                    tokens.add(e.getKey());
+                    snap.add(e.getValue().listener);
                 }
             }
         }
         if (snap != null) {
-            for (ResumeListener l : snap) l.onResumed();
+            for (int i = 0; i < snap.size(); i++) {
+                final ResumeListener l = snap.get(i);
+                if (!LapisOwner.notify(l::onResumed)) removeResumeListener(tokens.get(i));
+            }
         }
     }
 
@@ -96,7 +107,7 @@ public final class LapisHost {
     }
 
     /** The same for a system question that comes as an IntentSender. */
-    static boolean launchSenderForResult(IntentSender sender, ActivityResultCallback callback) {
+    public static boolean launchSenderForResult(IntentSender sender, ActivityResultCallback callback) {
         LapisActivity a = LapisNative.activity;
         if (a == null || a.isFinishing() || a.isDestroyed()) return false;
         a.launchForResult(code -> a.startIntentSenderForResult(sender, code, null, 0, 0, 0), callback);
@@ -130,36 +141,5 @@ public final class LapisHost {
     public static boolean permissionAsked(String permission) {
         LapisActivity a = LapisNative.activity;
         return askedStore().getBoolean(permission, false) || a != null && a.shouldShowRequestPermissionRationale(permission);
-    }
-
-    /** Shows a native AlertDialog (alert when confirm=false, OK/Cancel when confirm=true) on the foreground LapisActivity. */
-    public static boolean showDialog(final String message, final boolean confirm, final DialogCallback callback) {
-        final LapisActivity a = LapisNative.activity;
-        if (a == null || a.isFinishing() || a.isDestroyed()) return false;
-        final AtomicBoolean done = new AtomicBoolean(false);
-        a.runOnUiThread(() -> {
-            try {
-                AlertDialog.Builder b = new AlertDialog.Builder(a)
-                        .setMessage(message)
-                        .setPositiveButton(android.R.string.ok, (d, which) -> {
-                            if (done.compareAndSet(false, true)) callback.onResult(true, null);
-                        })
-                        .setOnCancelListener(d -> {
-                            if (done.compareAndSet(false, true)) callback.onResult(false, null);
-                        })
-                        .setOnDismissListener(d -> {
-                            if (done.compareAndSet(false, true)) callback.onResult(false, null);
-                        });
-                if (confirm) {
-                    b.setNegativeButton(android.R.string.cancel, (d, which) -> {
-                        if (done.compareAndSet(false, true)) callback.onResult(false, null);
-                    });
-                }
-                b.show();
-            } catch (Throwable t) {
-                if (done.compareAndSet(false, true)) callback.onResult(false, t.toString());
-            }
-        });
-        return true;
     }
 }

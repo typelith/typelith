@@ -23,10 +23,10 @@ export function statusOf(code: number): Contract.BiometricStatus {
   return "unavailable";
 }
 
-export function outcomeOfError(code: number): Contract.BiometricOutcome | "hardware-unavailable" {
-  if (code === ERROR_USER_CANCELED || code === ERROR_CANCELED || code === ERROR_NEGATIVE_BUTTON) return "cancelled";
-  if (code === ERROR_LOCKOUT || code === ERROR_LOCKOUT_PERMANENT) return "locked-out";
+export function outcomeOfError(code: number): boolean | null | "locked" | "hardware-unavailable" {
+  if (code === ERROR_USER_CANCELED || code === ERROR_CANCELED || code === ERROR_NEGATIVE_BUTTON) return null;
+  if (code === ERROR_LOCKOUT || code === ERROR_LOCKOUT_PERMANENT) return "locked";
   // 14: BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL, no screen lock to fall back on
   if (code === ERROR_HW_UNAVAILABLE || code === ERROR_HW_NOT_PRESENT || code === ERROR_NO_BIOMETRICS || code === 14) return "hardware-unavailable";
-  return "failed";
+  return false;
 }

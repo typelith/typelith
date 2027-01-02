@@ -11,7 +11,7 @@ export const skip = chrome ? false : "NOT RUN: $CHROME names no browser";
 const packages = resolve(import.meta.dirname, "../../..");
 const imports = {
   "@lapisui/capability-types": "/lapis-capability-types/src/index.ts", "@lapisui/capability-types/feed": "/lapis-capability-types/src/feed.ts", "@lapisui/capability-types/playback-web": "/lapis-capability-types/src/playback-web.ts",
-  "@typelith/bindgen-runtime/transport": "/bindgen-runtime/src/transport.ts", "@typelith/bindgen-runtime/bytes": "/bindgen-runtime/src/bytes.ts",
+  "@typelith/bindgen-runtime/error": "/bindgen-runtime/src/error.ts", "@typelith/bindgen-runtime/transport": "/bindgen-runtime/src/transport.ts", "@typelith/bindgen-runtime/bytes": "/bindgen-runtime/src/bytes.ts",
 };
 
 /** Runs `body` (the inside of an async function, with `openAudioPlayer`, `openVideoPlayer`, `tone(seconds)` and `elements`, the audio elements made) and gives what it returns. */

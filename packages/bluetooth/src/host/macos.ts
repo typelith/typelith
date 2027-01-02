@@ -4,7 +4,7 @@
 // program end. A write asks for a response.
 import type { BleConnection, Characteristic, Device, scan as Scan } from "../contract.d.ts";
 import { ownBytes, PlatformError, type Bytes, type Feed } from "@lapisui/capability-types";
-import { queuedFeed } from "@lapisui/capability-types/feed";
+import { aborted, queued } from "@lapisui/capability-types/feed";
 import { objcError } from "@lapisui/capability-types/objc";
 import type { objc } from "lith:ffi";
 import { execPath } from "lith:process";
@@ -197,46 +197,44 @@ async function connect(peripheral: CB.CBPeripheral): Promise<BleConnection> {
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-export const scan: typeof Scan = async options => {
+export const scan: typeof Scan = options => queued<Device>(async (emit, signal, end) => {
   await ready();
+  if (signal.aborted) return;
   // the framework raises on a UUID it cannot read, and the process ends
   const wanted = (options?.services ?? []).map(uuid);
   for (const service of wanted) if (!UUID.test(service)) throw new PlatformError("UNSUPPORTED_OPTION", `not a Bluetooth UUID: ${service}`);
   if (found !== undefined) throw new PlatformError("UNSUPPORTED_OPTION", "a scan is already running");
   const seen = new Set<string>();
-  const feed = queuedFeed<Device>(async () => {
-    clearTimeout(timer);
-    found = undefined;
-    await manager?.stopScan();
-    await release();
-  });
-  let timer: ReturnType<typeof setTimeout> | undefined = undefined;
+  let acquired = false;
+  let scanning = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   found = peripheral => {
     const id = idOf(peripheral);
     if (seen.has(id)) { peripheral.close(); return; }
     seen.add(id);
     // the handle stays with the device: connect() needs this very object
-    feed.push({ id, name: peripheral.name, connect: () => connect(peripheral) });
+    emit({ id, name: peripheral.name, connect: () => connect(peripheral) });
   };
-  let central: CB.CBCentralManager;
   try {
-    central = await acquire();
-  } catch (error) {
-    found = undefined;
-    throw error;
-  }
-  const services = wanted.map(service => CB.CBUUID.UUIDWithString(service));
-  try {
-    await central.scanForPeripheralsWithServicesOptions(services.length === 0 ? null : services, null);
-  } catch (error) {
-    // gives the manager back, or the program never ends
-    await feed.close();
-    throw error;
+    const central = await acquire();
+    acquired = true;
+    if (signal.aborted) return;
+    const services = wanted.map(service => CB.CBUUID.UUIDWithString(service));
+    try {
+      await central.scanForPeripheralsWithServicesOptions(services.length === 0 ? null : services, null);
+      scanning = true;
+    } finally {
+      for (const service of services) service.close();
+    }
+    if (signal.aborted) return;
+    const timeout = options?.timeoutMs;
+    if (timeout !== undefined && timeout > 0) timer = setTimeout(end, timeout);
+    await aborted(signal);
   } finally {
-    for (const service of services) service.close();
+    clearTimeout(timer);
+    found = undefined;
+    if (scanning) await manager?.stopScan();
+    if (acquired) await release();
   }
-  const timeout = options?.timeoutMs;
-  if (timeout !== undefined && timeout > 0) timer = setTimeout(() => { void feed.close(); }, timeout);
-  return feed;
-};
+}, options?.signal);
 scan satisfies typeof Scan;

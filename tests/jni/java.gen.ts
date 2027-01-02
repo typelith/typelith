@@ -40,9 +40,9 @@ export class StringBuilder extends jni.JavaObject<"java.lang.StringBuilder" | "j
   appendObject(p0: jni.Input<"java.lang.Object"> | null): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendObject(this, p0)); }
   appendStringBuffer(p0: jni.JavaObject<"java.lang.StringBuffer"> | null): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendStringBuffer(this, p0)); }
   appendBoolean(p0: boolean): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendBoolean(this, p0)); }
-  appendCharArray(p0: string | null): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendCharArray(this, p0)); }
+  appendCharArray(p0: string | jni.JavaObject<"char[]"> | null): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendCharArray(this, p0)); }
   appendCharSequenceIntInt(p0: jni.Input<"java.lang.CharSequence"> | null, p1: number, p2: number): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendCharSequenceIntInt(this, p0, p1, p2)); }
-  appendCharArrayIntInt(p0: string | null, p1: number, p2: number): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendCharArrayIntInt(this, p0, p1, p2)); }
+  appendCharArrayIntInt(p0: string | jni.JavaObject<"char[]"> | null, p1: number, p2: number): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendCharArrayIntInt(this, p0, p1, p2)); }
   charAt(p0: number): string { return $StringBuilder_charAt(this, p0); }
   length(): number { return $StringBuilder_length(this); }
 }

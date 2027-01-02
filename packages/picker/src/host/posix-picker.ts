@@ -30,8 +30,9 @@ export function posixPicker(choose: (request: Request) => Promise<readonly strin
     return paths;
   }
 
-  async function files(request: Request, max: number): Promise<Contract.FileSelection> {
+  async function files(request: Request, max: number): Promise<Contract.FileSelection | null> {
     const paths = await answer(request, max);
+    if (paths.length === 0) return null;
     const picked: Contract.PickedFile[] = [];
     try {
       for (const path of paths) picked.push(await pickedFile(path));
@@ -42,8 +43,13 @@ export function posixPicker(choose: (request: Request) => Promise<readonly strin
     return selection(picked);
   }
 
+  const openFile: typeof Contract.openFile = async (opts = {}) => {
+    const [path] = await answer({ kind: "files", title: "Open", multiple: false, types: opts.types }, 1);
+    return path === undefined ? null : pickedFile(path);
+  };
+
   const openFiles: typeof Contract.openFiles = async (opts = {}) =>
-    files({ kind: "files", title: "Open", multiple: opts.multiple ?? false, types: opts.types }, opts.multiple ? Infinity : 1);
+    files({ kind: "files", title: "Open", multiple: true, types: opts.types }, Infinity);
 
   const openDirectory: typeof Contract.openDirectory = async opts => {
     const [path] = await answer({ kind: "directory", title: "Open Folder", multiple: false });
@@ -58,7 +64,7 @@ export function posixPicker(choose: (request: Request) => Promise<readonly strin
   const exportFile: typeof Contract.exportFile = async (source, opts = {}) => {
     const suggestedName = opts.suggestedName ?? (source as { readonly name?: string }).name ?? "download";
     const saved = await saveFile({ ...opts, suggestedName });
-    return saved === null ? "cancelled" : exportTo(saved, source);
+    return saved === null ? null : exportTo(saved, source);
   };
 
   const pickMedia: typeof Contract.pickMedia = async (opts = {}) => {
@@ -68,6 +74,7 @@ export function posixPicker(choose: (request: Request) => Promise<readonly strin
     const accept: Record<string, string[]> = {};
     for (const kind of types) accept[`${kind}/*`] = [];
     const result = await files({ kind: "files", title: "Choose Media", multiple: max > 1, types: [{ description: types.join(", "), accept }] }, max);
+    if (result === null) return null;
     // The chooser knows more types than the extension table. Only a known mismatch disproves its answer.
     if (result.files.some(f => f.mimeType !== UNKNOWN_TYPE && !types.some(t => f.mimeType.startsWith(`${t}/`)))) {
       await result.close();
@@ -75,5 +82,5 @@ export function posixPicker(choose: (request: Request) => Promise<readonly strin
     }
     return result;
   };
-  return { openFiles, openDirectory, saveFile, exportFile, pickMedia };
+  return { openFile, openFiles, openDirectory, saveFile, exportFile, pickMedia };
 }

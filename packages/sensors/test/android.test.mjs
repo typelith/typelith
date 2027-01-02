@@ -1,6 +1,6 @@
 // @lapisui/sensors on Android: end to end on the emulator. test/android/sensors-main.ts is built into
 // a signed APK (dev and release) and started; `settings put system user_rotation` turns the real display (WindowManagerService is the
-// ground truth: `dumpsys window displays` mCurrentRotation) and orientations() must follow. The IMU opens and the pedometer are
+// ground truth: `dumpsys window displays` mCurrentRotation) and watchOrientation() must follow. The IMU opens and the pedometer are
 // NOT_IMPLEMENTED (typed, asserted); `adb emu sensor set acceleration` can drive the emulator's accelerometer once they are implemented.
 import { test } from "node:test";
 import assert from "node:assert/strict";

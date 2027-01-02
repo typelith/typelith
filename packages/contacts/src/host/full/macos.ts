@@ -1,5 +1,5 @@
 // macOS @lapisui/contacts/full: the Contacts framework through `lith bindgen objc --ffi` (../../gen/macos.gen.ts,
-// bindgen/darwin/gen-objc.sh). Only requestPermission() shows the system's dialog: every other call checks the grant
+// bindgen/darwin/gen-objc.sh). Only permission.request() shows the system's dialog: every other call checks the grant
 // first. Reading a property that was not fetched raises, so only the keys in KEYS are read.
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
@@ -21,7 +21,7 @@ function keys(): readonly objc.Instance<"id<CNKeyDescriptor>">[] {
   return keyObjects ??= KEYS.map(k => objc.box("NSString", k).as("id<CNKeyDescriptor>"));
 }
 
-export async function getPermission(): Promise<Contract.ContactsPermission> {
+async function getPermission(): Promise<Contract.ContactsPermission> {
   switch (CN.CNContactStore.authorizationStatusForEntityType(CN.CNEntityTypeContacts)) {
     case CN.CNAuthorizationStatusNotDetermined: return "prompt";
     case CN.CNAuthorizationStatusAuthorized: return "granted";
@@ -29,9 +29,8 @@ export async function getPermission(): Promise<Contract.ContactsPermission> {
     default: return "denied";
   }
 }
-getPermission satisfies typeof Contract.getPermission;
 
-export async function requestPermission(): Promise<Contract.ContactsPermission> {
+async function requestPermission(): Promise<Contract.ContactsPermission> {
   // the system attributes a program outside a bundle to whoever started it
   if (!execPath.includes(".app/Contents/MacOS/")) throw new PlatformError("BUNDLE_REQUIRED", "contacts access needs an application bundle");
   using store = CN.CNContactStore.init();
@@ -48,7 +47,11 @@ export async function requestPermission(): Promise<Contract.ContactsPermission> 
   }
   return getPermission();
 }
-requestPermission satisfies typeof Contract.requestPermission;
+
+export const permission: typeof Contract.permission = {
+  get: getPermission,
+  request: requestPermission,
+};
 
 async function open(): Promise<CN.CNContactStore> {
   if (await getPermission() !== "granted") throw new PlatformError("PERMISSION_DENIED");
@@ -86,7 +89,7 @@ function read(c: CN.CNContact): Contract.Contact {
   return { id: c.identifier, displayName: nameOf(c), phones, emails };
 }
 
-export async function listContacts(): Promise<readonly Contract.Contact[]> {
+export async function list(): Promise<readonly Contract.Contact[]> {
   using store = await open();
   const out = new Map<string, Contract.Contact>();
   try {
@@ -104,7 +107,7 @@ export async function listContacts(): Promise<readonly Contract.Contact[]> {
   }
   return [...out.values()];
 }
-listContacts satisfies typeof Contract.listContacts;
+list satisfies typeof Contract.list;
 
 /** The rows to set for `wanted`, made from the contact's `old` ones; `undefined` when they are the same. */
 function rows(
@@ -153,7 +156,7 @@ function fill(c: CN.CNMutableContact, data: Contract.ContactData, before?: CN.CN
   if (emails.set !== undefined) c.emailAddresses = emails.set;
 }
 
-export async function createContact(data: Contract.ContactData): Promise<Contract.Contact> {
+export async function create(data: Contract.ContactData): Promise<Contract.Contact> {
   using store = await open();
   using contact = CN.CNMutableContact.init();
   fill(contact, data);
@@ -162,7 +165,7 @@ export async function createContact(data: Contract.ContactData): Promise<Contrac
   try { store.executeSaveRequestError(request); } catch (error) { throw objcError(error); }
   return { ...data, id: contact.identifier };
 }
-createContact satisfies typeof Contract.createContact;
+create satisfies typeof Contract.create;
 
 /** Saves what `change` asks of a mutable copy of the contact `id`. */
 async function save(id: string, change: (copy: CN.CNMutableContact, request: CN.CNSaveRequest, contact: CN.CNContact) => void): Promise<void> {
@@ -177,12 +180,12 @@ async function save(id: string, change: (copy: CN.CNMutableContact, request: CN.
   try { store.executeSaveRequestError(request); } catch (error) { throw objcError(error); }
 }
 
-export async function updateContact(id: string, data: Contract.ContactData): Promise<void> {
+export async function update(id: string, data: Contract.ContactData): Promise<void> {
   await save(id, (copy, request, contact) => { fill(copy, data, contact); request.updateContact(copy); });
 }
-updateContact satisfies typeof Contract.updateContact;
+update satisfies typeof Contract.update;
 
-export async function deleteContact(id: string): Promise<void> {
+export async function remove(id: string): Promise<void> {
   await save(id, (copy, request) => { request.deleteContact(copy); });
 }
-deleteContact satisfies typeof Contract.deleteContact;
+remove satisfies typeof Contract.remove;

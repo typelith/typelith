@@ -1,10 +1,10 @@
-// Android only so far. iOS, macOS and Windows reject with NOT_IMPLEMENTED, as does saveToLibrary on Linux. /manage on Linux (no media
+// Android only so far. iOS, macOS and Windows reject with NOT_IMPLEMENTED, as does save on Linux. /manage on Linux (no media
 // store) and both entries on the Web reject with UNSUPPORTED_OS.
-import type { Lease, OwnedSource, Source } from "@lapisui/capability-types";
+import type { Lease, OwnedSource, Permission, Source } from "@lapisui/capability-types";
 
 /** Add only. Android 10+ needs no runtime grant.
  * Stream once into a pending item, publishing on success or removing on failure. */
-export declare function saveToLibrary(source: Source, options?: { album?: string }): Promise<void>;
+export declare function save(source: Source, options?: { album?: string }): Promise<void>;
 
 // /manage only
 /** Limited access covers only the selection (Android 14+). */
@@ -29,12 +29,11 @@ export interface MediaAsset extends OwnedSource, Lease {
   asFile(): Promise<File | null>;
   readonly id: string;
 }
-export declare function getPermission(): Promise<MediaLibraryPermission>;
-export declare function requestPermission(): Promise<MediaLibraryPermission>;
+export declare const permission: Permission<MediaLibraryPermission>;
 export declare function manageSelection(): Promise<MediaLibraryPermission>;
 /** Visible images and videos, newest additions first. Pass next as after for another page (default 500). */
-export declare function listAssets(options?: { after?: string; limit?: number }): Promise<{ items: readonly AssetInfo[]; next: string | null }>;
-export declare function assetInfo(id: string): Promise<AssetInfo | null>;
-export declare function openAsset(id: string): Promise<MediaAsset>;
+export declare function list(options?: { after?: string; limit?: number }): Promise<{ items: readonly AssetInfo[]; next: string | null }>;
+export declare function info(id: string): Promise<AssetInfo | null>;
+export declare function open(id: string): Promise<MediaAsset>;
 /** Media that another application added: Android asks the user first, and keeping it rejects with USER_CANCELLED. */
-export declare function deleteAsset(id: string): Promise<void>;
+export declare function remove(id: string): Promise<void>;

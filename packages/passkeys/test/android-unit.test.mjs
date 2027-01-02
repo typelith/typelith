@@ -3,8 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  decodeAuthenticationResponse, decodeRegistrationResponse, encodeCreationOptions, encodeRequestOptions, fromBase64Url, toBase64Url,
+  decodeAuthenticationResponse, decodeRegistrationResponse, encodeCreationOptions, encodeRequestOptions, fromBase64Url, mapCredentialException, toBase64Url,
 } from "../src/host/android-map.ts";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("WebAuthn Level 3 base64url and JSON encoding/decoding", () => {
   const bytes = new Uint8Array([0, 1, 2, 250, 251, 255]);
@@ -61,4 +62,79 @@ test("fromBase64Url rejects len % 4 === 1 and malformed padding while keeping va
   for (const bad of ["A", "AAAAA", "A===", "AA===", "QQ="]) {
     assert.throws(() => fromBase64Url(bad), { code: "CORRUPT" }, `expected CORRUPT for "${bad}"`);
   }
+});
+
+test("mapCredentialException maps CredentialManager exception types", () => {
+  assert.equal(mapCredentialException(null), "INTERNAL");
+  assert.equal(mapCredentialException("android.credentials.CreateCredentialException.TYPE_USER_CANCELED"), "USER_CANCELLED");
+  assert.equal(mapCredentialException("androidx.credentials.TYPE_CREATE_CREDENTIAL_UNSUPPORTED_EXCEPTION"), "UNSUPPORTED_OS");
+  assert.equal(mapCredentialException("android.credentials.GetCredentialException.TYPE_NO_CREDENTIAL"), "HARDWARE_UNAVAILABLE");
+  assert.equal(mapCredentialException("android.credentials.CreateCredentialException.TYPE_NO_CREATE_OPTIONS"), "HARDWARE_UNAVAILABLE");
+  assert.equal(mapCredentialException("android.credentials.CreateCredentialException.TYPE_UNKNOWN"), "INTERNAL");
+});
+
+test("passkeys host checks API level, provider availability, foreground Activity, and returns null on cancel", async t => {
+  const { host, fixture } = await androidHost(new URL("../src/host/android.ts?test=probe", import.meta.url), `
+    const dispose = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() {} });
+    export const state = { sdk: 33, hasCm: true, empty: false, act: null };
+    export const Build_VERSION = { get SDK_INT() { return state.sdk; } };
+    export const application = () => ({});
+    export const activity = () => state.act;
+    export const systemService = () => state.hasCm ? dispose({ as: () => dispose() }) : null;
+    export class Context {
+      getPackageManager() { return dispose({ queryIntentServices: () => dispose({ isEmpty: () => state.empty }) }); }
+      getMainExecutor() { return dispose(); }
+    }
+    export class Activity {
+      constructor(a) { this._a = a; }
+      isFinishing() { return this._a.finishing; }
+      isDestroyed() { return this._a.destroyed; }
+      as() { return dispose(); }
+      close() {}
+      [Symbol.dispose]() {}
+    }
+    export const Intent = { create: () => dispose() };
+    export const Bundle = { create: () => dispose({ putString() {}, getString: () => null }) };
+  `);
+  const createReq = {
+    challenge: new Uint8Array([1, 2]),
+    rp: { id: "lith.dev", name: "Lith" },
+    user: { id: new Uint8Array([3]), name: "a", displayName: "A" },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+  };
+  assert.equal(await host.available(), false);
+  await assert.rejects(host.create(createReq), { code: "UNSUPPORTED_OS" });
+
+  fixture.state.sdk = 34;
+  fixture.state.empty = true;
+  assert.equal(await host.available(), false);
+  await assert.rejects(host.create(createReq), { code: "HARDWARE_UNAVAILABLE" });
+
+  fixture.state.empty = false;
+  assert.equal(await host.available(), true);
+  await assert.rejects(host.create(createReq), { code: "INTERNAL", message: /no foreground Activity/ });
+  fixture.state.act = { finishing: true, destroyed: false };
+  await assert.rejects(host.authenticate({ challenge: new Uint8Array([1]) }), { code: "INTERNAL", message: /no foreground Activity/ });
+
+  fixture.state.act = { finishing: false, destroyed: false };
+  const disposable = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() {} });
+  t.after(() => { delete globalThis.__lithJniShim; });
+  globalThis.__lithJniShim = {
+    constructorMethod: () => () => disposable(),
+    method: (cls, name) => {
+      if (cls === "android.credentials.CredentialManager" && (name === "createCredential" || name === "getCredential")) {
+        return (_cm, _ctx, _req, _sig, _exec, receiver) => {
+          const errType = name === "createCredential"
+            ? "android.credentials.CreateCredentialException.TYPE_USER_CANCELED"
+            : "android.credentials.GetCredentialException.TYPE_USER_CANCELED";
+          receiver.methods.onError.call(disposable({ as: () => disposable({ errType }), errType }));
+        };
+      }
+      if (name === "getType") return err => err.errType;
+      if (name === "getMessage") return () => "cancelled";
+      return () => disposable();
+    },
+  };
+  assert.equal(await host.create(createReq), null);
+  assert.equal(await host.authenticate({ challenge: new Uint8Array([1]) }), null);
 });

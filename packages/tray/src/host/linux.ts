@@ -56,7 +56,7 @@ interface Published {
   readonly stop: AbortController;
 }
 
-class LinuxTray implements Contract.TrayHandle {
+class LinuxTray implements Contract.Tray {
   private readonly feeds = new Set<EventFeed<Contract.TrayEvent>>();
   private closed: Promise<void> | null = null;
   private published: Published | null = null;
@@ -283,11 +283,9 @@ class LinuxTray implements Contract.TrayHandle {
     if (this.closed !== null) throw new PlatformError("INTERNAL", "the tray is closed");
   }
 
-  setTitle(title: string): Promise<void> { return this.update({ title }); }
-
-  events(): Feed<Contract.TrayEvent> {
-    const feed: EventFeed<Contract.TrayEvent> = queuedFeed<Contract.TrayEvent>(() => { this.feeds.delete(feed); }, { discardOnClose: true });
-    if (this.closed !== null) feed.end(); else this.feeds.add(feed);
+  events(opts?: { signal?: AbortSignal }): Feed<Contract.TrayEvent> {
+    const feed: EventFeed<Contract.TrayEvent> = queuedFeed<Contract.TrayEvent>(() => { this.feeds.delete(feed); }, { discardOnClose: true, signal: opts?.signal });
+    if (this.closed !== null) feed.end(); else if (!feed.closed) this.feeds.add(feed);
     return feed;
   }
 
@@ -317,7 +315,7 @@ class LinuxTray implements Contract.TrayHandle {
   [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
 
-export const createTray: typeof Contract.createTray = async (options) => {
+export const open: typeof Contract.open = async (options) => {
   if (live) throw new PlatformError("UNSUPPORTED_OPTION", "one tray per program on Linux");
   live = true;
   let tray: LinuxTray | null = null;

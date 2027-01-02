@@ -21,7 +21,7 @@
   "lapis": {
     "entry": "src/main.tsx",
     "source": [
-      "import { Text, View, render } from \"@lapisui/core\";",
+      "import { Text, View, Window } from \"@lapisui/core\";",
       "import { signal } from \"@lapisui/core/signals\";",
       "import { Button, Card, Field } from \"@lapisui/kit\";",
       "",
@@ -42,8 +42,8 @@
       "  );",
       "}",
       "",
-      "const app = render(() => <App />, { width: 480, height: 320 });",
-      "await app.closed;"
+      "const win = Window.open(() => <App />, { width: 480, height: 320 });",
+      "await win.closed;"
     ],
     "files": {
       "lith.theme.ts": [

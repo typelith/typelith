@@ -25,24 +25,24 @@ async function main(): Promise<void> {
   try { await notifications.getPermission(); console.log("notifications ok"); } catch (e) { console.log("notifications", code(e)); }
   console.log("biometrics", await biometrics.status());
   // nothing is heard: an empty utterance, and a voice and a language no machine has
-  console.log("voices", (await speech.listVoices()).length > 0);
+  console.log("voices", (await speech.voices()).length > 0);
   await (await speech.speak("")).finished;
   try { await (await speech.speak("x", { voiceId: "no.such.voice" })).finished; } catch (e) { console.log("voice", code(e)); }
   try { await (await speech.speak("x", { language: "zz-ZZ" })).finished; } catch (e) { console.log("language", code(e)); }
   console.log("spoken");
   // Nothing here asks for a permission, and nothing reads the user's own data: a call that would is made only while
   // the program has no grant, which is what it is then refused for.
-  const events = await calendar.getPermission();
+  const events = await calendar.permission.get();
   console.log("calendar", events);
-  if (events !== "granted") try { await calendar.listEvents(0, 1000); } catch (e) { console.log("events", code(e)); }
-  const where = (await location.getPermission()).state;
+  if (events !== "granted") try { await calendar.list(0, 1000); } catch (e) { console.log("events", code(e)); }
+  const where = (await location.permission.get()).state;
   console.log("location", where);
   if (where !== "granted") try { await location.current(); } catch (e) { console.log("current", code(e)); }
-  const people = await contacts.getPermission();
+  const people = await contacts.permission.get();
   console.log("contacts", people);
-  if (people !== "granted") try { await contacts.listContacts(); } catch (e) { console.log("list", code(e)); }
+  if (people !== "granted") try { await contacts.list(); } catch (e) { console.log("list", code(e)); }
   // a scan inside a bundle would ask the user: only the refusal outside one is taken
-  try { await bluetooth.scan(); } catch (e) { console.log("scan", code(e)); }
+  try { await bluetooth.scan()[Symbol.asyncIterator]().next(); } catch (e) { console.log("scan", code(e)); }
 }
 await main();
 `;

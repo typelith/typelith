@@ -32,7 +32,7 @@ export async function status(): Promise<Contract.BiometricStatus> {
 }
 status satisfies typeof Contract.status;
 
-export async function authenticate(options: Contract.Challenge): Promise<Contract.BiometricOutcome> {
+export async function authenticate(options: Contract.Challenge): Promise<boolean | null> {
   // an empty reason raises an Objective-C exception, which ends the process
   if (options.reason === "") throw new PlatformError("UNSUPPORTED_OPTION", "a reason is required");
   const policy = options.policy === "biometric-or-credential" ? LA.LAPolicyDeviceOwnerAuthentication
@@ -40,7 +40,7 @@ export async function authenticate(options: Contract.Challenge): Promise<Contrac
     : LA.LAPolicyDeviceOwnerAuthenticationWithBiometrics;
   using c = LA.LAContext.init();
   const now = statusOf(c, policy);
-  if (now === "locked-out") return "locked-out";
+  if (now === "locked-out") throw new PlatformError("LOCKED", now);
   if (now !== "available") throw new PlatformError("HARDWARE_UNAVAILABLE", now);
   if (options.cancelLabel !== undefined && options.cancelLabel !== "") c.localizedCancelTitle = options.cancelLabel;
   try {
@@ -50,12 +50,12 @@ export async function authenticate(options: Contract.Challenge): Promise<Contrac
         else resolve(success);
       });
     });
-    return ok ? "authenticated" : "failed";
+    return ok;
   } catch (error) {
     switch (laCode(error)) {
-      case -1: return "failed";
-      case -2: case -3: case -4: case -9: return "cancelled";
-      case -8: return "locked-out";
+      case -1: return false;
+      case -2: case -3: case -4: case -9: return null;
+      case -8: throw new PlatformError("LOCKED", error);
       default: throw objcError(error);
     }
   }

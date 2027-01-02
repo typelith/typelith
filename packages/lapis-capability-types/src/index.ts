@@ -1,5 +1,6 @@
-import { PlatformError, type Feed, type PlatformErrorCode, type UnsupportedMedia } from "@typelith/bindgen-runtime/transport";
-export { PlatformError, type PlatformErrorCode, type Feed, type Lease, type Source, type UnsupportedMedia } from "@typelith/bindgen-runtime/transport";
+import { PlatformError, type PlatformErrorCode, type UnsupportedMedia } from "@typelith/bindgen-runtime/error";
+export { PlatformError, webError, type PlatformErrorCode, type UnsupportedMedia, type UserAction } from "@typelith/bindgen-runtime/error";
+export type { Feed, Lease, Source } from "@typelith/bindgen-runtime/transport";
 export { ownBytes, type Bytes } from "@typelith/bindgen-runtime/bytes";
 export type { OwnedSource } from "@typelith/bindgen-runtime/source";
 
@@ -35,19 +36,6 @@ export function unsupported(): never {
   throw new PlatformError("UNSUPPORTED_OS");
 }
 
-export function webError(error: unknown): PlatformError {
-  if (error instanceof PlatformError) return error;
-  if (error instanceof Error) {
-    switch (error.name) {
-      case "AbortError": return new PlatformError("USER_CANCELLED", error);
-      case "NotAllowedError": case "SecurityError": return new PlatformError("PERMISSION_DENIED", error);
-      case "NotSupportedError": return new PlatformError("UNSUPPORTED_OPTION", error);
-      case "QuotaExceededError": return new PlatformError("TOO_LARGE", error);
-    }
-  }
-  return new PlatformError("INTERNAL", error);
-}
-
 /** Java Closeable.close and releasing a JNI reference are distinct operations.
  * Synchronous host queries must close the resource before returning. */
 export function closeOwned(resource: { close_(): void; close(): Promise<void> }): void {
@@ -70,6 +58,12 @@ export async function eachChunk(stream: ReadableStream<Uint8Array>, write: (chun
   }
 }
 
-/** Something the user did outside the application's windows, such as a click on a notice. `AppWindow.activate` of @lapisui/window takes it as
- * the reason to come to the front. `activationToken`: what the desktop gave for this one action; a Linux desktop may give none. */
-export interface UserAction { readonly activationToken?: string }
+/** Rectangle on the desktop in logical points (`window.devicePixelRatio` scales to physical pixels). */
+export interface ScreenRect { x: number; y: number; width: number; height: number }
+
+/** What an entry point that needs the consent of the user exports as `permission`. `get` never asks. `request` asks where the system still does,
+ *  and answers what holds then. */
+export interface Permission<S = "prompt" | "granted" | "denied" | "restricted"> {
+  get(): Promise<S>;
+  request(): Promise<S>;
+}

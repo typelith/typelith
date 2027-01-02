@@ -5,6 +5,7 @@
 // KeyStore.containsAlias; deleting the entry makes the item KEY_INVALIDATED), and process death (a second process decrypts the first's items).
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { accountFile, serviceDir } from "../src/host/android-map.ts";
@@ -33,6 +34,27 @@ for (const mode of ["dev", "release"]) {
       assert.equal(waitLog(afterPrefix("reopened "), "reopened"), key);
       assert.equal(waitLog(afterPrefix("stale "), "stale"), "KEY_INVALIDATED");
       assert.equal(waitLog(afterPrefix("deleted "), "deleted"), "KEY_INVALIDATED");
+    } finally { stopApp(app); built.cleanup(); }
+  });
+
+  test(`AndroidKeyStore signing creation is safe across main and two Workers (${mode})`, { skip }, async () => {
+    const app = APP + ".signing.workers";
+    const built = await buildApk({
+      pkgDir: PKG,
+      mainTs: join(PKG, "test/android/signing-workers-main.ts"),
+      appId: app,
+      name: "SigningWorkers",
+      mode,
+      extraFiles: { "signing-worker.ts": readFileSync(join(PKG, "test/android/signing-worker.ts"), "utf8") },
+    });
+    try {
+      installAndStart(built.apk, app, { before: () => {
+        assert.match(shell("pm", "clear", app), /Success/);
+        shell("wm", "dismiss-keyguard");
+      } });
+      const res = JSON.parse(waitLog(afterPrefix("workers "), "workers", { seconds: 90 }));
+      assert.deepEqual(res, { rounds: 12, failures: [] });
+      waitLog(ls => ls.includes("done") || undefined, "done");
     } finally { stopApp(app); built.cleanup(); }
   });
 

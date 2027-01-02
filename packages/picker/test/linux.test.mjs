@@ -83,7 +83,7 @@ test("a pending FileChooser request belongs to the Lapis window that opened it",
     const { status } = await Promise.race([app.done, sleep(Math.max(1, deadline - performance.now()), { status: "timeout" }, { ref: false })]);
     assert.equal(status, 0, app.diagnostics());
     assert.ok(performance.now() <= deadline, "the picker process must exit within three seconds");
-    assert.ok(app.lines.includes(mode === "save" ? "null true" : "files 0"), app.diagnostics());
+    assert.ok(app.lines.includes("null true"), app.diagnostics());
     assert.equal(control("Closes"), mode === "headless" ? 's ""' : `s "${path}"`);
   });
 });
@@ -147,8 +147,8 @@ for (const mode of ["dev", "release"]) {
       // Escape closes the dialog (the GTK backend answers response 2), the Cancel button answers 1: both are "no choice"
       const esc = { keys: ["Escape"], enter: 0 };
       const cancel = { keys: [], enter: 0, cancel: true };
-      assert.equal(await step("cancel", [["Open", esc], ["Open Folder", esc], ["Save", cancel], ["Save", cancel]]),
-        "cancelled files 0\ncancelled directory null\ncancelled save null\ncancelled export cancelled\n");
+      assert.equal(await step("cancel", [["Open", esc], ["Open", esc], ["Open Folder", esc], ["Save", cancel], ["Save", cancel]]),
+        "cancelled file null\ncancelled files null\ncancelled directory null\ncancelled save null\ncancelled export null\n");
       assert.equal(await step("options", []), "bad media UNSUPPORTED_OPTION\n");
     } finally {
       await session.stop();

@@ -76,7 +76,7 @@ lith watch --run -- --window
 This is the entry that it writes:
 
 ```tsx
-import { Text, View, render } from "@lapisui/core";
+import { Text, View, Window } from "@lapisui/core";
 import { signal } from "@lapisui/core/signals";
 import { Button, Card, Field } from "@lapisui/kit";
 
@@ -97,8 +97,8 @@ function App() {
   );
 }
 
-const app = render(() => <App />, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <App />, { width: 480, height: 320 });
+await win.closed;
 ```
 
 `@lapisui/kit` has the [styled components](lapis/styling.md#lapisuikit). The colors and sizes that classes such as `bg-bg` and `p-inset-lg` name are tokens of its theme; `lith.theme.ts` extends that theme, and changes one color as an example. Light and dark follow the system. For an interface of your own, without the kit, delete `lith.theme.ts` and the dependency.

@@ -50,25 +50,28 @@ test("what the portal answers is a file of this machine or an error, never anoth
   const variant = `const variant = (signature, value) => ({ signature, value, get(s) { if (s !== signature) throw new TypeError(); return value; } });`;
   const portal = await importWithStubs(new URL("../src/host/linux-portal.ts", import.meta.url), {
     "lith:ffi": `${variant} export const dbus = { variant };`,
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
+    "@lapisui/core/window-runtime": "export const windowClosing = () => undefined;",
     "@typelith/bindgen-dbus/errors": `export const busError = e => e;`,
     "@typelith/bindgen-dbus/portal": `${variant} export const PORTAL = "", PORTAL_PATH = "", portalRequest = async () => ({ code: state.response, results: new Map([["uris", variant("as", state.uris)]]) });`,
     "../gen/linux.gen.js": `export class FileChooser {}`,
   }, state);
-  const { openFiles, saveFile } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+  const { openFile, openFiles, saveFile } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
     "lith:ffi": `${variant} export const dbus = { variant };`,
     "./linux-portal.js": `export const { ask, chosenPaths, flag, text } = state;`,
   }, portal);
-  const names = async uris => { state.uris = uris; return (await openFiles({ multiple: true })).files.map(f => f.name); };
+  const names = async uris => { state.uris = uris; return (await openFiles())?.files.map(f => f.name) ?? null; };
   assert.deepEqual(await names(["", "100%25.txt", "b%252Fc.txt", "%C3%A4%20b.txt"].map(n => `file://${dir}/${n || "a.txt"}`)), ["a.txt", "100%.txt", "b%2Fc.txt", "ä b.txt"]);
   assert.deepEqual(await names([`file://localhost${dir}/a.txt`]), ["a.txt"]);
+  state.uris = [`file://${dir}/a.txt`];
+  assert.equal((await openFile())?.name, "a.txt");
   for (const uri of ["smb://server/share/a.txt", `file://elsewhere${dir}/a.txt`, `file://${dir}/b%2Fc.txt`, "a.txt"]) {
     await assert.rejects(names([`file://${dir}/a.txt`, uri]), { code: "UNSUPPORTED_OPTION" }, uri);
     state.uris = [uri];
     await assert.rejects(saveFile(), { code: "UNSUPPORTED_OPTION" }, uri);
   }
   state.response = 1;
-  assert.deepEqual(await names([]), []);
+  assert.equal(await names([]), null);
+  assert.equal(await openFile(), null);
   assert.equal(await saveFile(), null);
 });
 

@@ -1,5 +1,5 @@
 // @lapisui/passkeys on Android: dev/release E2E.
-// On AOSP images without Google Play services / CredentialProviderService, asserts isPasskeySupported() === false and
+// On AOSP images without Google Play services / CredentialProviderService, asserts available() === false and
 // typed HARDWARE_UNAVAILABLE errors matching `cmd package query-services`. Live passkey ceremony is NOT RUN without GMS.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ for (const mode of ["dev", "release"]) {
       const res = JSON.parse(waitLog(afterPrefix("result "), "result"));
       const providers = shell("cmd", "package", "query-services", "-a", "android.service.credentials.CredentialProviderService");
       const hasProvider = !/No services found/.test(providers);
-      assert.equal(res.supported, hasProvider, `isPasskeySupported matched query-services (${providers.trim()})`);
+      assert.equal(res.supported, hasProvider, `available matched query-services (${providers.trim()})`);
       if (!hasProvider) {
         assert.equal(res.createCode, "HARDWARE_UNAVAILABLE");
         assert.equal(res.authCode, "HARDWARE_UNAVAILABLE");

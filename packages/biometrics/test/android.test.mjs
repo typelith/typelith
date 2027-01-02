@@ -25,14 +25,14 @@ for (const mode of ["dev", "release"]) {
       assert.ok(prompt1, "BiometricPrompt displayed our reason title");
       const touch = adb("emu", "finger", "touch", "1");
       assert.equal(touch.status, 0, touch.stderr);
-      assert.equal(JSON.parse(waitLog(afterPrefix("auth1 "), "auth1")), "authenticated");
+      assert.equal(JSON.parse(waitLog(afterPrefix("auth1 "), "auth1")), true);
 
       // 2. Cancel via negative button ("Abort")
       waitLog(ls => ls.includes("auth2_start") || undefined, "auth2_start");
       const abortBtn = findUiCenter(/<node[^>]*text="Abort"[^>]*>/, 18);
       assert.ok(abortBtn, "BiometricPrompt displayed custom cancelLabel 'Abort'");
       adb("shell", "input", "tap", String(abortBtn.x), String(abortBtn.y));
-      assert.equal(JSON.parse(waitLog(afterPrefix("auth2 "), "auth2")), "cancelled");
+      assert.equal(JSON.parse(waitLog(afterPrefix("auth2 "), "auth2")), null);
 
       waitLog(ls => ls.includes("done") || undefined, "done");
     } finally {

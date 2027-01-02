@@ -1,5 +1,6 @@
 import type * as Contract from "../contract.d.ts";
 import { type Feed, PlatformError, unsupported, webError } from "@lapisui/capability-types";
+import { latest } from "@lapisui/capability-types/feed";
 
 interface Sensor extends EventTarget {
   start(): void;
@@ -69,40 +70,20 @@ export function openAttitude(options?: Contract.SensorOptions) {
     return true;
   });
 }
-export function orientations(): Feed<Contract.Orientation> {
-  const orientation = globalThis.screen?.orientation ?? unsupported();
-  let closed = false;
-  let latest: Contract.Orientation | undefined = orientation.type;
-  let wake: (() => void) | undefined;
-  let subscribed = false;
-  function change() { latest = orientation.type; wake?.(); }
-  orientation.addEventListener("change", change);
-  async function close() {
-    closed = true;
-    orientation.removeEventListener("change", change);
-    wake?.();
-  }
-  return {
-    close, [Symbol.asyncDispose]: close,
-    async *[Symbol.asyncIterator]() {
-      if (subscribed) throw new PlatformError("UNSUPPORTED_OPTION");
-      subscribed = true;
-      try {
-        while (!closed) {
-          if (latest === undefined) await new Promise<void>(resolve => { wake = resolve; });
-          if (closed) return;
-          const value = latest!;
-          latest = undefined;
-          yield value;
-        }
-      } finally { await close(); }
-    },
-  };
+export function watchOrientation(opts?: { signal?: AbortSignal }): Feed<Contract.Orientation> {
+  return latest<Contract.Orientation>(async (emit, signal) => {
+    const orientation = globalThis.screen?.orientation;
+    if (!orientation) unsupported();
+    emit(orientation.type);
+    orientation.addEventListener("change", () => emit(orientation.type), { signal });
+  }, opts?.signal);
 }
-export const pedometerSteps = unsupported;
+export function watchSteps(opts?: { signal?: AbortSignal }): Feed<Contract.StepReading> {
+  return latest<Contract.StepReading>(async () => unsupported(), opts?.signal);
+}
 
 openAccelerometer satisfies typeof Contract.openAccelerometer;
 openGyroscope satisfies typeof Contract.openGyroscope;
 openAttitude satisfies typeof Contract.openAttitude;
-orientations satisfies typeof Contract.orientations;
-pedometerSteps satisfies typeof Contract.pedometerSteps;
+watchOrientation satisfies typeof Contract.watchOrientation;
+watchSteps satisfies typeof Contract.watchSteps;

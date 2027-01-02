@@ -9,7 +9,7 @@ import { UNKNOWN_IS_FAULT, busError } from "@typelith/bindgen-dbus/errors";
 import { PORTAL, PORTAL_PATH, portalRequest } from "@typelith/bindgen-dbus/portal";
 import { GlobalShortcuts, Session } from "../gen/linux.gen.js";
 import { type Accelerator, normalize, triggerOf } from "./accel.js";
-import { Changes } from "./changes.js";
+import { Channel } from "./changes.js";
 
 const str = (value: string): dbus.Variant => dbus.variant("s", value);
 let counter = 0;
@@ -49,7 +49,7 @@ function triggerDescription(results: ReadonlyMap<string, dbus.Variant>): string 
   return textOf(list.get("a(sa{sv})")[0]?.[1].get("trigger_description"));
 }
 
-export async function registerPortal(accelerator: Accelerator, handler: () => void, title: string | undefined, signal?: AbortSignal): Promise<Contract.ShortcutRegistration> {
+export async function openPortal(accelerator: Accelerator, title: string | undefined, signal?: AbortSignal): Promise<Contract.Shortcut> {
   try {
     let bus: dbus.Bus | undefined;
     let portal: GlobalShortcuts | undefined;
@@ -65,17 +65,21 @@ export async function registerPortal(accelerator: Accelerator, handler: () => vo
     const activePortal = portal;
     const activeSession = session;
     const id = "lapis-" + normalize(accelerator);
-    const changes = new Changes();
+    const presses = new Channel<void>();
+    const changes = new Channel<string>();
     const stop = new AbortController();
+    let effective = normalize(accelerator);
     void listen(activePortal.onActivated({ signal: stop.signal }), ([s, shortcut]) => {
-      if (s === activeSession && shortcut === id) handler();
+      if (s === activeSession && shortcut === id) presses.push(undefined);
     });
     void listen(activePortal.onShortcutsChanged({ signal: stop.signal }), ([s, shortcuts]) => {
       if (s !== activeSession) return;
       const text = textOf(shortcuts[0]?.[1].get("trigger_description"));
-      if (text !== undefined) changes.push(text);
+      if (text !== undefined) {
+        effective = text;
+        changes.push(text);
+      }
     });
-    let effective = normalize(accelerator);
     try {
       const bound = await requested(signal, (_b, options) => activePortal.bindShortcuts(activeSession, [[
         id, new Map([["description", str(title ?? id)], ["preferred_trigger", str(triggerOf(accelerator))]]),
@@ -87,11 +91,18 @@ export async function registerPortal(accelerator: Accelerator, handler: () => vo
       throw error;
     }
     async function close(): Promise<void> {
+      presses.end();
       changes.end();
       stop.abort();
       await new Session(activeBus, PORTAL, activeSession).close().catch(() => undefined);
     }
-    return { effectiveAccelerator: effective, changes: () => changes, close, [Symbol.asyncDispose]: close };
+    return {
+      get accelerator() { return effective; },
+      presses: opts => presses.feed(opts),
+      changes: opts => changes.feed(opts),
+      close,
+      [Symbol.asyncDispose]: close,
+    };
   } catch (error) {
     throw fail(error);
   }

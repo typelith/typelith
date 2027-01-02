@@ -2,7 +2,7 @@
 // 1. the iio-sensor-proxy orientation mapping (no bus);
 // 2. test/linux/sensors-main.ts built with `lith build` (dev and release, platform condition lith-linux) and run against the
 //    host's real system bus. a build machine often has no iio-sensor-proxy and no accelerometer: ground truth is `busctl` saying the name
-//    is not there, and the program must report raw IMU / step counter as NOT_IMPLEMENTED and orientations() as a typed
+//    is not there, and the program must report raw IMU / step counter as NOT_IMPLEMENTED and watchOrientation() as a typed
 //    UNSUPPORTED_OS;
 // 3. the live orientation path: a real iio-sensor-proxy over a mocked IIO accelerometer (umockdev), turned while the program
 //    watches (needs umockdev and the iio-sensor-proxy gcroots, cargo for the polkit stand-in; otherwise NOT RUN).
@@ -49,7 +49,7 @@ for (const mode of ["dev", "release"]) {
 // the same bus.
 const mockedSkip = hwSkip("iio-sensor-proxy");
 
-test("orientations() follows a real iio-sensor-proxy as the mocked accelerometer is turned", { skip: mockedSkip }, async () => {
+test("watchOrientation() follows a real iio-sensor-proxy as the mocked accelerometer is turned", { skip: mockedSkip }, async () => {
   const built = await buildLinuxProgram({ pkg: PKG, main: "test/linux/sensors-main.ts", mode: "dev", name: "sensors" });
   const proxy = await startSensorProxy(accelerometerDescription({ x: 0, y: -25.6, z: 0 }));
   try {

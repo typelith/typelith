@@ -8,7 +8,7 @@ import { IrError, ScopeNamer, Unsupported, parseIr, memberId, type Ir } from "./
 import { chosen, emitDBusClasses, type DBusClasses } from "./dbus/dbus-emit.ts";
 import { DBusXmlError, parseIntrospection } from "./dbus/dbus-xml.ts";
 import { emitJni, emitJniModule } from "./jvm/jni-emit.ts";
-import { emitJavaClasses, type JavaClasses } from "./jvm/jvm-emit.ts";
+import { emitJavaClasses, type JavaClasses, type JavaThread, type JavaThreads } from "./jvm/jvm-emit.ts";
 import { readClasses, type ClassFile } from "./jvm/jvm-class.ts";
 import { JvmFormatError } from "../util/jvm-signature.ts";
 import { lowerJvm, needsMainRelease } from "./jvm/jvm-lower.ts";
@@ -56,8 +56,9 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
                        [--members <class>=<member,…>]… [--cast <class>.<method>=<target class>]…
                        [--weave <abstract class>]… [--listener <class>.<add method>=<remove method>]…
                        [--jvm-class <internal name>]… adds a JVM class used by the implementation outside the projected API.
-  lith bindgen android <.jar|.aar|.class> --ffi --roots <name,…> [--members <class>=<member,…>]… [-o <output directory>] [--name <file.gen.ts>]
+  lith bindgen android <.jar|.aar|.class> --ffi --roots <name,…> [--members <class>=<member,…>]… [--main <class>[=<member,…>]]… [--pool <class>[=<member,…>]]… [-o <output directory>] [--name <file.gen.ts>]
       Writes only <file>.gen.ts, with a class for each root over jni of lith:ffi: no Transport, no call table and no runtime. Kotlin metadata is not read.
+      --main and --pool run calls of a class or listed methods on Android's main thread or the worker pool, returning promises.
       Projects from JVM class files (including Kotlin @kotlin.Metadata nullability / suspend / properties / companion): the same .gen.ts and other outputs, plus the JNI
       call table <jni-out>/<module>.gen.jni.json (read by the generic Call*MethodA dispatcher of lith-core; jni-out defaults to <output directory>/android) and, with the same text,
       <file>.jni.gen.ts (JNI_TABLE, passed to AndroidTransport of @typelith/bindgen-android);
@@ -137,6 +138,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   const swiftSources: string[] = [];
   const mains: string[] = [];
   const implemented: string[] = [];
+  const pools: string[] = [];
   const policies = new Map<string, string>();
   let batch = true;
   const projected = new Map<string, Set<string>>();
@@ -229,7 +231,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     else if (frontend === "swift" && a === "--swift-out") nativeOut = value();
     else if (frontend === "swift" && a === "--swift-source") swiftSources.push(value());
     else if (frontend === "winmd" && a === "--implement") implemented.push(value());
-    else if ((frontend === "objc" || frontend === "winmd") && a === "--main") mains.push(value());
+    else if ((frontend === "objc" || frontend === "winmd" || frontend === "android") && a === "--main") mains.push(value());
+    else if (frontend === "android" && a === "--pool") pools.push(value());
     else if (a.startsWith("-")) throw new BindgenUsageError(`bindgen: unknown option ${a}`);
     else if (input === undefined) input = a;
     else if (frontend === "winmd") more.push(a);
@@ -334,10 +337,12 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     const classes = parseInput(path, () => readClasses(host.readFile(path), path));
     if (ffi) {
       if (kind !== undefined || nativeOut !== undefined || casts.size + weaves.length + listeners.length + extraClasses.length + projected.size > 0)
-        throw new BindgenUsageError("bindgen android: --ffi takes --roots, --members, --name, --package and -o only");
+        throw new BindgenUsageError("bindgen android: --ffi takes --roots, --members, --main, --pool, --name, --package and -o only");
       const names = roots.map(r => findClass(classes, r, `--roots ${r}`).name), narrowed = narrowMembers(classes, members, mainOwners);
-      return writeClasses(host, "android", out, packageMode, name ?? "android.gen.ts", () => emitJavaClasses(narrowed, names.map(n => narrowed.find(c => c.name === n)!)));
+      const threads = resolveJavaThreads(narrowed, mains, pools);
+      return writeClasses(host, "android", out, packageMode, name ?? "android.gen.ts", () => emitJavaClasses(narrowed, names.map(n => narrowed.find(c => c.name === n)!), threads));
     }
+    if (mains.length > 0 || pools.length > 0) throw new BindgenUsageError("bindgen android: --main and --pool require --ffi");
     const shims = new Map<string, readonly string[]>();
     const woven: ClassFile[] = [];
     for (const owner of weaves) {
@@ -560,6 +565,35 @@ function narrowMembers(classes: readonly ClassFile[], members: ReadonlyMap<strin
     const names = kept.get(c);
     return names === undefined ? c : { ...c, methods: c.methods.filter(m => names.has(m.name) || names.has(m.name + m.desc)), fields: c.fields.filter(f => names.has(f.name)) };
   });
+}
+
+/** `--main` / `--pool`: whole class or `<class>=<member,…>` for `android --ffi`. */
+function resolveJavaThreads(classes: readonly ClassFile[], mains: readonly string[], pools: readonly string[]): JavaThreads {
+  const byClass = new Map<string, JavaThread>(), byMember = new Map<string, JavaThread>();
+  const add = (specs: readonly string[], thread: JavaThread): void => {
+    const flag = `--${thread}`;
+    for (const spec of specs) {
+      const [cls, list, ...rest] = spec.split("=");
+      if (!cls || rest.length > 0) throw new BindgenUsageError(`bindgen: ${flag} needs <class>[=<member,…>]`);
+      const cf = findClass(classes, cls, `${flag} ${spec}`);
+      if (list === undefined) {
+        if (byClass.has(cf.name) && byClass.get(cf.name) !== thread) throw new BindgenUsageError(`bindgen: ${flag} ${spec}: conflicts with another thread for ${cls}`);
+        byClass.set(cf.name, thread);
+      } else {
+        const names = list.split(",").map(n => n.trim()).filter(n => n !== "");
+        if (names.length === 0) throw new BindgenUsageError(`bindgen: ${flag} ${spec}: missing member names`);
+        for (const n of names) {
+          if (!cf.methods.some(m => m.name === n || m.name + m.desc === n)) throw new BindgenUsageError(`bindgen: ${flag} ${spec}: no method ${n}`);
+          const key = `${cf.name}.${n}`;
+          if (byMember.has(key) && byMember.get(key) !== thread) throw new BindgenUsageError(`bindgen: ${flag} ${spec}: conflicts with another thread for ${n}`);
+          byMember.set(key, thread);
+        }
+      }
+    }
+  };
+  add(mains, "main");
+  add(pools, "pool");
+  return { classes: byClass, members: byMember };
 }
 
 /** `--cast Class.method=Target`: the class files' internal names; an unknown class or a class without that method is an error. */

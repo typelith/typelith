@@ -3,7 +3,7 @@
 // (src/host/accel.ts), and @lapisui/core/window-runtime, while other targets resolve their own host without pulling them in.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { assertHost, CAP_TARGETS, listResolvedFiles } from "../../lapis-capability-types/test/support/contracts.mjs";
@@ -48,14 +48,15 @@ describe("@lapisui/shortcut #host resolution across targets", { concurrency: 4 }
 
 test("macOS host routes scope:'app' through @lapisui/core/window-runtime and rejects scope:'global' with NOT_IMPLEMENTED", async () => {
   const { currentWindowKeys } = await import("@lapisui/core/window-runtime");
-  const { registerShortcut } = await import("../src/host/macos.ts");
+  const { open } = await import("../src/host/macos.ts");
 
-  let hits = 0;
-  const regDefault = await registerShortcut("Meta+K", () => { hits++; });
-  const regExplicit = await registerShortcut("Cmd+Shift+P", () => { hits += 10; }, { scope: "app" });
+  const regDefault = await open("Meta+K");
+  const regExplicit = await open("Cmd+Shift+P", { scope: "app" });
+  const defaultPresses = regDefault.presses();
+  const explicitPresses = regExplicit.presses();
   try {
-    assert.equal(regDefault.effectiveAccelerator, "Meta+K");
-    assert.equal(regExplicit.effectiveAccelerator, "Shift+Meta+P");
+    assert.equal(regDefault.accelerator, "Meta+K");
+    assert.equal(regExplicit.accelerator, "Shift+Meta+P");
 
     let prevented = false;
     currentWindowKeys().dispatch({
@@ -73,7 +74,7 @@ test("macOS host routes scope:'app' through @lapisui/core/window-runtime and rej
       preventDefault() { prevented = true; },
     });
     assert.equal(prevented, true);
-    assert.equal(hits, 1);
+    assert.deepEqual(await defaultPresses.next(), { done: false, value: undefined });
 
     prevented = false;
     currentWindowKeys().dispatch({
@@ -91,20 +92,30 @@ test("macOS host routes scope:'app' through @lapisui/core/window-runtime and rej
       preventDefault() { prevented = true; },
     });
     assert.equal(prevented, true);
-    assert.equal(hits, 11);
+    assert.deepEqual(await explicitPresses.next(), { done: false, value: undefined });
   } finally {
     await regDefault.close();
     await regExplicit.close();
   }
 
-  await assert.rejects(() => registerShortcut("Meta+K", () => {}, { scope: "global" }), { code: "NOT_IMPLEMENTED" });
-  await assert.rejects(() => registerShortcut("Meta+K", () => {}, { scope: /** @type {any} */ ("bogus") }), { code: "UNSUPPORTED_OPTION" });
+  await assert.rejects(() => open("Meta+K", { scope: "global" }), { code: "NOT_IMPLEMENTED" });
+  await assert.rejects(() => open("Meta+K", { scope: /** @type {any} */ ("bogus") }), { code: "UNSUPPORTED_OPTION" });
 });
 
 test("N-07 iOS registers window-local shortcuts and refuses global ones", async () => {
-  const { registerShortcut } = await import("../src/host/ios.ts");
-  const reg = await registerShortcut("Meta+K", () => {}, { scope: "app" });
-  try { assert.equal(reg.effectiveAccelerator, "Meta+K"); } finally { await reg[Symbol.asyncDispose](); }
+  const { open } = await import("../src/host/ios.ts");
+  const reg = await open("Meta+K", { scope: "app" });
+  try { assert.equal(reg.accelerator, "Meta+K"); } finally { await reg[Symbol.asyncDispose](); }
+  assert.equal((await reg.presses().next()).done, true);
   assert.equal((await reg.changes().next()).done, true);
-  await assert.rejects(registerShortcut("Meta+K", () => {}, { scope: "global" }), { code: "UNSUPPORTED_OPTION" });
+  await assert.rejects(open("Meta+K", { scope: "global" }), { code: "UNSUPPORTED_OPTION" });
+});
+
+test("shortcut exposes its declared entries and rejects unsupported hosts", async () => {
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(manifest.exports, { ".": "./src/index.ts" });
+  const { PlatformError, ...api } = await import("../src/index.ts");
+  for (const fn of Object.values(api)) {
+    await assert.rejects(async () => fn(), (e) => e instanceof PlatformError && e.code === "UNSUPPORTED_OS");
+  }
 });

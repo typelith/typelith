@@ -1,6 +1,6 @@
 // Built for Windows by test/windows.test.mjs and run in the VM's console session: one round trip through the
 // Credential Manager, with the PowerShell side (cmdkey) checking the same credential between the steps.
-import { deleteItem, getBytes, getPassword, setBytes, setPassword, PlatformError } from "@lapisui/keychain";
+import { remove, getBytes, getPassword, setBytes, setPassword, PlatformError } from "@lapisui/keychain";
 import { argv } from "lith:process";
 import { readFileSync } from "lith:fs";
 
@@ -22,8 +22,8 @@ try {
     await setBytes(account!, new Uint8Array(2561), opts);
     console.log("big stored");
   } else if (step === "delete") {
-    await deleteItem(account!, opts);
-    await deleteItem(account!, opts);
+    await remove(account!, opts);
+    await remove(account!, opts);
     console.log("delete ok " + JSON.stringify(await getPassword(account!, opts)));
   }
 } catch (e) {

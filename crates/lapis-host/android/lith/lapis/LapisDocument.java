@@ -111,7 +111,13 @@ public final class LapisDocument {
     }
 
     public void read(int max, Callback cb) {
-        input(() -> LapisFileProvider.readChunk(in, max), cb);
+        input(() -> {
+            if (in == null || max <= 0) return null;
+            byte[] buf = new byte[max];
+            int n = in.read(buf);
+            if (n < 0) return null;
+            return n == buf.length ? buf : Arrays.copyOf(buf, n);
+        }, cb);
     }
 
     // Called under run's monitor. AutoCloseInputStream owns the provider's descriptor.

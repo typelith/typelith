@@ -32,16 +32,16 @@ async function snapshot(bus: dbus.Bus): Promise<Contract.PowerStatus> {
   return { batteryLevel: levelOf(present, percentage), charging: chargingOf(present, state), thermal: await thermal(bus) };
 }
 
-export async function powerStatus() {
+export async function status() {
   try {
     return await snapshot(await systemBus());
   } catch (error) {
     throw busError(error);
   }
 }
-powerStatus satisfies typeof Contract.powerStatus;
+status satisfies typeof Contract.status;
 
-export function watchPower() {
+export function watch(opts?: { signal?: AbortSignal }) {
   return latest<Contract.PowerStatus>(async (emit, signal) => {
     try {
       const bus = await systemBus();
@@ -69,6 +69,6 @@ export function watchPower() {
     } catch (error) {
       throw busError(error);
     }
-  });
+  }, opts?.signal);
 }
-watchPower satisfies typeof Contract.watchPower;
+watch satisfies typeof Contract.watch;

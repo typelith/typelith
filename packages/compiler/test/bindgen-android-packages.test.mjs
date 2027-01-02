@@ -17,15 +17,17 @@ const GENERATED = [
   "packages/clipboard/src/gen", "packages/contacts/src/gen", "packages/device/src/gen", "packages/keychain/src/gen", "packages/location/src/gen",
   "packages/media-library/src/gen", "packages/nfc/src/gen", "packages/notifications/src/gen", "packages/passkeys/src/gen", "packages/picker/src/gen",
   "packages/play-billing/src/gen", "packages/sensors/src/gen", "packages/share/src/gen", "packages/shortcut/src/gen", "packages/speech/src/gen",
-  "packages/video/src/gen", "packages/window/src/gen",
+  "packages/video/src/gen",
 ];
 const ready = process.env.ANDROID_HOME && [29, 35].every(api => existsSync(join(process.env.ANDROID_HOME, `platforms/android-${api}/android.jar`))) && !spawnSync("javac", ["-version"]).error;
 const skip = ready ? false : "NOT RUN: needs ANDROID_HOME (with android-29 and android-35) and a JDK (source tools/platform-env/android-env.sh)";
-/** The Android modules of a directory with generated files. */
-const modules = dir => readdirSync(dir).filter(f => f.endsWith(".jni.gen.ts")).map(f => f.replace(/\.jni\.gen\.ts$/, "")).sort();
+/** The Android generated files of a directory (both `--ffi` and legacy `.jni.gen.ts` modules). */
+const androidFiles = dir => readdirSync(dir).filter(f => /^(?:android|handler)(?:[-.].*)?\.gen\.ts$/.test(f)).sort();
 
 test("every package with Android bindings is compared below", () => {
-  assert.deepEqual([...new Set(globSync(["packages/*/src/gen/*.jni.gen.ts", "packages/*/test-support/src/gen/*.jni.gen.ts"], { cwd: LITH }).map(f => f.replaceAll("\\", "/").replace(/\/[^/]+$/, "")))].sort(), GENERATED);
+  const dirs = globSync(["packages/*/bindgen/android/gen*.sh", "packages/*/test-support/gen.sh"], { cwd: LITH })
+    .map(f => f.replaceAll("\\", "/").replace(/\/bindgen\/android\/[^/]+$/, "/src/gen").replace(/\/gen\.sh$/, "/src/gen"));
+  assert.deepEqual([...new Set(dirs)].sort(), GENERATED);
 });
 
 // each spends most of its time in one javac
@@ -34,8 +36,8 @@ describe("the Android bindings equal a regeneration", { concurrency: 4 }, () => 
     const pkg = join(LITH, generated, "../.."), where = existsSync(join(pkg, "bindgen/android")) ? "bindgen/android/" : "";
     using out = mkdtempDisposableSync(join(tmpdir(), "bindgen-android-"));
     for (const script of globSync(`${where}gen*.sh`, { cwd: pkg }).sort()) await run("bash", [join(pkg, script), out.path]);
-    assert.deepEqual(modules(out.path), modules(join(LITH, generated)), "a module without a script");
+    assert.deepEqual(androidFiles(out.path), androidFiles(join(LITH, generated)), "a module without a script");
     const again = `is not what the generator writes: run ${generated.replace("src/gen", where)}gen*.sh`;
-    for (const file of readdirSync(out.path).filter(f => f.endsWith(".gen.ts"))) assert.equal(readFileSync(join(LITH, generated, file), "utf8"), readFileSync(join(out.path, file), "utf8"), `${generated}/${file} ${again}`);
+    for (const file of androidFiles(out.path)) assert.equal(readFileSync(join(LITH, generated, file), "utf8"), readFileSync(join(out.path, file), "utf8"), `${generated}/${file} ${again}`);
   });
 });

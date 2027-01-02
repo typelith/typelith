@@ -5,7 +5,7 @@
 // requestReview, alert and confirm (no portal or service shows a message box; that is the UI layer's).
 import { dbus } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
-import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { windowClosing } from "@lapisui/core/window-runtime";
 import { PlatformError, type Lease } from "@lapisui/capability-types";
 import { PORTAL, PORTAL_PATH, portalRequest } from "@typelith/bindgen-dbus/portal";
 import { OpenURI } from "../gen/linux.gen.js";
@@ -18,11 +18,10 @@ export { info, dirs, revealFile, deepLinks, openItems, autostartStatus, setAutos
 
 export async function openUrl(url: string): Promise<boolean> {
   const target = checkUrl(url);
-  const window = currentLifecycle();
   const { code } = await portalRequest((bus, options) => {
     options.set("ask", dbus.variant("b", false));
     return new OpenURI(bus, PORTAL, PORTAL_PATH).openURI("", target, options);
-  }, { timeoutMs: 20000, signal: window?.mounted ? window.closing : undefined });
+  }, { timeoutMs: 20000, signal: windowClosing() });
   return code === 0;
 }
 openUrl satisfies typeof Contract.openUrl;

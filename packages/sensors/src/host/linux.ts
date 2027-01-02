@@ -1,8 +1,8 @@
 // Linux: iio-sensor-proxy (net.hadess.SensorProxy on the system bus). The service offers the accelerometer only
 // as a screen orientation (AccelerometerOrientation) and an ambient-light level. Raw samples and steps come from the
-// kernel's IIO devices, which nothing reads yet: openAccelerometer / openGyroscope / openAttitude and pedometerSteps are
+// kernel's IIO devices, which nothing reads yet: openAccelerometer / openGyroscope / openAttitude and watchSteps are
 // NOT_IMPLEMENTED, and
-// orientations() is the property, claimed for as long as the feed is open (the claim is the program's bus connection).
+// watchOrientation() is the property, claimed for as long as the feed is open (the claim is the program's bus connection).
 // A feed whose service is not there fails with UNSUPPORTED_OS, one whose machine has no accelerometer with
 // HARDWARE_UNAVAILABLE. The classes come from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/).
 import type * as Contract from "../contract.d.ts";
@@ -27,7 +27,7 @@ export const openAttitude: typeof Contract.openAttitude = unwritten;
 /** Feeds that use the accelerometer. The claim belongs to the bus connection, not to a feed: only the last one gives it back. */
 let claims = 0;
 
-export function orientations(): Feed<Contract.Orientation> {
+export function watchOrientation(opts?: { signal?: AbortSignal }): Feed<Contract.Orientation> {
   return latest<Contract.Orientation>(async (emit, signal) => {
     let claimed: SensorProxy | undefined;
     try {
@@ -61,13 +61,13 @@ export function orientations(): Feed<Contract.Orientation> {
     } finally {
       if (claimed !== undefined && --claims === 0) await claimed.releaseAccelerometer().catch(() => {});
     }
-  });
+  }, opts?.signal);
 }
-orientations satisfies typeof Contract.orientations;
+watchOrientation satisfies typeof Contract.watchOrientation;
 
-export function pedometerSteps(): Feed<Contract.StepReading> {
+export function watchSteps(opts?: { signal?: AbortSignal }): Feed<Contract.StepReading> {
   return latest<Contract.StepReading>(async () => {
     throw new PlatformError("NOT_IMPLEMENTED", "the step counter (IIO)");
-  });
+  }, opts?.signal);
 }
-pedometerSteps satisfies typeof Contract.pedometerSteps;
+watchSteps satisfies typeof Contract.watchSteps;

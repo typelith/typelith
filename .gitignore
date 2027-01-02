@@ -17,6 +17,7 @@ target/
 # Made by tools/gen.mjs
 /packages/std/internal-runtime.d.ts
 /packages/std/lith-modules.d.ts
+/packages/bindgen-runtime/dist/
 /packages/lapis/dist/
 /packages/lapis/src/generated/
 /packages/lapis/src/host/native/icon-data.ts

@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { getEventListeners } from "node:events";
 import { eachChunk, ownBytes, PlatformError } from "../src/index.ts";
-import { queued, queuedFeed } from "../src/feed.ts";
+import { aborted, latestFeed, queued, queuedFeed } from "../src/feed.ts";
 import { assertHost } from "./support/contracts.mjs";
 
 test("browser teardown completes after a failed spawn", async t => {
@@ -193,4 +194,42 @@ test("EventFeed.close() runs cleanup only once on synchronous re-entrant close()
   assert.equal(outer, reentrant);
   await outer;
   assert.equal(count, 1);
+});
+
+test("queued/latest end() finishes cleanly, preserves queued items, aborts producer signal, and removes outer listener", async () => {
+  const caller = new AbortController();
+  let stopped = 0;
+  const feed = queued(async (emit, signal, end) => {
+    emit("one");
+    end();
+    await aborted(signal);
+    stopped++;
+  }, caller.signal);
+  assert.deepEqual(await Array.fromAsync(feed), ["one"]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(stopped, 1);
+  assert.equal(getEventListeners(caller.signal, "abort").length, 0);
+});
+
+test("latestFeed/queuedFeed signal option closes on abort, skips cleanup when pre-aborted, and detaches on close/end", async () => {
+  let cleanups = 0;
+  const pre = latestFeed(() => { cleanups++; }, { signal: AbortSignal.abort() });
+  assert.equal(pre.closed, true);
+  assert.equal((await pre.next()).done, true);
+  await pre.close();
+  assert.equal(cleanups, 0);
+
+  const caller = new AbortController();
+  const live = queuedFeed(() => { cleanups++; }, { signal: caller.signal });
+  assert.equal(getEventListeners(caller.signal, "abort").length, 1);
+  const waiting = live.next();
+  caller.abort();
+  assert.equal((await waiting).done, true);
+  assert.equal(cleanups, 1);
+  assert.equal(getEventListeners(caller.signal, "abort").length, 0);
+
+  const caller2 = new AbortController();
+  const ended = queuedFeed(() => { cleanups++; }, { signal: caller2.signal });
+  ended.end();
+  assert.equal(getEventListeners(caller2.signal, "abort").length, 0);
 });

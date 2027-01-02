@@ -1,11 +1,12 @@
 // Run by hand in a Lapis app with NSCameraUsageDescription. Grant access, check the live crop, show a QR code, then unplug during a second read or close the window.
-import { View, ref, render, type Element } from "@lapisui/core";
+import { View, Window, ref, type Element } from "@lapisui/core";
 import { open, PlatformError } from "@lapisui/camera";
 import { scan } from "@lapisui/camera/scanner";
 import { showPreview } from "@lapisui/camera/preview";
 
 const page = ref<Element>();
-const app = render(() => <View class="w-full h-full" ref={page} />);
+const win = Window.open(() => <View class="w-full h-full" ref={page} />);
+await win.opened;
 const session = await open({ facing: "user" });
 const hide = showPreview(session, page.value!);
 let closed = false;
@@ -14,7 +15,7 @@ async function finish(): Promise<void> {
   closed = true;
   try { hide(); } finally { await session.close(); await session.close(); }
 }
-void app.closed.then(finish);
+void win.closed.then(finish);
 try {
   const photo = await session.capture();
   const jpeg = (await (await photo.openStream()).getReader().read()).value;

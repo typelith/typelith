@@ -1,11 +1,12 @@
 import { argv } from "lith:process";
-import { View, ref, render, type Element } from "@lapisui/core";
+import { View, ref, type Element } from "@lapisui/core";
+import { renderNativeTest } from "@lapisui/core/testing";
 import { openVideoPlayer, PlatformError, type Source } from "@lapisui/video";
 import { showVideo } from "@lapisui/video/preview";
 import { checkStream, openStream } from "../stream.js";
 
 const node = ref<Element>();
-const app = render(() => View({ style: { width: 192, height: 192 }, ref: node }), { width: 192, height: 192 });
+const app = renderNativeTest(() => View({ style: { width: 192, height: 192 }, ref: node }), { width: 192, height: 192, mode: "vsync" });
 const open = (key: string) => openVideoPlayer({ url: argv[2]! + "/clip", headers: { "X-Lapis-Clip": key } }, { muted: true });
 // A source of the program: openStream is a method of its class, not a property of the object.
 class Clip implements Source {
@@ -19,7 +20,7 @@ class Clip implements Source {
 }
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 try {
-  await app.nextFrame();
+  await app.frameAsync();
   const player = await open("allowed");
   const hide = showVideo(player, node.value!);
   try {
@@ -31,12 +32,12 @@ try {
     await player.pause();
     if ((await player.status()).state !== "paused") throw new Error("pause");
     app.capture(argv[3]!);
-    await app.nextFrame();
+    await app.frameAsync();
     await player.seek(2000);
     await sleep(350);
     if ((await player.progress()).position !== 2) throw new Error("seek");
     app.capture(argv[4]!);
-    await app.nextFrame();
+    await app.frameAsync();
     await player.setRate(2);
     await player.play();
     for await (const s of player.changes()) {
@@ -58,9 +59,9 @@ try {
     const unbind = showVideo(live, node.value!);
     try {
       await checkStream(live, cut, cut ? 0 : 31000);
-      await app.nextFrame();
+      await app.frameAsync();
       app.capture(argv[cut ? 6 : 5]!);
-      await app.nextFrame();
+      await app.frameAsync();
       if (!cut) {
         await live.play();
         for await (const s of live.changes()) {
@@ -71,4 +72,4 @@ try {
     } finally { unbind(); await live.close(); }
   }
   console.log("ended");
-} finally { app.close(); await app.closed; }
+} finally { app.dispose(); }

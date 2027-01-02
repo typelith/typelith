@@ -10,14 +10,14 @@ const DONE = "<!doctype html><meta charset=utf-8><title>Signed in</title><p>You 
 /** `open(url)` shows the URL in the system browser and reports whether a handler took it. */
 export async function loopbackAuthSession(
   opts: Contract.AuthSessionOptions, open: (url: string) => boolean,
-): Promise<Contract.AuthSessionResult> {
-  if (opts.signal?.aborted) return { status: "cancelled" };
+): Promise<string | null> {
+  if (opts.signal?.aborted) return null;
   if (opts.ephemeral === "require") throw new PlatformError("UNSUPPORTED_OPTION", new Error("the system browser cannot promise an ephemeral session"));
   if (opts.redirect.kind !== "loopback" || opts.state === "") {
     throw new PlatformError("UNSUPPORTED_OPTION", new Error("desktop auth sessions use a loopback redirect and a state"));
   }
   const path = opts.redirect.path.startsWith("/") ? opts.redirect.path : "/" + opts.redirect.path;
-  const result = Promise.withResolvers<Contract.AuthSessionResult>();
+  const result = Promise.withResolvers<string | null>();
   const server = await serve({ host: "127.0.0.1", port: 0 }, (request) => {
     let url: URL;
     try {
@@ -28,13 +28,13 @@ export async function loopbackAuthSession(
     if (url.pathname !== path) return new Response("not found", { status: 404 });
     const states = url.searchParams.getAll("state");
     if (states.length !== 1 || states[0] !== opts.state) return new Response("state mismatch", { status: 400 });
-    result.resolve({ status: "success", url: url.href });
+    result.resolve(url.href);
     return new Response(DONE, { headers: { "content-type": "text/html; charset=utf-8" } });
   });
-  const cancel = (): void => { result.resolve({ status: "cancelled" }); };
+  const cancel = (): void => { result.resolve(null); };
   opts.signal?.addEventListener("abort", cancel, { once: true });
   try {
-    if (opts.signal?.aborted) return { status: "cancelled" }; // while the server started
+    if (opts.signal?.aborted) return null; // while the server started
     const redirectUri = "http://127.0.0.1:" + String(server.port) + path;
     let authorization: URL;
     try {

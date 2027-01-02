@@ -10,14 +10,14 @@ use super::keymap::{self, Modifiers};
 use super::xkb::{self, Keyboard};
 use super::{Clock, RawSurface, Surface, IN_DOWN, IN_MOVE, IN_UP};
 use crate::session::{self, WindowHostEndpoint};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use parking_lot::Mutex;
 use rustix::event::{PollFd, PollFlags, Timespec};
 use std::time::{Duration, Instant};
 use x11rb::connection::{Connection, RequestConnection as _};
 use x11rb::protocol::xproto::{
-    self, AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, CreateGCAux, CreateWindowAux,
+    self, AtomEnum, ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt as _, CreateGCAux, CreateWindowAux,
     EventMask, ImageFormat, ImageOrder, PropMode, VisualClass, WindowClass,
 };
 use x11rb::errors::ConnectionError;
@@ -41,12 +41,49 @@ fn post_menu(conn: &RustConnection, window: u32, show: u32, queue: &Queue, cmd: 
 
 const FPS: f64 = 60.;
 
+#[derive(Clone, Copy)]
+struct StateAtoms {
+    wm_state: u32,
+    wm_change_state: u32,
+    net_wm_state: u32,
+    hidden: u32,
+    max_vert: u32,
+    max_horz: u32,
+    fullscreen: u32,
+}
+
+fn read_window_state(conn: &RustConnection, window: u32, a: StateAtoms) -> u8 {
+    let atoms: Vec<u32> = conn
+        .get_property(false, window, a.net_wm_state, AtomEnum::ATOM, 0, 64)
+        .ok()
+        .and_then(|c| c.reply().ok())
+        .and_then(|r| r.value32().map(Iterator::collect))
+        .unwrap_or_default();
+    let iconic = conn
+        .get_property(false, window, a.wm_state, AtomEnum::ANY, 0, 2)
+        .ok()
+        .and_then(|c| c.reply().ok())
+        .and_then(|r| r.value32().and_then(|mut v| v.next()))
+        == Some(3);
+    if iconic || atoms.contains(&a.hidden) {
+        2
+    } else if atoms.contains(&a.fullscreen) {
+        3
+    } else if atoms.contains(&a.max_vert) && atoms.contains(&a.max_horz) {
+        1
+    } else {
+        0
+    }
+}
+
 struct X11 {
     menus: Queue,
     show: u32,
     conn: Arc<RustConnection>,
     display: String,
     window: u32,
+    root: u32,
+    atoms: StateAtoms,
     gc: u32,
     depth: u8,
     scale: f64,
@@ -120,9 +157,13 @@ pub(super) fn open(
     w: i32,
     h: i32,
     clear: u32,
+    custom_title_bar: bool,
     session: Arc<WindowHostEndpoint>,
     router: Arc<Router>,
 ) -> Result<Arc<dyn Surface>, &'static str> {
+    if custom_title_bar {
+        return Err(super::ERR_UNSUPPORTED_TITLE_BAR);
+    }
     let display = std::env::var("DISPLAY").unwrap_or_default();
     let (conn, screen_num) = x11rb::connect(None).map_err(err("cannot connect to the X server"))?;
     let conn = Arc::new(conn);
@@ -186,6 +227,15 @@ pub(super) fn open(
             .atom)
     };
     let (protocols, delete) = (atom(b"WM_PROTOCOLS")?, atom(b"WM_DELETE_WINDOW")?);
+    let atoms = StateAtoms {
+        wm_state: atom(b"WM_STATE")?,
+        wm_change_state: atom(b"WM_CHANGE_STATE")?,
+        net_wm_state: atom(b"_NET_WM_STATE")?,
+        hidden: atom(b"_NET_WM_STATE_HIDDEN")?,
+        max_vert: atom(b"_NET_WM_STATE_MAXIMIZED_VERT")?,
+        max_horz: atom(b"_NET_WM_STATE_MAXIMIZED_HORZ")?,
+        fullscreen: atom(b"_NET_WM_STATE_FULLSCREEN")?,
+    };
     let (sync_request, sync_counter) = (atom(b"_NET_WM_SYNC_REQUEST")?, atom(b"_NET_WM_SYNC_REQUEST_COUNTER")?);
     let sync = Arc::new(FrameSync::new(&conn, &session));
     let (net_name, utf8) = (atom(b"_NET_WM_NAME")?, atom(b"UTF8_STRING")?);
@@ -239,12 +289,14 @@ pub(super) fn open(
     let obscured = Arc::new(AtomicBool::new(false));
     let exposed = Arc::new(AtomicBool::new(false));
     let closed = Arc::new(AtomicBool::new(false));
-    super::publish(&session, w as f64, h as f64, scale, FPS, 0);
+    let initial_state = read_window_state(&conn, window, atoms);
+    let window_state = Arc::new(AtomicU8::new(initial_state));
+    super::publish(&session, w as f64, h as f64, scale, FPS, 0, initial_state);
     let menus = Queue::default();
     let show = atom(b"_LAPIS_POPUP")?;
     let acted = atom(super::activate::ACTED)?;
     let pump = Pump {
-        menus: menus.clone(), show, acted, popup: None, gc, depth, menu_pixels: Vec::new(),
+        menus: menus.clone(), show, acted, atoms, popup: None, gc, depth, menu_pixels: Vec::new(),
         conn: conn.clone(),
         window,
         root,
@@ -267,6 +319,7 @@ pub(super) fn open(
         exposed: exposed.clone(),
         clock: clock.clone(),
         extent: extent.clone(),
+        window_state,
         closed: closed.clone(),
     };
     std::thread::Builder::new()
@@ -278,6 +331,8 @@ pub(super) fn open(
         conn,
         display,
         window,
+        root,
+        atoms,
         gc,
         depth,
         scale,
@@ -381,6 +436,44 @@ impl Surface for X11 {
     fn activate(&self, action: Option<&str>) -> bool {
         super::activate::request(&self.conn, self.window, action).is_ok()
     }
+    fn set_state(&self, state: u8) -> bool {
+        if self.closed.load(Ordering::Acquire) || state > 3 {
+            return false;
+        }
+        let a = self.atoms;
+        let tell = |kind: u32, data: [u32; 5]| super::activate::tell_manager(&self.conn, self.root, self.window, kind, data);
+        let apply = || -> Result<(), x11rb::errors::ReplyError> {
+            match state {
+                2 => tell(a.wm_change_state, [3, 0, 0, 0, 0]),
+                0 => {
+                    self.conn.map_window(self.window)?;
+                    tell(a.net_wm_state, [0, a.fullscreen, 0, 1, 0])?;
+                    tell(a.net_wm_state, [0, a.max_vert, a.max_horz, 1, 0])
+                }
+                1 => {
+                    self.conn.map_window(self.window)?;
+                    tell(a.net_wm_state, [0, a.fullscreen, 0, 1, 0])?;
+                    tell(a.net_wm_state, [1, a.max_vert, a.max_horz, 1, 0])
+                }
+                _ => {
+                    self.conn.map_window(self.window)?;
+                    tell(a.net_wm_state, [1, a.fullscreen, 0, 1, 0])
+                }
+            }
+        };
+        apply().is_ok()
+    }
+    fn resize(&self, w: i32, h: i32) -> bool {
+        if self.closed.load(Ordering::Acquire) {
+            return false;
+        }
+        let pw = (w as f64 * self.scale).round().clamp(1., u16::MAX as f64) as u32;
+        let ph = (h as f64 * self.scale).round().clamp(1., u16::MAX as f64) as u32;
+        self.conn
+            .configure_window(self.window, &ConfigureWindowAux::new().width(pw).height(ph))
+            .and_then(|_| self.conn.flush())
+            .is_ok()
+    }
     fn present(&self, px: &[u32], w: i32, h: i32) -> bool {
         if self.closed.load(Ordering::Acquire) {
             return false;
@@ -474,6 +567,7 @@ struct Pump {
     menus: Queue,
     show: u32,
     acted: u32,
+    atoms: StateAtoms,
     gc: u32,
     depth: u8,
     popup: Option<(u32, Popup)>,
@@ -502,6 +596,7 @@ struct Pump {
     exposed: Arc<AtomicBool>,
     clock: Arc<Clock>,
     extent: Arc<AtomicU64>,
+    window_state: Arc<AtomicU8>,
     closed: Arc<AtomicBool>,
 }
 impl Pump {
@@ -546,7 +641,8 @@ impl Pump {
     fn publish(&self) {
         let e = self.extent.load(Ordering::Acquire);
         let s = self.scale;
-        super::publish(&self.session, ((e >> 32) as i32) as f64 / s, (e as u32 as i32) as f64 / s, s, FPS, 0);
+        let state = self.window_state.load(Ordering::Acquire);
+        super::publish(&self.session, ((e >> 32) as i32) as f64 / s, (e as u32 as i32) as f64 / s, s, FPS, 0, state);
         self.clock.wake();
     }
     fn load_keymap(&mut self) {
@@ -848,6 +944,12 @@ impl Pump {
             Event::MappingNotify(_) | Event::XkbNewKeyboardNotify(_) | Event::XkbMapNotify(_) => self.load_keymap(),
             Event::PropertyNotify(e) if e.window == self.window && e.atom == self.acted => {
                 let _ = super::activate::to_front(&self.conn, self.root, self.window, e.time);
+            }
+            Event::PropertyNotify(e) if e.window == self.window && (e.atom == self.atoms.net_wm_state || e.atom == self.atoms.wm_state) => {
+                let state = read_window_state(&self.conn, self.window, self.atoms);
+                if self.window_state.swap(state, Ordering::AcqRel) != state {
+                    self.publish();
+                }
             }
             Event::PropertyNotify(e) if e.window == self.root && e.atom == self.rules => self.load_keymap(),
             _ => {}

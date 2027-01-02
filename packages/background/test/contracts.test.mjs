@@ -10,20 +10,20 @@ const cwd = import.meta.dirname;
 const entries = {
   background: { ".": "schedule cancel" },
   calendar: {
-    ".": "presentAddEventDialog",
-    "./full": "getPermission requestPermission listEvents createEvent updateEvent deleteEvent",
+    ".": "addEvent",
+    "./full": "permission list create update remove",
   },
   contacts: {
     ".": "pickContact pickPhone pickEmail",
-    "./full": "getPermission requestPermission listContacts createContact updateContact deleteContact",
+    "./full": "permission list create update remove",
   },
   "media-library": {
-    ".": "saveToLibrary",
-    "./manage": "getPermission requestPermission manageSelection listAssets assetInfo openAsset deleteAsset",
+    ".": "save",
+    "./manage": "permission manageSelection list info open remove",
   },
   speech: {
-    ".": "listVoices speak",
-    "./recognize": "getPermissions requestPermissions recognize",
+    ".": "voices speak",
+    "./recognize": "permission recognize",
   },
 };
 

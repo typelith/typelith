@@ -1,7 +1,7 @@
 // @lapisui/device/power on Android: end to end on a real device.
 //   e2e: test/android/power-main.ts is built into a signed APK with `lith build --apk` (dev and release), installed with adb,
 //   started, and what it logs through android.util.Log (tag LithE2E, over the real JNI bridge) must equal what the platform says:
-//   `dumpsys battery set …` feeds the real BatteryService (the sticky ACTION_BATTERY_CHANGED broadcast and, for watchPower, a woven
+//   `dumpsys battery set …` feeds the real BatteryService (the sticky ACTION_BATTERY_CHANGED broadcast and, for watch, a woven
 //   BroadcastReceiver carry it to the app), `cmd thermalservice override-status` the real ThermalManagerService (PowerManager
 //   thermal status through the `--cast`ed getSystemService), `dumpsys window` shows the window keeping the screen on during keepAwake. Needs adb, an Android *emulator* (ANDROID_SERIAL=emulator-…; a physical device is never touched unless
 //   LITH_ANDROID_TEST_ALLOW_DEVICE=1) and a toolchain prefix with the Android liblith. Otherwise NOT RUN with the reason, never passed.
@@ -46,11 +46,11 @@ for (const mode of ["dev", "release"]) {
       assert.doesNotMatch(shell("dumpsys", "package", POWER_APP), /ACCESS_NETWORK_STATE/, "/power asks for no permission");
       const truth = platformBattery();
       assert.deepEqual([truth.level, truth.status, platformThermal()], [42, 3, 3], "the platform took the battery and thermal state");
-      // powerStatus(): the sticky broadcast + PowerManager.getCurrentThermalStatus
+      // status(): the sticky broadcast + PowerManager.getCurrentThermalStatus
       const status = JSON.parse(waitLog(afterPrefix("power "), "power"));
       assert.deepEqual(status, expected(truth, 3));
       assert.equal(status.thermal, "serious");
-      // watchPower(): the first snapshot is the sticky one, then one per broadcast the BatteryService sends
+      // watch(): the first snapshot is the sticky one, then one per broadcast the BatteryService sends
       assert.deepEqual(JSON.parse(waitLog(afterPrefix("watch "), "the first watch snapshot")), expected(truth, 3));
       // keepAwake(): the window manager keeps the screen on
       waitLog(ls => ls.includes("awake held") || undefined, "awake held");

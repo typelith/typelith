@@ -56,7 +56,7 @@ const hook = registerHooks({
     return next(specifier, context);
   },
 });
-const { deleteItem, getPassword, setPassword } = await import("../src/host/windows.ts");
+const { remove, getPassword, setPassword } = await import("../src/host/windows.ts");
 hook.deregister();
 
 test("items whose service and account hold slashes do not take each other's place", async t => {
@@ -65,7 +65,7 @@ test("items whose service and account hold slashes do not take each other's plac
   await t.test("each reads back its own", async () => {
     for (const [service, account] of pairs) await setPassword(account, service + "|" + account, { service });
     for (const [service, account] of pairs) assert.equal(await getPassword(account, { service }), service + "|" + account);
-    await deleteItem("c", { service: "a/b" });
+    await remove("c", { service: "a/b" });
     assert.equal(await getPassword("c", { service: "a/b" }), null);
     assert.equal(await getPassword("b/c", { service: "a" }), "a|b/c");
   });
@@ -89,11 +89,11 @@ test("items whose service and account hold slashes do not take each other's plac
     assert.equal(await getPassword("c", { service: "a/b" }), "old");
     await setPassword("c", "new", { service: "a/b" });
     assert.equal(await getPassword("c", { service: "a/b" }), "new");
-    await deleteItem("c", { service: "a/b" });
+    await remove("c", { service: "a/b" });
     assert.equal(await getPassword("c", { service: "a/b" }), null);
     assert.equal(await getPassword("b/c", { service: "a" }), "other");
   });
-  await t.test("an earlier item that cannot be deleted does not make a stored one a failure, but deleteItem says so", async t => {
+  await t.test("an earlier item that cannot be deleted does not make a stored one a failure, but remove says so", async t => {
     const { mock } = t.mock.method(console, "error", () => {});
     await setPassword("c", "old", { service: "tmp" });
     const [[name, blob]] = store;
@@ -108,12 +108,12 @@ test("items whose service and account hold slashes do not take each other's plac
       assert.match(line, /could not be deleted/);
       assert.doesNotMatch(line, /a\/b|\bold\b|\bnew\b|"c"/);
       assert.equal(await getPassword("c", { service: "a/b" }), "new");
-      await assert.rejects(deleteItem("c", { service: "a/b" }), { code: "INTERNAL" });
+      await assert.rejects(remove("c", { service: "a/b" }), { code: "INTERNAL" });
       assert.equal(await getPassword("c", { service: "a/b" }), "new");
     } finally {
       globalThis.__lithStuck = undefined;
     }
-    await deleteItem("c", { service: "a/b" });
+    await remove("c", { service: "a/b" });
     assert.equal(await getPassword("c", { service: "a/b" }), null);
   });
 });
@@ -127,7 +127,7 @@ test("the Credential Manager accepts login protection and refuses a screen lock"
   for (const accessibility of ["whenUnlocked", "whenUnlockedThisDeviceOnly"]) {
     await assert.rejects(setPassword("a", "changed", { accessibility }), { code: "UNSUPPORTED_OPTION" });
     await assert.rejects(getPassword("a", { accessibility }), { code: "UNSUPPORTED_OPTION" });
-    await assert.rejects(deleteItem("a", { accessibility }), { code: "UNSUPPORTED_OPTION" });
+    await assert.rejects(remove("a", { accessibility }), { code: "UNSUPPORTED_OPTION" });
   }
   assert.equal(await getPassword("a"), "test");
 });

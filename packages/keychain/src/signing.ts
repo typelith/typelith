@@ -11,10 +11,10 @@ export interface SigningKey {
 }
 
 /** Returns the existing key if present. Never rotates a key. */
-export const createSigningKey: (id: string) => Promise<SigningKey> = host.createSigningKey;
-export const getSigningKey: (id: string) => Promise<SigningKey | null> = host.getSigningKey;
+export const createKey: (id: string) => Promise<SigningKey> = host.createKey;
+export const getKey: (id: string) => Promise<SigningKey | null> = host.getKey;
 /** SHA-256, then ECDSA. Returns r || s (two unsigned 32-byte big-endian integers).
  * A missing key rejects with KEY_INVALIDATED. Unlock the device or keyring before retrying LOCKED. */
 export const sign: (id: string, data: Uint8Array) => Promise<Bytes> = host.sign;
 /** Idempotent, including when the id is absent. */
-export const deleteSigningKey: (id: string) => Promise<void> = host.deleteSigningKey;
+export const removeKey: (id: string) => Promise<void> = host.removeKey;

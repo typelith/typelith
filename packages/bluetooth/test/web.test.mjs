@@ -16,7 +16,7 @@ async function choose(characteristic, timeoutMs = 1000) {
     assert.deepEqual(opts.filters, [{ services: [key.service] }]);
     return device;
   } };
-  await using feed = await scan({ services: [key.service], timeoutMs });
+  await using feed = scan({ services: [key.service], timeoutMs });
   const [selected] = await Array.fromAsync(feed);
   return { device, selected };
 }
@@ -71,8 +71,31 @@ test("short UUIDs reach the browser whole", async () => {
   const gatt = { connect() { return this; }, disconnect() {},
     getPrimaryService(id) { asked.push(id); return { getCharacteristic: id => { asked.push(id); return { readValue: () => new DataView(new ArrayBuffer(1)) }; } }; } };
   navigator.bluetooth = { requestDevice(options) { asked.push(...options.filters[0].services); return Object.assign(new EventTarget(), { id: "s", gatt }); } };
-  const [device] = await Array.fromAsync(await scan({ services: ["180F"] }));
+  const [device] = await Array.fromAsync(scan({ services: ["180F"] }));
   await using connection = await device.connect();
   await connection.read({ service: "180f", characteristic: "2A19" });
   assert.deepEqual(asked, [full("180f"), full("180f"), full("2a19")]);
+});
+
+test("scan returns a feed at once, throws errors on first read, and ends on abort", async () => {
+  delete navigator.bluetooth;
+  const unsupportedFeed = scan();
+  await assert.rejects(unsupportedFeed[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OS" });
+
+  let calls = 0;
+  const pending = Promise.withResolvers();
+  navigator.bluetooth = { requestDevice() { calls++; return pending.promise; } };
+  const preAborted = scan({ signal: AbortSignal.abort() });
+  assert.equal((await preAborted[Symbol.asyncIterator]().next()).done, true);
+  assert.equal(calls, 0, "pre-aborted scan never opens chooser");
+
+  const caller = new AbortController();
+  const active = scan({ signal: caller.signal });
+  assert.equal(calls, 1);
+  const next = active[Symbol.asyncIterator]().next();
+  caller.abort();
+  assert.equal((await next).done, true);
+
+  navigator.bluetooth = { async requestDevice() { throw new DOMException("cancelled", "NotFoundError"); } };
+  assert.deepEqual(await Array.fromAsync(scan()), [], "closing the chooser ends the feed empty without an error");
 });

@@ -182,8 +182,6 @@ final class LapisNative {
         LapisActivity a = activity;
         if (a != null) a.runOnUiThread(() -> { a.updateBack(); if (closed) finish(a); });
         if (!closed) return;
-        // A listener the program handed to Java keeps it running until the proxy is collected, which may be never in an idle process.
-        LapisWindow.closed();
         Runtime.getRuntime().gc();
     }
 

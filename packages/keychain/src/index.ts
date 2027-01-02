@@ -7,4 +7,4 @@ export const getPassword: typeof Contract.getPassword = host.getPassword;
 export const getBytes: typeof Contract.getBytes = host.getBytes;
 export const setPassword: typeof Contract.setPassword = host.setPassword;
 export const setBytes: typeof Contract.setBytes = host.setBytes;
-export const deleteItem: typeof Contract.deleteItem = host.deleteItem;
+export const remove: typeof Contract.remove = host.remove;

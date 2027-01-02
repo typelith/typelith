@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openSession, readingAvailable, writeNdef } from "../src/host/web.ts";
+import { open, available, write } from "../src/host/web.ts";
 
 const options = { technology: "ndef", purpose: "Read label" };
 test("Web NFC probes without prompting, scans once and snapshots the DataView range", async () => {
-  assert.equal(await readingAvailable(), false);
-  await assert.rejects(openSession(options), { code: "UNSUPPORTED_OS" });
+  assert.equal(await available(), false);
+  await assert.rejects(open(options), { code: "UNSUPPORTED_OS" });
   let scan, written;
   globalThis.NDEFReader = class extends EventTarget {
     async scan({ signal }) {
@@ -17,15 +17,15 @@ test("Web NFC probes without prompting, scans once and snapshots the DataView ra
     }
     async write({ records }) { written = records; }
   };
-  assert.equal(await readingAvailable(), true);
-  await assert.rejects(openSession({ ...options, technology: "iso7816" }), { code: "UNSUPPORTED_OPTION" });
+  assert.equal(await available(), true);
+  await assert.rejects(open({ ...options, technology: "iso7816" }), { code: "UNSUPPORTED_OPTION" });
   assert.equal(scan, undefined);
-  const tag = await openSession(options);
+  const tag = await open(options);
   assert.equal(scan.aborted, true);
   assert.equal(tag.serialNumber, "ab");
   const records = await tag.readNdef();
   assert.deepEqual(records[0].data, Uint8Array.of(2));
-  await writeNdef(records);
+  await write(records);
   assert.deepEqual(written, records);
   await assert.rejects(tag.transceive(), { code: "UNSUPPORTED_OPTION" });
   await tag[Symbol.asyncDispose]();
@@ -37,10 +37,10 @@ test("permission and cancellation are distinct and both release the reader", asy
   globalThis.NDEFReader = class extends EventTarget {
     async scan(opts) { signal = opts.signal; throw new DOMException("", "NotAllowedError"); }
   };
-  await assert.rejects(openSession(options), { code: "PERMISSION_DENIED" });
+  await assert.rejects(open(options), { code: "PERMISSION_DENIED" });
   assert.equal(signal.aborted, true);
   const abort = new AbortController();
-  const pending = openSession({ ...options, signal: abort.signal });
+  const pending = open({ ...options, signal: abort.signal });
   abort.abort();
   await assert.rejects(pending, { code: "USER_CANCELLED" });
   assert.equal(signal.aborted, true);

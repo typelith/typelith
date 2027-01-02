@@ -1,6 +1,6 @@
 import type { dbus } from "lith:ffi";
 import { PlatformError } from "@lapisui/capability-types";
-import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { windowClosing } from "@lapisui/core/window-runtime";
 import { sessionBus } from "@typelith/bindgen-dbus/bus";
 import { busError, dbusErrorName } from "@typelith/bindgen-dbus/errors";
 import { PORTAL, PORTAL_PATH, portalRequest } from "@typelith/bindgen-dbus/portal";
@@ -41,8 +41,7 @@ export async function getPermission(): Promise<"prompt" | "granted" | "denied"> 
 
 // The caller owns the returned FileDescriptor. It is not an external texture slot.
 export async function openRemote(): Promise<dbus.FileDescriptor> {
-  const window = currentLifecycle();
-  const closing = window?.mounted ? window.closing : undefined;
+  const closing = windowClosing();
   try {
     const proxy = new Camera(await sessionBus(), PORTAL, PORTAL_PATH);
     await present(proxy);

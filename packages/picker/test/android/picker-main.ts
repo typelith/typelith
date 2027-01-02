@@ -1,5 +1,5 @@
-// E2E program for @lapisui/picker on Android (SAF openFiles + cancel + saveFile + Photo Picker pickMedia).
-import { openFiles, pickMedia, saveFile } from "@lapisui/picker";
+// E2E program for @lapisui/picker on Android (SAF openFile + cancel + saveFile + Photo Picker pickMedia).
+import { openFile, openFiles, pickMedia, saveFile } from "@lapisui/picker";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<string> {
@@ -7,14 +7,13 @@ async function code(f: () => Promise<unknown>): Promise<string> {
 }
 
 async function main(): Promise<void> {
-  // 1. openFiles: user selects lith-pick-e2e.txt in DocumentsUI
+  // 1. openFile: user selects lith-pick-e2e.txt in DocumentsUI
   logLine("open_start");
-  const sel = await openFiles({ types: [{ accept: { "text/plain": [".txt"] } }] });
-  const file = sel.files[0];
+  const file = await openFile({ types: [{ accept: { "text/plain": [".txt"] } }] });
   let text = "";
   let tooLarge = "";
   let asFileRes: unknown = "unset";
-  if (file !== undefined) {
+  if (file !== null) {
     const bytes = await file.readBytes(4096);
     text = new TextDecoder().decode(bytes);
     tooLarge = await code(() => file.readBytes(4));
@@ -26,15 +25,15 @@ async function main(): Promise<void> {
     };
     await new Blob(["saved back ✓"]).stream().pipeTo(await file.createWritable());
     logLine("edited " + JSON.stringify({ size: file.size, text: new TextDecoder().decode(await file.readBytes(4096)) }));
+    await file.close();
   }
-  logLine("opened " + JSON.stringify({ count: sel.files.length, name: file?.name ?? null, mime: file?.mimeType ?? null, text, tooLarge, asFile: asFileRes }));
-  await sel.close();
+  logLine("opened " + JSON.stringify({ count: file === null ? 0 : 1, name: file?.name ?? null, mime: file?.mimeType ?? null, text, tooLarge, asFile: asFileRes }));
 
-  // 2. openFiles cancel -> empty selection
+  // 2. openFiles cancel -> null
   logLine("cancel_start");
   const cancelled = await openFiles();
-  logLine("cancelled " + JSON.stringify({ count: cancelled.files.length }));
-  await cancelled.close();
+  logLine("cancelled " + JSON.stringify(cancelled === null ? null : { count: cancelled.files.length }));
+  await cancelled?.close();
 
   // 3. saveFile: user confirms Save in DocumentsUI -> writes UTF-8 payload
   logLine("save_start");
@@ -63,10 +62,10 @@ async function main(): Promise<void> {
   // 4. pickMedia: opens Android 13+ Photo Picker (ACTION_PICK_IMAGES)
   logLine("media_start");
   const media = await pickMedia({ mediaTypes: ["image"], maxItems: 1 });
-  const img = media.files[0];
+  const img = media?.files[0];
   const imgLen = img !== undefined ? (await img.readBytes(65536)).byteLength : 0;
-  logLine("media " + JSON.stringify({ count: media.files.length, mime: img?.mimeType ?? null, len: imgLen }));
-  await media.close();
+  logLine("media " + JSON.stringify({ count: media?.files.length ?? 0, mime: img?.mimeType ?? null, len: imgLen }));
+  await media?.close();
 
   logLine("done");
 }

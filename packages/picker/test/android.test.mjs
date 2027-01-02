@@ -95,7 +95,7 @@ for (const mode of ["dev", "release"]) {
       }
       assert.ok(inDocs, "DocumentsUI opened for second openFiles");
       shell("input", "keyevent", "KEYCODE_BACK");
-      assert.deepEqual(JSON.parse(waitLog(afterPrefix("cancelled "), "cancelled")), { count: 0 });
+      assert.equal(JSON.parse(waitLog(afterPrefix("cancelled "), "cancelled")), null);
 
       // 3. saveFile: DocumentsUI Create Document -> tap SAVE button
       waitLog(ls => ls.includes("save_start") || undefined, "save_start");

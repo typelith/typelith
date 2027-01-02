@@ -25,7 +25,7 @@ const cache = new InMemoryFrontendCacheStore();
 
 const laterPackages = [
   "audio", "background", "biometrics", "bluetooth", "calendar", "camera", "contacts", "location", "media-library",
-  "nfc", "notifications", "play-billing", "sensors", "shortcut", "speech", "storekit", "tray", "video", "webview", "window",
+  "nfc", "notifications", "play-billing", "sensors", "shortcut", "speech", "storekit", "tray", "video", "webview",
 ];
 
 // The Linux, Android and Windows hosts of the packages below are real implementations: they use platform modules (lith:fs, lith:ffi,

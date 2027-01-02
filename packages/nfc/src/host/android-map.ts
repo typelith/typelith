@@ -1,6 +1,6 @@
 // Pure NDEF message binary encoder / decoder for Android @lapisui/nfc.
 import type { NdefRecord } from "../contract.d.ts";
-import { PlatformError } from "@lapisui/capability-types";
+import { ownBytes, PlatformError } from "@lapisui/capability-types";
 
 const TNF_EMPTY = 0x00;
 const TNF_WELL_KNOWN = 0x01;
@@ -26,7 +26,35 @@ function expandUri(payload: Uint8Array) {
   return out;
 }
 
-/** Decodes the binary frame emitted by LapisNfc.readNdef (u32 count + [u16 tnf, u32 tlen, type, u32 ilen, id, u32 plen, payload]). */
+/** Decodes a single NDEF record from its TNF, type, id and payload bytes. */
+export function decodeNdefRecord(tnf: number, type: Uint8Array, id: Uint8Array, payload: Uint8Array): NdefRecord {
+  const typeStr = dec.decode(type);
+  const idStr = id.byteLength > 0 ? dec.decode(id) : undefined;
+  if (tnf === TNF_WELL_KNOWN && typeStr === "T" && payload.byteLength >= 1) {
+    const status = payload[0]!;
+    const langLen = status & 0x3f;
+    if (1 + langLen > payload.byteLength) throw new PlatformError("CORRUPT", "truncated NDEF text language");
+    const encoding = (status & 0x80) !== 0 ? "utf-16" : "utf-8";
+    const lang = dec.decode(payload.subarray(1, 1 + langLen));
+    const data = payload.slice(1 + langLen);
+    return { recordType: "text", encoding, lang, ...(idStr !== undefined ? { id: idStr } : {}), data };
+  }
+  if (tnf === TNF_WELL_KNOWN && typeStr === "U") {
+    return { recordType: "url", ...(idStr !== undefined ? { id: idStr } : {}), data: expandUri(payload) };
+  }
+  if (tnf === TNF_MIME_MEDIA) {
+    return { recordType: "mime", mediaType: typeStr, ...(idStr !== undefined ? { id: idStr } : {}), data: ownBytes(payload) };
+  }
+  if (tnf === TNF_ABSOLUTE_URI) {
+    return { recordType: "absolute-url", ...(idStr !== undefined ? { id: idStr } : {}), data: new Uint8Array(type) }; // the URL is the record's type
+  }
+  if (tnf === TNF_EMPTY) {
+    return { recordType: "empty", ...(idStr !== undefined ? { id: idStr } : {}), data: ownBytes(payload) };
+  }
+  return { recordType: typeStr || "unknown", ...(idStr !== undefined ? { id: idStr } : {}), data: ownBytes(payload) };
+}
+
+/** Decodes a binary-framed NDEF payload (u32 count + [u16 tnf, u32 tlen, type, u32 ilen, id, u32 plen, payload]). */
 export function decodeNdefFrame(frame: Uint8Array): NdefRecord[] {
   const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
   let at = 0;
@@ -50,27 +78,7 @@ export function decodeNdefFrame(frame: Uint8Array): NdefRecord[] {
     const pLen = view.getUint32(at, false); at += 4;
     need(pLen);
     const payload = frame.slice(at, at + pLen); at += pLen;
-    const typeStr = dec.decode(type);
-    const idStr = id.byteLength > 0 ? dec.decode(id) : undefined;
-    if (tnf === TNF_WELL_KNOWN && typeStr === "T" && payload.byteLength >= 1) {
-      const status = payload[0]!;
-      const langLen = status & 0x3f;
-      if (1 + langLen > payload.byteLength) throw new PlatformError("CORRUPT", "truncated NDEF text language");
-      const encoding = (status & 0x80) !== 0 ? "utf-16" : "utf-8";
-      const lang = dec.decode(payload.subarray(1, 1 + langLen));
-      const data = payload.slice(1 + langLen);
-      out.push({ recordType: "text", encoding, lang, ...(idStr !== undefined ? { id: idStr } : {}), data });
-    } else if (tnf === TNF_WELL_KNOWN && typeStr === "U") {
-      out.push({ recordType: "url", ...(idStr !== undefined ? { id: idStr } : {}), data: expandUri(payload) });
-    } else if (tnf === TNF_MIME_MEDIA) {
-      out.push({ recordType: "mime", mediaType: typeStr, ...(idStr !== undefined ? { id: idStr } : {}), data: payload });
-    } else if (tnf === TNF_ABSOLUTE_URI) {
-      out.push({ recordType: "absolute-url", ...(idStr !== undefined ? { id: idStr } : {}), data: new Uint8Array(type) }); // the URL is the record's type
-    } else if (tnf === TNF_EMPTY) {
-      out.push({ recordType: "empty", ...(idStr !== undefined ? { id: idStr } : {}), data: payload });
-    } else {
-      out.push({ recordType: typeStr || "unknown", ...(idStr !== undefined ? { id: idStr } : {}), data: payload });
-    }
+    out.push(decodeNdefRecord(tnf, type, id, payload));
   }
   return out;
 }

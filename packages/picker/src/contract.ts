@@ -34,9 +34,8 @@ export interface FileType {
   description?: string;
   accept: Record<string, string[]>;
 }
-export interface OpenOptions { multiple?: boolean; types?: FileType[] }
+export interface OpenOptions { types?: FileType[] }
 export interface SaveOptions { suggestedName?: string; types?: FileType[] }
 export interface MediaOptions { mediaTypes?: ("image" | "video" | "audio")[]; maxItems?: number }
-export type Input = Source | Blob;
 
 export type * from "./operations.d.ts";

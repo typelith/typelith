@@ -12,7 +12,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { nativeLith } from "../../../tools/lib/native-lith.mjs";
 
-import "../../host-node/src/ts-loader.mjs"; // also under a bare `node --test`, as windows-e2e runs it
 import { windowsConsole } from "../../../tools/platform-env/windows-console.mjs";
 
 const { parseAccelerator } = await import("../src/host/windows-accelerator.ts");
@@ -252,7 +251,7 @@ test("Windows HotkeyThread rejects pending replies on worker exit/error and skip
     }
   `);
   const appStub = "data:text/javascript," + encodeURIComponent(`
-    export async function registerAppShortcut() { throw new Error("unexpected app scope"); }
+    export async function openAppShortcut() { throw new Error("unexpected app scope"); }
   `);
   const hook = registerHooks({
     resolve(specifier, context, next) {
@@ -268,10 +267,10 @@ test("Windows HotkeyThread rejects pending replies on worker exit/error and skip
   });
   try {
     const winUrl = new URL("../src/host/windows.ts?test=wp20-4", import.meta.url);
-    const { registerShortcut } = await import(winUrl.href);
+    const { open } = await import(winUrl.href);
 
     // 1) Worker exits while a register request is pending -> must reject promptly, not hang.
-    const p1 = registerShortcut("Ctrl+Alt+K", () => {}, { scope: "global" });
+    const p1 = open("Ctrl+Alt+K", { scope: "global" });
     const w1 = workers.at(-1);
     assert.ok(w1);
     w1.emit("message", { type: "ready", id: 101 });
@@ -285,7 +284,7 @@ test("Windows HotkeyThread rejects pending replies on worker exit/error and skip
     assert.equal(r1.code, "INTERNAL");
 
     // 2) Worker emits "error" while a register request is pending -> must reject promptly.
-    const p2 = registerShortcut("Ctrl+Alt+J", () => {}, { scope: "global" });
+    const p2 = open("Ctrl+Alt+J", { scope: "global" });
     const w2 = workers.at(-1);
     assert.notEqual(w2, w1);
     w2.emit("message", { type: "ready", id: 102 });
@@ -299,18 +298,18 @@ test("Windows HotkeyThread rejects pending replies on worker exit/error and skip
     assert.equal(r2.code, "INTERNAL");
 
     // 3) Wrap past 0xbfff must NOT reuse an active handler ID.
-    let firstHits = 0;
-    const regKeepP = registerShortcut("Ctrl+Alt+A", () => { firstHits++; }, { scope: "global" });
+    const regKeepP = open("Ctrl+Alt+A", { scope: "global" });
     const w3 = workers.at(-1);
     w3.emit("message", { type: "ready", id: 103 });
     await new Promise((r) => setTimeout(r, 10));
     const keepId = posted.at(-1).id;
     w3.emit("message", { type: "registered", id: keepId, error: 0 });
     const regKeep = await regKeepP;
+    const keepPresses = regKeep.presses();
 
-    // Advance nextId all the way around 0xbfff (register & fail-reply so handlers stays small, keeping only keepId alive).
+    // Advance nextId all the way around 0xbfff (register & fail-reply so entries stays small, keeping only keepId alive).
     for (let i = 0; i < 0xbfff; i++) {
-      const p = registerShortcut("Ctrl+Alt+B", () => {}, { scope: "global" });
+      const p = open("Ctrl+Alt+B", { scope: "global" });
       await Promise.resolve();
       const sentId = posted.at(-1).id;
       assert.notEqual(sentId, keepId, `wrapped nextId collided with live id ${keepId} at step ${i}`);
@@ -318,7 +317,7 @@ test("Windows HotkeyThread rejects pending replies on worker exit/error and skip
       await assert.rejects(p, { code: "SYSTEM_POLICY" });
     }
     w3.emit("message", { type: "pressed", id: keepId });
-    assert.equal(firstHits, 1, "original live handler must remain intact after wrap");
+    assert.deepEqual(await keepPresses.next(), { done: false, value: undefined }, "original live registration must remain intact after wrap");
     const closeP = regKeep.close();
     await Promise.resolve();
     w3.emit("message", { type: "unregistered", id: keepId, error: 0 });
@@ -327,7 +326,7 @@ test("Windows HotkeyThread rejects pending replies on worker exit/error and skip
     // 4) If stopIfIdle() is triggered while #thread === 0 (or ready arrives after stop), WM_QUIT is never sent to thread 0
     // and is posted to the real worker thread ID as soon as "ready" arrives.
     posted.length = 0;
-    const p4 = registerShortcut("Ctrl+Alt+Z", () => {}, { scope: "global" });
+    const p4 = open("Ctrl+Alt+Z", { scope: "global" });
     const w4 = workers.at(-1);
     assert.notEqual(w4, w3);
     assert.equal(posted.some((m) => m.thread === 0), false);

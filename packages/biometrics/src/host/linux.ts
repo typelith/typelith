@@ -2,7 +2,7 @@
 // from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/net.reactivated.Fprint.xml).
 // Without fprintd, a fingerprint device or enrolled prints the status is unavailable / not-enrolled and no prompt is
 // ever shown; authenticate then fails with HARDWARE_UNAVAILABLE. The policy cannot fall back to a password or a companion
-// device: fprintd only verifies fingers, so every policy is a fingerprint verification and a miss is "failed".
+// device: fprintd only verifies fingers, so every policy is a fingerprint verification and a miss is false.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { systemBus } from "@typelith/bindgen-dbus/bus";
@@ -36,7 +36,7 @@ export async function status(): Promise<Contract.BiometricStatus> {
 }
 status satisfies typeof Contract.status;
 
-export async function authenticate(_options: Contract.Challenge): Promise<Contract.BiometricOutcome> {
+export async function authenticate(_options: Contract.Challenge): Promise<boolean | null> {
   const now = await status();
   if (now !== "available") throw new PlatformError("HARDWARE_UNAVAILABLE", now);
   let device: Device;
@@ -62,7 +62,7 @@ export async function authenticate(_options: Contract.Challenge): Promise<Contra
         return outcome;
       }
     }
-    if (timedOut) return "cancelled";
+    if (timedOut) return null;
     throw new PlatformError("INTERNAL", "fprintd verify stream ended");
   } catch (error) {
     throw busError(error);

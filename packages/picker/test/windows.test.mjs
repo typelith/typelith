@@ -189,7 +189,7 @@ for (const mode of ["dev", "release"]) {
       "edited 15 changed by lith",
       "truth-edited changed by lith",
       "truth-cancel-driven True",
-      "count 0",
+      "cancelled",
       "truth-save-driven True",
       "saved saved-output.txt",
       "truth-saved-content True saved-by-lith-picker",
@@ -220,7 +220,7 @@ const stubs = new Map([
     export const writeStream = (path, options) => Writable.toWeb(fs.createWriteStream(path, { flags: options?.append ? "a" : "w" }));
   `)],
   ["@typelith/bindgen-windows", js("export const winrtTransport = () => ({});")],
-  ["@lapisui/core/window-runtime", js("export const currentLifecycle = () => undefined;")],
+  ["@lapisui/core/window-runtime", js("export const nativeWindow = () => 0n, windowClosing = () => undefined;")],
   ["../gen/win32/windows.gen.js", js("export const GetWindow = () => 0n, PostMessageW = () => 0;")],
   ["../gen/windows.winrt.gen.js", js("export const dummy = 0;")],
   ["../gen/windows.gen.js", js(`
@@ -256,7 +256,7 @@ async function windowsHost() {
 test("Windows picker keeps old MIME table and dotfile rule", async () => {
   const mod = await windowsHost();
   fake.picked = ["C:\\dir\\.txt", "C:\\dir\\a.svg", "C:\\dir\\sample.txt"];
-  const sel = await mod.openFiles({ multiple: true });
+  const sel = await mod.openFiles();
   assert.deepEqual(
     sel.files.map(f => [f.name, f.mimeType]),
     [
@@ -266,6 +266,13 @@ test("Windows picker keeps old MIME table and dotfile rule", async () => {
     ],
   );
   await sel.close();
+  const single = await mod.openFile();
+  assert.equal(single.name, ".txt");
+  await single.close();
+  fake.picked = [];
+  assert.equal(await mod.openFile(), null);
+  assert.equal(await mod.openFiles(), null);
+  assert.equal(await mod.pickMedia(), null);
 });
 
 /** The save dialog answers a file the user already has. */
@@ -405,7 +412,7 @@ test("on Windows too, what leads out of a chosen directory is not in it", async 
     "lith:fs": `export const readdirSync = () => ["a.txt", "in", "out", "self", "beside"], statSync = () => ({ size: 1, isDirectory: () => false });
       export const realpathSync = path => state.real[path];`,
     "@typelith/bindgen-windows": `export const winrtTransport = () => ({});`,
-    "@lapisui/core/window-runtime": `export const currentLifecycle = () => undefined;`,
+    "@lapisui/core/window-runtime": `export const nativeWindow = () => 0n, windowClosing = () => undefined;`,
     "./desktop-file.js": `export const desktopFile = (path, name) => ({ path, name }), selection = () => {};`,
     "./saved-file.js": `export const exportTo = 0, savedFile = 0;`,
     "../gen/win32/windows.gen.js": `export const GetWindow = 0, PostMessageW = 0;`,

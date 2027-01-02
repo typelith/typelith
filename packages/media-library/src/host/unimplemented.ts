@@ -3,4 +3,4 @@ import { PlatformError } from "@lapisui/capability-types";
 
 async function reject(): Promise<never> { throw new PlatformError("NOT_IMPLEMENTED"); }
 
-export const saveToLibrary: typeof Contract.saveToLibrary = reject;
+export const save: typeof Contract.save = reject;

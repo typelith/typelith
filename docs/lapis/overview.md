@@ -39,7 +39,7 @@ Capabilities such as camera or clipboard are separate packages ([platforms](../p
 On the Web, use the Vite plugin from `@lapisui/compiler/vite` and import `virtual:lapisui/styles`.
 
 ```tsx
-import { Text, View, render } from "@lapisui/core";
+import { Text, View, Window } from "@lapisui/core";
 import { signal } from "@lapisui/core/signals";
 import { Button } from "@lapisui/primitives";
 
@@ -53,11 +53,11 @@ function Counter() {
   );
 }
 
-const app = render(() => <Counter />, { width: 640, height: 480 });
-await app.closed;
+const win = Window.open(() => <Counter />, { width: 640, height: 480 });
+await win.closed;
 ```
 
-On the Web the second argument of `render` is a DOM element. On native targets it is the window options; the default size is 800 by 600. There is no built-in `Button`; use the one from `@lapisui/primitives`.
+`Window.open` opens the application window on native targets (default size 800 by 600) and mounts into a root element in `document.body` on the Web. `render(fn, element)` mounts a view into an existing DOM or native host element. There is no built-in `Button`; use the one from `@lapisui/primitives`.
 
 ## Signals
 
@@ -137,11 +137,11 @@ Common props are `class`, `style`, `ref`, `use`, `id`, `role`, `tabIndex`, `aria
 
 ## Window and environment
 
-`Window` has static getters such as `innerWidth`, `innerHeight`, `devicePixelRatio`, `safeArea`, `keyboard`, `pointer`, `navigation`, `reducedMotion` and `fontScale`. Reads are tracked. `Window.xxx` uses the window of the nearest render root.
+`Window` is both the window instance returned by `Window.open` and a static accessor for the nearest render root (`Window.current`, `Window.main`, `Window.all`, `Window.canOpen`). Instance and static getters include `innerWidth`, `innerHeight`, `devicePixelRatio`, `safeArea`, `keyboard`, `pointer`, `navigation`, `reducedMotion`, `fontScale`, `active`, `state` and `titleBarArea`. Reads are tracked. Instances also have `title`, `url`, `opened`, `closed`, `setState`, `resize`, `activate`, `onClose`, `close`, `protectFromCapture`, `beginMove` and `showMenu`.
 
-On Linux with Wayland, an application can draw its own title bar. Import `currentWindow` from `@lapisui/window` and call `await currentWindow().setTitleBar("app")` just after `render()`, before the first frame. The content then reaches the top edge, and the window edges still resize it. On other platforms and on Wayland without subsurfaces or the viewporter, the request rejects with `UNSUPPORTED_OS`. Keep the default title bar in that case.
+On Linux with Wayland, pass `{ customTitleBar: true }` to `Window.open(view, options)` so the application draws its own title bar from the first frame. The content then reaches the top edge, and the window edges still resize it. On other platforms and on Wayland without subsurfaces or the viewporter, `win.opened` rejects with `UNSUPPORTED_OS`.
 
-Draw the title and buttons yourself. Connect the buttons to `minimize()`, `toggleMaximize()` and `close()` on the window. Call `beginMove()` while the pointer is down on the title bar. The element receives `pointercancel` when the desktop takes over the drag. Call `showMenu()` on a right-click. Use `setTitleBar("system")` to restore the default bar.
+Draw the title and buttons yourself. Connect the buttons to `setState("minimized")`, `setState(win.state === "maximized" ? "normal" : "maximized")` and `close()` on the window. Call `beginMove()` while the pointer is down on the title bar. The element receives `pointercancel` when the desktop takes over the drag. Call `showMenu()` on a right-click.
 
 `refresh()` rebuilds every mounted root; `app.refresh()` rebuilds one. State outside the tree (modules, history) survives. Use it for rare, explicit switches such as the display language.
 

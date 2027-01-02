@@ -1,6 +1,6 @@
 // Pure WebAuthn Level 3 JSON encoding/decoding for Android CredentialManager (unit-tested without a device).
 import type * as Contract from "../contract.ts";
-import { PlatformError, type Bytes } from "@lapisui/capability-types";
+import { PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
@@ -102,4 +102,15 @@ export function decodeAuthenticationResponse(json: string): Contract.Authenticat
       userHandle: parsed.response.userHandle ? fromBase64Url(parsed.response.userHandle) : null,
     },
   };
+}
+
+/** Maps an Android CredentialManager exception type string (CreateCredentialException / GetCredentialException) to PlatformErrorCode. */
+export function mapCredentialException(type: string | null): PlatformErrorCode {
+  if (type === null) return "INTERNAL";
+  if (type.includes("USER_CANCELED") || type.includes("USER_CANCELLED")) return "USER_CANCELLED";
+  if (type.includes("UNSUPPORTED")) return "UNSUPPORTED_OS";
+  if (type.includes("NO_CREATE_OPTIONS") || type.includes("NO_CREDENTIAL") || type.includes("PROVIDER_CONFIGURATION")) {
+    return "HARDWARE_UNAVAILABLE";
+  }
+  return "INTERNAL";
 }

@@ -21,14 +21,14 @@ async function snapshot(nm: NetworkManager): Promise<Contract.NetworkStatus> {
   return { internet: internetOf(state, available && enabled), metered: meteredOf(metered) };
 }
 
-export async function networkStatus() {
+export async function status() {
   try {
     return await snapshot(new NetworkManager(await systemBus(), NM, PATH));
   } catch (error) {
     throw busError(error);
   }
 }
-networkStatus satisfies typeof Contract.networkStatus;
+status satisfies typeof Contract.status;
 
 /** Emits what `read` gives, now and whenever one of `watched` has changed. */
 async function follow<T>(watched: readonly string[], read: (nm: NetworkManager) => Promise<T>, emit: (value: T) => void, signal: AbortSignal): Promise<void> {
@@ -48,13 +48,13 @@ async function follow<T>(watched: readonly string[], read: (nm: NetworkManager) 
   }
 }
 
-export function watchNetwork() { return latest<Contract.NetworkStatus>((emit, signal) => follow(WATCHED, snapshot, emit, signal)); }
-watchNetwork satisfies typeof Contract.watchNetwork;
+export function watch(opts?: { signal?: AbortSignal }) { return latest<Contract.NetworkStatus>((emit, signal) => follow(WATCHED, snapshot, emit, signal), opts?.signal); }
+watch satisfies typeof Contract.watch;
 
 /** Every activation has an object path of its own; "/" stands for none. */
 async function primary(nm: NetworkManager): Promise<string | null> {
   const path = await nm.getPrimaryConnection();
   return path === "/" ? null : path;
 }
-export function watchDefaultNetwork() { return latest<string | null>((emit, signal) => follow(["PrimaryConnection"], primary, others(emit), signal)); }
-watchDefaultNetwork satisfies typeof Contract.watchDefaultNetwork;
+export function watchDefault(opts?: { signal?: AbortSignal }) { return latest<string | null>((emit, signal) => follow(["PrimaryConnection"], primary, others(emit), signal), opts?.signal); }
+watchDefault satisfies typeof Contract.watchDefault;

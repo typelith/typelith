@@ -1,6 +1,6 @@
 // @lapisui/picker on Linux, end to end (test/linux.test.mjs builds this with `lith build`, dev and release, and runs one step per
 // invocation against the real xdg-desktop-portal with the GTK file chooser backend; the test drives the dialog with xdotool).
-import { PlatformError, exportFile, openDirectory, openFiles, pickMedia, saveFile } from "@lapisui/picker";
+import { PlatformError, exportFile, openDirectory, openFile, openFiles, pickMedia, saveFile } from "@lapisui/picker";
 import * as process from "lith:process";
 
 const step = process.argv[2] ?? "";
@@ -13,9 +13,9 @@ async function code(run: () => Promise<unknown>): Promise<string> {
 async function main(): Promise<void> {
   switch (step) {
     case "open": {
-      await using chosen = await openFiles({ types: [{ description: "Text", accept: { "text/plain": [".txt"] } }] });
-      console.log("count", chosen.files.length);
-      for (const f of chosen.files) {
+      await using f = await openFile({ types: [{ description: "Text", accept: { "text/plain": [".txt"] } }] });
+      console.log("count", f === null ? 0 : 1);
+      if (f !== null) {
         console.log("file", f.name, f.mimeType, f.size, f.replay);
         console.log("bytes", decoder.decode(await f.readBytes(1024)));
         console.log("too large", await code(() => f.readBytes(2)));
@@ -26,24 +26,24 @@ async function main(): Promise<void> {
       break;
     }
     case "edit": {
-      await using chosen = await openFiles();
-      const [f] = chosen.files;
-      if (f === undefined) { console.log("no file"); break; }
+      await using f = await openFile();
+      if (f === null) { console.log("no file"); break; }
       await new Blob(["changed: ", await f.readBytes(1024)]).stream().pipeTo(await f.createWritable());
       console.log("saved", f.size, decoder.decode(await f.readBytes(1024)));
       break;
     }
     case "multiple": {
-      await using chosen = await openFiles({ multiple: true });
+      await using chosen = await openFiles();
+      if (chosen === null) { console.log("count 0"); break; }
       console.log("count", chosen.files.length, chosen.files.map(f => f.name).sort().join(","));
       break;
     }
     case "cancel": {
-      await using chosen = await openFiles();
-      console.log("cancelled files", chosen.files.length);
+      console.log("cancelled file", String(await openFile()));
+      console.log("cancelled files", String(await openFiles()));
       console.log("cancelled directory", String(await openDirectory()));
       console.log("cancelled save", String(await saveFile({ suggestedName: "x.txt" })));
-      console.log("cancelled export", await exportFile(new Blob(["x"]), { suggestedName: "x.txt" }));
+      console.log("cancelled export", String(await exportFile(new Blob(["x"]), { suggestedName: "x.txt" })));
       break;
     }
     case "directory": {
@@ -85,7 +85,7 @@ async function main(): Promise<void> {
     }
     case "media": {
       await using chosen = await pickMedia({ mediaTypes: ["image"], maxItems: 2 });
-      console.log("media", chosen.files.map(f => `${f.name}:${f.mimeType}`).join(","));
+      console.log("media", chosen === null ? "null" : chosen.files.map(f => `${f.name}:${f.mimeType}`).join(","));
       break;
     }
     case "options":

@@ -19,11 +19,11 @@ export default { extends: ["@lapisui/kit/theme"] };
 
 ```tsx
 // src/main.tsx
-import { render } from "@lapisui/core";
+import { Window } from "@lapisui/core";
 import { Button } from "@lapisui/kit";
 
-const app = render(() => <Button onClick={() => console.log("pressed")}>Hello</Button>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Button onClick={() => console.log("pressed")}>Hello</Button>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms

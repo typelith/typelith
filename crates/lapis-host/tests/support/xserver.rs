@@ -167,6 +167,14 @@ impl State {
                 self.notify(window, EventMask::STRUCTURE_NOTIFY, &e);
                 self.expose(window);
             }
+            12 => {
+                let (window, mask) = (u32at(r, 4), u32::from(u16at(r, 8)));
+                if mask & 12 == 12 {
+                    let w = u32at(&r[12..], (mask & 3).count_ones() as usize * 4) as u16;
+                    let h = u32at(&r[12..], (mask & 7).count_ones() as usize * 4) as u16;
+                    self.resize(window, w, h);
+                }
+            }
             16 => {
                 let n = u16at(r, 4) as usize;
                 let atom = self.atom(std::str::from_utf8(&r[8..8 + n]).unwrap());

@@ -137,7 +137,7 @@ test("N-07 desktop entry rejects embedded record separators in any field", () =>
 
 test("openUrl without a session bus rejects with PlatformError UNSUPPORTED_OS", async () => {
   const { openUrl } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
+    "@lapisui/core/window-runtime": "export const windowClosing = () => undefined;",
     "@typelith/bindgen-dbus/portal": true,
     "./bus.js": `import { dbus } from "lith:ffi"; export const sessionBus = () => Promise.reject(new dbus.DBusError("org.freedesktop.DBus.Error.NoServer", "no session bus"));`,
     "../gen/linux.gen.js": "export class OpenURI {}",

@@ -11,6 +11,7 @@
 // Exit code 1: something is red. 2: nothing is red, but something could not run, which is no pass; also a wrong option.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { admitGateStep } from "./gates/admission.mjs";
 import { inTier, missingOn, SUITES, suiteById, table } from "./gates/catalogue.mjs";
 import { changedFiles } from "./gates/change.mjs";
@@ -139,7 +140,7 @@ async function start(suite, lease) {
   const { crates, packages } = selection && !selection.all ? selection : {};
   const context = { suite, tier, threads, workers, changedBase, crates, packages };
   if (suite.body) {
-    const body = (await import(join(root, suite.body))).suites[suite.id];
+    const body = (await import(pathToFileURL(join(root, suite.body)).href)).suites[suite.id];
     if (!body) throw Error(`${suite.body} has no ${suite.id}`);
     return body(context);
   }

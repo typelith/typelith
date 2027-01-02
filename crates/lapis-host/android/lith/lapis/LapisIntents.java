@@ -71,6 +71,13 @@ public final class LapisIntents {
         synchronized (LOCK) {
             id = nextId++;
             List<String> target = view && !(redirects.isEmpty() && late.isEmpty()) ? target(intent.getData()) : null;
+            if (target != null) {
+                LapisOwner<SignIn> current = redirects.get(target);
+                if (current != null && !LapisOwner.isAlive(current.value.listener)) {
+                    redirects.remove(target);
+                    late.add(answer(target, current.value.state));
+                }
+            }
             if (target != null && late.remove(answer(target, stateOf(intent.getData())))) {
                 LapisHost.ignoreReturn(); // onResume comes next, and would end the sign-in that waits now
                 return true;
@@ -79,7 +86,7 @@ public final class LapisIntents {
             if (session == null) pending.put(id, intent);
             snap = session == null ? new ArrayList<>(listeners.values()) : Collections.singletonList(session.value.listener);
         }
-        for (Listener l : snap) l.onIntent(id, intent);
+        for (Listener l : snap) LapisOwner.notify(() -> l.onIntent(id, intent));
         return session != null;
     }
 
@@ -125,7 +132,12 @@ public final class LapisIntents {
     public static int addRedirectListener(String redirect, String state, Listener listener) {
         List<String> key = target(Uri.parse(redirect));
         synchronized (LOCK) {
-            if (redirects.containsKey(key)) return 0;
+            LapisOwner<SignIn> existing = redirects.get(key);
+            if (existing != null) {
+                if (LapisOwner.isAlive(existing.value.listener)) return 0;
+                redirects.remove(key);
+                late.add(answer(key, existing.value.state));
+            }
             LapisOwner<SignIn> owner = new LapisOwner<>(new SignIn(state, listener));
             redirects.put(key, owner);
             return owner.token;
@@ -202,9 +214,7 @@ public final class LapisIntents {
             if (activationListeners.isEmpty()) return;
             snap = new ArrayList<>(activationListeners.values());
         }
-        for (ActivationListener l : snap) {
-            l.onActivation(args);
-        }
+        for (ActivationListener l : snap) LapisOwner.notify(() -> l.onActivation(args));
     }
 
     private static String[] extractArgs(Intent intent) {

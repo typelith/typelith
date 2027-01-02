@@ -11,13 +11,10 @@ import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +31,6 @@ public final class LapisFileProvider extends ContentProvider {
     private static final String META_FILE = ".lith-meta";
     /** Tokens of @lapisui/share. The application that got such a file has a day to read it; what the clipboard holds has no such end. */
     private static final String SHARED = "s-";
-    private static final String STAGED = "clip-";
     private static final long SHARED_MS = 24 * 60 * 60 * 1000L;
 
     // The JNI handle keeps the File alive during staging and the Uri alive until the prepared share closes.
@@ -84,22 +80,6 @@ public final class LapisFileProvider extends ContentProvider {
         return uri;
     }
 
-    /** Stages raw bytes and returns the content:// URI ready for ClipData.newUri or ACTION_SEND. */
-    public static Uri stageBytes(Context ctx, String displayName, String mimeType, byte[] data) throws IOException {
-        String token = STAGED + UUID.randomUUID();
-        File target = prepareStage(ctx, token, displayName, mimeType);
-        try (FileOutputStream out = new FileOutputStream(target)) {
-            if (data != null) out.write(data);
-        }
-        // Nothing revokes a staged item: only the clipboard's last two stay.
-        File[] staged = rootDir(ctx).listFiles((dir, name) -> name.startsWith(STAGED));
-        if (staged != null && staged.length > 2) {
-            Arrays.sort(staged, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-            for (int i = 2; i < staged.length; i++) revoke(ctx, staged[i].getName());
-        }
-        return uriForStage(ctx, token, target.getName());
-    }
-
     /** Called after Android accepted the chooser. Each submission renews the recipient's full day. */
     static synchronized void handedOff(Context ctx, ClipData clip) {
         if (clip == null) return;
@@ -131,15 +111,6 @@ public final class LapisFileProvider extends ContentProvider {
             for (File c : children) c.delete();
         }
         bucket.delete();
-    }
-
-    /** Reads up to {@code maxBytes} from {@code in}; returns {@code null} on EOF (avoids JNI out-array mutation). */
-    public static byte[] readChunk(InputStream in, int maxBytes) throws IOException {
-        if (in == null || maxBytes <= 0) return null;
-        byte[] buf = new byte[maxBytes];
-        int n = in.read(buf);
-        if (n < 0) return null;
-        return n == buf.length ? buf : Arrays.copyOf(buf, n);
     }
 
     private File resolveFile(Uri uri) throws FileNotFoundException {

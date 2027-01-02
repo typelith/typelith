@@ -13,7 +13,7 @@ import {
 } from "../../gen/windows.gen.js";
 import * as TABLE from "../../gen/windows-power.winrt.gen.js";
 import { PowerManager, installTransport } from "../../gen/windows-power.gen.js";
-import { latest } from "@lapisui/capability-types/feed";
+import { aborted, latest } from "@lapisui/capability-types/feed";
 
 installTransport(winrtTransport(TABLE));
 
@@ -36,12 +36,12 @@ function readPower(): Contract.PowerStatus {
   return { batteryLevel, charging, thermal: "unknown" };
 }
 
-export async function powerStatus(): Promise<Contract.PowerStatus> {
+export async function status(): Promise<Contract.PowerStatus> {
   return readPower();
 }
-powerStatus satisfies typeof Contract.powerStatus;
+status satisfies typeof Contract.status;
 
-export function watchPower() {
+export function watch(opts?: { signal?: AbortSignal }) {
   return latest<Contract.PowerStatus>(async (emit, signal) => {
     const push = (): void => { if (!signal.aborted) emit(readPower()); };
     const tBattery = PowerManager.onBatteryStatusChanged(push);
@@ -49,17 +49,15 @@ export function watchPower() {
     const tSupply = PowerManager.onPowerSupplyStatusChanged(push);
     try {
       emit(readPower());
-      if (!signal.aborted) {
-        await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
-      }
+      await aborted(signal);
     } finally {
       PowerManager.offBatteryStatusChanged(tBattery);
       PowerManager.offRemainingChargePercentChanged(tCharge);
       PowerManager.offPowerSupplyStatusChanged(tSupply);
     }
-  });
+  }, opts?.signal);
 }
-watchPower satisfies typeof Contract.watchPower;
+watch satisfies typeof Contract.watch;
 
 export async function keepAwake(opts?: { signal?: AbortSignal }): Promise<Contract.WakeLock> {
   if (opts?.signal?.aborted) {

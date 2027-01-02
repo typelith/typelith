@@ -14,15 +14,15 @@ Follow [Getting started](https://github.com/typelith/typelith/blob/main/docs/get
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 import { getPassword } from "@lapisui/keychain";
 
 async function checkAccount(): Promise<void> {
   const password = await getPassword("work", { interaction: "deny" });
   console.log(password === null ? "No saved password" : "Password saved");
 }
-const app = render(() => <Text onClick={() => { void checkAccount(); }}>Check account</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text onClick={() => { void checkAccount(); }}>Check account</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms
@@ -47,10 +47,10 @@ On macOS and Windows the biometric entry asks for Touch ID or Windows Hello befo
 
 Each device creates its own ECDSA P-256 key. Register the public point with the server that checks the signature. The package never returns private bytes or a signing handle.
 
-- `createSigningKey(id)` returns the existing key or creates one. Concurrent creates share the winner. `getSigningKey(id)` returns `null` when absent.
+- `createKey(id)` returns the existing key or creates one. Concurrent creates share the winner. `getKey(id)` returns `null` when absent.
 - Both return only `{ publicKey, protection }`. The public point is `04 || X || Y` (65 bytes).
 - `sign(id, data)` hashes the original message with SHA-256 and returns `r || s` (two 32-byte big-endian integers). Framing for a protocol belongs to the caller.
-- `deleteSigningKey(id)` also succeeds for a missing id. Deleting and creating again requires registering the new point.
+- `removeKey(id)` also succeeds for a missing id. Removing and creating again requires registering the new point.
 - Retry `LOCKED` after unlocking. Signing with a missing or unusable key reports `KEY_INVALIDATED`. `UNSUPPORTED_OS` means the required facility is unavailable. User refusal remains distinct.
 
 | Platform | Storage and signer | Protection |

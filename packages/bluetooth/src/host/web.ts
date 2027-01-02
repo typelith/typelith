@@ -1,5 +1,6 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
+import { queued } from "@lapisui/capability-types/feed";
 import { GATT_TIMEOUT_MS } from "../gatt.js";
 import { uuid } from "../uuid.js";
 
@@ -87,29 +88,23 @@ async function connect(device: Peripheral): Promise<Contract.BleConnection> {
   };
 }
 
-export async function scan(options?: { services?: readonly string[]; timeoutMs?: number }): Promise<Feed<Contract.Device>> {
-  const bluetooth = (globalThis.navigator as Navigator & { bluetooth?: Bluetooth })?.bluetooth;
-  if (!bluetooth?.requestDevice) unsupported();
-  const timeout = options?.timeoutMs ?? 1; // the chooser has none: only its validity is asked
-  if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647) throw new PlatformError("UNSUPPORTED_OPTION");
-  const services = options?.services?.map(uuid);
-  try {
-    const device = await bluetooth.requestDevice(services?.length
-      ? { filters: [{ services }] } : { acceptAllDevices: true });
-    let closed = false;
-    async function close() { closed = true; }
-    return {
-      close, [Symbol.asyncDispose]: close,
-      async *[Symbol.asyncIterator]() {
-        if (closed) return;
-        closed = true;
-        yield { id: device.id, name: device.name ?? null, connect: () => connect(device) };
-      },
-    };
-  } catch (error) {
-    if (error instanceof Error && error.name === "NotFoundError") throw new PlatformError("USER_CANCELLED", error);
-    throw webError(error);
-  }
+export function scan(options?: { services?: readonly string[]; timeoutMs?: number; signal?: AbortSignal }): Feed<Contract.Device> {
+  return queued<Contract.Device>(async (emit, _signal, end) => {
+    const bluetooth = (globalThis.navigator as Navigator & { bluetooth?: Bluetooth })?.bluetooth;
+    if (!bluetooth?.requestDevice) unsupported();
+    const timeout = options?.timeoutMs ?? 1; // the chooser has none: only its validity is asked
+    if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647) throw new PlatformError("UNSUPPORTED_OPTION");
+    const services = options?.services?.map(uuid);
+    try {
+      const device = await bluetooth.requestDevice(services?.length
+        ? { filters: [{ services }] } : { acceptAllDevices: true });
+      emit({ id: device.id, name: device.name ?? null, connect: () => connect(device) });
+    } catch (error) {
+      // Closing the chooser selects nothing, so the feed ends empty without an error.
+      if (!(error instanceof Error && error.name === "NotFoundError")) throw webError(error);
+    }
+    end();
+  }, options?.signal);
 }
 
 scan satisfies typeof Contract.scan;

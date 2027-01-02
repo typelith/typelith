@@ -14,7 +14,7 @@ npm install @lapisui/editor@latest @lapisui/core@latest @lapisui/compiler@latest
 
 ```tsx
 // src/main.tsx
-import { render } from "@lapisui/core";
+import { Window } from "@lapisui/core";
 import { editor } from "@lapisui/editor";
 
 const schema = editor.schema({
@@ -22,8 +22,8 @@ const schema = editor.schema({
   marks: [],
 });
 const doc = schema.doc([schema.node("paragraph", {}, [schema.text("Type here.")])]);
-const app = render(() => editor.Editor({ schema, doc, now: () => Date.now() }, () => {}), { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => editor.Editor({ schema, doc, now: () => Date.now() }, () => {}), { width: 480, height: 320 });
+await win.closed;
 ```
 
 [Text and editing](https://github.com/typelith/typelith/blob/main/docs/lapis/text-and-editing.md) describes the editor.

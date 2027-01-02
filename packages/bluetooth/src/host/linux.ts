@@ -1,7 +1,7 @@
 // BlueZ associates the discovery filter with the caller. Only one scan may own it at a time.
 import { dbus } from "lith:ffi";
 import { ownBytes, PlatformError, type Bytes, type Feed } from "@lapisui/capability-types";
-import { queuedFeed } from "@lapisui/capability-types/feed";
+import { queued } from "@lapisui/capability-types/feed";
 import { listen, systemBus } from "@typelith/bindgen-dbus/bus";
 import { UNKNOWN_IS_FAULT, busError, dbusErrorName } from "@typelith/bindgen-dbus/errors";
 import type { BleConnection, Characteristic, Device } from "../contract.d.ts";
@@ -147,51 +147,53 @@ async function connect(path: string): Promise<BleConnection> {
   }
 }
 
-export async function scan(options: { services?: readonly string[]; timeoutMs?: number } = {}): Promise<Feed<Device>> {
-  const services = options.services?.map(uuid) ?? [];
-  const timeout = options.timeoutMs ?? 10000;
-  if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647) throw new PlatformError("UNSUPPORTED_OPTION");
-  if (scans.has(bluez)) throw new PlatformError("SYSTEM_POLICY");
-  scans.add(bluez);
-  const stop = new AbortController();
-  let added: dbus.Signals<[string, Map<string, Map<string, dbus.Variant>>]> | undefined;
-  try {
-    const bus = await systemBus();
-    const manager = new ObjectManager(bus, bluez, "/");
-    const objects = await manager.getManagedObjects();
-    const entry = Array.from(objects).find(([, interfaces]) => boolOf(interfaces.get("org.bluez.Adapter1")?.get("Powered")));
-    if (!entry) throw new PlatformError("HARDWARE_UNAVAILABLE");
-    const adapter = new Adapter1(bus, bluez, entry[0]);
-    const filter = new Map<string, dbus.Variant>([["Transport", dbus.variant("s", "le")]]);
-    if (services.length) filter.set("UUIDs", dbus.variant("as", services));
-    await adapter.setDiscoveryFilter(filter);
-    const seen = new Set<string>();
+export function scan(options: { services?: readonly string[]; timeoutMs?: number; signal?: AbortSignal } = {}): Feed<Device> {
+  return queued<Device>(async (emit, signal, end) => {
+    const services = options.services?.map(uuid) ?? [];
+    const timeout = options.timeoutMs ?? 10000;
+    if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647) throw new PlatformError("UNSUPPORTED_OPTION");
+    if (scans.has(bluez)) throw new PlatformError("SYSTEM_POLICY");
+    scans.add(bluez);
+    let added: dbus.Signals<[string, Map<string, Map<string, dbus.Variant>>]> | undefined;
+    let adapter: Adapter1 | undefined;
+    let discovering = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const feed = queuedFeed<Device>(async () => {
+    try {
+      const bus = await systemBus();
+      if (signal.aborted) return;
+      const manager = new ObjectManager(bus, bluez, "/");
+      const objects = await manager.getManagedObjects();
+      if (signal.aborted) return;
+      const entry = Array.from(objects).find(([, interfaces]) => boolOf(interfaces.get("org.bluez.Adapter1")?.get("Powered")));
+      if (!entry) throw new PlatformError("HARDWARE_UNAVAILABLE");
+      adapter = new Adapter1(bus, bluez, entry[0]);
+      const filter = new Map<string, dbus.Variant>([["Transport", dbus.variant("s", "le")]]);
+      if (services.length) filter.set("UUIDs", dbus.variant("as", services));
+      await adapter.setDiscoveryFilter(filter);
+      if (signal.aborted) return;
+      const seen = new Set<string>();
+      function add(path: string, interfaces: Interfaces) {
+        const props = interfaces.get("org.bluez.Device1");
+        if (!props || pathOf(props.get("Adapter")) !== entry![0] || seen.has(path)) return;
+        if (services.length && !strings(props.get("UUIDs")).some(s => services.includes(uuid(s)))) return;
+        seen.add(path);
+        emit({ id: path, name: stringOf(props.get("Name")), connect: () => connect(path) });
+      }
+      added = manager.onInterfacesAdded({ signal });
+      await adapter.startDiscovery();
+      discovering = true;
+      if (signal.aborted) return;
+      for (const [path, interfaces] of objects) add(path, interfaces);
+      timer = setTimeout(end, timeout);
+      await listen(added, ([path, interfaces]) => add(path, interfaces));
+    } catch (error) {
+      throw failure(error);
+    } finally {
       clearTimeout(timer);
-      stop.abort();
       if (added !== undefined) added[Symbol.dispose]();
-      try { await adapter.stopDiscovery(); }
+      try { if (discovering && adapter !== undefined) await adapter.stopDiscovery(); }
       catch (error) { throw failure(error); }
       finally { scans.delete(bluez); }
-    }, { discardOnClose: true });
-    function add(path: string, interfaces: Interfaces) {
-      const props = interfaces.get("org.bluez.Device1");
-      if (!props || pathOf(props.get("Adapter")) !== entry![0] || seen.has(path)) return;
-      if (services.length && !strings(props.get("UUIDs")).some(s => services.includes(uuid(s)))) return;
-      seen.add(path);
-      feed.push({ id: path, name: stringOf(props.get("Name")), connect: () => connect(path) });
     }
-    added = manager.onInterfacesAdded({ signal: stop.signal });
-    await adapter.startDiscovery();
-    for (const [path, interfaces] of objects) add(path, interfaces);
-    void listen(added, ([path, interfaces]) => add(path, interfaces));
-    timer = setTimeout(() => { void feed.close().catch(() => {}); }, timeout);
-    return feed;
-  } catch (error) {
-    stop.abort();
-    if (added !== undefined) added[Symbol.dispose]();
-    scans.delete(bluez);
-    throw failure(error);
-  }
+  }, options.signal, { discardOnClose: true });
 }

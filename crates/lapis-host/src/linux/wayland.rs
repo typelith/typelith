@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use parking_lot::Mutex;
 use std::time::{Duration, Instant};
-use wayland_client::globals::{registry_queue_init, GlobalList, GlobalListContents};
+use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{
     wl_buffer, wl_callback, wl_compositor, wl_keyboard, wl_pointer, wl_registry, wl_seat, wl_shm, wl_shm_pool,
     wl_subcompositor, wl_subsurface, wl_surface, wl_touch,
@@ -157,18 +157,26 @@ struct Wayland {
     viewport: Option<wp_viewport::WpViewport>,
     pool: Mutex<Option<Pool>>,
     shared: Arc<Shared>,
-    /// Without subsurfaces nothing at the rim could resize a window that the compositor does not decorate.
-    own_title_bar: bool,
+    custom_title_bar: bool,
 }
 
 fn err<E: std::fmt::Debug>(what: &'static str) -> impl FnOnce(E) -> &'static str {
     move |_| what
 }
 
+fn has_state(states: &[u8], n: u32) -> bool {
+    states.as_chunks::<4>().0.iter().any(|s| u32::from_ne_bytes(*s) == n)
+}
+
+fn window_state(states: &[u8]) -> u8 {
+    if has_state(states, 2) { 3 } else if has_state(states, 1) { 1 } else { 0 }
+}
+
 pub(super) fn open(
     w: i32,
     h: i32,
     clear: u32,
+    custom_title_bar: bool,
     session: Arc<WindowHostEndpoint>,
     router: Arc<Router>,
 ) -> Result<Arc<dyn Surface>, &'static str> {
@@ -195,11 +203,14 @@ pub(super) fn open(
 
     let activation: Option<xdg_activation_v1::XdgActivationV1> = globals.bind(&qh, 1..=1, ()).ok();
 
-    // Only without the compositor's decorations, or once the app draws the title bar.
-    let subcompositor: Option<wl_subcompositor::WlSubcompositor> =
-        if decorations.is_none() { globals.bind(&qh, 1..=1, ()).ok() } else { None };
+    // Only without the compositor's decorations, or when the app draws the title bar from the start.
     let own_title_bar = viewporter.is_some()
         && globals.contents().with_list(|l| l.iter().any(|g| g.interface == wl_subcompositor::WlSubcompositor::interface().name));
+    if custom_title_bar && !own_title_bar {
+        return Err(super::ERR_UNSUPPORTED_TITLE_BAR);
+    }
+    let subcompositor: Option<wl_subcompositor::WlSubcompositor> =
+        if custom_title_bar || decorations.is_none() { globals.bind(&qh, 1..=1, ()).ok() } else { None };
 
     let shared = Arc::new(Shared {
         geometry: Mutex::new(Geometry { w, h, scale120: 120, configured: false }),
@@ -220,7 +231,11 @@ pub(super) fn open(
     toplevel.set_app_id(super::app_name());
     let decoration = decorations.as_ref().map(|d| {
         let decoration = d.get_toplevel_decoration(&toplevel, &qh, ());
-        decoration.set_mode(zxdg_toplevel_decoration_v1::Mode::ServerSide);
+        decoration.set_mode(if custom_title_bar {
+            zxdg_toplevel_decoration_v1::Mode::ClientSide
+        } else {
+            zxdg_toplevel_decoration_v1::Mode::ServerSide
+        });
         decoration
     });
     let viewport = viewporter.as_ref().map(|v| v.get_viewport(&surface, &qh, ()));
@@ -231,14 +246,14 @@ pub(super) fn open(
         .map(|f| f.get_fractional_scale(&surface, &qh, ()));
     // The bar's buffers are stretched to their points.
     let bar = subcompositor.as_ref().zip(viewporter.as_ref())
-        .map(|(s, v)| decoration::Bar::new(&compositor, s, v, &surface, (w, h), By::Window, &qh));
+        .map(|(s, v)| decoration::Bar::new(&compositor, s, v, &surface, (w, h), if custom_title_bar { By::App } else { By::Window }, &qh));
     surface.commit();
 
     let session_for_repeat = session.clone();
     let own_session = session.clone();
     let mut pump = Pump {
         compositor, parent: xdg_surface.clone(), shm: shm.clone(), toplevel: toplevel.clone(), decoration,
-        viewporter, serial: 0, popup: None, over_popup: false, bar, globals, states: Vec::new(), queue: qh.clone(),
+        viewporter, serial: 0, popup: None, over_popup: false, bar, states: Vec::new(), floating: (w, h), queue: qh.clone(),
         shared: shared.clone(),
         session,
         _wm_base: wm_base,
@@ -312,7 +327,7 @@ pub(super) fn open(
         viewport,
         pool: Mutex::new(None),
         shared,
-        own_title_bar,
+        custom_title_bar,
     }))
 }
 
@@ -373,8 +388,18 @@ impl Surface for Wayland {
         let _ = self.conn.flush();
     }
     fn title_bar(&self, ask: TitleBar) -> bool {
-        if !self.own_title_bar { return false; }
+        if !self.custom_title_bar || self.shared.closed.load(Ordering::Acquire) { return false; }
         self.conn.display().sync(&self.qh, Tag::TitleBar(ask));
+        self.conn.flush().is_ok()
+    }
+    fn set_state(&self, state: u8) -> bool {
+        if state > 3 || self.shared.closed.load(Ordering::Acquire) { return false; }
+        self.conn.display().sync(&self.qh, Tag::SetState(state));
+        self.conn.flush().is_ok()
+    }
+    fn resize(&self, w: i32, h: i32) -> bool {
+        if self.shared.closed.load(Ordering::Acquire) { return false; }
+        self.conn.display().sync(&self.qh, Tag::Resize(w, h));
         self.conn.flush().is_ok()
     }
     fn take_exposed(&self) -> bool {
@@ -499,6 +524,8 @@ enum Tag {
     /// The title changed.
     Decorate,
     TitleBar(TitleBar),
+    SetState(u8),
+    Resize(i32, i32),
 }
 
 /// Axis events of one wl_pointer.frame.
@@ -523,11 +550,11 @@ struct Pump {
     serial: u32,
     popup: Option<PopupWindow>,
     over_popup: bool,
-    /// The own title bar and the rim that resizes; None where the compositor decorates and the app has not asked for the bar.
+    /// The own title bar and the rim that resizes; None where the compositor decorates and the app did not ask for customTitleBar.
     bar: Option<decoration::Bar>,
-    globals: GlobalList,
-    /// Of the newest configure, for a bar that is made later.
     states: Vec<u8>,
+    /// The content's size while neither maximized nor fullscreen.
+    floating: (i32, i32),
     queue: QueueHandle<Pump>,
     shared: Arc<Shared>,
     session: Arc<WindowHostEndpoint>,
@@ -569,7 +596,7 @@ impl Pump {
             *g
         };
         if g.configured {
-            super::publish(&self.session, g.w as f64, g.h as f64, g.scale120 as f64 / 120., FPS, self.primary_pointer);
+            super::publish(&self.session, g.w as f64, g.h as f64, g.scale120 as f64 / 120., FPS, self.primary_pointer, window_state(&self.states));
             self.shared.clock.wake();
         }
         self.decorate();
@@ -585,44 +612,47 @@ impl Pump {
     fn title_bar(&mut self, ask: TitleBar) {
         use decoration::Action;
         match ask {
-            TitleBar::System => self.hand_over(if self.decoration.is_some() { By::Compositor } else { By::Window }),
-            TitleBar::App => self.hand_over(By::App),
             TitleBar::Move => {
                 // The compositor keeps the release of the button to itself.
                 let (x, y) = self.at;
                 super::push_input(IN_CANCEL, 0, self.mods.bits(), x, y);
                 self.decoration_action(Some(Action::Move));
             }
-            TitleBar::Minimize => self.decoration_action(Some(Action::Minimize)),
-            TitleBar::Maximize => self.decoration_action(Some(Action::Maximize)),
             TitleBar::Menu => self.decoration_action(Some(Action::Menu(self.at.0 as i32, self.at.1 as i32))),
         }
     }
-    fn hand_over(&mut self, by: By) {
-        let now = self.shared.geometry();
-        if self.bar.is_none() && by == By::App {
-            let subcompositor: Option<wl_subcompositor::WlSubcompositor> = self.globals.bind(&self.queue, 1..=1, ()).ok();
-            self.bar = subcompositor.as_ref().zip(self.viewporter.as_ref()).map(|(s, v)| {
-                let mut bar = decoration::Bar::new(&self.compositor, s, v, &self.surface, (now.w, now.h), By::Compositor, &self.queue);
-                bar.states(&self.states);
-                bar
-            });
+    fn set_state(&mut self, state: u8) {
+        let fullscreen = has_state(&self.states, 2);
+        let maximized = has_state(&self.states, 1);
+        match state {
+            0 => {
+                if fullscreen { self.toplevel.unset_fullscreen(); }
+                if maximized { self.toplevel.unset_maximized(); }
+            }
+            1 => {
+                if fullscreen { self.toplevel.unset_fullscreen(); }
+                self.toplevel.set_maximized();
+            }
+            2 => self.toplevel.set_minimized(),
+            3 => self.toplevel.set_fullscreen(None),
+            _ => {}
         }
-        let Some(bar) = self.bar.as_mut().filter(|b| b.by() != by) else { return };
-        let (w, h) = bar.hand_over(by, (now.w, now.h));
-        let geometry = [0, -bar.top(), w, h + bar.top()];
-        if let Some(d) = &self.decoration {
-            use zxdg_toplevel_decoration_v1::Mode;
-            d.set_mode(if by == By::Compositor { Mode::ServerSide } else { Mode::ClientSide });
+    }
+    fn resize(&mut self, w: i32, h: i32) {
+        self.floating = (w, h);
+        if let Some(bar) = &mut self.bar {
+            bar.set_floating((w, h));
         }
-        // It goes with the picture still to come, or with the next one.
-        if !self.shared.answers.revise(|c| c.geometry = Some(geometry)) {
-            let [x, y, w, h] = geometry;
-            self.parent.set_window_geometry(x, y, w, h);
+        if !has_state(&self.states, 1) && !has_state(&self.states, 2) {
+            if let Some(bar) = &self.bar {
+                let geometry = [0, -bar.top(), w, h + bar.top()];
+                if !self.shared.answers.revise(|c| c.geometry = Some(geometry)) {
+                    self.parent.set_window_geometry(0, -bar.top(), w, h + bar.top());
+                }
+            }
+            self.shared.exposed.store(true, Ordering::Release);
+            self.geometry(|g| (g.w, g.h) = (w, h));
         }
-        self.shared.exposed.store(true, Ordering::Release);
-        self.geometry(|g| (g.w, g.h) = (w, h));
-        self.shared.clock.wake();
     }
     fn decoration_action(&mut self, action: Option<decoration::Action>) {
         use decoration::Action;
@@ -802,6 +832,8 @@ impl Dispatch<wl_callback::WlCallback, Tag> for Pump {
                 Tag::Close => p.exit = true,
                 Tag::Decorate => p.decorate(),
                 Tag::TitleBar(ask) => p.title_bar(*ask),
+                Tag::SetState(state) => p.set_state(*state),
+                Tag::Resize(w, h) => p.resize(*w, *h),
             }
         }
     }
@@ -838,6 +870,7 @@ impl Dispatch<xdg_wm_base::XdgWmBase, ()> for Pump {
 impl Dispatch<xdg_surface::XdgSurface, ()> for Pump {
     fn event(p: &mut Self, s: &xdg_surface::XdgSurface, e: xdg_surface::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         if let xdg_surface::Event::Configure { serial } = e {
+            let floating = !has_state(&p.states, 1) && !has_state(&p.states, 2);
             let mut size = p.pending.take();
             let mut geometry = None;
             if let Some(bar) = &mut p.bar {
@@ -846,6 +879,11 @@ impl Dispatch<xdg_surface::XdgSurface, ()> for Pump {
                 let (w, h) = bar.content(size, (now.w, now.h));
                 size = Some((w, h));
                 geometry = Some([0, -bar.top(), w, h + bar.top()]);
+                if floating { p.floating = (w, h); }
+            } else if let Some(asked) = size {
+                if floating { p.floating = asked; }
+            } else if floating {
+                size = Some(p.floating);
             }
             p.geometry(|g| {
                 if let Some((w, h)) = size {

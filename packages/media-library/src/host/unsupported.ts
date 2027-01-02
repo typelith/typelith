@@ -3,4 +3,4 @@ import { unsupported } from "@lapisui/capability-types";
 
 async function reject(): Promise<never> { return unsupported(); }
 
-export const saveToLibrary: typeof Contract.saveToLibrary = reject;
+export const save: typeof Contract.save = reject;

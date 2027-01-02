@@ -8,6 +8,11 @@ import { MAIN, NONNULL, has, overloadSuffix } from "./jvm-lower.ts";
 import { simple } from "./jvm-weave.ts";
 
 export interface JavaClasses { readonly code: string; readonly count: number; readonly skipped: readonly string[] }
+export type JavaThread = "main" | "pool";
+export interface JavaThreads {
+  readonly classes: ReadonlyMap<string, JavaThread>;
+  readonly members: ReadonlyMap<string, JavaThread>;
+}
 
 const PRIMITIVES: Readonly<Record<string, readonly [string, string]>> = { Z: ["boolean", "boolean"], B: ["byte", "number"], C: ["char", "string"], S: ["short", "number"],
   I: ["int", "number"], J: ["long", "bigint"], F: ["float", "number"], D: ["double", "number"], V: ["void", "void"] };
@@ -23,10 +28,12 @@ class Emitter {
   readonly all: ReadonlyMap<string, ClassFile>;
   /** The generated name of each root. */
   readonly names: ReadonlyMap<string, string>;
+  readonly threads: JavaThreads;
   readonly skipped: string[] = [];
-  constructor(all: readonly ClassFile[], roots: readonly ClassFile[]) {
+  constructor(all: readonly ClassFile[], roots: readonly ClassFile[], threads: JavaThreads) {
     this.all = new Map(all.map(c => [c.name, c]));
     this.names = new Map(roots.map(c => [c.name, ScopeNamer.safe(simple(c.name))]));
+    this.threads = threads;
   }
 
   /** A type as `jni` takes it. */
@@ -41,7 +48,8 @@ class Emitter {
     let name: string;
     if (t.k === "array") {
       const of = this.type(t.of, false, given);
-      name = (t.of.k === "prim" ? ELEMENTS[t.of.d] : undefined) ?? `${given ? "readonly " : ""}${of.includes(" ") ? `(${of})` : of}[]`;
+      const base = (t.of.k === "prim" ? ELEMENTS[t.of.d] : undefined) ?? `${given ? "readonly " : ""}${of.includes(" ") ? `(${of})` : of}[]`;
+      name = given ? `${base} | jni.JavaObject<${quoted(this.text(t, true))}>` : base;
     } else {
       const java = t.k === "tvar" ? "java/lang/Object" : t.name, value = java.startsWith("java/lang/") ? VALUES[java.slice(10)] : undefined;
       if (value !== undefined) name = given && value === "bigint" ? "bigint | number" : value;
@@ -54,7 +62,8 @@ class Emitter {
   wrap(t: JType, nonNull: boolean, value: string): string {
     if (t.k === "array") {
       const item = this.wrap(t.of, false, "v");
-      return item === "v" ? value : `${value}${nonNull ? "" : "?"}.map(v => ${item})${nonNull ? "" : " ?? null"}`;
+      const expr = value.startsWith("await ") ? `(${value})` : value;
+      return item === "v" ? value : `${expr}${nonNull ? "" : "?"}.map(v => ${item})${nonNull ? "" : " ?? null"}`;
     }
     const cls = t.k === "class" ? this.names.get(t.name) : undefined;
     return cls === undefined ? value : nonNull ? `new ${cls}(${value})` : `${cls}.$of(${value})`;
@@ -73,16 +82,23 @@ class Emitter {
     return [...out.add("java/lang/Object")];
   }
   /** The public methods of a class, then those it inherits. */
-  methods(c: ClassFile): Member[] {
-    const out = new Map<string, Member>();
+  methods(c: ClassFile): { readonly owner: string; readonly member: Member }[] {
+    const out = new Map<string, { readonly owner: string; readonly member: Member }>();
     for (const name of this.ancestry(c)) for (const m of this.all.get(name)?.methods ?? []) {
       const own = name === c.name, key = m.name + m.desc;
       if ((m.access & ACC.PUBLIC) === 0 || (m.access & ACC.BRIDGE) !== 0 && !this.reveals(name, m) || (m.access & (ACC.SYNTHETIC | ACC.BRIDGE)) === ACC.SYNTHETIC || m.name === "<clinit>" || out.has(key)) continue;
       if (!own && (m.name === "<init>" || (m.access & ACC.STATIC) !== 0)) continue;
       if (m.name === "toString" && m.desc.startsWith("()") || m.name === "<init>" && (c.access & ACC.ABSTRACT) !== 0) continue;
-      out.set(key, m);
+      out.set(key, { owner: name, member: m });
     }
     return [...out.values()];
+  }
+  threadOf(c: ClassFile, owner: string, m: Member): JavaThread | undefined {
+    const { classes, members } = this.threads;
+    return members.get(`${c.name}.${m.name}${m.desc}`) ?? members.get(`${c.name}.${m.name}`)
+      ?? members.get(`${owner}.${m.name}${m.desc}`) ?? members.get(`${owner}.${m.name}`)
+      ?? classes.get(c.name) ?? classes.get(owner)
+      ?? (has(c.annotations, MAIN) || has(m.annotations, MAIN) ? "main" : undefined);
   }
 
   /** A bridge that only makes the public method of a hidden superclass reachable, and not one beside the method that it calls. */
@@ -95,46 +111,49 @@ class Emitter {
     const cls = this.names.get(c.name)!, java = dotted(c.name), consts = [`const $${cls} = jni.find(${quoted(java)});`], body: string[] = [];
     const members = this.methods(c), fields = c.fields.filter(f => (f.access & ACC.PUBLIC) !== 0 && (f.access & ACC.SYNTHETIC) === 0);
     const taken = { static: new Set(STATIC), object: new Set(TAKEN) };
-    const nonNull = (annotations: readonly Annotation[]): boolean => has(annotations, NONNULL), main = has(c.annotations, MAIN);
+    const nonNull = (annotations: readonly Annotation[]): boolean => has(annotations, NONNULL);
 
     for (const f of fields) {
       const fixed = (f.access & ACC.STATIC) !== 0, side = fixed ? "static " : "", names = fixed ? taken.static : taken.object, t = parseFieldType(f.desc), known = nonNull(f.annotations) || f.constant !== undefined || (f.access & ACC.ENUM) !== 0;
-      if (!canDeclareMember(this.skipped, names, cls, `${java}.${f.name}`, f.name)) continue;
-      names.add(f.name);
+      let name = isIdent(f.name) ? f.name : f.name + "_";
+      while (names.has(name)) name += "_";
+      if (!canDeclareMember(this.skipped, names, cls, `${java}.${f.name}`, name)) continue;
+      names.add(name);
       if (f.constant !== undefined && fixed) {
         const v = f.constant, d = t.k === "prim" ? t.d : "";
         const literal = typeof v === "bigint" ? `${v}n` : typeof v === "string" ? quoted(v) : d === "Z" ? String(v !== 0) : d === "C" ? quoted(String.fromCharCode(v)) : Object.is(v, -0) ? "-0" : String(v);
-        body.push(`  static readonly ${f.name}: ${this.type(t, true, false)} = ${literal};`);
+        body.push(`  static readonly ${name}: ${this.type(t, true, false)} = ${literal};`);
         continue;
       }
-      const field = `$${cls}_${f.name}`, self = fixed ? "" : "this";
+      const field = `$${cls}_${name}`, self = fixed ? "" : "this";
       consts.push(`const ${field} = $${cls}.${fixed ? "staticField" : "field"}(${quoted(f.name)}, ${quoted(this.text(t, known))});`);
-      body.push(`  ${side}get ${f.name}(): ${this.type(t, known, false)} { return ${this.wrap(t, known, `${field}.get(${self})`)}; }`);
-      if ((f.access & ACC.FINAL) === 0) body.push(`  ${side}set ${f.name}(value: ${this.type(t, known, true)}) { ${field}.set(${self}${self && ", "}value); }`);
+      body.push(`  ${side}get ${name}(): ${this.type(t, known, false)} { return ${this.wrap(t, known, `${field}.get(${self})`)}; }`);
+      if ((f.access & ACC.FINAL) === 0) body.push(`  ${side}set ${name}(value: ${this.type(t, known, true)}) { ${field}.set(${self}${self && ", "}value); }`);
     }
 
     // The overload with the fewest parameters, or of those one with strings, has the plain name. The others say what they take.
     const arity = (m: Member): number => parseMethodType(m.desc).params.length;
     const other = (m: Member): number => parseMethodType(m.desc).params.filter(p => p.k !== "class" || p.name !== "java/lang/String").length;
-    const groups = Map.groupBy(members, m => m.name);
+    const groups = Map.groupBy(members, entry => entry.member.name);
     for (const group of groups.values()) {
-      group.sort((a, b) => arity(a) - arity(b) || other(a) - other(b) || compareLex(a.desc, b.desc));
-      group.forEach((m, i) => {
+      group.sort((a, b) => arity(a.member) - arity(b.member) || other(a.member) - other(b.member) || compareLex(a.member.desc, b.member.desc));
+      group.forEach(({ owner, member: m }, i) => {
         const create = m.name === "<init>", fixed = create || (m.access & ACC.STATIC) !== 0, names = fixed ? taken.static : taken.object, own = create ? "create" : m.name;
         let name = i === 0 ? own : own + overloadSuffix(m.desc);
+        if (!isIdent(name)) name += "_";
         while (names.has(name) || i > 0 && groups.has(name)) name += "_";
         if (!canDeclareMember(this.skipped, names, cls, `${java}.${m.name}${m.desc}`, name)) return;
         names.add(name);
-        const t = parseMethodType(m.desc), params = this.parameters(m, t.params), onMain = main || has(m.annotations, MAIN), certain = create || nonNull(m.annotations);
+        const t = parseMethodType(m.desc), params = this.parameters(m, t.params), thread = this.threadOf(c, owner, m), certain = create || nonNull(m.annotations);
         const result: JType = create ? { k: "class", name: c.name, args: [] } : t.returns, returns = result.k === "prim" && result.d === "V" ? "void" : this.type(result, certain, false);
         const constant = `$${cls}_${name}`, args = [...fixed ? [] : ["this"], ...params.map(p => p.name)].join(", ");
-        const types = `arguments: [${params.map(p => quoted(p.text)).join(", ")}]${create ? "" : `, return: ${quoted(this.text(result, certain))}`}${onMain ? ', thread: "main"' : ""}`;
+        const types = `arguments: [${params.map(p => quoted(p.text)).join(", ")}]${create ? "" : `, return: ${quoted(this.text(result, certain))}`}${thread === undefined ? "" : `, thread: ${quoted(thread)}`}`;
         consts.push(`const ${constant} = $${cls}.${create ? "constructorMethod(" : `${fixed ? "staticMethod" : "method"}(${quoted(m.name)}, `}{ ${types} });`);
-        const call = `${constant}(${args})`, later = onMain && this.wrap(result, certain, "v") !== "v", value = this.wrap(result, certain, later ? `await ${call}` : call);
-        body.push(`  ${fixed ? "static " : ""}${later ? "async " : ""}${name}(${params.map(p => `${p.name}: ${p.given}`).join(", ")}): ${onMain ? `Promise<${returns}>` : returns} { ${returns === "void" && !onMain ? "" : "return "}${value}; }`);
+        const call = `${constant}(${args})`, async = thread !== undefined, later = async && this.wrap(result, certain, "v") !== "v", value = this.wrap(result, certain, later ? `await ${call}` : call);
+        body.push(`  ${fixed ? "static " : ""}${later ? "async " : ""}${name}(${params.map(p => `${p.name}: ${p.given}`).join(", ")}): ${async ? `Promise<${returns}>` : returns} { ${returns === "void" && !async ? "" : "return "}${value}; }`);
       });
     }
-    if ((c.access & ACC.INTERFACE) !== 0) this.implement(c, cls, java, members, body);
+    if ((c.access & ACC.INTERFACE) !== 0) this.implement(c, cls, java, members.map(entry => entry.member), body);
 
     return ["", ...consts, `/** \`${java}\` */`, `export class ${cls} extends jni.JavaObject<${this.ancestry(c).map(n => quoted(dotted(n))).join(" | ")}> {`,
       `  constructor(object: jni.Instance<${quoted(java)}>) { super(object); }`,
@@ -167,8 +186,12 @@ class Emitter {
 }
 
 /** `roots` are the classes to write; `classes` also has what they extend. */
-export function emitJavaClasses(classes: readonly ClassFile[], roots: readonly ClassFile[]): JavaClasses {
-  const e = new Emitter(classes, roots), names = [...e.names.values()], twice = names.find((n, i) => !isIdent(n) || names.indexOf(n) !== i);
+export function emitJavaClasses(
+  classes: readonly ClassFile[],
+  roots: readonly ClassFile[],
+  threads: JavaThreads = { classes: new Map(), members: new Map() },
+): JavaClasses {
+  const e = new Emitter(classes, roots, threads), names = [...e.names.values()], twice = names.find((n, i) => !isIdent(n) || names.indexOf(n) !== i);
   if (twice !== undefined) throw new Unsupported(`"${twice}" cannot be the name of one class`);
   const code = [
     "// SPDX-License-Identifier: MIT",

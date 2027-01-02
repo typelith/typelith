@@ -9,13 +9,36 @@ import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 const { host, fixture } = await androidHost(new URL("../src/host/android.ts?feeds", import.meta.url), `
   export const listeners = new Set();
-  const close = () => {}, app = { getContentResolver() {}, registerReceiver(r) { listeners.add(r); }, unregisterReceiver(r) { listeners.delete(r); } };
-  export const applicationContext = () => app;
-  export const LapisIntents = { addListener(l) { listeners.add(l); return l; }, removeListener(l) { listeners.delete(l); }, pendingIds() { listeners.pending = true; return []; }, intentUris: () => [], intentText: i => i.text };
-  export const Lith_android_content_BroadcastReceiver = { from: () => ({ close }) }, IntentFilter = { initString: () => ({ addAction() {}, close }) };
-  const locale = { close, toLanguageTag: () => "en-US", getCountry: () => "US" };
-  export const Locale = { getDefault: () => locale }, TimeZone = { getDefault: () => ({ close, getID: () => "UTC" }) }, DateFormat = { is24HourFormat: () => true };
-  export const File = {}, Intent = {}, LapisDocument = {}, LapisHost = {}, Uri = {};
+  const noop = { close() {}, [Symbol.dispose]() {} };
+  export const application = () => ({}), activity = () => null;
+  export class Context {
+    getContentResolver() { return null; }
+    registerReceiver(r) { listeners.add(r); return null; }
+    unregisterReceiver(r) { listeners.delete(r); }
+  }
+  export const LapisIntents_Listener = {
+    implement(m) {
+      return Object.assign((id, i) => m.onIntent(id, i), { ref() { return this; }, close() {}, [Symbol.dispose]() {} });
+    },
+  };
+  export const LapisIntents_ActivationListener = {
+    implement(m) { return { onActivation: m.onActivation, ref() { return this; }, close() {}, [Symbol.dispose]() {} }; },
+  };
+  export const LapisIntents = {
+    addListener(l) { listeners.add(l); return l; },
+    removeListener(l) { listeners.delete(l); },
+    pendingIds() { listeners.pending = true; return []; },
+    intentUris: () => [],
+    intentText: i => i.text ?? null,
+  };
+  export const IntentFilter = { create: () => ({ addAction() {}, close() {}, [Symbol.dispose]() {} }) };
+  const locale = { close() {}, [Symbol.dispose]() {}, toLanguageTag: () => "en-US", getCountry: () => "US" };
+  export const Locale = { getDefault: () => locale };
+  export const TimeZone = { getDefault: () => ({ close() {}, [Symbol.dispose]() {}, getID: () => "UTC" }) };
+  export const DateFormat = { is24HourFormat: () => true };
+  export const Intent = { ACTION_VIEW: "android.intent.action.VIEW", ACTION_SEND: "android.intent.action.SEND", ACTION_SEND_MULTIPLE: "android.intent.action.SEND_MULTIPLE", FLAG_ACTIVITY_NEW_TASK: 0x10000000 };
+  export const Activity = {}, AlertDialog_Builder = {}, DialogInterface_OnClickListener = {}, DialogInterface_OnCancelListener = {}, DialogInterface_OnDismissListener = {}, R_string = {};
+  export const File = {}, LapisDocument = {}, LapisDocument_Callback = {}, Uri = {};
 `);
 
 for (const [name, open] of [
@@ -40,7 +63,7 @@ for (const [name, open] of [
 test("openItems gives a text that was shared without a file", async () => {
   const feed = host.openItems({ consumer: "t" }), next = feed[Symbol.asyncIterator]().next();
   const [deliver] = fixture.listeners;
-  const intent = text => ({ text, getAction: () => "android.intent.action.SEND", getType: () => "text/plain", async close() {} });
+  const intent = text => ({ text, getAction: () => "android.intent.action.SEND", getType: () => "text/plain", close() {}, [Symbol.dispose]() {} });
   deliver(1n, intent(undefined));
   deliver(2n, intent("a note"));
   const { value } = await next;

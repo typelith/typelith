@@ -148,6 +148,13 @@ mod window {
         pub fn popup_menu(&self, menu: crate::menu::Menu) -> bool {
             super::jni::popup_menu(self.session.id, menu)
         }
+        pub fn set_title(&self, title: &str) -> bool {
+            self.is_open() && super::jni::set_title(title)
+        }
+        pub fn protect_from_capture(&self, on: bool) -> u32 {
+            if !self.is_open() { return 0; }
+            if super::jni::set_capture_protection(on) { 1 } else { 3 }
+        }
         pub fn set_cursor(&self, _kind: u32) {}
         /// CPU present: premultiplied RGBA8 (memory R, G, B, A) into a
         /// `WINDOW_FORMAT_RGBA_8888` buffer (SurfaceFlinger composites it

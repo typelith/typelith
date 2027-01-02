@@ -77,8 +77,8 @@ export const setBytes: typeof Contract.setBytes = async (account, bytes, opts) =
   return base.setBytes(account, bytes, bioOpts(opts));
 };
 
-export const deleteItem: typeof Contract.deleteItem = async (account, opts) => {
+export const remove: typeof Contract.remove = async (account, opts) => {
   checkItem(account, opts);
   await verifyHello("Delete protected credential for " + account, opts);
-  return base.deleteItem(account, bioOpts(opts));
+  return base.remove(account, bioOpts(opts));
 };

@@ -29,7 +29,6 @@ export function renderNative(
 ): App {
   return renderHost(fn, new NodeTestHost(target, publish), target, options);
 }
-export { WindowView } from '../../src/window/window.js';
 export { signal, scope, defer, effect } from '../../src/signals/index.js';
 import * as Host from '../../src/host/testing/probe.js';
 export { Host };

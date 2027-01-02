@@ -14,7 +14,7 @@
     ]
   },
   "files": [
-    "../bindgen-android/types/lith-native-jni.d.ts"
+    "../std/lith-modules.d.ts"
   ],
   "include": [
     "src/**/*.ts"

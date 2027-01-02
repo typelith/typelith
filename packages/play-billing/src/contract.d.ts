@@ -1,7 +1,7 @@
 import type { Feed, Lease } from "@lapisui/capability-types";
 
 // Android BillingClient 9.x only. Other hosts, including browsers, are unsupported.
-// Not implemented yet: the Android host rejects createBillingClient with NOT_IMPLEMENTED (UNSUPPORTED_OS on a device without the
+// Not implemented yet: the Android host rejects open with NOT_IMPLEMENTED (UNSUPPORTED_OS on a device without the
 // Play Store). The other platforms have no Google Play Billing: UNSUPPORTED_OS.
 export type ProductType = "inapp" | "subs";
 export interface BillingResult { responseCode: number; debugMessage: string }
@@ -67,4 +67,4 @@ export interface BillingClient extends Lease {
   acknowledgePurchase(purchaseToken: string): Promise<BillingResult>;
   consume(purchaseToken: string): Promise<BillingResult>;
 }
-export declare function createBillingClient(): Promise<BillingClient>;
+export declare function open(): Promise<BillingClient>;

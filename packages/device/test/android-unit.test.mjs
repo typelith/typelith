@@ -43,11 +43,13 @@ import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("keepAwake() removes its AbortSignal listener when closed normally", async () => {
   const { host } = await androidHost(new URL("../src/host/power/android.ts", import.meta.url), `
-    export const Intent = { ACTION_BATTERY_CHANGED: () => "ACTION_BATTERY_CHANGED" };
+    export class Context {}
+    export const Intent = { ACTION_BATTERY_CHANGED: "ACTION_BATTERY_CHANGED" };
     export const IntentFilter = {};
-    export const Lith_android_content_BroadcastReceiver = {};
     export const LapisWindow = { keepScreenOn(more) { (globalThis.__e2eAwake ??= []).push(more); return true; } };
-    export const applicationContext = () => ({});
+    export const PowerManager = {};
+    export const application = () => ({});
+    export const systemService = () => null;
   `);
   const ac = new AbortController();
   let added = 0;

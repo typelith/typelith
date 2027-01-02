@@ -19,6 +19,7 @@ import { parseIr } from "../src/bindgen/ir.ts";
 import { reachable } from "../src/bindgen/closure.ts";
 import { emitTs, RUNTIME_FILES, vendoredRuntime } from "../src/bindgen/emit-ts.ts";
 import { emitJni } from "../src/bindgen/jvm/jni-emit.ts";
+import { emitJavaClasses } from "../src/bindgen/jvm/jvm-emit.ts";
 import { ACC, parseClass, readClasses, readZip } from "../src/bindgen/jvm/jvm-class.ts";
 import { lowerJvm } from "../src/bindgen/jvm/jvm-lower.ts";
 import { weave } from "../src/bindgen/jvm/jvm-weave.ts";
@@ -554,10 +555,55 @@ test("--ffi writes classes over `jni` of lith:ffi", async () => {
   ]) assert.ok(code.includes(line + "\n"), line);
   assert.equal(await lith([...args, "--members", "Sensors=units"]), 0, messages.join(""));
   assert.doesNotMatch(readFileSync(join(root, "android.gen.ts"), "utf8"), /snapshot|threshold/);
-  for (const [more, said] of [[["--members", "Sensors=typo"], /no member typo/], [["--weave", "Sensors"], /--ffi takes/], [["--jni-out", root], /--ffi takes/]]) {
+  // --pool and --main (whole class and per-member), and boxed Java arrays for array inputs
+  assert.equal(await lith([...args, "--pool", "Sensors=snapshot,accuracy", "--main", "Sensors=close"]), 0, messages.join(""));
+  const threaded = readFileSync(join(root, "android.gen.ts"), "utf8");
+  for (const line of [
+    'const $Sensors_snapshot = $Sensors.method("snapshot", { arguments: [], return: "byte[]", thread: "pool" });',
+    "  snapshot(): Promise<Uint8Array> { return $Sensors_snapshot(this); }",
+    'const $Sensors_accuracy = $Sensors.method("accuracy", { arguments: [], return: "com.example.sensors.Sensors$Accuracy", thread: "pool" });',
+    "  async accuracy(): Promise<Sensors_Accuracy> { return new Sensors_Accuracy(await $Sensors_accuracy(this)); }",
+    'const $Sensors_close_ = $Sensors.method("close", { arguments: [], return: "void", thread: "main" });',
+    "  close_(): Promise<void> { return $Sensors_close_(this); }",
+  ]) assert.ok(threaded.includes(line + "\n"), line);
+  assert.equal(await lith(["bindgen", "android", join(ANDROID, "sdk.jar"), "--ffi", "--roots", "Vibrator", "--members", "Vibrator=areEffectsSupported", "--pool", "Vibrator", "-o", root]), 0, messages.join(""));
+  const vib = readFileSync(join(root, "android.gen.ts"), "utf8");
+  assert.ok(vib.includes('areEffectsSupported(p0: Int32Array | jni.JavaObject<"int[]">): Promise<Int32Array | null>'), vib);
+  for (const [more, said] of [
+    [["--members", "Sensors=typo"], /no member typo/],
+    [["--pool", "Sensors=typo"], /no method typo/],
+    [["--pool", "Sensors=snapshot", "--main", "Sensors=snapshot"], /conflicts with another thread/],
+    [["--weave", "Sensors"], /--ffi takes/],
+    [["--jni-out", root], /--ffi takes/],
+  ]) {
     messages.length = 0;
     assert.equal(await lith([...args, ...more]), 2);
     assert.match(messages.join(""), said);
   }
   assert.equal(existsSync(join(root, "runtime")), false);
+});
+
+test("--ffi escapes JS keyword method and field names with a trailing underscore", () => {
+  const c = {
+    ...klass("p/Store", ACC.PUBLIC, "java/lang/Object", [member(ACC.PUBLIC, "delete", "(I)I")]),
+    fields: [member(ACC.PUBLIC | ACC.STATIC | ACC.FINAL, "default", "I")],
+  };
+  const out = emitJavaClasses([c], [c]);
+  assert.deepEqual(out.skipped, []);
+  assert.match(out.code, /const \$Store_delete_ = \$Store\.method\("delete"/);
+  assert.match(out.code, /delete_\(p0: number\): number/);
+  assert.match(out.code, /const \$Store_default_ = \$Store\.staticField\("default"/);
+  assert.match(out.code, /static get default_\(\): number/);
+});
+
+test("--ffi reads an array of objects that comes later", async () => {
+  const { emitJavaClasses } = await import("../src/bindgen/jvm/jvm-emit.ts");
+  const item = klass("p/Item", ACC.PUBLIC, "java/lang/Object", []);
+  const file = klass("java/io/File", ACC.PUBLIC, "java/lang/Object", [
+    member(ACC.PUBLIC, "list", "()[Lp/Item;"),
+  ]);
+  const threads = { classes: new Map(), members: new Map([["java/io/File.list", "pool"]]) };
+  const out = emitJavaClasses([file, item], [file, item], threads);
+  assert.deepEqual(out.skipped, []);
+  assert.ok(out.code.includes("  async list(): Promise<(Item | null)[] | null> { return (await $File_list(this))?.map(v => Item.$of(v)) ?? null; }"), out.code);
 });

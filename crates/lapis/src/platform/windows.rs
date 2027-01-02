@@ -36,6 +36,14 @@ impl Window {
     pub fn activate(&self, action: Option<&str>) -> bool {
         self.inner.activate(action)
     }
+    #[cfg(feature = "rt")]
+    pub fn set_title(&self, title: &str) -> bool {
+        self.inner.set_title(title)
+    }
+    #[cfg(feature = "rt")]
+    pub fn protect_from_capture(&self, on: bool) -> u32 {
+        self.inner.protect_from_capture(on)
+    }
     pub(super) fn control(&self) -> &SurfaceControl {
         &self.control
     }

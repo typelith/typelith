@@ -8,7 +8,7 @@ import type { Feed } from "@lapisui/capability-types";
 import { env } from "lith:process";
 import { listen, sessionBus, systemBus } from "@typelith/bindgen-dbus/bus";
 import { Properties, Settings, locale1, timedate1 } from "../gen/linux.gen.js";
-import { latest } from "@lapisui/capability-types/feed";
+import { aborted, latest } from "@lapisui/capability-types/feed";
 import { clockFor, clockOf, languageOf, measurementOf, zoneOf } from "./linux-map.js";
 
 const PORTAL = "org.freedesktop.portal.Desktop";
@@ -74,7 +74,7 @@ export function watchLocale(opts?: { signal?: AbortSignal }): Feed<Contract.Loca
       async ([, changed, invalidated]) => { if (changed.has("Timezone") || invalidated.includes("Timezone")) await refresh(); },
     );
     await Promise.all([settings, props]);
-    if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
+    await aborted(signal);
   }, opts?.signal);
 }
 watchLocale satisfies typeof Contract.watchLocale;

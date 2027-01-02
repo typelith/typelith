@@ -1,4 +1,4 @@
-import { View, ref, render, type Element } from "@lapisui/core";
+import { View, Window, ref, type Element } from "@lapisui/core";
 import { openVideoPlayer, PlatformError, type VideoPlayer } from "@lapisui/video";
 import { showVideo } from "@lapisui/video/preview";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
@@ -86,6 +86,6 @@ function App() {
   </View>;
 }
 
-const app = render(() => App(), { clearColor: 0x000000ff });
+const win = Window.open(() => App(), { clearColor: 0x000000ff });
 logLine("ready");
-void app.closed.then(() => logLine("closed window"));
+void win.closed.then(() => logLine("closed window"));

@@ -13,9 +13,7 @@
     "lith/lapis/LapisCamera",
     "lith/lapis/LapisFrames",
     "lith/lapis/LapisJobService",
-    "lith/lapis/LapisMedia",
     "lith/lapis/LapisScanner",
-    "lith/lapis/LapisSigning",
     "lith/lapis/LapisVideo"
   ]
 }

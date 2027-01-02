@@ -1,8 +1,8 @@
 // macOS @lapisui/location: CoreLocation through `lith bindgen objc --ffi` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
-// Only requestForeground() shows the system's dialog: every other call checks the grant first.
+// Only permission.request() shows the system's dialog: every other call checks the grant first.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
-import { latestFeed } from "@lapisui/capability-types/feed";
+import { aborted, latest } from "@lapisui/capability-types/feed";
 import { objcError } from "@lapisui/capability-types/objc";
 import { execPath } from "lith:process";
 import * as CL from "../gen/macos.gen.js";
@@ -74,14 +74,13 @@ async function state(manager: CL.CLLocationManager): Promise<Contract.LocationPe
   return { state: "granted", scope: "foreground", accuracy };
 }
 
-export async function getPermission(): Promise<Contract.LocationPermission> {
+async function getPermission(): Promise<Contract.LocationPermission> {
   await using s = await session({});
   await s.ready;
   return await state(s.manager); // before the manager is closed
 }
-getPermission satisfies typeof Contract.getPermission;
 
-export async function requestForeground(): Promise<Contract.LocationPermission> {
+async function requestPermission(): Promise<Contract.LocationPermission> {
   // the system attributes a program outside a bundle to whoever started it
   if (!execPath.includes(".app/Contents/MacOS/")) throw new PlatformError("BUNDLE_REQUIRED", "location access needs an application bundle");
   let answered: (() => void) | undefined;
@@ -94,7 +93,11 @@ export async function requestForeground(): Promise<Contract.LocationPermission> 
   await answer;
   return await state(s.manager); // before the manager is closed
 }
-requestForeground satisfies typeof Contract.requestForeground;
+
+export const permission: typeof Contract.permission = {
+  get: getPermission,
+  request: requestPermission,
+};
 
 /** A session that may locate, set to the accuracy asked for. */
 async function locating(events: Events, options: Contract.LocationOptions | undefined): Promise<Session> {
@@ -125,14 +128,21 @@ export async function current(options?: Contract.LocationOptions): Promise<Contr
 }
 current satisfies typeof Contract.current;
 
-export async function watch(options?: Contract.LocationOptions): Promise<Feed<Contract.GeoPosition>> {
-  let s: Session | undefined;
-  const feed = latestFeed<Contract.GeoPosition>(async () => {
-    await s?.manager.stopUpdatingLocation();
-    await s?.close();
-  });
-  s = await locating({ locations: all => { for (const p of all) feed.push(p); }, failed: (e, passing) => { if (!passing) feed.fail(e); } }, options);
-  await s.manager.startUpdatingLocation();
-  return feed;
+export function watch(options?: Contract.LocationOptions & { signal?: AbortSignal }): Feed<Contract.GeoPosition> {
+  return latest<Contract.GeoPosition>(async (emit, signal) => {
+    const failed = Promise.withResolvers<never>();
+    failed.promise.catch(() => {});
+    await using s = await locating({
+      locations: all => { for (const p of all) emit(p); },
+      failed: (e, passing) => { if (!passing) failed.reject(e); },
+    }, options);
+    if (signal.aborted) return;
+    await s.manager.startUpdatingLocation();
+    try {
+      await Promise.race([aborted(signal), failed.promise]);
+    } finally {
+      await s.manager.stopUpdatingLocation();
+    }
+  }, options?.signal);
 }
 watch satisfies typeof Contract.watch;

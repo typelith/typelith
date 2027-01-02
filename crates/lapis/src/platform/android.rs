@@ -53,6 +53,14 @@ impl Window {
     pub fn popup_menu(&self, menu: lapis_host::menu::Menu) -> bool {
         self.inner.popup_menu(menu)
     }
+    #[cfg(feature = "rt")]
+    pub fn set_title(&self, title: &str) -> bool {
+        self.inner.set_title(title)
+    }
+    #[cfg(feature = "rt")]
+    pub fn protect_from_capture(&self, on: bool) -> u32 {
+        self.inner.protect_from_capture(on)
+    }
     pub(super) fn control(&self) -> &SurfaceControl {
         &self.bridge.control
     }

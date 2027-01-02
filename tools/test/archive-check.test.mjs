@@ -425,5 +425,5 @@ test("only tests that build programs ask", () => {
   assert.deepEqual(asks, [true, false, false]);
   assert.equal(usesArchives(join(LITH, "packages/compiler/test/driver-link-dsym.test.mjs")), false);
   assert.equal(usesArchives(join(LITH, "packages/compiler/test/e2e-index-nullish.test.mjs")), true);
-  assert.equal(usesArchives(join(LITH, "packages/window/test/linux.test.mjs")), true);
+  assert.equal(usesArchives(join(LITH, "packages/lapis/test/linux.test.mjs")), true);
 });

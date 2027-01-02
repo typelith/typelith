@@ -81,7 +81,7 @@ export async function prepare(payload: Contract.SharePayload): Promise<Contract.
 }
 prepare satisfies typeof Contract.prepare;
 
-export async function share(payloadOrPrepared: Contract.SharePayload | Contract.PreparedShare): Promise<Contract.ShareResult> {
+export async function share(payloadOrPrepared: Contract.SharePayload | Contract.PreparedShare): Promise<Contract.ShareResult | null> {
   let data: ShareRequestData;
   if ("prepared" in payloadOrPrepared && payloadOrPrepared.prepared === true) {
     const state = preparedPayloads.get(payloadOrPrepared);

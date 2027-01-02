@@ -1051,7 +1051,7 @@ static void publish_metrics(LithCtx *c) {
       .primaryPointer=0, .canHover=true
   };
   // Ignore trailing struct padding after the last field.
-  const size_t bytes = offsetof(LithViewMetrics, canHover) + sizeof(metrics.canHover);
+  const size_t bytes = offsetof(LithViewMetrics, windowState) + sizeof(metrics.windowState);
   if (c->hasMetrics && memcmp(&c->lastMetrics, &metrics, bytes) == 0) return;
   memcpy(&c->lastMetrics, &metrics, sizeof(metrics));
   c->hasMetrics = YES;

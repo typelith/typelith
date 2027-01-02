@@ -1,7 +1,7 @@
 // Windows (@lapisui/passkeys): Win32 WebAuthn API (`webauthn.dll`), bound from real Windows.Win32.winmd
 // into ../gen/windows.gen.ts via `lith bindgen winmd` (roots in ../../bindgen/windows/win32.roots).
-// Implements isPasskeySupported(), createPasskey() (WebAuthNAuthenticatorMakeCredential), and
-// authenticatePasskey() (WebAuthNAuthenticatorGetAssertion) with typed PlatformError mapping.
+// Implements available(), create() (WebAuthNAuthenticatorMakeCredential), and
+// authenticate() (WebAuthNAuthenticatorGetAssertion) with typed PlatformError mapping.
 import { parentPort, workerData } from "lith:worker";
 import type { Operation } from "./windows.js";
 import type * as Contract from "../contract.ts";
@@ -68,11 +68,15 @@ function base64Url(bytes: Uint8Array): string {
   return out;
 }
 
+function isCancelled(hr: number): boolean {
+  const u = hr >>> 0;
+  return u === NTE_USER_CANCELLED || u === ERROR_CANCELLED;
+}
+
 function mapHResult(hr: number, op: string): PlatformError {
   const u = hr >>> 0;
   const errName = readWide(WebAuthNGetErrorName(hr)) ?? ("0x" + u.toString(16));
   const cause = new Error(op + " failed: " + errName + " (0x" + u.toString(16) + ")");
-  if (u === NTE_USER_CANCELLED || u === ERROR_CANCELLED) return new PlatformError("USER_CANCELLED", cause);
   if (u === NTE_DEVICE_NOT_FOUND || u === NTE_NOT_SUPPORTED || u === ERROR_NOT_SUPPORTED) return new PlatformError("HARDWARE_UNAVAILABLE", cause);
   if (u === NTE_PERM || u === E_ACCESSDENIED) return new PlatformError("PERMISSION_DENIED", cause);
   if (u === NTE_INVALID_PARAMETER || u === E_INVALIDARG) return new PlatformError("UNSUPPORTED_OPTION", cause);
@@ -126,20 +130,20 @@ function marshalCredentials(list: readonly Contract.CredentialDescriptor[] | und
   return { count: list.length, ptr: arrBlock.address };
 }
 
-export async function isPasskeySupported(): Promise<boolean> {
+export async function available(): Promise<boolean> {
   if (WebAuthNGetApiVersionNumber() < 1) return false;
   const avail = new Uint8Array(4);
   const hr = WebAuthNIsUserVerifyingPlatformAuthenticatorAvailable(avail);
   return hr >= 0 && readU32(avail, 0) !== 0;
 }
-isPasskeySupported satisfies typeof Contract.isPasskeySupported;
+available satisfies typeof Contract.available;
 
-export async function createPasskey(request: Contract.PublicKeyCreationOptions): Promise<Contract.RegistrationCredential> {
+export async function create(request: Contract.PublicKeyCreationOptions): Promise<Contract.RegistrationCredential | null> {
   if (!request.rp.id || !request.rp.name) {
     throw new PlatformError("UNSUPPORTED_OPTION", new Error("Windows passkeys require rp.id and rp.name"));
   }
   if (request.challenge.length === 0 || request.user.id.length === 0 || request.pubKeyCredParams.length === 0) {
-    throw new PlatformError("UNSUPPORTED_OPTION", new Error("createPasskey requires challenge, user.id, and pubKeyCredParams"));
+    throw new PlatformError("UNSUPPORTED_OPTION", new Error("create requires challenge, user.id, and pubKeyCredParams"));
   }
   const arena = new NativeArena();
   try {
@@ -205,7 +209,10 @@ export async function createPasskey(request: Contract.PublicKeyCreationOptions):
 
     const outPtr = new Uint8Array(8);
     const hr = WebAuthNAuthenticatorMakeCredential(ownerHwnd(), rp, user, coseParams, clientData, opts, outPtr);
-    if (hr < 0) throw mapHResult(hr, "WebAuthNAuthenticatorMakeCredential");
+    if (hr < 0) {
+      if (isCancelled(hr)) return null;
+      throw mapHResult(hr, "WebAuthNAuthenticatorMakeCredential");
+    }
 
     const attPtr = readPointer(outPtr, 0);
     try {
@@ -237,14 +244,14 @@ export async function createPasskey(request: Contract.PublicKeyCreationOptions):
     arena.free();
   }
 }
-createPasskey satisfies typeof Contract.createPasskey;
+create satisfies typeof Contract.create;
 
-export async function authenticatePasskey(request: Contract.PublicKeyRequestOptions): Promise<Contract.AuthenticationCredential> {
+export async function authenticate(request: Contract.PublicKeyRequestOptions): Promise<Contract.AuthenticationCredential | null> {
   if (!request.rpId) {
-    throw new PlatformError("UNSUPPORTED_OPTION", new Error("Windows authenticatePasskey requires rpId"));
+    throw new PlatformError("UNSUPPORTED_OPTION", new Error("Windows authenticate requires rpId"));
   }
   if (request.challenge.length === 0) {
-    throw new PlatformError("UNSUPPORTED_OPTION", new Error("authenticatePasskey requires a non-empty challenge"));
+    throw new PlatformError("UNSUPPORTED_OPTION", new Error("authenticate requires a non-empty challenge"));
   }
   const arena = new NativeArena();
   try {
@@ -270,7 +277,10 @@ export async function authenticatePasskey(request: Contract.PublicKeyRequestOpti
 
     const outPtr = new Uint8Array(8);
     const hr = WebAuthNAuthenticatorGetAssertion(ownerHwnd(), wide(request.rpId), clientData, opts, outPtr);
-    if (hr < 0) throw mapHResult(hr, "WebAuthNAuthenticatorGetAssertion");
+    if (hr < 0) {
+      if (isCancelled(hr)) return null;
+      throw mapHResult(hr, "WebAuthNAuthenticatorGetAssertion");
+    }
 
     const asrtPtr = readPointer(outPtr, 0);
     try {
@@ -309,13 +319,13 @@ export async function authenticatePasskey(request: Contract.PublicKeyRequestOpti
     arena.free();
   }
 }
-authenticatePasskey satisfies typeof Contract.authenticatePasskey;
+authenticate satisfies typeof Contract.authenticate;
 
 async function respond(op: Operation): Promise<void> {
   const port = parentPort!;
   try {
-    const value = op.kind === "supported" ? await isPasskeySupported()
-      : op.kind === "create" ? await createPasskey(op.request) : await authenticatePasskey(op.request);
+    const value = op.kind === "available" ? await available()
+      : op.kind === "create" ? await create(op.request) : await authenticate(op.request);
     port.postMessage({ value });
   } catch (error) {
     port.postMessage({ error: error instanceof PlatformError ? error.code : "INTERNAL", detail: String(error) });

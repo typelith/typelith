@@ -73,8 +73,8 @@ async function withFake(fake, work) {
   try { await work(await import(new URL("../src/host/network/linux.ts?fake", import.meta.url).href)); }
   finally { hook.deregister(); delete globalThis.__lithTestNm; }
 }
-test("from one network to another with the same status: watchDefaultNetwork tells, once each", () => withFake(fakeManager(), async mod => {
-  const nm = globalThis.__lithTestNm, feed = mod.watchDefaultNetwork(), seen = [];
+test("from one network to another with the same status: watchDefault tells, once each", () => withFake(fakeManager(), async mod => {
+  const nm = globalThis.__lithTestNm, feed = mod.watchDefault(), seen = [];
   const reading = (async () => { for await (const name of feed) seen.push(name); })();
   const turn = () => new Promise(done => setImmediate(done));
   await turn();
@@ -94,6 +94,15 @@ test("from one network to another with the same status: watchDefaultNetwork tell
   await feed.close();
   await reading;
   assert.deepEqual([seen, nm.closed], [["/a/1", "/a/2", null, "/a/3"], 1]);
+
+  const caller = new AbortController();
+  const bySignal = mod.watchDefault({ signal: caller.signal })[Symbol.asyncIterator]();
+  assert.equal((await bySignal.next()).value, "/a/3");
+  const waiting = bySignal.next();
+  caller.abort();
+  assert.equal((await waiting).done, true);
+  await turn();
+  assert.equal(nm.closed, 2);
 }));
 
 /** busctl get-property → the scalar ("u 4" → 4, "b true" → true); undefined when it cannot be read. */
@@ -133,8 +142,8 @@ for (const [what, bus] of [["no NetworkManager", true], ["no system bus", false]
   test(`a lith program where there is ${what} is told so once, and goes on (release)`, { skip: !linux ? "Linux only" : false }, async t => {
     const root = mkdtempSync(join(PKG, "test", ".e2e-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
-    writeFileSync(join(root, "main.ts"), `import { watchDefaultNetwork } from "@lapisui/device/network";
-      const feed = watchDefaultNetwork();
+    writeFileSync(join(root, "main.ts"), `import { watchDefault } from "@lapisui/device/network";
+      const feed = watchDefault();
       try { for await (const name of feed) console.log("default " + String(name)); } catch (e) { console.log("told " + String((e as { code?: string }).code)); }
       console.log("goes on " + String((await feed[Symbol.asyncIterator]().next()).done));`);
     const exe = await build(root, LITH, "release", "network");
@@ -183,12 +192,12 @@ test("network/linux maps D-Bus errors via busError()", async () => {
   });
   try {
     const mod = await import(new URL("../src/host/network/linux.ts?test=wp20-4", import.meta.url).href);
-    await assert.rejects(mod.networkStatus(), { code: "UNSUPPORTED_OS" });
-    for (const feed of [mod.watchNetwork(), mod.watchDefaultNetwork()]) await assert.rejects(feed[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OS" });
+    await assert.rejects(mod.status(), { code: "UNSUPPORTED_OS" });
+    for (const feed of [mod.watch(), mod.watchDefault()]) await assert.rejects(feed[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OS" });
     globalThis.__lithTestNmErr = new dbus.DBusError("org.freedesktop.DBus.Error.AccessDenied", "denied");
-    await assert.rejects(mod.networkStatus(), { code: "PERMISSION_DENIED" });
+    await assert.rejects(mod.status(), { code: "PERMISSION_DENIED" });
     globalThis.__lithTestNmErr = new dbus.DBusError("org.freedesktop.DBus.Error.UnknownMethod", "missing");
-    await assert.rejects(mod.networkStatus(), { code: "UNSUPPORTED_OS" });
+    await assert.rejects(mod.status(), { code: "UNSUPPORTED_OS" });
   } finally {
     hook.deregister();
     delete globalThis.__lithTestNmErr;

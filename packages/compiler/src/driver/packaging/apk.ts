@@ -88,13 +88,15 @@ export interface JavaParts {
   readonly jars: readonly string[];
   /** The entries of `android.receivers`. */
   readonly receivers: readonly string[];
+  /** Internal JVM names passed to `jni.find` in executed modules (selects optional firmware classes). */
+  readonly referenced?: readonly string[];
   readonly resources: string | undefined;
 }
-const NO_PARTS: JavaParts = { classes: new Map(), jars: [], receivers: [], resources: undefined };
+const NO_PARTS: JavaParts = { classes: new Map(), jars: [], receivers: [], referenced: [], resources: undefined };
 /** Those of `app` and `fe`, and what the program has to change for them. */
 export function javaParts(app: AppConfig | undefined, fe: FrontendSuccessOutput): { readonly parts: JavaParts; readonly errors: readonly FrontendDiag[] } {
-  const { classes, errors } = extendedClasses(fe);
-  return { parts: { classes, jars: app?.android.jars ?? [], receivers: app?.android.receivers.map(r => r.entry) ?? [], resources: app?.android.resources }, errors };
+  const { classes, referenced, errors } = extendedClasses(fe);
+  return { parts: { classes, jars: app?.android.jars ?? [], receivers: app?.android.receivers.map(r => r.entry) ?? [], referenced, resources: app?.android.resources }, errors };
 }
 
 export interface ApkRequest {
@@ -235,9 +237,9 @@ export async function signingKeystore(host: DriverHost): Promise<string> {
   return path;
 }
 
-/** The dex of the firmware in `dir`: its sources, listed by firmware.json, without the optional ones that no module needs (requires.jvmClasses). */
+/** The dex of the firmware in `dir`: its sources, listed by firmware.json, without the optional ones that no module needs (requires.jvmClasses or jni.find). */
 async function firmwareDex(host: MobileCliHost, prefix: string | undefined, dir: string, needs: NativeRequirements, parts: JavaParts): Promise<string> {
-  const firmware = androidFirmware(host, prefix, true)!, classes = new Map(parts.classes), used = [...needs.get("jvmClasses") ?? []];
+  const firmware = androidFirmware(host, prefix, true)!, classes = new Map(parts.classes), used = [...needs.get("jvmClasses") ?? [], ...parts.referenced ?? []];
   if (parts.receivers.length > 0) {
     used.push(firmware.receiver!.replaceAll(".", "/"));
     for (const entry of parts.receivers) classes.set(receiverClass(entry), namedClass(receiverClass(entry), firmware.receiver!));

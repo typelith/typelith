@@ -12,10 +12,10 @@ function snapshot(): Contract.NetworkStatus {
   return { internet: nav.onLine ? "unknown" : "none", metered: nav.connection?.metered ?? null };
 }
 
-export async function networkStatus() {
+export async function status() {
   return snapshot();
 }
-networkStatus satisfies typeof Contract.networkStatus;
+status satisfies typeof Contract.status;
 
 async function follow(emit: (status: Contract.NetworkStatus) => void, signal: AbortSignal): Promise<void> {
   if (!globalThis.addEventListener) throw new PlatformError("UNSUPPORTED_OS");
@@ -26,13 +26,13 @@ async function follow(emit: (status: Contract.NetworkStatus) => void, signal: Ab
   (navigator as NetworkNavigator).connection?.addEventListener("change", update, { signal });
 }
 
-export function watchNetwork() { return latest<Contract.NetworkStatus>(follow); }
-watchNetwork satisfies typeof Contract.watchNetwork;
+export function watch(opts?: { signal?: AbortSignal }) { return latest<Contract.NetworkStatus>(follow, opts?.signal); }
+watch satisfies typeof Contract.watch;
 
-export function watchDefaultNetwork() {
+export function watchDefault(opts?: { signal?: AbortSignal }) {
   return latest<string | null>((emit, signal) => {
     const other = others(emit);
     return follow(status => { other(nameOf(status)); }, signal);
-  });
+  }, opts?.signal);
 }
-watchDefaultNetwork satisfies typeof Contract.watchDefaultNetwork;
+watchDefault satisfies typeof Contract.watchDefault;

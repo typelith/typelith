@@ -25,7 +25,7 @@ async function bus() {
     async requestName(name) { return { name, async release() {} }; },
   };
   state.bus = fakeBus;
-  const { createTray } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+  const { open } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
     "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => state.bus;`,
     "@typelith/bindgen-dbus/service": `export const programName = () => "app", republish = async () => {};`,
     "../gen/linux.gen.js": `
@@ -40,12 +40,12 @@ async function bus() {
       }
       export class StatusNotifierWatcher {}`,
   }, state);
-  return { createTray, state };
+  return { open, state };
 }
 
 test("the loaded icon is published even if opening the stream removes it from the options", async () => {
-  const { createTray, state } = await bus();
-  const tray = await createTray({ icon: icon("first") });
+  const { open, state } = await bus();
+  const tray = await open({ icon: icon("first") });
   const name = () => state.shown.get("StatusNotifierItem.IconName");
   const first = name();
   const options = {};
@@ -70,9 +70,9 @@ test("the loaded icon is published even if opening the stream removes it from th
 });
 
 test("a refused update changes neither what the item shows nor what a later update shows", async () => {
-  const { createTray, state } = await bus();
+  const { open, state } = await bus();
   const item = id => ({ id, title: id });
-  const tray = await createTray({ icon: icon("first"), title: "Old", tooltip: "tip", menu: [item("a")] });
+  const tray = await open({ icon: icon("first"), title: "Old", tooltip: "tip", menu: [item("a")] });
   const dir = state.shown.get("StatusNotifierItem.IconThemePath"), files = () => readdirSync(dir).length;
   const before = new Map(state.shown);
   const change = { icon: icon("second"), title: "New", tooltip: "other", menu: [], menuOnLeftClick: true };
@@ -91,5 +91,12 @@ test("a refused update changes neither what the item shows nor what a later upda
   assert.ok(refused >= 9, `every property and signal was refused once: ${refused}`);
   assert.match(state.shown.get("StatusNotifierItem.Title"), /New$/);
   assert.match(state.shown.get("StatusNotifierItem.Menu"), /\/$/);
+
+  const caller = new AbortController();
+  const events = tray.events({ signal: caller.signal })[Symbol.asyncIterator]();
+  const waiting = events.next();
+  caller.abort();
+  assert.equal((await waiting).done, true);
+  assert.equal((await tray.events({ signal: AbortSignal.abort() })[Symbol.asyncIterator]().next()).done, true);
   await tray.close();
 });

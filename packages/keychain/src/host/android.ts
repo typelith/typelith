@@ -5,28 +5,28 @@
 import { passwordOf, withPassword } from "./password.js";
 import type * as Contract from "../contract.ts";
 import type { Bytes } from "@lapisui/capability-types";
-import { checkSize, java, keyAlias, unlockedOnly, withEitherKey } from "./android-map.js";
-import { decrypt, decryptor, encryptor, readItem, removeItem, slot, writeItem, type Store } from "./android-store.js";
+import { checkSize, keyAlias, unlockedOnly, withEitherKey } from "./android-map.js";
+import { decrypt, decryptor, encryptor, keychainCall, readItem, removeItem, slot, writeItem, type Store } from "./android-store.js";
 
 const STORE: Store = { root: "lith-keychain", biometric: false, alias: keyAlias };
 
 async function putBytes(account: string, bytes: Uint8Array, opts: Contract.KeychainOptions | undefined): Promise<void> {
   checkSize(bytes);
   const at = slot(STORE, account, opts), unlocked = unlockedOnly(opts);
-  java(() => {
-    const cipher = encryptor(at, unlocked);
-    try { writeItem(at, cipher, bytes, unlocked); } finally { void cipher.close(); }
+  keychainCall(() => {
+    using cipher = encryptor(at, unlocked);
+    writeItem(at, cipher, bytes, unlocked);
   });
 }
 
 async function readBytes(account: string, opts: Contract.KeychainOptions | undefined): Promise<Bytes | null> {
   const at = slot(STORE, account, opts);
-  return java(() => {
+  return keychainCall(() => {
     const item = readItem(at);
     if (item === null) return null;
-    return withEitherKey(unlockedOnly(opts), unlocked => java(() => {
-      const cipher = decryptor(at, unlocked, item.iv);
-      try { return cipher === undefined ? undefined : decrypt(at, cipher, item.ciphertext); } finally { void cipher?.close(); }
+    return withEitherKey(unlockedOnly(opts), unlocked => keychainCall(() => {
+      using cipher = decryptor(at, unlocked, item.iv);
+      return cipher === undefined ? undefined : decrypt(at, cipher, item.ciphertext);
     }), item.unlocked);
   });
 }
@@ -35,4 +35,4 @@ export const getBytes: typeof Contract.getBytes = readBytes;
 export const getPassword: typeof Contract.getPassword = async (account, opts) => passwordOf(await readBytes(account, opts));
 export const setBytes: typeof Contract.setBytes = putBytes;
 export const setPassword: typeof Contract.setPassword = (account, password, opts) => withPassword(password, bytes => putBytes(account, bytes, opts));
-export const deleteItem: typeof Contract.deleteItem = async (account, opts) => { removeItem(slot(STORE, account, opts)); };
+export const remove: typeof Contract.remove = async (account, opts) => { removeItem(slot(STORE, account, opts)); };

@@ -1,14 +1,14 @@
 // Built for Windows by ../windows.test.mjs and run in the VM's console session: an auth session over the loopback
 // redirect (the PowerShell side plays the provider: it reads the redirect URI this prints and requests it), then the
 // typed refusals.
-import { openAuthSession, openInApp, PlatformError } from "@lapisui/browser";
+import { open, signIn, PlatformError } from "@lapisui/browser";
 import { argv } from "lith:process";
 import { writeFileSync } from "lith:fs";
 
 const [step, file] = argv.slice(2);
 try {
   if (step === "auth") {
-    const result = await openAuthSession({
+    const result = await signIn({
       state: "s-42",
       redirect: { kind: "loopback", path: "/callback" },
       authorizationUrl: (redirectUri) => {
@@ -22,7 +22,7 @@ try {
     console.log("auth " + JSON.stringify(result).replace(/127\.0\.0\.1:\d+/, "127.0.0.1:PORT"));
   } else if (step === "cancel") {
     const controller = new AbortController();
-    const done = openAuthSession({
+    const done = signIn({
       state: "s", redirect: { kind: "loopback", path: "/cb" }, signal: controller.signal,
       authorizationUrl: (redirectUri) => "https://127.0.0.1:9/authorize?r=" + redirectUri.length,
     });
@@ -30,10 +30,10 @@ try {
     console.log("cancel " + JSON.stringify(await done));
   } else if (step === "refusals") {
     for (const run of [
-      () => openInApp("https://example.com/"),
-      () => openAuthSession({ state: "s", redirect: { kind: "fixed", uri: "app://cb" }, authorizationUrl: () => "https://x/" }),
-      () => openAuthSession({ state: "s", ephemeral: "require", redirect: { kind: "loopback", path: "/cb" }, authorizationUrl: () => "https://x/" }),
-      () => openAuthSession({ state: "s", redirect: { kind: "loopback", path: "/cb" }, authorizationUrl: () => "http://x/" }),
+      () => open("https://example.com/"),
+      () => signIn({ state: "s", redirect: { kind: "fixed", uri: "app://cb" }, authorizationUrl: () => "https://x/" }),
+      () => signIn({ state: "s", ephemeral: "require", redirect: { kind: "loopback", path: "/cb" }, authorizationUrl: () => "https://x/" }),
+      () => signIn({ state: "s", redirect: { kind: "loopback", path: "/cb" }, authorizationUrl: () => "http://x/" }),
     ]) {
       try { await run(); console.log("refusal none"); } catch (e) { console.log("refusal " + (e instanceof PlatformError ? e.code : String(e))); }
     }

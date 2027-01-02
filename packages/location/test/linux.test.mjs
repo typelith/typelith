@@ -47,17 +47,17 @@ for (const mode of ["dev", "release"]) {
       assert.equal(out.length, 5, out.join("\n"));
       assert.equal(out[4], BACKGROUND, "the background sub-entry is typed unsupported on Linux");
       // The state depends on the machine (its sources, the user's agent), so the test does not predict it: it checks that the
-      // four calls agree with what getPermission() reported.
+      // four calls agree with what permission.get() reported.
       {
         const m = /^permission (granted|denied|restricted) (foreground|none) (full|reduced)$/.exec(out[0]);
         assert.ok(m, out[0]);
         console.log("system GeoClue2 said:", out.slice(0, 4).join(" | "));
         if (m[1] === "restricted") {
-          assert.deepEqual(out.slice(1, 4), ["requestForeground ok", "current PERMISSION_RESTRICTED", "watch PERMISSION_RESTRICTED"]);
+          assert.deepEqual(out.slice(1, 4), ["request ok", "current PERMISSION_RESTRICTED", "watch PERMISSION_RESTRICTED"]);
         } else if (m[1] === "denied") {
-          assert.deepEqual(out.slice(1, 4), ["requestForeground ok", "current PERMISSION_DENIED", "watch PERMISSION_DENIED"]);
+          assert.deepEqual(out.slice(1, 4), ["request ok", "current PERMISSION_DENIED", "watch PERMISSION_DENIED"]);
         } else {
-          assert.equal(out[1], "requestForeground ok");
+          assert.equal(out[1], "request ok");
           assert.ok(["current ok", "current HARDWARE_UNAVAILABLE"].includes(out[2]), `a fix, or no fix within 3 s: ${out[2]}`);
           assert.equal(out[3], "watch ok");
         }
@@ -75,7 +75,7 @@ for (const mode of ["dev", "release"]) {
       const exe = await build(root, LITH, mode, "location");
       await session.startBus(DAEMON);
       const out = lines(session.run(exe, [], undefined, { DBUS_SYSTEM_BUS_ADDRESS: session.env.DBUS_SESSION_BUS_ADDRESS }));
-      assert.deepEqual(out, ["permission UNSUPPORTED_OS", "requestForeground UNSUPPORTED_OS", "current UNSUPPORTED_OS", "watch UNSUPPORTED_OS", BACKGROUND]);
+      assert.deepEqual(out, ["permission UNSUPPORTED_OS", "request UNSUPPORTED_OS", "current UNSUPPORTED_OS", "watch UNSUPPORTED_OS", BACKGROUND]);
     } finally {
       await session.stop();
       rmSync(root, { recursive: true, force: true });
@@ -112,20 +112,20 @@ test("GeoClue2's refusals, its silence without an agent and its first moments ma
       export class Location {}
     `,
   }, geoclue);
-  assert.deepEqual(await mod.getPermission(), { state: "denied", scope: "none", accuracy: "reduced" });
+  assert.deepEqual(await mod.permission.get(), { state: "denied", scope: "none", accuracy: "reduced" });
   await assert.rejects(mod.current(), { code: "PERMISSION_DENIED" });
-  await assert.rejects(mod.watch(), { code: "PERMISSION_DENIED" });
+  await assert.rejects(mod.watch()[Symbol.asyncIterator]().next(), { code: "PERMISSION_DENIED" });
   assert.equal(geoclue.startLimit, undefined, "Start may be waiting for the user's answer");
   geoclue.start = new dbus.DBusError("org.freedesktop.DBus.Error.UnknownMethod", "missing");
   await assert.rejects(mod.current(), { code: "INTERNAL" });
   geoclue.start = undefined;
   geoclue.levels = [0, 0, 8];
-  assert.deepEqual(await mod.getPermission(), { state: "granted", scope: "foreground", accuracy: "full" }, "a service that has just started has not looked at its sources yet");
+  assert.deepEqual(await mod.permission.get(), { state: "granted", scope: "foreground", accuracy: "full" }, "a service that has just started has not looked at its sources yet");
   geoclue.levels = [0];
-  assert.deepEqual(await mod.getPermission(), { state: "restricted", scope: "none", accuracy: "reduced" });
+  assert.deepEqual(await mod.permission.get(), { state: "restricted", scope: "none", accuracy: "reduced" });
   geoclue.levels = [8];
   geoclue.agent = false;
-  assert.deepEqual(await mod.getPermission(), { state: "denied", scope: "none", accuracy: "reduced" });
+  assert.deepEqual(await mod.permission.get(), { state: "denied", scope: "none", accuracy: "reduced" });
   await assert.rejects(mod.current(), { code: "PERMISSION_DENIED" });
-  await assert.rejects(mod.watch(), { code: "PERMISSION_DENIED" });
+  await assert.rejects(mod.watch()[Symbol.asyncIterator]().next(), { code: "PERMISSION_DENIED" });
 });

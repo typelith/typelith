@@ -51,9 +51,9 @@ function write(account: string, blob: Uint8Array, opts: Contract.KeychainOptions
     writeU32(cred, F.Persist.offset, CRED_PERSIST_LOCAL_MACHINE);
     writePointer(cred, F.UserName.offset, user.address);
     if (CredWriteW(cred, 0) === 0) throw failure("CredWriteW", lastError());
-    // The new item is stored and found first: an earlier one that stays does not undo that. deleteItem takes both.
+    // The new item is stored and found first: an earlier one that stays does not undo that. remove takes both.
     // The line names neither the item nor its content, nor the error's, whose text might.
-    if (old !== undefined) try { remove(old, account, true); } catch { console.error("@lapisui/keychain: an item was stored, but the copy an earlier version of the program made of it could not be deleted from the Windows Credential Manager"); }
+    if (old !== undefined) try { removeTarget(old, account, true); } catch { console.error("@lapisui/keychain: an item was stored, but the copy an earlier version of the program made of it could not be deleted from the Windows Credential Manager"); }
   } finally {
     name.free();
     user.free();
@@ -88,7 +88,7 @@ function read(account: string, opts: Contract.KeychainOptions | undefined): Byte
   return blobOf(name, account) ?? (old === undefined ? null : blobOf(old, account, true));
 }
 
-function remove(name: string, account: string, exact = false): void {
+function removeTarget(name: string, account: string, exact = false): void {
   const blob = blobOf(name, account, exact);
   if (blob === null) return;
   blob.fill(0);
@@ -123,8 +123,8 @@ export const setBytes: typeof Contract.setBytes = async (account, bytes, opts) =
   write(account, bytes, opts);
 };
 
-export const deleteItem: typeof Contract.deleteItem = async (account, opts) => {
+export const remove: typeof Contract.remove = async (account, opts) => {
   const { name, old } = targets(account, opts);
-  if (old !== undefined) remove(old, account, true); // first: the item that is left when this fails is the current one
-  remove(name, account);
+  if (old !== undefined) removeTarget(old, account, true); // first: the item that is left when this fails is the current one
+  removeTarget(name, account);
 };

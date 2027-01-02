@@ -1,81 +1,88 @@
-// Android: @lapisui/device/network over the real JNI bridge (@typelith/bindgen-android). ConnectivityManager of Context.getSystemService
-// (`--cast`). The power and network entries share the generated binding.
-//   networkStatus  getActiveNetwork() → getNetworkCapabilities(): the platform's own validation verdict (VALIDATED / CAPTIVE_PORTAL)
-//   watchNetwork, watchDefaultNetwork   registerDefaultNetworkCallback with a woven NetworkCallback (`--weave`): onCapabilitiesChanged / onLost
+// Android: @lapisui/device/network over `jni` of `lith:ffi` on ConnectivityManager.
+//   status                getActiveNetwork() → getNetworkCapabilities(): platform validation verdict (VALIDATED / CAPTIVE_PORTAL)
+//   watch, watchDefault   registerDefaultNetworkCallback with ConnectivityManager$NetworkCallback.extend (onCapabilitiesChanged / onLost)
+import { jni } from "lith:ffi";
 import type * as Contract from "../../network/contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { Lith_android_net_ConnectivityManager_2NetworkCallback, type Network, type NetworkCapabilities, type ConnectivityManager, type Context } from "../../gen/android.gen.js";
-import { applicationContext } from "../android-bridge.js";
-import { latest } from "@lapisui/capability-types/feed";
+import { aborted, latest } from "@lapisui/capability-types/feed";
+import { systemService } from "@typelith/bindgen-android/context";
+import { javaError } from "@typelith/bindgen-android/errors";
+import { ConnectivityManager, Network, NetworkCapabilities } from "../../gen/android.gen.js";
 import { NET_CAPABILITY, statusOf } from "./android-map.js";
 import { others } from "./others.js";
 
 const CONNECTIVITY_SERVICE = "connectivity"; // Context.CONNECTIVITY_SERVICE
 
-function connectivity(app: Context): ConnectivityManager {
-  const cm = app.getSystemServiceAsConnectivityManager(CONNECTIVITY_SERVICE);
-  if (cm === undefined) throw new PlatformError("HARDWARE_UNAVAILABLE");
-  return cm;
+function connectivity(): ConnectivityManager {
+  using raw = systemService(CONNECTIVITY_SERVICE);
+  if (raw === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
+  return new ConnectivityManager(raw.as("android.net.ConnectivityManager"));
 }
 
-/** Reads (and closes) the capabilities; null when there are none. */
-function capabilitiesOf(caps: NetworkCapabilities | undefined): Contract.NetworkStatus {
-  if (caps === undefined) return statusOf(null);
-  try {
-    return statusOf({
-      internet: caps.hasCapability(NET_CAPABILITY.INTERNET),
-      validated: caps.hasCapability(NET_CAPABILITY.VALIDATED),
-      captive: caps.hasCapability(NET_CAPABILITY.CAPTIVE_PORTAL),
-      notMetered: caps.hasCapability(NET_CAPABILITY.NOT_METERED),
-    });
-  } finally {
-    void caps.close();
-  }
+function capabilitiesOf(caps: NetworkCapabilities | null): Contract.NetworkStatus {
+  if (caps === null) return statusOf(null);
+  return statusOf({
+    internet: caps.hasCapability(NET_CAPABILITY.INTERNET),
+    validated: caps.hasCapability(NET_CAPABILITY.VALIDATED),
+    captive: caps.hasCapability(NET_CAPABILITY.CAPTIVE_PORTAL),
+    notMetered: caps.hasCapability(NET_CAPABILITY.NOT_METERED),
+  });
 }
 
-export const networkStatus: typeof Contract.networkStatus = async () => {
-  const cm = connectivity(applicationContext());
+export const status: typeof Contract.status = async () => {
   try {
-    const net = cm.getActiveNetwork();
-    if (net === undefined) return statusOf(null);
-    try { return capabilitiesOf(cm.getNetworkCapabilities(net)); } finally { void net.close(); }
-  } finally {
-    void cm.close();
-  }
+    using cm = connectivity();
+    using net = cm.getActiveNetwork();
+    if (net === null) return statusOf(null);
+    using caps = cm.getNetworkCapabilities(net);
+    return capabilitiesOf(caps);
+  } catch (e) { throw javaError(e); }
 };
 
-/** Calls `now` with the default network whenever something of it changes, and with undefined when it is lost. */
-async function follow(now: (network: Network | undefined, capabilities: NetworkCapabilities | undefined) => void, signal: AbortSignal): Promise<void> {
-  const cm = connectivity(applicationContext());
-  const callback = Lith_android_net_ConnectivityManager_2NetworkCallback.from(
-    (network, capabilities) => {
-      try { now(network, capabilities); } finally { void network?.close(); }
-    },
-    (network) => {
-      void network?.close();
-      now(undefined, undefined);
-    },
-  );
-  cm.registerDefaultNetworkCallback(callback);
+/** Calls `now` with the default network whenever something of it changes, and with null when it is lost. */
+async function follow(now: (network: Network | null, capabilities: NetworkCapabilities | null) => void, signal: AbortSignal): Promise<void> {
   try {
-    if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
-  } finally {
-    cm.unregisterNetworkCallback(callback);
-    await callback.close();
-    await cm.close();
-  }
+    using cm = connectivity();
+    using Callback = jni.find("android.net.ConnectivityManager$NetworkCallback").extend({
+      arguments: [],
+      methods: {
+        onCapabilitiesChanged: {
+          arguments: ["android.net.Network", "android.net.NetworkCapabilities"], return: "void", timeout: 0,
+          call(self, network, capabilities) {
+            using _s = self;
+            using net = new Network(network);
+            using caps = new NetworkCapabilities(capabilities);
+            now(net, caps);
+          },
+        },
+        onLost: {
+          arguments: ["android.net.Network"], return: "void", timeout: 0,
+          call(self, network) {
+            using _s = self;
+            using _n = network;
+            now(null, null);
+          },
+        },
+      },
+    }).ref();
+    using callback = Callback.create();
+    await cm.registerDefaultNetworkCallback(callback);
+    try {
+      await aborted(signal);
+    } finally {
+      await cm.unregisterNetworkCallback(callback);
+    }
+  } catch (e) { throw javaError(e); }
 }
 
-export const watchNetwork: typeof Contract.watchNetwork = () => latest<Contract.NetworkStatus>((emit, signal) => follow((_, capabilities) => {
-  const status = capabilitiesOf(capabilities);
-  if (!signal.aborted) emit(status);
-}, signal));
+export const watch: typeof Contract.watch = opts => latest<Contract.NetworkStatus>((emit, signal) => follow((_, capabilities) => {
+  if (!signal.aborted) emit(capabilitiesOf(capabilities));
+}, signal), opts?.signal);
 
 /** Every connection to a network has a handle of its own. */
-export const watchDefaultNetwork: typeof Contract.watchDefaultNetwork = () => latest<string | null>((emit, signal) => {
+export const watchDefault: typeof Contract.watchDefault = opts => latest<string | null>((emit, signal) => {
   const other = others(emit);
-  return follow((network, capabilities) => {
-    void capabilities?.close();
-    if (!signal.aborted) other(network === undefined ? null : String(network.getNetworkHandle()));
+  return follow((network) => {
+    if (!signal.aborted) other(network === null ? null : String(network.getNetworkHandle()));
   }, signal);
-});
+}, opts?.signal);

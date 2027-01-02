@@ -5,7 +5,6 @@
     "noEmit": true, "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true
   },
-  "files": ["../bindgen-android/types/lith-native-jni.d.ts"],
   "include": [
     "src/**/*.ts",
     "../bindgen-windows/types/lith-native-winrt.d.ts",

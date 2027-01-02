@@ -1,10 +1,10 @@
 // Run LITH_DEVICE_CHANGES=1 node tools/gates.mjs --files packages/device/test/macos.test.mjs on a laptop, change power, go offline and join Wi-Fi with another gateway.
-import { watchPower } from "@lapisui/device/power";
-import { watchDefaultNetwork, watchNetwork } from "@lapisui/device/network";
+import { watch as watchPower } from "@lapisui/device/power";
+import { watchDefault, watch as watchNetwork } from "@lapisui/device/network";
 
 export async function changes(): Promise<void> {
   await using power = watchPower();
-  await using names = watchDefaultNetwork();
+  await using names = watchDefault();
   await using network = watchNetwork();
   const states = power[Symbol.asyncIterator]();
   const paths = names[Symbol.asyncIterator]();

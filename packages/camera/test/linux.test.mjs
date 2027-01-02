@@ -69,7 +69,7 @@ async function cameraHost(owner) {
   });`;
   const transportUrl = new URL("../../bindgen-runtime/src/transport.ts", import.meta.url).href;
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
+    "@lapisui/core/window-runtime": "export const windowClosing = () => state.owner?.mounted ? state.owner.closing : undefined;",
     "@typelith/bindgen-dbus/bus": bus,
     "@typelith/bindgen-dbus/portal": true,
     "./bus.js": bus,

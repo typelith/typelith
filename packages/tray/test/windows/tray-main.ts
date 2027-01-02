@@ -1,7 +1,7 @@
 // Built for Windows by ../windows.test.mjs and run in the VM's console session: adds a notification-area icon with
 // a unique tooltip, prints "added" and the bounds of the first click event, then removes it. The PowerShell side
 // finds the icon through UI Automation by that tooltip and clicks it.
-import { createTray, PlatformError } from "@lapisui/tray";
+import { open, PlatformError } from "@lapisui/tray";
 import { argv } from "lith:process";
 import { readFileSync } from "lith:fs";
 
@@ -15,11 +15,11 @@ const icon = {
 };
 try {
   if (tooltip === "--title") {
-    await createTray({ icon, title: "x" });
+    await open({ icon, title: "x" });
   } else {
     const menuMode = extra === "--menu";
     const wantEvents = extra === "--readd" || menuMode ? 2 : 1;
-    const tray = await createTray({
+    const tray = await open({
       icon,
       tooltip: tooltip!,
       menu: [{ id: "pick-me", title: "PickMeItem" }],
@@ -37,7 +37,6 @@ try {
       if (next.done) break;
       console.log("event " + JSON.stringify(next.value));
     }
-    try { await tray.setTitle("x"); } catch (e) { console.log("setTitle " + (e instanceof PlatformError ? e.code : String(e))); }
     try { await tray.update({ title: "x" }); } catch (e) { console.log("update title " + (e instanceof PlatformError ? e.code : String(e))); }
     if (menuMode) {
       // the PowerShell side finds the icon under its new name and presses the menu item that was not there before

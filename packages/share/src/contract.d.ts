@@ -13,11 +13,11 @@ export interface SharePayload {
 }
 export interface PreparedShare extends Lease { readonly prepared: true }
 export interface ShareResult {
-  status: "submitted" | "completed" | "cancelled" | "indeterminate";
+  status: "submitted" | "completed" | "indeterminate";
   channel: "sheet" | "email" | "web";
   target: string | null;
 }
 
 export declare function canShare(payload?: SharePayload): boolean;
 export declare function prepare(payload: SharePayload): Promise<PreparedShare>;
-export declare function share(payloadOrPrepared: SharePayload | PreparedShare): Promise<ShareResult>;
+export declare function share(what: SharePayload | PreparedShare): Promise<ShareResult | null>;

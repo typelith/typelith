@@ -27,17 +27,11 @@ function snapshot(): Contract.Locale {
 export const locale: typeof Contract.locale = async () => snapshot();
 
 export const watchLocale: typeof Contract.watchLocale = opts => {
-  const signal = opts?.signal;
   let observer: { close(): void } | undefined;
-  let closed = false;
   const feed = latestFeed<Contract.Locale>(async () => {
-    closed = true;
-    signal?.removeEventListener("abort", close);
     observer?.close();
-  });
+  }, { signal: opts?.signal });
   const close = (): Promise<void> => feed.close();
-  if (signal?.aborted) void close();
-  else signal?.addEventListener("abort", close, { once: true });
 
   // A callback keeps the process alive. Subscribe only when the first reader arrives.
   function start(): void {
@@ -47,7 +41,7 @@ export const watchLocale: typeof Contract.watchLocale = opts => {
       objc.constant("NSSystemTimeZoneDidChangeNotification", "NSString"),
     ];
     observer = observeNotifications(names, () => {
-      if (closed) return;
+      if (feed.closed) return;
       try {
         const next = snapshot();
         if (!sameLocale(previous, next)) feed.push(next);
@@ -59,7 +53,7 @@ export const watchLocale: typeof Contract.watchLocale = opts => {
     close, [Symbol.asyncDispose]: close,
     [Symbol.asyncIterator]: () => ({
       next: () => {
-        if (!closed && observer === undefined) {
+        if (!feed.closed && observer === undefined) {
           try { start(); } catch (error) { feed.fail(error); }
         }
         return feed.next();

@@ -27,6 +27,7 @@ for (const mode of ["dev", "release"]) {
       const before = JSON.parse(waitLog(afterPrefix("before "), "before"));
       assert.deepEqual(before.permission, { state: "prompt", scope: "none", accuracy: "reduced" });
       assert.equal(before.currentDenied, "PERMISSION_DENIED");
+      assert.equal(before.watchDenied, "PERMISSION_DENIED");
 
       // 1. Drive real Android PermissionController location dialog ("While using the app")
       waitLog(ls => ls.includes("requesting_perm") || undefined, "requesting_perm");

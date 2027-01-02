@@ -1,7 +1,7 @@
 // @lapisui/device/power on Linux:
 // 1. the UPower / power-profiles-daemon value mapping (no bus);
 // 2. end to end: test/linux/power-main.ts built with `lith build` (dev and release, platform condition lith-linux), run
-//    against the host's real UPower and power-profiles-daemon on the system bus; powerStatus / watchPower must equal what
+//    against the host's real UPower and power-profiles-daemon on the system bus; status / watch must equal what
 //    busctl reads from the same properties, and keepAwake must reach the XDG Inhibit portal of a private session
 //    (xdg-desktop-portal + the gtk backend; a `busctl monitor` of that bus shows Inhibit(flags 8) and the Request Close).
 //    Needs Linux, busctl, UPower on the system bus and the linux-desktop tools; otherwise reported NOT RUN, never passed.
@@ -102,7 +102,7 @@ test("a lith program reads a real upowerd with a 60 % discharging battery", { sk
   }
 });
 
-test("watchPower follows the battery as the real upowerd sees it change", { skip: mocked }, async () => {
+test("watch follows the battery as the real upowerd sees it change", { skip: mocked }, async () => {
   const built = await buildLinuxProgram({ pkg: PKG, main: "test/linux/power-live-main.ts", mode: "dev", name: "live" });
   const upower = await startUPower();
   try {

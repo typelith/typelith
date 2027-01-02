@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assertHost, CAP_TARGETS, listResolvedFiles } from "../../lapis-capability-types/test/support/contracts.mjs";
+import { assertHost, CAP_TARGETS, listResolvedFiles, refusals } from "../../lapis-capability-types/test/support/contracts.mjs";
 
 const native = ["ios", "macos", "darwin", "android", "windows", "linux"];
 // Per target: the file that #host resolves to. "web", "android", "linux" and "macos" are real halves; where a package
@@ -40,7 +40,7 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
         assert.deepEqual(Object.keys(host), Object.keys(api).filter((name) => name !== "PlatformError"));
         for (const [name, fn] of Object.entries(host)) {
           const code = os === "unimplemented" ? "NOT_IMPLEMENTED" : "UNSUPPORTED_OS";
-          await assert.rejects(async () => fn(), (e) => e instanceof api.PlatformError && e.code === code, pkg + "." + name);
+          for (const call of refusals(fn)) await assert.rejects(call, (e) => e instanceof api.PlatformError && e.code === code, pkg + "." + name);
           if (target === "unsupported") assert.equal(api[name], fn);
         }
       }

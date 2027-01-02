@@ -51,15 +51,24 @@ test("native stubs fail explicitly through the public entries", () => {
         if (${JSON.stringify(target)} === "windows" && (pkg === "device" || pkg === "picker" || pkg === "keychain" || pkg === "passkeys")) continue;
         const code = ${JSON.stringify(target)} === "darwin" && pkg === "device" ? "UNSUPPORTED_OS" : "NOT_IMPLEMENTED";
         const api = await import("./packages/" + pkg + "/src/" + sub + ".ts");
+        const check = async (fn, expected) => {
+          let value;
+          try { value = fn(); } catch (e) { assert.ok(e instanceof api.PlatformError && e.code === expected); return; }
+          if (value && typeof value[Symbol.asyncIterator] === "function") {
+            await assert.rejects(value[Symbol.asyncIterator]().next(), e => e instanceof api.PlatformError && e.code === expected);
+          } else {
+            await assert.rejects(Promise.resolve(value), e => e instanceof api.PlatformError && e.code === expected);
+          }
+        };
         for (const [name, fn] of Object.entries(api)) {
           if (name === "PlatformError") continue;
           // Linux has no passkey API: the feature test answers false, the rest is UNSUPPORTED_OS (packages/passkeys/test/linux.test.mjs)
           if (${JSON.stringify(target)} === "linux" && pkg === "passkeys") {
-            if (name === "isPasskeySupported") assert.equal(await fn(), false);
-            else await assert.rejects(async () => fn(), e => e instanceof api.PlatformError && e.code === "UNSUPPORTED_OS");
+            if (name === "available") assert.equal(await fn(), false);
+            else await check(fn, "UNSUPPORTED_OS");
             continue;
           }
-          await assert.rejects(async () => fn(), e => e instanceof api.PlatformError && e.code === code);
+          await check(fn, code);
         }
       }
     `], { cwd, encoding: "utf8" });

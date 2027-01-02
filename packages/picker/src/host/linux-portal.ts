@@ -3,7 +3,7 @@
 // `handle_token` we pass, so the Response match is added BEFORE the call (a fast answer cannot be missed).
 import { dbus } from "lith:ffi";
 import type { PlatformError } from "@lapisui/capability-types";
-import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { windowClosing } from "@lapisui/core/window-runtime";
 import { busError } from "@typelith/bindgen-dbus/errors";
 import { PORTAL, PORTAL_PATH, portalRequest } from "@typelith/bindgen-dbus/portal";
 import { FileChooser } from "../gen/linux.gen.js";
@@ -30,11 +30,10 @@ const ERRORS = {
 export const fail = (error: unknown): PlatformError => busError(error, ERRORS);
 
 export async function ask(kind: "open" | "save", title: string, options: Options): Promise<Outcome> {
-  const window = currentLifecycle();
   const { code, results } = await portalRequest((bus, opts) => {
     const chooser = new FileChooser(bus, PORTAL, PORTAL_PATH);
     return kind === "open" ? chooser.openFile("", title, opts) : chooser.saveFile("", title, opts);
-  }, { options, signal: window?.mounted ? window.closing : undefined, mapError: fail });
+  }, { options, signal: windowClosing(), mapError: fail });
   return { response: code, results };
 }
 

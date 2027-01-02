@@ -1,6 +1,6 @@
 // @lapisui/tray on Linux, end to end (test/linux.test.mjs builds this with `lith build`, dev and release, and drives it with
 // busctl against the real snixembed watcher on a private bus). Prints one line per step; events are printed as they arrive.
-import { createTray, PlatformError } from "@lapisui/tray";
+import { open, PlatformError } from "@lapisui/tray";
 import * as process from "lith:process";
 
 const ICON = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
@@ -18,23 +18,23 @@ async function code(done: Promise<void>): Promise<string> {
 
 async function main(): Promise<void> {
   if (process.argv[2] === "nobus") {
-    try { await createTray({ icon }); console.log("created"); } catch (e) { console.log("no bus", e instanceof PlatformError ? e.code : "other"); }
+    try { await open({ icon }); console.log("created"); } catch (e) { console.log("no bus", e instanceof PlatformError ? e.code : "other"); }
     return;
   }
-  const tray = await createTray({
+  const tray = await open({
     icon, title: "Lapis test", tooltip: "Lapis tooltip",
     menu: [{ id: "open", title: "Open_file" }, { id: "off", title: "Disabled", enabled: false }, { id: "dark", title: "Dark", checked: true },
       { id: "rename", title: "Rename" }, { id: "quit", title: "Quit" }, { id: "swap", title: "Swap" }],
   });
   console.log("created");
   let second = "no error";
-  try { await createTray({ icon }); } catch (e) { second = e instanceof PlatformError ? e.code : "other"; }
+  try { await open({ icon }); } catch (e) { second = e instanceof PlatformError ? e.code : "other"; }
   console.log("second tray", second);
   let bare = false;
   for await (const e of tray.events()) {
     if (e.type === "menu-item") {
       console.log("event menu-item", e.id);
-      if (e.id === "rename") { await tray.setTitle("Renamed"); console.log("title set"); }
+      if (e.id === "rename") { await tray.update({ title: "Renamed" }); console.log("title set"); }
       if (e.id === "swap") {
         console.log("broken icon", await code(tray.update({ icon: BROKEN, tooltip: "never", menu: [] })));
         // started together, applied in order

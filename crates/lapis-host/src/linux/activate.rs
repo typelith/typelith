@@ -19,7 +19,7 @@ fn time_in(token: &str) -> Option<u32> {
 fn atom(conn: &RustConnection, name: &[u8]) -> Result<u32, ReplyError> {
     Ok(conn.intern_atom(false, name)?.reply()?.atom)
 }
-fn tell_manager(conn: &RustConnection, root: u32, window: u32, kind: u32, data: [u32; 5]) -> Result<(), ReplyError> {
+pub(super) fn tell_manager(conn: &RustConnection, root: u32, window: u32, kind: u32, data: [u32; 5]) -> Result<(), ReplyError> {
     let to = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
     conn.send_event(false, root, to, ClientMessageEvent::new(32, window, kind, data))?;
     Ok(conn.flush()?)

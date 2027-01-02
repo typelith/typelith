@@ -1,6 +1,6 @@
 import { dbusErrorName } from "@typelith/bindgen-dbus/errors";
 // fprintd (net.reactivated.Fprint) → the @lapisui/biometrics contract; no bus, unit-tested.
-import type { BiometricOutcome, BiometricStatus } from "../contract.d.ts";
+import type { BiometricStatus } from "../contract.d.ts";
 
 /** The D-Bus error name a failure carries, or "" when it is not a DBusError. */
 export function errorName(error: unknown): string {
@@ -25,11 +25,11 @@ export function statusOfError(error: unknown): BiometricStatus {
  * fprintd's VerifyStatus (result, done): the outcome when it is final, undefined while the sensor only asks for another
  * swipe / scan ("verify-retry-scan", "verify-swipe-too-short", "verify-finger-not-centered", "verify-remove-and-retry").
  */
-export function outcomeOf(result: string, done: boolean): BiometricOutcome | "error" | undefined {
+export function outcomeOf(result: string, done: boolean): boolean | null | "error" | undefined {
   switch (result) {
-    case "verify-match": return "authenticated";
-    case "verify-no-match": return "failed";
-    case "verify-disconnected": return "cancelled";
+    case "verify-match": return true;
+    case "verify-no-match": return false;
+    case "verify-disconnected": return null;
     case "verify-unknown-error": return "error";
     default: return done ? "error" : undefined;
   }

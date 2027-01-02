@@ -1,20 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as fallback from "@lapisui/picker";
-import { openFiles, openDirectory, saveFile, exportFile, pickMedia } from "../src/host/web.ts";
+import { openFile, openFiles, openDirectory, saveFile, exportFile, pickMedia } from "../src/host/web.ts";
 
 const file = new File(["abc"], "sample.png", { type: "image/png" });
 const handle = { kind: "file", name: file.name, getFile: async () => file };
 test("default host refuses all operations", async () => {
-  for (const fn of [fallback.openFiles, fallback.openDirectory, fallback.saveFile, fallback.exportFile, fallback.pickMedia]) {
+  for (const fn of [fallback.openFile, fallback.openFiles, fallback.openDirectory, fallback.saveFile, fallback.exportFile, fallback.pickMedia]) {
     await assert.rejects(fn(), { code: "UNSUPPORTED_OS" });
   }
 });
 
 test("bounded bytes, cancellation, reopen and selection lifetime", async t => {
-  globalThis.showOpenFilePicker = async () => [handle];
+  let lastOpts;
+  globalThis.showOpenFilePicker = async opts => { lastOpts = opts; return [handle]; };
   t.after(() => { delete globalThis.showOpenFilePicker; });
+  const single = await openFile();
+  assert.equal(lastOpts.multiple, false);
+  assert.equal(await single.asFile(), file);
+  await single.close();
   const selected = await openFiles();
+  assert.equal(lastOpts.multiple, true);
   const [item] = selected.files;
   assert.equal(item.replay, "reopen");
   assert.equal(await item.asFile(), file);
@@ -27,7 +33,8 @@ test("bounded bytes, cancellation, reopen and selection lifetime", async t => {
   await assert.rejects(stream.getReader().read(), { name: "AbortError" });
   await assert.rejects(item.asFile(), { name: "AbortError" });
   globalThis.showOpenFilePicker = async () => { throw new DOMException("", "AbortError"); };
-  assert.deepEqual((await openFiles()).files, []);
+  assert.equal(await openFile(), null);
+  assert.equal(await openFiles(), null);
 });
 
 test("directory IDs are scoped to the lease and kind", async t => {
@@ -58,10 +65,10 @@ test("streamed export commits, disposal rolls back, cancelled picker leaves sour
   await (await saveFile()).close();
   assert.deepEqual(log, [97, 98, 99, "commit", "abort"]);
   globalThis.showSaveFilePicker = async () => { throw new DOMException("", "AbortError"); };
-  assert.equal(await exportFile({ ...source, openStream: assert.fail }), "cancelled");
+  assert.equal(await exportFile({ ...source, openStream: assert.fail }), null);
 });
 
-test("input fallback enforces media limit and download reports submission only", async t => {
+test("input fallback enforces media limit, cancel returns null, and download reports submission only", async t => {
   const input = { files: [file], click() { this.onchange(); } };
   const link = { click() { assert.match(this.href, /^blob:/); } };
   globalThis.document = { createElement: tag => tag === "input" ? input : link };
@@ -70,6 +77,10 @@ test("input fallback enforces media limit and download reports submission only",
   assert.equal(input.accept, "image/*,video/*");
   input.files.push(file);
   await assert.rejects(pickMedia(), { code: "UNSUPPORTED_OPTION" });
+  input.click = function () { this.oncancel(); };
+  assert.equal(await openFile(), null);
+  assert.equal(await openFiles(), null);
+  assert.equal(await pickMedia(), null);
   assert.equal(await exportFile(file), "submitted");
   assert.equal(link.download, file.name);
 });

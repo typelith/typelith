@@ -40,9 +40,9 @@ for (const mode of ["dev", "release"]) {
       "truth-redirect True",
       "truth-wrong-state 400",
       "truth-callback 200",
-      `auth {"status":"success","url":"http://127.0.0.1:PORT/callback?code=abc&state=s-42"}`,
-      `cancel {"status":"cancelled"}`,
-      "refusal UNSUPPORTED_OS", // openInApp without the external fallback
+      `auth "http://127.0.0.1:PORT/callback?code=abc&state=s-42"`,
+      `cancel null`,
+      "refusal UNSUPPORTED_OS", // open without the external fallback
       "refusal UNSUPPORTED_OPTION", // a fixed custom-scheme redirect
       "refusal UNSUPPORTED_OPTION", // ephemeral: "require"
       "refusal UNSUPPORTED_OPTION", // a non-https authorization URL

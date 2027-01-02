@@ -66,8 +66,8 @@ for (const pkg of packages) {
 
 test("and CAP-1B errors have the same constructor", async () => {
   const { PlatformError } = await import("../src/index.ts");
-  for (const pkg of [...packages, "picker", "keychain", "device", "passkeys"]) {
-    const api = await import(new URL("../../" + pkg + "/src/index.ts", import.meta.url));
+  for (const pkg of [...packages, "lapis", "picker", "keychain", "device", "passkeys"]) {
+    const api = await import(new URL("../../" + pkg + (pkg === "lapis" ? "/dist/index.js" : "/src/index.ts"), import.meta.url));
     assert.equal(api.PlatformError, PlatformError, pkg);
   }
 });

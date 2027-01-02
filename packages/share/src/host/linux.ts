@@ -1,7 +1,7 @@
 // XDG Email portal. Stage streams in private per-attachment directories and send attachment_fds (ah).
 import { dbus } from "lith:ffi";
 import { open } from "lith:fs";
-import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { windowClosing } from "@lapisui/core/window-runtime";
 import { Attachments, validFiles } from "./linux-attachments.js";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
@@ -47,9 +47,8 @@ export async function prepare(payload: Contract.SharePayload): Promise<Contract.
 }
 prepare satisfies typeof Contract.prepare;
 
-export async function share(input: Contract.SharePayload | Contract.PreparedShare): Promise<Contract.ShareResult> {
-  const window = currentLifecycle();
-  const signal = window?.mounted ? window.closing : undefined;
+export async function share(input: Contract.SharePayload | Contract.PreparedShare): Promise<Contract.ShareResult | null> {
+  const signal = windowClosing();
   if (!("prepared" in input)) {
     const prepared = await prepare(input);
     try { return await send(prepared, signal); } finally { await prepared.close(); }
@@ -57,7 +56,7 @@ export async function share(input: Contract.SharePayload | Contract.PreparedShar
   return send(input, signal);
 }
 
-async function send(input: Contract.PreparedShare, signal?: AbortSignal): Promise<Contract.ShareResult> {
+async function send(input: Contract.PreparedShare, signal?: AbortSignal): Promise<Contract.ShareResult | null> {
   if (!(input instanceof Prepared) || input.payload === null) throw new PlatformError("UNSUPPORTED_OPTION");
   const payload = input.payload;
   const handles: dbus.FileDescriptor[] = [];
@@ -72,7 +71,7 @@ async function send(input: Contract.PreparedShare, signal?: AbortSignal): Promis
       options.set("body", dbus.variant("s", bodyOf(payload)));
       return new Email(bus, PORTAL, PORTAL_PATH).composeEmail("", options);
     }, { timeoutMs: ANSWER_MS, signal });
-    if (code === 1) return { status: "cancelled", channel: "email", target: null };
+    if (code === 1) return null;
     const failure = responseError(code);
     if (failure) throw failure;
     input.attachments.submitted();

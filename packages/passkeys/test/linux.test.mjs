@@ -1,5 +1,5 @@
-// @lapisui/passkeys on Linux: there is no passkey API, so the Linux build reports isPasskeySupported() false and
-// createPasskey / authenticatePasskey as a typed UNSUPPORTED_OS (test/linux/passkeys-main.ts built with `lith build`, dev
+// @lapisui/passkeys on Linux: there is no passkey API, so the Linux build reports available() false and
+// create / authenticate as a typed UNSUPPORTED_OS (test/linux/passkeys-main.ts built with `lith build`, dev
 // and release, platform condition lith-linux, and run). No service is involved, so the program runs anywhere Linux does.
 import { test } from "node:test";
 import assert from "node:assert/strict";

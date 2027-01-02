@@ -29,16 +29,16 @@ test("on Windows an aborted keepAwake was closed by the program, not revoked by 
 
 test("on Windows a failed look at the network in a change callback is dropped, not left unhandled", async () => {
   const state = { broken: false };
-  const { watchNetwork } = await importWithStubs(new URL("../src/host/network/windows.ts", import.meta.url), {
+  const { watch } = await importWithStubs(new URL("../src/host/network/windows.ts", import.meta.url), {
     "@typelith/bindgen-windows": `export const winrtTransport = () => ({});`,
     "../../gen/windows-network.winrt.gen.js": ``,
     "../../gen/windows-network.gen.js": `export const installTransport = () => {}, NetworkInformation = {
       getInternetConnectionProfile() { if (state.broken) throw new Error("gone"); },
       onNetworkStatusChanged(changed) { state.changed = changed; return 1; }, offNetworkStatusChanged() {} };`,
-    "@lapisui/capability-types/feed": `export const latest = start => { const abort = new AbortController(); state.seen = []; void start(value => state.seen.push(value), abort.signal); return { close: () => abort.abort() }; };`,
+    "@lapisui/capability-types/feed": `export const aborted = s => new Promise(r => s.addEventListener("abort", r, { once: true })); export const latest = start => { const abort = new AbortController(); state.seen = []; void start(value => state.seen.push(value), abort.signal); return { close: () => abort.abort() }; };`,
     "./others.js": `export const nameOf = () => null, others = () => () => {};`,
   }, state);
-  const feed = watchNetwork();
+  const feed = watch();
   await new Promise(resolve => setImmediate(resolve));
   state.broken = true;
   await state.changed();

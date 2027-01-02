@@ -1,12 +1,12 @@
 // macOS @lapisui/calendar/full: EventKit through `lith bindgen objc --ffi` (../../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
-// Only requestPermission() shows the system's dialog: every other call checks the grant first.
+// Only permission.request() shows the system's dialog: every other call checks the grant first.
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { objcError } from "@lapisui/capability-types/objc";
 import { execPath } from "lith:process";
 import * as EK from "../../gen/macos.gen.js";
 
-export async function getPermission(): Promise<Contract.CalendarPermission> {
+async function getPermission(): Promise<Contract.CalendarPermission> {
   switch (EK.EKEventStore.authorizationStatusForEntityType(EK.EKEntityTypeEvent)) {
     case EK.EKAuthorizationStatusNotDetermined: return "prompt";
     case EK.EKAuthorizationStatusFullAccess: return "granted";
@@ -15,9 +15,8 @@ export async function getPermission(): Promise<Contract.CalendarPermission> {
     default: return "denied";
   }
 }
-getPermission satisfies typeof Contract.getPermission;
 
-export async function requestPermission(): Promise<Contract.CalendarPermission> {
+async function requestPermission(): Promise<Contract.CalendarPermission> {
   // the system attributes a program outside a bundle to whoever started it
   if (!execPath.includes(".app/Contents/MacOS/")) throw new PlatformError("BUNDLE_REQUIRED", "calendar access needs an application bundle");
   using store = EK.EKEventStore.init();
@@ -34,7 +33,8 @@ export async function requestPermission(): Promise<Contract.CalendarPermission> 
   }
   return getPermission();
 }
-requestPermission satisfies typeof Contract.requestPermission;
+
+export const permission: typeof Contract.permission = { get: getPermission, request: requestPermission };
 
 async function open(writeOnlyDoes = false): Promise<EK.EKEventStore> {
   const now = await getPermission();
@@ -61,7 +61,7 @@ function ordered(startMs: number, endMs: number): void {
   if (!(Number.isFinite(startMs) && Number.isFinite(endMs) && startMs <= endMs)) throw new PlatformError("UNSUPPORTED_OPTION", "the range ends before it starts");
 }
 
-export async function listEvents(startMs: number, endMs: number): Promise<readonly Contract.CalendarEvent[]> {
+export async function list(startMs: number, endMs: number): Promise<readonly Contract.CalendarEvent[]> {
   ordered(startMs, endMs);
   using store = await open();
   using start = EK.NSDate.dateWithTimeIntervalSince1970(startMs / 1000);
@@ -69,7 +69,7 @@ export async function listEvents(startMs: number, endMs: number): Promise<readon
   using predicate = store.predicateForEventsWithStartDateEndDateCalendars(start, end, null);
   return store.eventsMatchingPredicate(predicate).map(read);
 }
-listEvents satisfies typeof Contract.listEvents;
+list satisfies typeof Contract.list;
 
 function fill(event: EK.EKEvent, data: Contract.EventData): void {
   using start = EK.NSDate.dateWithTimeIntervalSince1970(data.startMs / 1000);
@@ -80,7 +80,7 @@ function fill(event: EK.EKEvent, data: Contract.EventData): void {
   event.location = data.location ?? null;
 }
 
-export async function createEvent(data: Contract.EventData): Promise<Contract.CalendarEvent> {
+export async function create(data: Contract.EventData): Promise<Contract.CalendarEvent> {
   ordered(data.startMs, data.endMs);
   using store = await open(true);
   using calendar = store.defaultCalendarForNewEvents;
@@ -91,7 +91,7 @@ export async function createEvent(data: Contract.EventData): Promise<Contract.Ca
   try { store.saveEventSpanError(event, EK.EKSpanThisEvent); } catch (error) { throw objcError(error); }
   return { ...data, id: event.eventIdentifier };
 }
-createEvent satisfies typeof Contract.createEvent;
+create satisfies typeof Contract.create;
 
 function existing(store: EK.EKEventStore, id: string): EK.EKEvent {
   const event = store.eventWithIdentifier(id);
@@ -99,7 +99,7 @@ function existing(store: EK.EKEventStore, id: string): EK.EKEvent {
   return event;
 }
 
-export async function updateEvent(id: string, data: Contract.EventData): Promise<void> {
+export async function update(id: string, data: Contract.EventData): Promise<void> {
   ordered(data.startMs, data.endMs);
   using store = await open();
   using event = existing(store, id);
@@ -107,12 +107,12 @@ export async function updateEvent(id: string, data: Contract.EventData): Promise
   fill(event, data);
   try { store.saveEventSpanError(event, EK.EKSpanThisEvent); } catch (error) { throw objcError(error); }
 }
-updateEvent satisfies typeof Contract.updateEvent;
+update satisfies typeof Contract.update;
 
-export async function deleteEvent(id: string): Promise<void> {
+export async function remove(id: string): Promise<void> {
   using store = await open();
   // the identifier names a series by its first occurrence: from there on is all of it
   using event = existing(store, id);
   try { store.removeEventSpanError(event, EK.EKSpanFutureEvents); } catch (error) { throw objcError(error); }
 }
-deleteEvent satisfies typeof Contract.deleteEvent;
+remove satisfies typeof Contract.remove;

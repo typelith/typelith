@@ -1,6 +1,6 @@
 // Built by back.test.mjs: a page over a list. The page follows the back gesture; the first Back is declined (a question the page
 // would ask), the second one closes it. After that the list is the root.
-import { Show, Text, View, back, render } from "@lapisui/core";
+import { Show, Text, View, Window, back } from "@lapisui/core";
 import { signal } from "@lapisui/core/signals";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
@@ -32,7 +32,7 @@ function Page() {
   })}><Text class="text-lg text-white">page</Text></View>;
 }
 
-render(() => <View class="w-full h-full bg-emerald-500 flex flex-col p-8 pt-24">
+Window.open(() => <View class="w-full h-full bg-emerald-500 flex flex-col p-8 pt-24">
   <Text class="text-lg text-white">list</Text>
   <Show when={open.value}><Page/></Show>
 </View>);

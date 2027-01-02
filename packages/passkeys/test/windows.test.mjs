@@ -51,18 +51,21 @@ test("every WebAuthn operation runs on a worker and settles with its reply, erro
       }`,
   }, workers);
   const start = (call) => { const result = call(); return { result, worker: workers.at(-1) }; };
-  const supported = start(() => host.isPasskeySupported());
-  assert.deepEqual([supported.worker.file, supported.worker.data], ["windows-thread.ts", { kind: "supported" }]);
+  const supported = start(() => host.available());
+  assert.deepEqual([supported.worker.file, supported.worker.data], ["windows-thread.ts", { kind: "available" }]);
   supported.worker.message({ value: true });
   assert.equal(await supported.result, true);
   const request = { rpId: "example.org" };
-  const create = start(() => host.createPasskey(request));
+  const create = start(() => host.create(request));
   assert.deepEqual(create.worker.data, { kind: "create", request });
-  create.worker.message({ error: "USER_CANCELLED", detail: "closed" });
-  await assert.rejects(create.result, { code: "USER_CANCELLED" });
-  const login = start(() => host.authenticatePasskey(request));
+  create.worker.message({ value: null });
+  assert.equal(await create.result, null);
+  const refused = start(() => host.create(request));
+  refused.worker.message({ error: "PERMISSION_DENIED", detail: "denied" });
+  await assert.rejects(refused.result, { code: "PERMISSION_DENIED" });
+  const login = start(() => host.authenticate(request));
   assert.deepEqual(login.worker.data, { kind: "authenticate", request });
   login.worker.exit();
   await assert.rejects(login.result, { code: "INTERNAL" }, "a worker that dies without a reply does not hang the caller");
-  assert.equal(workers.length, 3);
+  assert.equal(workers.length, 4);
 });

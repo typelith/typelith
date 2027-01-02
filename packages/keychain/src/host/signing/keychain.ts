@@ -30,19 +30,19 @@ async function generate() {
 }
 
 export function signer(store: Store) {
-  async function getSigningKey(id: string): Promise<SigningKey | null> {
+  async function getKey(id: string): Promise<SigningKey | null> {
     const key = await load(store, id);
     return key && { publicKey: key.publicKey, protection: "keychain" };
   }
 
-  async function createSigningKey(id: string): Promise<SigningKey> {
-    const found = await getSigningKey(id);
+  async function createKey(id: string): Promise<SigningKey> {
+    const found = await getKey(id);
     if (found) return found;
     const { publicKey, bytes } = await generate();
     try {
       if (await store.writeSecret(id, bytes)) return { publicKey, protection: "keychain" };
     } finally { bytes.fill(0); }
-    const winner = await getSigningKey(id);
+    const winner = await getKey(id);
     if (!winner) throw new PlatformError("KEY_INVALIDATED");
     return winner;
   }
@@ -56,5 +56,5 @@ export function signer(store: Store) {
       catch { throw new PlatformError("INTERNAL"); }
     } finally { message.fill(0); }
   }
-  return { getSigningKey, createSigningKey, sign, deleteSigningKey: (id: string) => store.removeSecret(id) };
+  return { getKey, createKey, sign, removeKey: (id: string) => store.removeSecret(id) };
 }

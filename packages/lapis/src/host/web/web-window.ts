@@ -1,29 +1,29 @@
-/** Browser metrics feed the shared reactive WindowView without modifying browser globals. */
-import { WindowState } from '../../window/window.js';
-import type { WindowData, RenderOptions } from '../../window/window.js';
+/** Browser metrics feed the shared reactive Window without modifying browser globals. */
+import { WindowState, defaultWindowData, windowStateOf } from '../../window/window.js';
+import type { Window, WindowData, RenderOptions } from '../../window/window.js';
 import { watchTouches } from './web-touch.js';
 import { ImageQueue } from '../resources/image-queue.js';
 import type { Element, Navigation } from '../../dom/dom-types.js';
-interface Source { addEventListener?(name:string,fn:(event:never)=>void,options?:{capture?:boolean}):void; removeEventListener?(name:string,fn:(event:never)=>void,options?:{capture?:boolean}):void }
-interface Media extends Source { matches:boolean }
+interface Source { addEventListener?(name: string, fn: (event: never) => void, options?: { capture?: boolean }): void; removeEventListener?(name: string, fn: (event: never) => void, options?: { capture?: boolean }): void }
+interface Media extends Source { matches: boolean }
 export interface WindowSource extends Source {
-  requestAnimationFrame?(fn:()=>void):number;
-  innerWidth?:number; innerHeight?:number; devicePixelRatio?:number;
-  visualViewport?: Source & {width:number;height:number;offsetTop:number;scale?:number};
-  matchMedia?(query:string):Media;
-  getComputedStyle?(node:unknown):{display:string;fontSize:string;paddingTop:string;paddingRight:string;paddingBottom:string;paddingLeft:string;borderTopWidth:string;borderRightWidth:string;borderBottomWidth:string;borderLeftWidth:string;boxSizing:string;maxWidth:string;maxHeight:string;borderTopLeftRadius:string;borderTopRightRadius:string;borderBottomRightRadius:string;borderBottomLeftRadius:string;overflowX:string;overflowY:string;pointerEvents:string;visibility:string;clipPath:string;getPropertyValue(name:string):string};
+  requestAnimationFrame?(fn: () => void): number;
+  innerWidth?: number; innerHeight?: number; devicePixelRatio?: number;
+  visualViewport?: Source & { width: number; height: number; offsetTop: number; scale?: number };
+  matchMedia?(query: string): Media;
+  getComputedStyle?(node: unknown): { display: string; fontSize: string; paddingTop: string; paddingRight: string; paddingBottom: string; paddingLeft: string; borderTopWidth: string; borderRightWidth: string; borderBottomWidth: string; borderLeftWidth: string; boxSizing: string; maxWidth: string; maxHeight: string; borderTopLeftRadius: string; borderTopRightRadius: string; borderBottomRightRadius: string; borderBottomLeftRadius: string; overflowX: string; overflowY: string; pointerEvents: string; visibility: string; clipPath: string; getPropertyValue(name: string): string };
   navigation?: Navigation;
   Window?: unknown;
 }
 export interface WindowDocument extends Source {
-  visibilityState?:string; hasFocus?():boolean; documentElement?:unknown; body:WebLayerNode;
-  createElement(tag:string):WebLayerNode;
+  visibilityState?: string; hasFocus?(): boolean; documentElement?: unknown; fullscreenElement?: unknown; body: WebLayerNode;
+  createElement(tag: string): WebLayerNode;
 }
 /** The DOM operations the window needs for its probe element. */
 export interface WebLayerNode extends Element {
-  parentNode:WebLayerNode|null;
-  style:{[key:string]:string};
-  insertBefore(child:WebLayerNode,before:WebLayerNode|null):void; removeChild(child:WebLayerNode):void;
+  parentNode: WebLayerNode | null;
+  style: { [key: string]: string };
+  insertBefore(child: WebLayerNode, before: WebLayerNode | null): void; removeChild(child: WebLayerNode): void;
 }
 export function webImages(win: WindowSource | null): ImageQueue<string> {
   return new ImageQueue<string>(async blob => URL.createObjectURL(blob), url => URL.revokeObjectURL(url),
@@ -35,15 +35,31 @@ export class WebWindow {
   /** Layer roots, created by the first host that needs them. */
   layers: unknown;
   readonly state: WindowState;
+  readonly dedicated: boolean;
   private readonly stops: (() => void)[] = [];
   private readonly extras = new Map<string, () => void>();
-  constructor(readonly win: WindowSource, readonly doc: WindowDocument, options: RenderOptions, root: () => Element, topLayer: () => Element) {
+  constructor(
+    readonly win: WindowSource,
+    readonly doc: WindowDocument,
+    options: RenderOptions,
+    root: () => Element,
+    topLayer: () => Element,
+    attachedWindow?: Window,
+  ) {
     this.images = webImages(win);
-    this.state = new WindowState(options, root, topLayer, () => {
+    this.dedicated = attachedWindow !== undefined;
+    const browserNav = () => {
       const navigation = this.win.navigation;
       if (!navigation) throw new Error('window.navigation: this browser has no Navigation API');
       return navigation;
-    });
+    };
+    if (attachedWindow) {
+      const state = windowStateOf(attachedWindow);
+      state.bindSurface(root, topLayer, browserNav);
+      this.state = state;
+    } else {
+      this.state = new WindowState(options, root, topLayer, browserNav);
+    }
   }
   start(): void {
     const doc = this.doc, probe = doc.createElement('div');
@@ -65,14 +81,30 @@ export class WebWindow {
   }
 }
 const windows = new WeakMap<object, WebWindow>();
-export function acquireWebWindow(win: WindowSource, doc: WindowDocument, options: RenderOptions, root: () => Element, topLayer: (window: WebWindow) => Element): WebWindow {
+export function acquireWebWindow(
+  win: WindowSource,
+  doc: WindowDocument,
+  options: RenderOptions,
+  root: () => Element,
+  topLayer: (window: WebWindow) => Element,
+  attachedWindow?: Window,
+): WebWindow {
+  if (attachedWindow) {
+    const made: WebWindow = new WebWindow(win, doc, options, root, () => topLayer(made), attachedWindow);
+    made.count = 1;
+    made.start();
+    return made;
+  }
   let entry = windows.get(win);
   if (!entry) { const made: WebWindow = new WebWindow(win, doc, options, root, () => topLayer(made)); entry = made; windows.set(win, entry); }
   if (entry.count++ === 0) entry.start();
   return entry;
 }
 export function releaseWebWindow(entry: WebWindow): void {
-  if (--entry.count === 0) { entry.stop(); windows.delete(entry.win); }
+  if (--entry.count === 0) {
+    entry.stop();
+    if (!entry.dedicated) windows.delete(entry.win);
+  }
 }
 function watchWindow(window: WebWindow, probe: unknown, root: unknown): () => void {
   const win = window.win, doc = window.doc, env = window.state;
@@ -92,9 +124,11 @@ function watchWindow(window: WebWindow, probe: unknown, root: unknown): () => vo
   // window-inactive: variants: the generated CSS keys them on :root[data-lapis-window-inactive].
   const marked = root as { setAttribute?(name: string, value: string): void; removeAttribute?(name: string): void };
   const isActive = (): boolean => doc.visibilityState !== 'hidden' && (doc.hasFocus?.() ?? true);
+  const currentState = (): 'fullscreen' | 'normal' => doc.fullscreenElement ? 'fullscreen' : 'normal';
   const mark = (active: boolean): void => { if (active) marked.removeAttribute?.('data-lapis-window-inactive'); else marked.setAttribute?.('data-lapis-window-inactive', ''); };
   // Needs no layout, so it does not wait for the frame: a control that loses focus because the window did can tell at once.
   const activity = (): void => { const active = isActive(); env.update({ active }); mark(active); };
+  const fullscreen = (): void => { env.update({ state: currentState() }); schedule(); };
   const update = (): void => {
     const current = env.data.peek(), visual = win.visualViewport;
     const height = win.innerHeight ?? current.innerHeight;
@@ -111,14 +145,20 @@ function watchWindow(window: WebWindow, probe: unknown, root: unknown): () => vo
       highContrast: current.highContrast, maxFps: current.maxFps,
       fontScale: font ? parseFloat(font.fontSize) / 16 : 1,
       safeArea: css ? { top: parseFloat(css.paddingTop) || 0, right: parseFloat(css.paddingRight) || 0, bottom: parseFloat(css.paddingBottom) || 0, left: parseFloat(css.paddingLeft) || 0 } : current.safeArea,
-      keyboard: { height: keyboardHeight, visible: keyboardHeight > 0 }, active: isActive(),
+      keyboard: { height: keyboardHeight, visible: keyboardHeight > 0 },
+      active: isActive(),
+      state: currentState(),
+      titleBarArea: defaultWindowData.titleBarArea,
     };
     env.update(data);
     mark(data.active);
     if (ratio) ratio.removeEventListener?.('change', schedule);
     ratio = win.matchMedia?.(`(resolution: ${data.devicePixelRatio}dppx)`); ratio?.addEventListener?.('change', schedule);
   };
-  listen(win, 'resize'); for (const run of [activity, schedule]) { listen(win, 'focus', run); listen(win, 'blur', run); listen(doc, 'visibilitychange', run); } listen(win.visualViewport, 'resize'); listen(win.visualViewport, 'scroll'); listen(dark, 'change'); listen(motion, 'change');
+  listen(win, 'resize');
+  for (const run of [activity, schedule]) { listen(win, 'focus', run); listen(win, 'blur', run); listen(doc, 'visibilitychange', run); }
+  listen(doc, 'fullscreenchange', fullscreen);
+  listen(win.visualViewport, 'resize'); listen(win.visualViewport, 'scroll'); listen(dark, 'change'); listen(motion, 'change');
   update();
   return () => { alive = false; for (const dispose of subscriptions) dispose(); ratio?.removeEventListener?.('change', schedule); marked.removeAttribute?.('data-lapis-window-inactive'); };
 }

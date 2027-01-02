@@ -212,6 +212,7 @@ test('window-metrics.bin and pinned binary wire fixtures match generated version
   assert.equal(out.innerHeight, 720.5);
   assert.equal(out.dark, true);
   assert.equal(out.primaryPointer, 1);
+  assert.equal(out.state, 1);
 
   const uiEvents = readFileSync(join(ROOT, 'packages/lapis/test/host/ui-events.bin'));
   assert.equal(uiEvents.readUInt32LE(64), asciiMagic(UiEventsChannel.magic));

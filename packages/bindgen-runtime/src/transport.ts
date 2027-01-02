@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 // The native seam of `lith bindgen` modules: @typelith/bindgen-runtime/transport, also copied next to generated `.gen.ts` modules with
-// bincode-le.ts (driver bindgen command; this file imports nothing so it can be copied as is). A platform backend
+// bincode-le.ts and error.ts (driver bindgen command). A platform backend
 // (JNI, COM / WinRT) implements `Transport` once; generated code never calls the
 // platform directly. Every request and reply is one Bincode-LE buffer plus its attachment table. A reply envelope is
 // u8 0 + the result, or u8 1 + str code + str message (a PlatformError). Method ids are "<module>:<Class>.<method>" /
 // "<module>:<function>" strings: content-addressed, so a re-generated module never shifts another method's id.
+import { PlatformError, webError, type PlatformErrorCode, type UnsupportedMedia, type UserAction } from "@typelith/bindgen-runtime/error";
+export { PlatformError, webError, type PlatformErrorCode, type UnsupportedMedia, type UserAction };
+
 /** Structural contracts shared across independently generated modules. */
 export interface Lease extends AsyncDisposable {
   close(): Promise<void>;
@@ -49,38 +52,6 @@ export interface Transport {
    * and the object is dropped after the last of them (on the main thread / STA when `main`).
    */
   release(handle: bigint, main: boolean): Promise<void>;
-}
-
-export type PlatformErrorCode = "NOT_IMPLEMENTED" | "UNSUPPORTED_OS" | "UNSUPPORTED_OPTION" | "PERMISSION_DENIED" | "PERMISSION_RESTRICTED" |
-  "USER_CANCELLED" | "BUNDLE_REQUIRED" | "HARDWARE_UNAVAILABLE" | "ON_DEVICE_UNAVAILABLE" | "LOCKED" | "KEY_INVALIDATED" | "CORRUPT" |
-  "TOO_LARGE" | "TIMED_OUT" | "SYSTEM_POLICY" | "INTERNAL";
-const CODES: readonly string[] = ["NOT_IMPLEMENTED", "UNSUPPORTED_OS", "UNSUPPORTED_OPTION", "PERMISSION_DENIED", "PERMISSION_RESTRICTED",
-  "USER_CANCELLED", "BUNDLE_REQUIRED", "HARDWARE_UNAVAILABLE", "ON_DEVICE_UNAVAILABLE", "LOCKED", "KEY_INVALIDATED", "CORRUPT",
-  "TOO_LARGE", "TIMED_OUT", "SYSTEM_POLICY", "INTERNAL"];
-
-/** A media refusal can identify several tracks even when only one was refused. */
-export interface UnsupportedMedia {
-  reason: "video-codec" | "audio-codec" | "transfer" | "size" | "container";
-  container?: string;
-  videoCodec?: string;
-  audioCodec?: string;
-  /** For a transfer refusal, request SDR for "pq" or for "hlg" on Android devices unable to supply readable frames. */
-  transfer?: "sdr" | "pq" | "hlg";
-  width?: number;
-  height?: number;
-}
-export class PlatformError extends Error {
-  readonly code: PlatformErrorCode;
-  declare unsupportedMedia?: UnsupportedMedia;
-  constructor(code: PlatformErrorCode, cause?: unknown) {
-    super(typeof cause === "string" ? cause : code, { cause });
-    this.name = "PlatformError";
-    this.code = code;
-  }
-  /** The code a native reply carries; an unknown one becomes INTERNAL. */
-  static fromWire(code: string, message: string): PlatformError {
-    return CODES.includes(code) ? new PlatformError(code as PlatformErrorCode, message) : new PlatformError("INTERNAL", code + ": " + message);
-  }
 }
 
 /**

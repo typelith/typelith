@@ -45,6 +45,8 @@ const ENVIRONMENT = [
   /^NOT RUN: no (?:pulseaudio|liblapis_av\.so)\b/,
   // Suites from elsewhere (tests/ext): fetched and run by hand with tools/ext-source, never part of a gate
   /^external vectors$/,
+  // Windows: the desktop and the logon session of a user, which SSH alone has not
+  /^NOT-RUN: no interactive user is logged on to the console$/,
   // Microsoft's metadata, not vendored
   /^NOT-RUN: set LITH_(?:WIN32_WINMD|WINMD_DIR) to\b/,
 ];

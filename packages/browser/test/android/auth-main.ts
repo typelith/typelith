@@ -1,5 +1,5 @@
-// E2E program for @lapisui/browser openAuthSession (fixed custom-scheme redirect, loopback redirect, cancel & ephemeral refusal).
-import { openAuthSession } from "@lapisui/browser";
+// E2E program for @lapisui/browser signIn (fixed custom-scheme redirect, loopback redirect, cancel & ephemeral refusal).
+import { signIn } from "@lapisui/browser";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
@@ -12,7 +12,7 @@ async function main(): Promise<void> {
     if (st !== undefined) q.set("state", st);
     return `https://example.com/oauth/authorize?${q.toString()}`;
   };
-  const eph = await code(() => openAuthSession({
+  const eph = await code(() => signIn({
     state: "s0",
     redirect: { kind: "fixed", uri: "lithauth://cb" },
     authorizationUrl: u => mkAuthUrl(u),
@@ -21,7 +21,7 @@ async function main(): Promise<void> {
   logLine("ephemeral " + JSON.stringify(eph));
 
   // 1. Fixed custom-scheme redirect via LapisIntents onNewIntent
-  const fixedPromise = openAuthSession({
+  const fixedPromise = signIn({
     state: "st-fixed-1",
     redirect: { kind: "fixed", uri: "lithauth://callback" },
     authorizationUrl: u => mkAuthUrl(u, "st-fixed-1"),
@@ -32,7 +32,7 @@ async function main(): Promise<void> {
 
   // 2. Loopback 127.0.0.1:0 redirect via lith:http
   let loopbackUri = "";
-  const loopbackPromise = openAuthSession({
+  const loopbackPromise = signIn({
     state: "st-loop-2",
     redirect: { kind: "loopback", path: "/oauth/cb" },
     authorizationUrl: u => {
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
   // 3. Cancellation via AbortSignal
   const ac = new AbortController();
   ac.abort();
-  const cancelled = await openAuthSession({
+  const cancelled = await signIn({
     state: "st-cancel",
     redirect: { kind: "fixed", uri: "lithauth://callback" },
     authorizationUrl: u => mkAuthUrl(u),

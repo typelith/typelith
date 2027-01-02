@@ -70,7 +70,7 @@ test('stopping the app inside requestAnimationFrame halts remaining callbacks an
   LapisCompositor.prototype.layout = () => { layouts++; return 0; };
   LapisCompositor.prototype.generateScene = () => { scenes++; return 0; };
   try {
-    const { surfaceOwners } = await import('../../dist/host/window/window-lifecycle.js');
+    const { surfaceOwners } = await import('../../dist/window/owner.js');
     const app = run(() => 0, { width: 100, height: 100, clearColor: 0, mode: 'step', checksum: false });
     requestAnimationFrame(() => { app.stop(); });
     requestAnimationFrame(() => { secondRan = true; });

@@ -21,9 +21,9 @@ const keys = signer({
   },
   removeSecret: id => removeSecret(attrs(id), "requireUnlocked"),
 });
-export const { getSigningKey, sign, deleteSigningKey } = keys;
+export const { getKey, sign, removeKey } = keys;
 
-export async function createSigningKey(id: string): Promise<SigningKey> {
+export async function createKey(id: string): Promise<SigningKey> {
   // Secret Service has no insert-if-absent. Only PRIMARY_OWNER (1) enters, even on a shared
   // connection (ALREADY_OWNER = 4). DO_NOT_QUEUE so the daemon cannot grant it between attempts.
   let daemon: DBus;
@@ -39,6 +39,6 @@ export async function createSigningKey(id: string): Promise<SigningKey> {
     throw error;
   }
   try {
-    return await keys.createSigningKey(id);
+    return await keys.createKey(id);
   } finally { await daemon.releaseName(schema).catch(() => undefined); }
 }

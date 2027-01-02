@@ -4,7 +4,7 @@ import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import * as AV from "../gen/macos.gen.js";
 
-export const listVoices: typeof Contract.listVoices = async () => {
+export const voices: typeof Contract.voices = async () => {
   const out: Contract.Voice[] = [];
   for (const voice of AV.AVSpeechSynthesisVoice.speechVoices()) {
     using v = voice;
@@ -12,7 +12,7 @@ export const listVoices: typeof Contract.listVoices = async () => {
   }
   return out;
 };
-listVoices satisfies typeof Contract.listVoices;
+voices satisfies typeof Contract.voices;
 
 /** An utterance that never starts: the contract reports a voice the device does not have through `finished`. */
 function unspoken(what: string): Contract.Utterance {
@@ -26,7 +26,7 @@ export const speak: typeof Contract.speak = async (text, options) => {
   let voice: AV.AVSpeechSynthesisVoice | null = null;
   if (options?.voiceId !== undefined) {
     // the system may answer an unknown identifier with another voice
-    if ((await listVoices()).some(v => v.id === options.voiceId)) voice = AV.AVSpeechSynthesisVoice.voiceWithIdentifier(options.voiceId);
+    if ((await voices()).some(v => v.id === options.voiceId)) voice = AV.AVSpeechSynthesisVoice.voiceWithIdentifier(options.voiceId);
     if (voice === null) return unspoken(`no voice ${options.voiceId}`);
   } else if (options?.language !== undefined) {
     voice = AV.AVSpeechSynthesisVoice.voiceWithLanguage(options.language);

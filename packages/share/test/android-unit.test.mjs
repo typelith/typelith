@@ -1,9 +1,9 @@
 // @lapisui/share on Android, what needs no device: the mappings and the host over calls that the test answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
 
 import { commonMimeType, sendExtras, shareable } from "../src/host/android-map.ts";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("a payload maps onto the SEND extras and commonMimeType covers multiple files", () => {
   assert.deepEqual(sendExtras({ text: "t", url: "https://e.com/x" }), { text: "t\nhttps://e.com/x", title: undefined, fileCount: 0 });
@@ -17,23 +17,28 @@ test("a payload maps onto the SEND extras and commonMimeType covers multiple fil
   assert.equal(commonMimeType(["image/png", "text/plain"]), "*/*");
 });
 
-import { androidHost } from "../../bindgen-android/test-support/host.mjs";
+const stubContext = `
+  export const application = () => ({});
+  export class Context { getContentResolver() { return null; } startActivity() {} }
+  export const ArrayList = { create: () => ({ add() { return true; }, close() {}, [Symbol.dispose]() {} }) };
+`;
 
 test("prepare closes Java FileOutputStream before releasing JNI handle when write throws", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts", import.meta.url), `
+    ${stubContext}
     export const calls = [];
     const out = {
-      writeByteArray() { throw new Error("disk full"); },
+      write() { throw new Error("disk full"); },
       close_() { calls.push("close_"); },
-      async close() { calls.push("close"); },
+      close() { calls.push("close"); },
+      [Symbol.dispose]() { this.close(); },
     };
-    export const FileOutputStream = { init: () => out };
+    export const FileOutputStream = { create: () => out };
     export const LapisFileProvider = {
       expireShared() {},
-      prepareStage: () => ({ getName: () => "a.txt", async close() {} }),
+      prepareStage: () => ({ getName: () => "a.txt", close() {}, [Symbol.dispose]() {} }),
       revoke() { calls.push("revoke"); },
     };
-    export const applicationContext = () => ({});
     export const ClipData = {}, ClipData_Item = {}, Intent = {}, Uri = {};
   `);
   const source = {
@@ -64,19 +69,20 @@ test("prepare closes Java FileOutputStream before releasing JNI handle when writ
 
 test("prepare does not mask write error when close_() throws, but propagates close_() error on normal exit", async () => {
   const { host: h1, fixture: f1 } = await androidHost(new URL("../src/host/android.ts?test=r2-mask", import.meta.url), `
+    ${stubContext}
     export const calls = [];
     const out = {
-      writeByteArray() { throw new Error("original write fail"); },
+      write() { throw new Error("original write fail"); },
       close_() { calls.push("close_"); throw new Error("close fail"); },
-      async close() { calls.push("close"); },
+      close() { calls.push("close"); },
+      [Symbol.dispose]() { this.close(); },
     };
-    export const FileOutputStream = { init: () => out };
+    export const FileOutputStream = { create: () => out };
     export const LapisFileProvider = {
       expireShared() {},
-      prepareStage: () => ({ getName: () => "a.txt", async close() {} }),
+      prepareStage: () => ({ getName: () => "a.txt", close() {}, [Symbol.dispose]() {} }),
       revoke() { calls.push("revoke"); },
     };
-    export const applicationContext = () => ({});
     export const ClipData = {}, ClipData_Item = {}, Intent = {}, Uri = {};
   `);
   const source = {
@@ -92,19 +98,20 @@ test("prepare does not mask write error when close_() throws, but propagates clo
   assert.deepEqual(f1.calls, ["close_", "close", "revoke"]);
 
   const { host: h2, fixture: f2 } = await androidHost(new URL("../src/host/android.ts?test=r2-close-throw", import.meta.url), `
+    ${stubContext}
     export const calls = [];
     const out = {
-      writeByteArray() {},
+      write() {},
       close_() { calls.push("close_"); throw new Error("close fail"); },
-      async close() { calls.push("close"); },
+      close() { calls.push("close"); },
+      [Symbol.dispose]() { this.close(); },
     };
-    export const FileOutputStream = { init: () => out };
+    export const FileOutputStream = { create: () => out };
     export const LapisFileProvider = {
       expireShared() {},
-      prepareStage: () => ({ getName: () => "a.txt", async close() {} }),
+      prepareStage: () => ({ getName: () => "a.txt", close() {}, [Symbol.dispose]() {} }),
       revoke() { calls.push("revoke"); },
     };
-    export const applicationContext = () => ({});
     export const ClipData = {}, ClipData_Item = {}, Intent = {}, Uri = {};
   `);
   await assert.rejects(h2.prepare({ files: [source] }), /close fail/);
@@ -115,21 +122,41 @@ test("files that were not handed over are deleted, and a mail draft does not sta
   let cancelled = 0;
   const file = () => ({ name: "a.txt", mimeType: "text/plain", openStream: async () => new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(1)); if (globalThis.__lithOnce) c.close(); }, cancel() { cancelled++; } }) });
   const load = (tag, write, start) => androidHost(new URL("../src/host/android.ts?" + tag, import.meta.url), `
+    import { jni } from "lith:ffi";
     export const calls = [];
     export const live = new Set(), sweeps = [];
     const handle = () => {
-      const h = { async close() { live.delete(h); } };
+      const h = { close() { live.delete(h); }, [Symbol.dispose]() { this.close(); } };
       live.add(h);
       return h;
     };
-    const intent = () => Object.assign(handle(), { setType: handle, putExtraStringParcelable: handle, putParcelableArrayListExtra: handle, putExtraStringString: handle, addFlags: handle, setData() { calls.push("mail"); return handle(); } });
-    export const FileOutputStream = { init: () => ({ writeByteArray() { ${write} }, close_() {}, async close() {} }) };
-    export const LapisFileProvider = { expireShared() { sweeps.push(calls.length); }, prepareStage: () => { calls.push("stage"); return { getName: () => "a.txt", async close() {} }; }, uriForStage: handle, revoke() { calls.push("revoke"); } };
-    export const applicationContext = () => ({ getContentResolver: () => undefined, startActivity() { calls.push("start"); ${start} } });
-    export const ClipData = {}, ClipData_Item = {}, Intent = { initString: intent, createChooser: intent }, Uri = { parse: handle };
+    const intent = () => Object.assign(handle(), {
+      setType: handle, putExtraStringParcelable: handle, putParcelableArrayListExtra: handle,
+      putExtra: handle, addFlags: handle, setData() { calls.push("mail"); return handle(); },
+    });
+    export const application = () => ({});
+    export class Context {
+      getContentResolver() { return null; }
+      startActivity() { calls.push("start"); ${start} }
+    }
+    export const ArrayList = { create: () => Object.assign(handle(), { add() { return true; } }) };
+    export const FileOutputStream = { create: () => ({ write() { ${write} }, close_() {}, close() {}, [Symbol.dispose]() {} }) };
+    export const LapisFileProvider = {
+      expireShared() { sweeps.push(calls.length); },
+      prepareStage: () => { calls.push("stage"); return { getName: () => "a.txt", close() {}, [Symbol.dispose]() {} }; },
+      uriForStage: handle,
+      revoke() { calls.push("revoke"); },
+    };
+    export const ClipData = {}, ClipData_Item = {}, Uri = { parse: handle };
+    export const Intent = {
+      ACTION_SEND: "SEND", ACTION_SEND_MULTIPLE: "SEND_MULTIPLE", ACTION_SENDTO: "SENDTO",
+      EXTRA_TEXT: "TEXT", EXTRA_SUBJECT: "SUBJECT", EXTRA_TITLE: "TITLE", EXTRA_STREAM: "STREAM",
+      FLAG_GRANT_READ_URI_PERMISSION: 1, FLAG_ACTIVITY_NEW_TASK: 0x10000000,
+      create: intent, createChooser: intent,
+    };
   `);
   globalThis.__lithOnce = true;
-  const none = `throw new Error("android.content.ActivityNotFoundException: No Activity found");`;
+  const none = `throw new jni.JavaException("android.content.ActivityNotFoundException", "No Activity found");`;
   const { host, fixture } = await load("none", "", none);
   await assert.rejects(host.share({ files: [file()], fallback: "email" }), { code: "UNSUPPORTED_OPTION" });
   assert.deepEqual(fixture.calls.splice(0), ["stage", "start", "revoke"]);

@@ -16,10 +16,10 @@ lith build hello.ts --release -o hello
 ```
 
 ```tsx
-import { Text, render } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 
-const app = render(() => <Text>Hello</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text>Hello</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## What it is

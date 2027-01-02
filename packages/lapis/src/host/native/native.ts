@@ -1,5 +1,6 @@
 import { NativeMenus } from "./native-menu.js";
-import { WindowLifecycle, surfaceOwners } from "../window/window-lifecycle.js";
+import { createSurfaceWindow, finishWindow, surfaceOwners } from "../../window/owner.js";
+import type { Window } from "../../window/window.js";
 import { WindowKeys, primaryWindowKeys } from "../input/window-keys.js";
 import { WindowMotionRegistry } from "../resources/motion-state.js";
 import type { SelectionState } from "../input/selection.js";
@@ -81,7 +82,17 @@ export function getLiveNativeSessions(): Iterable<NativeWindowSession> {
 }
 
 export class NativeWindowSession {
-  readonly lifecycle = new WindowLifecycle();
+  private currentWindow: Window | undefined;
+  get window(): Window {
+    if (this.currentWindow === undefined) this.currentWindow = createSurfaceWindow<Window>();
+    return this.currentWindow;
+  }
+  set window(win: Window) {
+    this.currentWindow = win;
+  }
+  peekWindow(): Window | undefined {
+    return this.currentWindow;
+  }
   readonly keys: WindowKeys;
   /** The newest live render supplies the context for events outside a node's handler. */
   readonly windowHosts: NativeHost[] = [];
@@ -305,7 +316,7 @@ export class NativeWindowSession {
     try {
       try { this.menus.dispose(); } finally {
         this.host = undefined;
-        try { this.lifecycle.finish(); } finally { host?.stop(); }
+        try { if (this.currentWindow) finishWindow(this.currentWindow); } finally { host?.stop(); }
       }
     } finally {
       this.windowHosts.length = 0;

@@ -14,11 +14,11 @@ npm install @lapisui/clipboard@latest @lapisui/core@latest @lapisui/compiler@lat
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 import { writeText } from "@lapisui/clipboard";
 
-const app = render(() => <Text onClick={() => { void writeText("Hello"); }}>Copy</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text onClick={() => { void writeText("Hello"); }}>Copy</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms

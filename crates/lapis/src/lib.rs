@@ -91,6 +91,9 @@ struct Instance {
     /// The window (macOS / iOS / Linux / Android), retained until the compositor has stopped.
     #[cfg(lapis_window)]
     window: Option<Arc<platform::Window>>,
+    /// Structured `<CODE>:<reason>` when a requested window or option was refused.
+    #[cfg_attr(not(feature = "rt"), allow(dead_code))]
+    window_error: Option<String>,
     /// LITH_UI_DEBUG=dump=<path> while a window is open: (frame number, path).
     #[cfg(lapis_window)]
     dump: Option<(u32, String)>,
@@ -206,16 +209,43 @@ pub(crate) fn wants_window(mode: u32) -> bool {
 /// The window of a vsync session: opened by default; `LITH_UI_WINDOW=0` selects offscreen (for tests and tools). If no window can
 /// be opened (no display server), the reason is printed to stderr and the same renderer draws offscreen.
 #[cfg(lapis_window)]
-fn open_window(w: i32, h: i32, mode: u32, clear: u32, display: &Display) -> Option<Arc<platform::Window>> {
+fn open_window(
+    w: i32,
+    h: i32,
+    mode: u32,
+    clear: u32,
+    custom_title_bar: bool,
+    display: &Display,
+) -> (Option<Arc<platform::Window>>, Option<String>) {
     if !wants_window(mode) {
-        return None;
+        if custom_title_bar {
+            #[cfg(not(target_os = "linux"))]
+            return (None, Some("UNSUPPORTED_OS:customTitleBar is only supported on Wayland".into()));
+            #[cfg(target_os = "linux")]
+            if std::env::var_os("LITH_LINUX_DISPLAY").is_some_and(|v| v == "x11") {
+                return (None, Some(format!("UNSUPPORTED_OS:{}", lapis_host::linux::ERR_UNSUPPORTED_TITLE_BAR)));
+            }
+        }
+        return (None, None);
     }
-    match platform::Window::open(w, h, clear) {
-        Ok(c) => Some(Arc::new(c)),
+    #[cfg(not(target_os = "linux"))]
+    if custom_title_bar {
+        return (None, Some("UNSUPPORTED_OS:customTitleBar is only supported on Wayland".into()));
+    }
+    #[cfg(target_os = "linux")]
+    let opened = platform::Window::open_with(w, h, clear, custom_title_bar);
+    #[cfg(not(target_os = "linux"))]
+    let opened = platform::Window::open(w, h, clear);
+    match opened {
+        Ok(c) => (Some(Arc::new(c)), None),
         Err(why) => {
+            #[cfg(target_os = "linux")]
+            let code = if why == lapis_host::linux::ERR_UNSUPPORTED_TITLE_BAR { "UNSUPPORTED_OS" } else { "HARDWARE_UNAVAILABLE" };
+            #[cfg(not(target_os = "linux"))]
+            let code = "HARDWARE_UNAVAILABLE";
             let r = display.renderer.name();
             eprintln!("lith: lapis: no window could be opened ({why}); rendering offscreen with the {r} renderer (LITH_UI_WINDOW=0 asks for this)");
-            None
+            (None, Some(format!("{code}:{why}")))
         }
     }
 }
@@ -589,7 +619,18 @@ fn start_side(side: transport::Side, headless: bool, fail_spawn: bool, display: 
     // Open the window first (the screen scale is needed; Retina is 2). The target is in device pixels; the UI worker stays in points. The renderer does not depend
     // on a window: the window only decides whether Metal draws into a drawable or an offscreen target. The headless scale comes from LITH_UI_SCALE (default 1).
     #[cfg(lapis_window)]
-    let window = if headless { None } else { open_window(w, h, mode, side.clear_color, &display) };
+    let (window, window_error) = if headless {
+        let err = if side.custom_title_bar && cfg!(not(target_os = "linux")) {
+            Some("UNSUPPORTED_OS:customTitleBar is only supported on Wayland".into())
+        } else {
+            None
+        };
+        (None, err)
+    } else {
+        open_window(w, h, mode, side.clear_color, side.custom_title_bar, &display)
+    };
+    #[cfg(not(lapis_window))]
+    let window_error = side.custom_title_bar.then(|| "UNSUPPORTED_OS:customTitleBar is only supported on Wayland".into());
     #[cfg(lapis_window)]
     let scale = if let Some(window) = &window {
         window.scale()
@@ -649,6 +690,7 @@ fn start_side(side: transport::Side, headless: bool, fail_spawn: bool, display: 
         platform_text,
         #[cfg(lapis_window)]
         window: window.clone(),
+        window_error,
         #[cfg(lapis_window)]
         dump: if window.is_some() { platform::present_dump() } else { None },
     });

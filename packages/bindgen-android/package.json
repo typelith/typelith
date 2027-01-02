@@ -5,13 +5,18 @@
   "private": false,
   "type": "module",
   "files": ["src"],
-  "description": "The Android Transport of `lith bindgen android` modules: performs a .jni.gen.ts call table over lith:native:jni (crates/lith-jni, lith-core's generic JNI bridge)",
+  "lith": {
+    "ffi": true
+  },
+  "description": "Shared Android JNI helpers over `jni` of `lith:ffi` (and legacy Transport for modules not yet migrated)",
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*"
   },
   "exports": {
     ".": "./src/index.ts",
+    "./context": "./src/context.ts",
     "./document": "./src/document.ts",
+    "./errors": "./src/errors.ts",
     "./resources": "./src/resources.ts",
     "./transport": "./src/transport.ts"
   },

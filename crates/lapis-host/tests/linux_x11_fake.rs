@@ -279,3 +279,90 @@ fn a_released_modifier_is_not_reported_as_held() {
     assert_eq!(up.seq, 0);
     window.close();
 }
+
+/// EWMH / ICCCM window state requests, state property tracking, client resize, and X11 customTitleBar refusal.
+#[test]
+fn state_fullscreen_resize_and_custom_title_bar_refusal() {
+    let server = XServer::start();
+    let _env = environment(&server);
+    let session = Arc::new(WindowHostEndpoint::default());
+    assert_eq!(
+        session::with(&session, || Window::open_with(64, 48, 0xff00_00ff, true)).err(),
+        Some(lapis_host::linux::ERR_UNSUPPORTED_TITLE_BAR),
+    );
+    let (window, id) = window(&session);
+    let (wm_state, wm_change, net_state, hidden, max_v, max_h, fullscreen) = {
+        let mut s = server.state();
+        (
+            s.atom("WM_STATE"),
+            s.atom("WM_CHANGE_STATE"),
+            s.atom("_NET_WM_STATE"),
+            s.atom("_NET_WM_STATE_HIDDEN"),
+            s.atom("_NET_WM_STATE_MAXIMIZED_VERT"),
+            s.atom("_NET_WM_STATE_MAXIMIZED_HORZ"),
+            s.atom("_NET_WM_STATE_FULLSCREEN"),
+        )
+    };
+    let state = || session.metrics().map(|m| m.window_state);
+    until("initial normal state", || (state() == Some(0)).then_some(()));
+    assert!(!window.set_state(4));
+    assert!(!window.resize(0, 48));
+
+    let set_atoms = |atoms: &[u32]| {
+        let bytes: Vec<u8> = atoms.iter().flat_map(|a| a.to_le_bytes()).collect();
+        server.state().set_property(id, net_state, u32::from(x11rb::protocol::xproto::AtomEnum::ATOM), 32, bytes);
+    };
+    let set_wm_state = |iconic: u32| {
+        let bytes: Vec<u8> = [iconic, 0].into_iter().flat_map(u32::to_le_bytes).collect();
+        server.state().set_property(id, wm_state, wm_state, 32, bytes);
+    };
+    let drain_manager = || std::mem::take(&mut server.state().to_manager);
+
+    // Maximize -> _NET_WM_STATE remove fullscreen + add maximized vert/horz.
+    drain_manager();
+    assert!(window.set_state(1));
+    until("maximize requests", || (server.state().to_manager.len() == 2).then_some(()));
+    assert_eq!(
+        drain_manager(),
+        [(id, net_state, [0, fullscreen, 0, 1, 0]), (id, net_state, [1, max_v, max_h, 1, 0])],
+    );
+    set_atoms(&[max_v, max_h]);
+    until("maximized metrics", || (state() == Some(1)).then_some(()));
+
+    // Fullscreen -> _NET_WM_STATE add fullscreen; fullscreen takes precedence over maximized.
+    assert!(window.set_state(3));
+    until("fullscreen request", || (server.state().to_manager.len() == 1).then_some(()));
+    assert_eq!(drain_manager(), [(id, net_state, [1, fullscreen, 0, 1, 0])]);
+    set_atoms(&[max_v, max_h, fullscreen]);
+    until("fullscreen metrics", || (state() == Some(3)).then_some(()));
+
+    // Minimize -> WM_CHANGE_STATE IconicState (3); both WM_STATE Iconic and _NET_WM_STATE_HIDDEN report minimized (2).
+    assert!(window.set_state(2));
+    until("minimize request", || (server.state().to_manager.len() == 1).then_some(()));
+    assert_eq!(drain_manager(), [(id, wm_change, [3, 0, 0, 0, 0])]);
+    set_wm_state(3);
+    until("minimized via WM_STATE", || (state() == Some(2)).then_some(()));
+    set_wm_state(1);
+    set_atoms(&[hidden]);
+    until("minimized via _NET_WM_STATE_HIDDEN", || (state() == Some(2)).then_some(()));
+
+    // Normal -> MapWindow + remove fullscreen + remove maximized.
+    assert!(window.set_state(0));
+    until("restore requests", || (server.state().to_manager.len() == 2).then_some(()));
+    assert_eq!(
+        drain_manager(),
+        [(id, net_state, [0, fullscreen, 0, 1, 0]), (id, net_state, [0, max_v, max_h, 1, 0])],
+    );
+    set_atoms(&[]);
+    until("normal metrics", || (state() == Some(0)).then_some(()));
+
+    // Client resize -> ConfigureWindow -> ConfigureNotify -> updated metrics.
+    assert!(window.resize(320, 240));
+    until("resized metrics", || {
+        session.metrics().filter(|m| (m.width, m.height) == (320., 240.)).map(|_| ())
+    });
+
+    window.close();
+    assert!(!window.set_state(1));
+    assert!(!window.resize(100, 100));
+}

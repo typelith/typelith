@@ -123,7 +123,7 @@ export class Saves {
 }
 
 /** Copies `source` into `saved`; a failure on either side rolls the target back. */
-export async function exportTo(saved: Contract.SavedFile, source: Contract.Input): Promise<"written"> {
+export async function exportTo(saved: Contract.SavedFile, source: Contract.Source | Blob): Promise<"written"> {
   try {
     const stream = source instanceof Blob ? source.stream() : await source.openStream();
     await stream.pipeTo(saved.writable);

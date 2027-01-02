@@ -39,13 +39,13 @@ function read(info: Device.NSProcessInfo): Contract.PowerStatus {
   return snapshotOf(battery(), info.thermalState);
 }
 
-export async function powerStatus(): Promise<Contract.PowerStatus> {
+export async function status(): Promise<Contract.PowerStatus> {
   using info = Device.NSProcessInfo.processInfo;
   return read(info);
 }
-powerStatus satisfies typeof Contract.powerStatus;
+status satisfies typeof Contract.status;
 
-export function watchPower(): Feed<Contract.PowerStatus> {
+export function watch(opts?: { signal?: AbortSignal }): Feed<Contract.PowerStatus> {
   let info: Device.NSProcessInfo | undefined;
   let observer: { close(): void } | undefined;
   let queue: objc.Instance<"NSObject"> | undefined;
@@ -62,7 +62,8 @@ export function watchPower(): Feed<Contract.PowerStatus> {
       queue?.close();
       process?.close();
     }
-  });
+  }, { signal: opts?.signal });
+  if (feed.closed) return feed;
   let last: Contract.PowerStatus | undefined;
   function refresh(): void {
     if (info === undefined) return;
@@ -96,7 +97,7 @@ export function watchPower(): Feed<Contract.PowerStatus> {
   }
   return feed;
 }
-watchPower satisfies typeof Contract.watchPower;
+watch satisfies typeof Contract.watch;
 
 function assertDisplay(name: string): number {
   using kind = cfString("PreventUserIdleDisplaySleep");

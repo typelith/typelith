@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openAuthSession, openInApp } from "../src/host/web.ts";
+import { open, signIn } from "../src/host/web.ts";
 
 const uri = "https://app.example/callback";
 const options = {
@@ -21,20 +21,20 @@ function setup() {
 
 test("external fallback is explicit and reports popup blocking", async () => {
   const child = setup();
-  await assert.rejects(openInApp(uri), { code: "UNSUPPORTED_OS" });
-  assert.equal(await openInApp(uri, { fallback: "external" }), "external");
+  await assert.rejects(open(uri), { code: "UNSUPPORTED_OS" });
+  assert.equal(await open(uri, { fallback: "external" }), "external");
   assert.equal(child.opener, null);
   window.open = () => null;
-  await assert.rejects(openInApp(uri, { fallback: "external" }), { code: "PERMISSION_DENIED" });
+  await assert.rejects(open(uri, { fallback: "external" }), { code: "PERMISSION_DENIED" });
 });
 
 test("fixed callback checks state and closes popup", async () => {
   for (const state of ["expected", "wrong", "expected&state=wrong"]) {
     const child = setup();
-    const pending = openAuthSession(options);
+    const pending = signIn(options);
     const url = uri + "?code=demo&state=" + state;
     child.location.href = url;
-    if (state === "expected") assert.deepEqual(await pending, { status: "success", url });
+    if (state === "expected") assert.equal(await pending, url);
     else await assert.rejects(pending, { code: "SYSTEM_POLICY" });
     assert.equal(child.closed, true);
   }
@@ -43,12 +43,12 @@ test("fixed callback checks state and closes popup", async () => {
 test("required private mode and loopback fail before navigation, abort closes", async () => {
   const child = setup();
   for (const extra of [{ ephemeral: "require" }, { redirect: { kind: "loopback", path: "/" } }]) {
-    await assert.rejects(openAuthSession({ ...options, ...extra }), { code: "UNSUPPORTED_OPTION" });
+    await assert.rejects(signIn({ ...options, ...extra }), { code: "UNSUPPORTED_OPTION" });
   }
   assert.equal(child.location.href, undefined);
   const controller = new AbortController();
-  const pending = openAuthSession({ ...options, signal: controller.signal });
+  const pending = signIn({ ...options, signal: controller.signal });
   controller.abort();
-  assert.deepEqual(await pending, { status: "cancelled" });
+  assert.equal(await pending, null);
   assert.equal(child.closed, true);
 });

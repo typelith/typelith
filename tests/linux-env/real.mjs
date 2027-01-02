@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { run } from 'node:test';
 
 const lith = resolve(import.meta.dirname, '../..');
-const packages = ['shortcut', 'notifications', 'clipboard', 'tray', 'keychain', 'picker', 'browser', 'app', 'window', 'share', 'device', 'biometrics',
+const packages = ['shortcut', 'notifications', 'clipboard', 'tray', 'keychain', 'picker', 'browser', 'app', 'lapis', 'share', 'device', 'biometrics',
   'camera', 'bluetooth', 'sensors', 'location', 'passkeys'];
 const windowProbe = name => [name, () => command(process.execPath, ['--no-warnings', `tests/lapis-probe/linux-window/${name}.mjs`], /^(PASS|FAIL|NOT RUN)\s+(.*)$/)];
 const cargo = (name, ...args) => [name, () => command('cargo', ['test', '--locked', ...args], /^test (.*?) \.\.\. (ok|FAILED|ignored.*)$/)];

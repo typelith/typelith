@@ -9,7 +9,7 @@
 import type { Closure } from "./closure.ts";
 import { IrError, declOf, minWireOf, type Decl, type Fn, type Ir, type Param, type Scalar, type Type } from "./ir.ts";
 
-export const RUNTIME_FILES = ["bincode-le.ts", "transport.ts", "binding.ts"] as const;
+export const RUNTIME_FILES = ["bincode-le.ts", "error.ts", "transport.ts", "binding.ts"] as const;
 
 /** A copy of a runtime file for standalone output: binding.ts is the package's entry, and imports its neighbours by path there. */
 export function vendoredRuntime(source: string): string { return source.replace(/"@typelith\/bindgen-runtime\/([a-z-]+)"/g, '"./$1.js"'); }

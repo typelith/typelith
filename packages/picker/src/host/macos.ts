@@ -1,4 +1,4 @@
-import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { windowClosing } from "@lapisui/core/window-runtime";
 import { PlatformError } from "@lapisui/capability-types";
 import { objcError } from "@lapisui/capability-types/objc";
 import * as AppKit from "../gen/macos.gen.js";
@@ -110,11 +110,9 @@ export async function choose(request: Request, signal: AbortSignal | undefined):
   }
 }
 
-const picker = posixPicker(request => {
-  const window = currentLifecycle();
-  return choose(request, window?.mounted ? window.closing : undefined);
-});
+const picker = posixPicker(request => choose(request, windowClosing()));
 
+export const openFile = picker.openFile;
 export const openFiles = picker.openFiles;
 export const openDirectory = picker.openDirectory;
 export const saveFile = picker.saveFile;

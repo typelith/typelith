@@ -1,5 +1,6 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, unsupported, webError } from "@lapisui/capability-types";
+import { queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
 
 function httpUrl(input: string, originOnly = false): URL {
   let url: URL;
@@ -9,17 +10,17 @@ function httpUrl(input: string, originOnly = false): URL {
   return url;
 }
 
-export const createWebView: typeof Contract.createWebView = async options => {
+export const open: typeof Contract.open = async options => {
   const doc = globalThis.document ?? unsupported();
   const url = httpUrl(options.url);
   const frame = doc.createElement("iframe");
   const origins = new Set(options.allowedOrigins?.map(origin => httpUrl(origin, true).origin));
-  const receive = options.onMessage;
   const surfaceId = options.surfaceId;
   const webViewId = origins.size ? crypto.randomUUID() : "";
   let generation = 0;
   let closed = false;
   const ports = new Set<MessagePort>();
+  const feeds = new Set<EventFeed<Contract.WebMessage>>();
   function retire() {
     generation++;
     for (const port of ports) {
@@ -31,7 +32,7 @@ export const createWebView: typeof Contract.createWebView = async options => {
   function loaded() {
     retire();
     const target = frame.contentWindow;
-    if (closed || !target || !receive) return;
+    if (closed || !target || !origins.size) return;
     // Exact targetOrigin restricts delivery even after cross-origin redirects.
     for (const canonicalOrigin of origins) {
       const binding: Contract.WebViewBinding = Object.freeze({
@@ -47,13 +48,14 @@ export const createWebView: typeof Contract.createWebView = async options => {
         if (!active() || b?.surfaceId !== surfaceId || b.webViewId !== webViewId ||
             b.navigationGeneration !== generation || b.mainFrameOnly !== true ||
             b.canonicalOrigin !== canonicalOrigin || !(payload.data instanceof Uint8Array)) return;
-        receive({
+        const message: Contract.WebMessage = {
           ...binding, data: payload.data,
           async reply(data) {
             if (!active()) throw new PlatformError("SYSTEM_POLICY");
             try { port1.postMessage({ binding, data }); } catch (e) { throw webError(e); }
           },
-        });
+        };
+        for (const feed of feeds) feed.push(message);
       };
       target.postMessage({ type: "lapis", binding }, canonicalOrigin, [port2]);
     }
@@ -66,6 +68,8 @@ export const createWebView: typeof Contract.createWebView = async options => {
     closed = true;
     frame.removeEventListener("load", loaded);
     retire();
+    for (const feed of [...feeds]) feed.end();
+    feeds.clear();
     frame.remove();
   }
   return {
@@ -78,6 +82,12 @@ export const createWebView: typeof Contract.createWebView = async options => {
       const fragment = next.hash !== "" && next.href.split("#")[0] === frame.src.split("#")[0];
       frame.src = next.href;
       if (fragment && origins.size) loaded();
+    },
+    messages(opts) {
+      const feed: EventFeed<Contract.WebMessage> = queuedFeed(() => { feeds.delete(feed); }, { discardOnClose: true, signal: opts?.signal });
+      if (closed) feed.end();
+      else if (!feed.closed) feeds.add(feed);
+      return feed;
     },
   };
 };

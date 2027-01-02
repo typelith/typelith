@@ -1,16 +1,16 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, unsupported } from "@lapisui/capability-types";
-import { queued } from "@lapisui/capability-types/feed";
 import { canonicalKey } from "./accel.js";
+import { Channel } from "./changes.js";
 
 function editable(event: KeyboardEvent): boolean {
   return event.composedPath().some(node => node instanceof HTMLElement &&
     (node.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(node.tagName)));
 }
 
-export async function registerShortcut(
-  accelerator: string, handler: () => void, options: Contract.ShortcutOptions = {},
-): Promise<Contract.ShortcutRegistration> {
+export async function open(
+  accelerator: string, options: Contract.ShortcutOptions = {},
+): Promise<Contract.Shortcut> {
   if (options.scope === "global") throw new PlatformError("UNSUPPORTED_OPTION");
   const target = globalThis.window;
   if (!target?.addEventListener) unsupported();
@@ -23,6 +23,8 @@ export async function registerShortcut(
       parts.some(part => !modifiers.includes(part))) throw new PlatformError("UNSUPPORTED_OPTION");
 
   const lifetime = new AbortController();
+  const presses = new Channel<void>();
+  const changes = new Channel<string>();
   function onKey(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.repeat ||
         event.ctrlKey !== parts.includes("ctrl") || event.altKey !== parts.includes("alt") ||
@@ -30,16 +32,21 @@ export async function registerShortcut(
         canonicalKey(event.key) !== canonicalKey(key!)) return;
     if (!options.allowInTextInput && editable(event)) return;
     event.preventDefault();
-    handler();
+    presses.push(undefined);
   }
   target.addEventListener("keydown", onKey, { signal: lifetime.signal });
-  async function close() { lifetime.abort(); }
+  async function close() {
+    lifetime.abort();
+    presses.end();
+    changes.end();
+  }
   return {
-    effectiveAccelerator: accelerator,
+    accelerator,
+    presses: opts => presses.feed(opts),
     // A browser tells of no remapping: a watcher waits until it or the registration is closed.
-    changes: () => queued(async () => {}, lifetime.signal),
+    changes: opts => changes.feed(opts),
     close, [Symbol.asyncDispose]: close,
   };
 }
 
-registerShortcut satisfies typeof Contract.registerShortcut;
+open satisfies typeof Contract.open;

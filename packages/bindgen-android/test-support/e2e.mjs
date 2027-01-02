@@ -76,10 +76,13 @@ export async function buildApk({ pkgDir, mainTs, appId, name, mode, schemes = []
     files.push(destName);
     entryArgs.push("--entry", `${entryName}=${join(root, destName)}`);
   }
+  // Scratch projects live under <pkg>/test/.e2e-*, so the compiler treats <pkg> as the project's own package (not an external
+  // dependency whose `"lith": { "ffi": true }` suffices).
+  const needsFfi = ffi || JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).lith?.ffi === true;
   const project = join(root, "tsconfig.json");
   writeFileSync(project, JSON.stringify({
     extends: join(LITH, ui ? "examples/tsconfig.base.json" : "packages/tsconfig/tsconfig.json"),
-    compilerOptions: { lib: ["esnext", "lith.web", "lith", ...(ffi ? ["lith.ffi"] : [])], ...(paths === undefined ? {} : { paths }) }, files,
+    compilerOptions: { lib: ["esnext", "lith.web", "lith", ...(needsFfi ? ["lith.ffi"] : [])], ...(paths === undefined ? {} : { paths }) }, files,
   }));
   const env = { ...process.env, LITH_HOME: prefix, LITH_CACHE_DIR: join(root, "cache") };
   const apk = join(root, "app.apk");

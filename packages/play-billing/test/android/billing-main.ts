@@ -1,12 +1,12 @@
 // E2E test program for @lapisui/play-billing on Android.
-import { PlatformError, createBillingClient } from "@lapisui/play-billing";
+import { PlatformError, open } from "@lapisui/play-billing";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
   try {
     let code = "";
     try {
-      await createBillingClient();
+      await open();
     } catch (e) {
       code = e instanceof PlatformError ? e.code : String(e);
     }

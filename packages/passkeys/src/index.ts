@@ -3,6 +3,6 @@ import * as host from "#host";
 
 export type * from "./contract.ts";
 export { PlatformError } from "@lapisui/capability-types";
-export const isPasskeySupported: typeof Contract.isPasskeySupported = host.isPasskeySupported;
-export const createPasskey: typeof Contract.createPasskey = host.createPasskey;
-export const authenticatePasskey: typeof Contract.authenticatePasskey = host.authenticatePasskey;
+export const available: typeof Contract.available = host.available;
+export const create: typeof Contract.create = host.create;
+export const authenticate: typeof Contract.authenticate = host.authenticate;

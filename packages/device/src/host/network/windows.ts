@@ -8,7 +8,7 @@ import {
   NetworkInformation, installTransport,
   type NetworkConnectivityLevel, type NetworkCostType,
 } from "../../gen/windows-network.gen.js";
-import { latest } from "@lapisui/capability-types/feed";
+import { aborted, latest } from "@lapisui/capability-types/feed";
 import { nameOf, others } from "./others.js";
 
 installTransport(winrtTransport(TABLE));
@@ -54,10 +54,10 @@ async function snapshot(): Promise<Contract.NetworkStatus> {
   }
 }
 
-export async function networkStatus(): Promise<Contract.NetworkStatus> {
+export async function status(): Promise<Contract.NetworkStatus> {
   return snapshot();
 }
-networkStatus satisfies typeof Contract.networkStatus;
+status satisfies typeof Contract.status;
 
 async function follow(emit: (status: Contract.NetworkStatus) => void, signal: AbortSignal): Promise<void> {
   const token = NetworkInformation.onNetworkStatusChanged(async () => {
@@ -67,21 +67,19 @@ async function follow(emit: (status: Contract.NetworkStatus) => void, signal: Ab
   });
   try {
     emit(await snapshot());
-    if (!signal.aborted) {
-      await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
-    }
+    await aborted(signal);
   } finally {
     NetworkInformation.offNetworkStatusChanged(token);
   }
 }
 
-export function watchNetwork() { return latest<Contract.NetworkStatus>(follow); }
-watchNetwork satisfies typeof Contract.watchNetwork;
+export function watch(opts?: { signal?: AbortSignal }) { return latest<Contract.NetworkStatus>(follow, opts?.signal); }
+watch satisfies typeof Contract.watch;
 
-export function watchDefaultNetwork() {
+export function watchDefault(opts?: { signal?: AbortSignal }) {
   return latest<string | null>((emit, signal) => {
     const other = others(emit);
     return follow(status => { other(nameOf(status)); }, signal);
-  });
+  }, opts?.signal);
 }
-watchDefaultNetwork satisfies typeof Contract.watchDefaultNetwork;
+watchDefault satisfies typeof Contract.watchDefault;

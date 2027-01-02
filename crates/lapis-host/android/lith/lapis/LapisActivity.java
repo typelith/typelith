@@ -13,8 +13,11 @@ import android.view.KeyboardShortcutGroup;
 import android.view.Menu;
 import android.view.View;
 import android.view.Window;
+import android.widget.EditText;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -210,7 +213,6 @@ public class LapisActivity extends Activity {
     protected void onPause() {
         resumed = false;
         updateBack();
-        LapisWindow.paused();
         LapisHost.notifyPaused();
         LapisNative.nativeLifecycle(LapisNative.PAUSED);
         super.onPause();
@@ -240,14 +242,7 @@ public class LapisActivity extends Activity {
         }
         if (isFinishing()) LapisNative.nativeLifecycle(LapisNative.DESTROYED);
         if (LapisNative.activity == this) LapisNative.activity = null;
-        LapisNfc.activityDestroyed(this);
         super.onDestroy();
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        LapisWindow.focusChanged(hasFocus, resumed);
     }
 
     @Override
@@ -255,19 +250,93 @@ public class LapisActivity extends Activity {
         super.onConfigurationChanged(config);
         view.sendLocale();
         view.sendMetrics();
-        LapisWindow.emit("resize");
+    }
+
+    public interface ShortcutListener {
+        void onShortcut(int id);
+    }
+
+    public interface ShortcutProvider {
+        void onProvideKeyboardShortcuts(List<KeyboardShortcutGroup> data);
+    }
+
+    private static final class ShortcutGroup {
+        final int[] table;
+        final ShortcutListener listener;
+        final ShortcutProvider provider;
+
+        ShortcutGroup(int[] table, ShortcutListener listener, ShortcutProvider provider) {
+            this.table = table;
+            this.listener = listener;
+            this.provider = provider;
+        }
+    }
+
+    private static final int SHORTCUT_MODIFIERS =
+            KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON | KeyEvent.META_META_ON;
+    private static final java.util.LinkedHashMap<Integer, ShortcutGroup> shortcutGroups = new java.util.LinkedHashMap<>();
+    private static final Set<Integer> shortcutTaken = new HashSet<>();
+
+    /**
+     * Replaces the shortcut table owned by {@code owner} (allocating an owner token when {@code owner == 0}, or
+     * removing it when {@code table} is empty). Entries are 4 ints each: [id, keyCode, metaState, allowInTextInput (0|1)].
+     * Main thread.
+     */
+    public static int setShortcuts(int owner, int[] table, ShortcutListener listener, ShortcutProvider provider) {
+        int key = owner != 0 ? owner : LapisOwner.nextToken();
+        if (table == null || table.length == 0) {
+            shortcutGroups.remove(key);
+            if (shortcutGroups.isEmpty()) shortcutTaken.clear();
+            return 0;
+        }
+        shortcutGroups.put(key, new ShortcutGroup(table, listener, provider));
+        return key;
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (LapisShortcuts.dispatch(this, event)) return true;
+        if (event != null && !shortcutGroups.isEmpty()) {
+            int code = event.getKeyCode();
+            if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                if (shortcutTaken.remove(code)) return true;
+            } else if (event.getRepeatCount() != 0) {
+                if (shortcutTaken.contains(code)) return true;
+            } else {
+                shortcutTaken.remove(code);
+                int meta = event.getMetaState() & SHORTCUT_MODIFIERS;
+                View focused = getCurrentFocus();
+                boolean inText = focused instanceof EditText || (focused != null && focused.onCheckIsTextEditor());
+                java.util.Iterator<Map.Entry<Integer, ShortcutGroup>> it = shortcutGroups.entrySet().iterator();
+                while (it.hasNext()) {
+                    ShortcutGroup group = it.next().getValue();
+                    int[] table = group.table;
+                    for (int i = 0; i + 3 < table.length; i += 4) {
+                        if (table[i + 1] == code && (table[i + 2] & SHORTCUT_MODIFIERS) == meta) {
+                            if (inText && table[i + 3] == 0) break;
+                            final int hitId = table[i];
+                            final ShortcutListener l = group.listener;
+                            if (l != null && !LapisOwner.notify(() -> l.onShortcut(hitId))) {
+                                it.remove();
+                                break;
+                            }
+                            shortcutTaken.add(code);
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
     @Override
     public void onProvideKeyboardShortcuts(List<KeyboardShortcutGroup> data, Menu menu, int deviceId) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId);
-        LapisShortcuts.provideShortcuts(data);
+        java.util.Iterator<Map.Entry<Integer, ShortcutGroup>> it = shortcutGroups.entrySet().iterator();
+        while (it.hasNext()) {
+            final ShortcutProvider p = it.next().getValue().provider;
+            if (p != null && !LapisOwner.notify(() -> p.onProvideKeyboardShortcuts(data))) it.remove();
+        }
     }
 
     @Override

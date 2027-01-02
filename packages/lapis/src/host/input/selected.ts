@@ -1,9 +1,10 @@
 import type { Element } from '../../dom/dom-types.js';
 import type { Child } from '../../types.js';
 import type { App } from '../../runtime/runtime.js';
-import type { WindowApp, WindowOptions, SceneFactory, NativeTestApp, NativeTestOptions } from '../../window/surface.js';
+import type { NativeTestApp, NativeTestOptions, WindowOptions } from '../../window/surface.js';
+import type { RenderOptions, Window } from '../../window/window.js';
 export { requestAnimationFrame, cancelAnimationFrame } from '../window/raf.js';
-export declare function renderSelected(fn:()=>Child,target:Element,options?:import('../../window/window.js').RenderOptions):App;
-export declare function renderSelected(fn: () => Child, options?: WindowOptions): WindowApp;
-export declare function renderScenes(factory: SceneFactory, options?: WindowOptions): void;
+export declare function renderSelected(fn: () => Child, target: Element, options?: RenderOptions): App;
+export declare function openHostWindow(win: Window, view: (win: Window) => Child, options: WindowOptions, explicitView: boolean): void;
+export declare function canOpenHostWindow(): boolean;
 export declare function renderNativeTest(fn: () => Child, options?: NativeTestOptions): NativeTestApp;

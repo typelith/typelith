@@ -2,7 +2,7 @@ import { testBusRestart } from "../../lapis-capability-types/test/support/bus-re
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 async function start(bus) {
-  const { createTray } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+  const { open } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
     "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => state.openBus();`,
     "../gen/linux.gen.js": `
       export class DBus {
@@ -21,7 +21,7 @@ async function start(bus) {
     "lith:fs": `export const mkdtemp = async () => "/tray", writeFile = async () => {}, rm = async () => {};`,
   }, bus);
   bus.registrations = [];
-  return createTray({ icon: { openStream: async () => new Blob(["icon"]).stream() } });
+  return open({ icon: { openStream: async () => new Blob(["icon"]).stream() } });
 }
 
 testBusRestart("the tray", start, "requestName");

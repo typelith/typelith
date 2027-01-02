@@ -11,4 +11,4 @@ export interface BleConnection extends Lease {
 // Web requires user activation and yields only the device granted by the chooser. A browser lets a connection read and write only the
 // services named in `services`: without them, connect() works and every read and write is refused.
 /** `timeoutMs`: how long the scan runs, not what is done with a device it found. The browser's chooser stays open until the user is done. */
-export declare function scan(options?: { services?: readonly string[]; timeoutMs?: number }): Promise<Feed<Device>>;
+export declare function scan(options?: { services?: readonly string[]; timeoutMs?: number; signal?: AbortSignal }): Feed<Device>;

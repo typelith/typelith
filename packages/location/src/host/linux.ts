@@ -2,15 +2,15 @@
 // (`lith bindgen dbus` of bindgen/linux/org.freedesktop.GeoClue2.xml) over `dbus` of lith:ffi.
 //
 // GeoClue has no "may this app locate" query: a Client is authorised when Start() is accepted (its configuration's app list or
-// the user's agent decides, AccessDenied otherwise), and there is no prompt call on the bus. So getPermission() probes with a real
-// client (CreateClient, DesktopId, Start, Stop), requestForeground() is the same probe again (the system's own agent shows any
+// the user's agent decides, AccessDenied otherwise), and there is no prompt call on the bus. So permission.get() probes with a real
+// client (CreateClient, DesktopId, Start, Stop), permission.request() is the same probe again (the system's own agent shows any
 // prompt on Start; nothing here can show one), and the accuracy is what the service says it can give (AvailableAccuracyLevel:
 // EXACT = full; anything below = reduced; NONE = location services are off: `restricted`).
 // DesktopId is the executable's base name (GeoClue matches it against its app list and the .desktop files).
 // highAccuracy requests EXACT (8); otherwise NEIGHBORHOOD (5): GeoClue caps both at what the user's setting allows.
 import { dbus } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { PlatformError } from "@lapisui/capability-types";
 import { systemBus } from "@typelith/bindgen-dbus/bus";
 import { UNKNOWN_IS_FAULT, busError, dbusErrorName } from "@typelith/bindgen-dbus/errors";
 import { programName } from "@typelith/bindgen-dbus/service";
@@ -120,9 +120,7 @@ async function probe(): Promise<Contract.LocationPermission> {
   }
 }
 
-export const getPermission: typeof Contract.getPermission = probe;
-
-export const requestForeground: typeof Contract.requestForeground = probe;
+export const permission: typeof Contract.permission = { get: probe, request: probe };
 
 export const current: typeof Contract.current = async (options) => {
   try {
@@ -149,32 +147,23 @@ export const current: typeof Contract.current = async (options) => {
   }
 };
 
-export const watch: typeof Contract.watch = async (options) => {
-  // fail now (service absent, denied, off), not in the first next()
-  let opened: Session;
+export const watch: typeof Contract.watch = (options) => latest<Contract.GeoPosition>(async (emit, signal) => {
+  let opened: Session | undefined;
+  let signals: dbus.Signals<[old: string, next: string]> | undefined;
   try {
     opened = await Session.open(options);
-    try {
-      await opened.start();
-    } catch (error) {
-      await opened.close();
-      throw error;
+    if (signal.aborted) return;
+    await opened.start();
+    if (signal.aborted) return;
+    signals = opened.client.onLocationUpdated({ signal });
+    const known = await opened.client.getLocation();
+    if (known !== NO_LOCATION && !signal.aborted) emit(await positionAt(opened.bus, known));
+    for await (const [, next] of signals) {
+      if (!signal.aborted) emit(await positionAt(opened.bus, next));
     }
   } catch (error) {
-    throw fail(error);
+    if (!signal.aborted) throw fail(error);
+  } finally {
+    try { if (signals !== undefined) signals[Symbol.dispose](); } finally { await opened?.close(); }
   }
-  const feed: Feed<Contract.GeoPosition> = latest<Contract.GeoPosition>(async (emit, signal) => {
-    let signals: dbus.Signals<[old: string, next: string]> | undefined;
-    try {
-      signals = opened.client.onLocationUpdated({ signal });
-      const known = await opened.client.getLocation();
-      if (known !== NO_LOCATION && !signal.aborted) emit(await positionAt(opened.bus, known));
-      for await (const [, next] of signals) {
-        if (!signal.aborted) emit(await positionAt(opened.bus, next));
-      }
-    } finally {
-      try { if (signals !== undefined) signals[Symbol.dispose](); } finally { await opened.close(); }
-    }
-  });
-  return feed;
-};
+}, options?.signal);

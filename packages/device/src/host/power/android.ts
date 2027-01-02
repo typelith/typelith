@@ -1,72 +1,84 @@
-// Android: @lapisui/device/power over the real JNI bridge (@typelith/bindgen-android). The bindings (../../gen/android.gen.ts) are
-// `lith bindgen android` of bindgen/android/gen.sh (android.jar API 29 + lith.lapis.LapisContext).
-//   powerStatus  the sticky ACTION_BATTERY_CHANGED broadcast (`registerReceiver(null, filter)` registers nothing, 0 permissions)
-//                + PowerManager.getCurrentThermalStatus (Context.getSystemService through bindgen's `--cast`)
-//   watchPower   a BroadcastReceiver for ACTION_BATTERY_CHANGED: the woven shim (`--weave`: lith.callbacks.Lith_… forwards onReceive to a
-//                TS function); a new snapshot per broadcast, thermal read at that time (thermal alone does not wake the feed)
-//   keepAwake    the window's FLAG_KEEP_SCREEN_ON while any lease is open (0 permissions): the screen stays on, as on every platform
+// Android: @lapisui/device/power over `jni` of `lith:ffi`.
+//   status     the sticky ACTION_BATTERY_CHANGED broadcast (`registerReceiver(null, filter)`, 0 permissions)
+//              + PowerManager.getCurrentThermalStatus
+//   watch      BroadcastReceiver.extend for ACTION_BATTERY_CHANGED (timeout: 0 on main thread); a new snapshot per broadcast
+//   keepAwake    the window's FLAG_KEEP_SCREEN_ON via LapisWindow.keepScreenOn while any lease is open (0 permissions)
+import { jni } from "lith:ffi";
 import type * as Contract from "../../power/contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { Intent, IntentFilter, LapisWindow, Lith_android_content_BroadcastReceiver, type Context } from "../../gen/android.gen.js";
-import { applicationContext } from "../android-bridge.js";
-import { latest } from "@lapisui/capability-types/feed";
+import { aborted, latest } from "@lapisui/capability-types/feed";
+import { application, systemService } from "@typelith/bindgen-android/context";
+import { javaError } from "@typelith/bindgen-android/errors";
+import { Context, Intent, IntentFilter, LapisWindow, PowerManager } from "../../gen/android.gen.js";
 import { snapshotOf } from "./android-map.js";
 
-// Every native object is a GlobalRef until its handle is closed (a Lease; closing is a synchronous JNI release): the temporaries
-// below are closed as soon as they are read, so a long watchPower does not grow the reference table.
 const POWER_SERVICE = "power"; // Context.POWER_SERVICE
 
-function thermal(app: Context): number {
-  const pm = app.getSystemServiceAsPowerManager(POWER_SERVICE);
-  if (pm === undefined) return -1;
-  try { return pm.getCurrentThermalStatus(); } finally { void pm.close(); }
+let appContext: Context | undefined;
+const app = (): Context => appContext ??= new Context(application());
+
+function thermal(): number {
+  using raw = systemService(POWER_SERVICE);
+  if (raw === null) return -1;
+  using pm = new PowerManager(raw.as("android.os.PowerManager"));
+  return pm.getCurrentThermalStatus();
 }
 
-/** Reads the broadcast and closes it (and the Context handed to a receiver). */
-function snapshot(app: Context, battery: Intent): Contract.PowerStatus {
-  try {
-    return snapshotOf({
+function snapshot(battery: Intent): Contract.PowerStatus {
+  return snapshotOf({
     level: battery.getIntExtra("level", -1),
     scale: battery.getIntExtra("scale", -1),
     status: battery.getIntExtra("status", 1),
     plugged: battery.getIntExtra("plugged", 0),
     present: battery.getBooleanExtra("present", true),
-    thermal: thermal(app),
-    });
-  } finally {
-    void battery.close();
-  }
+    thermal: thermal(),
+  });
 }
 
-/** Registers `receiver` (none: just read the sticky broadcast) for ACTION_BATTERY_CHANGED. */
-function register(app: Context, receiver: Lith_android_content_BroadcastReceiver | undefined): Intent | undefined {
-  const filter: IntentFilter = IntentFilter.initString(Intent.ACTION_BATTERY_CHANGED());
-  try { return app.registerReceiver(receiver, filter); } finally { void filter.close(); }
+async function register(receiver: jni.JavaObject<"android.content.BroadcastReceiver"> | null): Promise<Intent | null> {
+  using filter = IntentFilter.create(Intent.ACTION_BATTERY_CHANGED);
+  return await app().registerReceiver(receiver, filter);
 }
 
-export const powerStatus: typeof Contract.powerStatus = async () => {
-  const battery = register(applicationContext(), undefined);
-  if (battery === undefined) throw new PlatformError("HARDWARE_UNAVAILABLE");
-  return snapshot(applicationContext(), battery);
+export const status: typeof Contract.status = async () => {
+  try {
+    using battery = await register(null);
+    if (battery === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
+    return snapshot(battery);
+  } catch (e) { throw javaError(e); }
 };
 
-export const watchPower: typeof Contract.watchPower = () => latest<Contract.PowerStatus>(async (emit, signal) => {
-  const app = applicationContext();
-  const receiver = Lith_android_content_BroadcastReceiver.from((context, intent) => {
-    if (context !== undefined) void context.close();
-    if (intent === undefined) return;
-    if (signal.aborted) void intent.close(); else emit(snapshot(app, intent));
-  });
-  // registering returns the sticky broadcast: the first snapshot; later ones arrive through the receiver
-  const first = register(app, receiver);
+export const watch: typeof Contract.watch = opts => latest<Contract.PowerStatus>(async (emit, signal) => {
   try {
-    if (first !== undefined) emit(snapshot(app, first));
-    if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
-  } finally {
-    app.unregisterReceiver(receiver);
-    await receiver.close();
-  }
-});
+    // onReceive runs on Android's UI thread: timeout: 0 ensures a busy program never stalls broadcast delivery.
+    using Receiver = jni.find("android.content.BroadcastReceiver").extend({
+      arguments: [],
+      methods: {
+        onReceive: {
+          arguments: ["android.content.Context?", "android.content.Intent?"], return: "void", timeout: 0,
+          call(self, context, intent) {
+            using _s = self;
+            using _c = context;
+            if (intent === null) return;
+            using battery = new Intent(intent);
+            if (!signal.aborted) emit(snapshot(battery));
+          },
+        },
+      },
+    }).ref();
+    using receiver = Receiver.create();
+    // registering returns the sticky broadcast: the first snapshot; later ones arrive through the receiver
+    {
+      using first = await register(receiver);
+      if (first !== null && !signal.aborted) emit(snapshot(first));
+    }
+    try {
+      await aborted(signal);
+    } finally {
+      await app().unregisterReceiver(receiver);
+    }
+  } catch (e) { throw javaError(e); }
+}, opts?.signal);
 
 let activeWakeLocks = 0;
 
@@ -104,10 +116,12 @@ class AndroidWakeLock implements Contract.WakeLock {
 
 export const keepAwake: typeof Contract.keepAwake = async (opts) => {
   opts?.signal?.throwIfAborted();
-  applicationContext();
-  if (activeWakeLocks === 0 && !LapisWindow.keepScreenOn(true)) {
-    throw new PlatformError("INTERNAL", "Android did not apply keepAwake");
-  }
-  activeWakeLocks++;
-  return new AndroidWakeLock(opts?.signal);
+  try {
+    application();
+    if (activeWakeLocks === 0 && !LapisWindow.keepScreenOn(true)) {
+      throw new PlatformError("INTERNAL", "Android did not apply keepAwake");
+    }
+    activeWakeLocks++;
+    return new AndroidWakeLock(opts?.signal);
+  } catch (e) { throw javaError(e); }
 };

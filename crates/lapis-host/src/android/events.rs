@@ -312,6 +312,7 @@ impl Config {
             primary_pointer: u8::from(!self.mouse),
             can_hover: self.mouse,
             foreground,
+            window_state: 0,
             keyboard_guide: self.ime_rect(self.ime_px),
             sample_guide: true,
         }

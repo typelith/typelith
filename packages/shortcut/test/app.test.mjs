@@ -17,7 +17,7 @@ registerHooks({
 });
 
 const { currentWindowKeys } = await import("@lapisui/core/window-runtime");
-const { canonicalKey, matchesAppShortcut, registerAppShortcut } = await import("../src/host/app.ts");
+const { canonicalKey, matchesAppShortcut, openAppShortcut } = await import("../src/host/app.ts");
 const { normalize, parseAccelerator } = await import("../src/host/accel.ts");
 
 function makeEvent(overrides = {}) {
@@ -46,9 +46,9 @@ function press(overrides = {}) {
 }
 
 test("app shortcut enforces exact modifiers, CapsLock-insensitive key matching, repeat, IME, text input, and lease lifecycle", async () => {
-  let calls = 0;
-  const reg = await registerAppShortcut("Ctrl+K", () => { calls++; });
-  assert.equal(reg.effectiveAccelerator, "Ctrl+K");
+  const reg = await openAppShortcut("Ctrl+K");
+  assert.equal(reg.accelerator, "Ctrl+K");
+  const presses = reg.presses();
   const feed = reg.changes();
   const pending = feed[Symbol.asyncIterator]().next();
 
@@ -68,19 +68,30 @@ test("app shortcut enforces exact modifiers, CapsLock-insensitive key matching, 
     ]) {
       assert.equal(press(ev), ev.defaultPrevented ?? false, JSON.stringify(ev));
     }
-    assert.equal(calls, 0);
 
     // Exact match + uppercase key (as XKB produces with CapsLock active, shiftKey=false)
     assert.equal(press({ key: "k", ctrlKey: true, shiftKey: false }), true);
     assert.equal(press({ key: "K", ctrlKey: true, shiftKey: false }), true);
-    assert.equal(calls, 2);
+    assert.deepEqual(await presses.next(), { done: false, value: undefined });
+    assert.deepEqual(await presses.next(), { done: false, value: undefined });
 
-    // Unregister ends changes() and stops receiving key events
+    // Signal ends only its feed and releases without unregistering the shortcut
+    const ac = new AbortController();
+    const scoped = reg.presses({ signal: ac.signal });
+    const waitScoped = scoped.next();
+    ac.abort();
+    assert.equal((await waitScoped).done, true);
+    assert.equal((await reg.presses({ signal: ac.signal }).next()).done, true);
+    assert.equal(press({ key: "k", ctrlKey: true }), true);
+    assert.deepEqual(await presses.next(), { done: false, value: undefined });
+
+    // Unregister ends presses() and changes() and stops receiving key events
+    const nextPress = presses.next();
     await reg[Symbol.asyncDispose]();
+    assert.equal((await nextPress).done, true);
     assert.equal((await pending).done, true);
     await reg.close(); // idempotent
     assert.equal(press({ key: "k", ctrlKey: true }), false);
-    assert.equal(calls, 2);
   } finally {
     await reg.close();
   }
@@ -88,14 +99,17 @@ test("app shortcut enforces exact modifiers, CapsLock-insensitive key matching, 
 
 test("allowInTextInput and key aliases (Space, Esc, Return, Left, F5, +) work as specified", async () => {
   const hits = [];
-  const regs = [
-    await registerAppShortcut("Ctrl+Space", () => hits.push("space"), { allowInTextInput: true }),
-    await registerAppShortcut("Alt+Esc", () => hits.push("esc")),
-    await registerAppShortcut("Ctrl+Shift+F5", () => hits.push("f5")),
-    await registerAppShortcut("Ctrl++", () => hits.push("plus")),
-    await registerAppShortcut("Meta+Left", () => hits.push("left")),
-    await registerAppShortcut("Ctrl+Return", () => hits.push("enter")),
+  const entries = [
+    ["space", await openAppShortcut("Ctrl+Space", { allowInTextInput: true })],
+    ["esc", await openAppShortcut("Alt+Esc")],
+    ["f5", await openAppShortcut("Ctrl+Shift+F5")],
+    ["plus", await openAppShortcut("Ctrl++")],
+    ["left", await openAppShortcut("Meta+Left")],
+    ["enter", await openAppShortcut("Ctrl+Return")],
   ];
+  const loops = entries.map(([name, reg]) => (async () => {
+    for await (const _ of reg.presses()) hits.push(name);
+  })());
   try {
     assert.equal(press({ key: " ", ctrlKey: true, inTextInput: true }), true);
     // Even with allowInTextInput, IME composition must never trigger shortcuts
@@ -105,15 +119,16 @@ test("allowInTextInput and key aliases (Space, Esc, Return, Left, F5, +) work as
     assert.equal(press({ key: "+", ctrlKey: true }), true);
     assert.equal(press({ key: "ArrowLeft", ctrlKey: false, metaKey: true }), true);
     assert.equal(press({ key: "Enter", ctrlKey: true }), true);
-    assert.deepEqual(hits, ["space", "esc", "f5", "plus", "left", "enter"]);
   } finally {
-    for (const r of regs) await r.close();
+    for (const [, r] of entries) await r.close();
+    await Promise.all(loops);
   }
+  assert.deepEqual(hits, ["space", "esc", "f5", "plus", "left", "enter"]);
 });
 
 test("malformed and unknown app shortcuts are rejected with UNSUPPORTED_OPTION", async () => {
   for (const chord of ["", "Ctrl+", "Ctrl", "Ctrl+Ctrl+K", "Cmd+Meta+K", "Alt+Option+K", "Ctrl+Nonesuch", "Ctrl+K+J"]) {
-    await assert.rejects(() => registerAppShortcut(chord, () => {}), { code: "UNSUPPORTED_OPTION" }, chord);
+    await assert.rejects(() => openAppShortcut(chord), { code: "UNSUPPORTED_OPTION" }, chord);
   }
 });
 

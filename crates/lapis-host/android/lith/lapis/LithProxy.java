@@ -49,7 +49,6 @@ final class LithProxy implements InvocationHandler {
             return p.kind == LISTENER && p.id == id;
         };
         LapisIntents.forget(gone);
-        LapisNfc.forget(gone);
     }
 
     private static volatile Object context;

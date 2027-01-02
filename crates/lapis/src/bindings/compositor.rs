@@ -216,6 +216,10 @@ impl CompositorSession {
     pub(crate) fn has_window(&self) -> bool {
         self.instance.as_ref().is_some_and(|i| i.window.is_some())
     }
+    #[cfg(feature = "rt")]
+    pub(crate) fn window_error(&self) -> Option<&str> {
+        self.instance.as_ref().and_then(|i| i.window_error.as_deref())
+    }
     #[cfg(all(feature = "rt", target_os = "android"))]
     pub(crate) fn haptic(&self, kind: u32) {
         if let Some(window) = self.instance.as_ref().and_then(|i| i.window.as_ref()) {
@@ -226,13 +230,25 @@ impl CompositorSession {
     pub(crate) fn popup_menu(&self, menu: lapis_host::menu::Menu) -> bool {
         self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.popup_menu(menu))
     }
-    #[cfg(all(feature = "rt", any(target_os = "linux", target_os = "macos")))]
+    #[cfg(all(feature = "rt", any(target_os = "linux", target_os = "macos", windows, target_os = "android")))]
     pub fn set_title(&self, title: &str) -> bool {
         self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.set_title(title))
+    }
+    #[cfg(all(feature = "rt", any(windows, target_os = "android")))]
+    pub fn protect_from_capture(&self, on: bool) -> u32 {
+        self.instance.as_ref().and_then(|i| i.window.as_ref()).map_or(0, |w| w.protect_from_capture(on))
     }
     #[cfg(all(feature = "rt", target_os = "linux"))]
     pub fn title_bar(&self, ask: lapis_host::linux::TitleBar) -> bool {
         self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.title_bar(ask))
+    }
+    #[cfg(all(feature = "rt", target_os = "linux"))]
+    pub fn set_window_state(&self, state: u8) -> bool {
+        self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|w| w.set_state(state))
+    }
+    #[cfg(all(feature = "rt", target_os = "linux"))]
+    pub fn resize_window(&self, w: i32, h: i32) -> bool {
+        self.instance.as_ref().and_then(|i| i.window.as_ref()).is_some_and(|win| win.resize(w, h))
     }
     #[cfg(all(feature = "rt", any(target_os = "linux", target_os = "macos", windows)))]
     pub fn activate(&self, action: Option<&str>) -> bool {

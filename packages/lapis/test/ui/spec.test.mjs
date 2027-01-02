@@ -13,7 +13,7 @@ const {Show,Else,For,Switch,Match,Portal,ErrorBoundary,createContext,ref}=UI;
 const text=read=>jsx(Fragment,{get children(){return read();}});
 
 test('API, mount, fine grained text/attribute updates, class preserves instances, disposal',()=>{
- assert.deepEqual(Object.keys(UI).sort(),['onMount','VirtualList','RecycleList','Theme','Window','Await','View','Text','Image','Icon','Input','TextArea','Scroll','Link','exit','drag','swipe','pinch','Context','Else','ErrorBoundary','For','Match','Portal','portal','NavigationStack','NavigationEntries','Single','Sheet','ListDetail','Show','Suspense','Switch','createContext','ref','refresh','render','renderScenes','setLanguage','cls','variants','Presence',
+ assert.deepEqual(Object.keys(UI).sort(),['onMount','VirtualList','RecycleList','Theme','Window','PlatformError','Await','View','Text','Image','Icon','Input','TextArea','Scroll','Link','exit','drag','swipe','pinch','Context','Else','ErrorBoundary','For','Match','Portal','portal','NavigationStack','NavigationEntries','Single','Sheet','ListDetail','Show','Suspense','Switch','createContext','ref','refresh','render','setLanguage','cls','variants','Presence',
   'ResizeObserver','charset','mask','maxLength','singleLine','letterCase',
   'requestAnimationFrame','cancelAnimationFrame',
   // A1: asset handles' variant selection and their Web sources

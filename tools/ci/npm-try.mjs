@@ -48,7 +48,6 @@ const programs = {
   keychain: { template: "lapis", readme: "@lapisui/keychain" },
   notifications: { template: "lapis", readme: "@lapisui/notifications" },
   picker: { template: "lapis", readme: "@lapisui/picker" },
-  window: { template: "lapis", readme: "@lapisui/window" },
   clipboard: { template: "lapis", readme: "@lapisui/clipboard" },
   biometrics: { template: "lapis", readme: "@lapisui/biometrics" },
   "capability-types": { template: "cli", readme: "@lapisui/capability-types", prints: "UNSUPPORTED_OS\n" },
@@ -60,17 +59,17 @@ const programs = {
   // needs a session bus to run
   dbus: { template: "cli", readme: "@typelith/bindgen-dbus", on: "linux" },
   "web-compiler": { vite: [], readme: "@lapisui/compiler", files: { "index.html": '<!doctype html><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
-    "src/main.tsx": 'import "virtual:lapisui/styles";\nimport { render, Text } from "@lapisui/core";\nrender(() => <Text class="p-2">Hello</Text>);\n' } },
+    "src/main.tsx": 'import "virtual:lapisui/styles";\nimport { Window, Text } from "@lapisui/core";\nWindow.open(() => <Text class="p-2">Hello</Text>);\n' } },
   // The Web: what a Vite project gets of the same packages
   "web-lapis": { vite: ["@lapisui/core", "@lapisui/compiler", "@lapisui/kit", "@lapisui/primitives", "@lapisui/editor", "@typelith/i18n", "@typelith/image",
-    "@lapisui/app", "@lapisui/camera", "@lapisui/clipboard", "@lapisui/device", "@lapisui/keychain", "@lapisui/notifications", "@lapisui/picker", "@lapisui/window"], files: { ...KIT,
+    "@lapisui/app", "@lapisui/camera", "@lapisui/clipboard", "@lapisui/device", "@lapisui/keychain", "@lapisui/notifications", "@lapisui/picker"], files: { ...KIT,
     "index.html": '<!doctype html><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
     "vite.config.mjs": 'import i18n from "@typelith/i18n/vite";\nimport lapis from "@lapisui/compiler/vite";\nexport default { plugins: [i18n(), lapis({ include: ["src"] })] };\n',
     "locales/en.po": 'msgid ""\nmsgstr ""\n"Language: en\\n"\n', "locales/de.po": 'msgid ""\nmsgstr ""\n"Language: de\\n"\n\nmsgid "Hello {name}"\nmsgstr "Hallo {name}"\n',
-    "src/main.tsx": 'import "virtual:lapisui/styles.css";\nimport "virtual:lapisui/styles";\nimport { render, Text, View } from "@lapisui/core";\nimport { Button } from "@lapisui/kit";\nimport { editor } from "@lapisui/editor";\nimport { t } from "@typelith/i18n/macro";\nimport { probeImage } from "@typelith/image";\n' +
-      'import { info } from "@lapisui/app";\nimport { getPermission } from "@lapisui/camera";\nimport { writeText } from "@lapisui/clipboard";\nimport { powerStatus } from "@lapisui/device/power";\n' +
-      'import { sign } from "@lapisui/keychain/signing";\nimport { show } from "@lapisui/notifications";\nimport { openFiles } from "@lapisui/picker";\nimport { currentWindow } from "@lapisui/window";\n' +
-      'const who = "Ada";\nconsole.log(typeof editor, probeImage, info, getPermission, writeText, powerStatus, sign, show, openFiles, currentWindow);\nrender(() => <View><Text>{t`Hello ${who}`}</Text><Button>ok</Button></View>);\n' },
+    "src/main.tsx": 'import "virtual:lapisui/styles.css";\nimport "virtual:lapisui/styles";\nimport { Window, Text, View } from "@lapisui/core";\nimport { Button } from "@lapisui/kit";\nimport { editor } from "@lapisui/editor";\nimport { t } from "@typelith/i18n/macro";\nimport { probeImage } from "@typelith/image";\n' +
+      'import { info } from "@lapisui/app";\nimport { getPermission } from "@lapisui/camera";\nimport { writeText } from "@lapisui/clipboard";\nimport { status as powerStatus } from "@lapisui/device/power";\n' +
+      'import { sign } from "@lapisui/keychain/signing";\nimport { show } from "@lapisui/notifications";\nimport { openFiles } from "@lapisui/picker";\n' +
+      'const who = "Ada";\nconsole.log(typeof editor, probeImage, info, getPermission, writeText, powerStatus, sign, show, openFiles, Window.open);\nWindow.open(() => <View><Text>{t`Hello ${who}`}</Text><Button>ok</Button></View>);\n' },
     manifest: { lith: { locales: ["en", "de"], i18n: { catalogs: "locales/{locale}.po" } } } },
 };
 

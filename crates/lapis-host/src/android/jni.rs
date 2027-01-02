@@ -147,6 +147,9 @@ mod vm {
     /// GlobalRef of lith.lapis.LapisNative (a native thread's FindClass would
     /// use the system class loader, which cannot see app classes).
     static CLASS: AtomicPtr<jni_sys::_jobject> = AtomicPtr::new(std::ptr::null_mut());
+    static WINDOW_CLASS: AtomicPtr<jni_sys::_jobject> = AtomicPtr::new(std::ptr::null_mut());
+    static SET_TITLE: AtomicPtr<jni_sys::_jmethodID> = AtomicPtr::new(std::ptr::null_mut());
+    static SET_CAPTURE_PROTECTION: AtomicPtr<jni_sys::_jmethodID> = AtomicPtr::new(std::ptr::null_mut());
     static ON_WINDOW: AtomicPtr<jni_sys::_jmethodID> = AtomicPtr::new(std::ptr::null_mut());
     static ON_EXIT: AtomicPtr<jni_sys::_jmethodID> = AtomicPtr::new(std::ptr::null_mut());
 
@@ -188,6 +191,20 @@ mod vm {
             jni.delete_local(class);
             CLASS.store(global, Ordering::Release);
             ON_EXIT.store(on_exit, Ordering::Release);
+            let window_class = jni.find_class("lith/lapis/LapisWindow");
+            if window_class.is_null() {
+                jni.clear_exception();
+            } else {
+                let set_title = jni.method_id(window_class, "setTitle", "(Ljava/lang/String;)Z", true);
+                if set_title.is_null() { jni.clear_exception(); }
+                let set_capture = jni.method_id(window_class, "setCaptureProtection", "(Z)Z", true);
+                if set_capture.is_null() { jni.clear_exception(); }
+                SET_TITLE.store(set_title, Ordering::Release);
+                SET_CAPTURE_PROTECTION.store(set_capture, Ordering::Release);
+                let window_global = jni.new_global(window_class);
+                jni.delete_local(window_class);
+                WINDOW_CLASS.store(window_global, Ordering::Release);
+            }
             VM.store(vm, Ordering::Release);
             // lith-core's generic JNI bridge (lith bindgen android) on this app-class-loader thread; an app
             // without the firmware's LithProxy simply has no bridge (its calls answer UNSUPPORTED_OS).
@@ -303,11 +320,54 @@ mod vm {
             });
         }
     }
+
+    pub(crate) fn set_title(title: &str) -> bool {
+        let (vm, class, method) = (
+            VM.load(Ordering::Acquire),
+            WINDOW_CLASS.load(Ordering::Acquire),
+            SET_TITLE.load(Ordering::Acquire),
+        );
+        if vm.is_null() || class.is_null() || method.is_null() {
+            return false;
+        }
+        let units: Vec<u16> = title.split('\0').next().unwrap_or_default().encode_utf16().collect();
+        // SAFETY: `JNI_OnLoad` stored the process `JavaVM*`, the global `LapisWindow` class reference, and its `setTitle(String)Z` static method ID.
+        unsafe {
+            Vm::from_raw(vm).with_env(|env| {
+                let s = env.new_string(&units);
+                if env.clear_exception() || s.is_null() {
+                    return false;
+                }
+                let ok = env.call_static(b'Z', class, method, &[jvalue { l: s }]).z && !env.clear_exception();
+                env.delete_local(s);
+                ok
+            })
+        }
+        .unwrap_or(false)
+    }
+
+    pub(crate) fn set_capture_protection(enabled: bool) -> bool {
+        let (vm, class, method) = (
+            VM.load(Ordering::Acquire),
+            WINDOW_CLASS.load(Ordering::Acquire),
+            SET_CAPTURE_PROTECTION.load(Ordering::Acquire),
+        );
+        if vm.is_null() || class.is_null() || method.is_null() {
+            return false;
+        }
+        // SAFETY: `JNI_OnLoad` stored the process `JavaVM*`, the global `LapisWindow` class reference, and its `setCaptureProtection(Z)Z` static method ID.
+        unsafe {
+            Vm::from_raw(vm).with_env(|env| {
+                env.call_static(b'Z', class, method, &[jvalue { z: enabled }]).z && !env.clear_exception()
+            })
+        }
+        .unwrap_or(false)
+    }
 }
 #[cfg(target_os = "android")]
 pub use vm::java_vm;
 #[cfg(target_os = "android")]
-pub(crate) use vm::{color_scheme, haptic, notify_exit, notify_window, popup_menu};
+pub(crate) use vm::{color_scheme, haptic, notify_exit, notify_window, popup_menu, set_capture_protection, set_title};
 
 #[cfg(test)]
 mod tests {

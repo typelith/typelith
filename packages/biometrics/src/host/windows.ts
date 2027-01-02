@@ -32,7 +32,7 @@ export async function status(): Promise<Contract.BiometricStatus> {
 }
 status satisfies typeof Contract.status;
 
-export async function authenticate(options: Contract.Challenge): Promise<Contract.BiometricOutcome> {
+export async function authenticate(options: Contract.Challenge): Promise<boolean | null> {
   if (!options.reason) throw new PlatformError("UNSUPPORTED_OPTION", new Error("authenticate requires a non-empty reason"));
   if (options.policy === "biometric-or-companion") {
     throw new PlatformError("UNSUPPORTED_OPTION", new Error("Windows Hello does not expose a companion-watch policy"));
@@ -47,9 +47,9 @@ export async function authenticate(options: Contract.Challenge): Promise<Contrac
     }
     const result = await UserConsentVerifier.requestVerificationAsync(options.reason);
     switch (result.kind) {
-      case "verified": return "authenticated";
-      case "canceled": return "cancelled";
-      case "retriesExhausted": return "locked-out";
+      case "verified": return true;
+      case "canceled": return null;
+      case "retriesExhausted": throw new PlatformError("LOCKED", new Error("Windows Hello verification: retriesExhausted"));
       case "deviceNotPresent":
       case "notConfiguredForUser":
         throw new PlatformError("HARDWARE_UNAVAILABLE", new Error("Windows Hello verification: " + result.kind));
@@ -57,7 +57,7 @@ export async function authenticate(options: Contract.Challenge): Promise<Contrac
         throw new PlatformError("SYSTEM_POLICY", new Error("Windows Hello is disabled by system policy"));
       case "deviceBusy":
       case "unrecognized":
-        return "failed";
+        return false;
     }
   } catch (err) {
     throw wrapError(err);

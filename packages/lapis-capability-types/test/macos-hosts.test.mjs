@@ -60,24 +60,24 @@ globalThis.fakes.contacts = {
   CNContact: {}, CNContainer: {},
 };
 
-test("macOS updateContact writes the fields that changed, and a kept row keeps its label", async () => {
+test("macOS update writes the fields that changed, and a kept row keeps its label", async () => {
   const contacts = await host("contacts/src/host/full/macos.ts");
   const same = { displayName: "Ada B. Lovelace", phones: ["1", "2"], emails: ["a@x"] };
   written = {};
-  await contacts.updateContact("id", same);
+  await contacts.update("id", same);
   assert.deepEqual(written, {});
   written = {};
-  await contacts.updateContact("id", { ...same, phones: ["1", "3"] });
+  await contacts.update("id", { ...same, phones: ["1", "3"] });
   assert.deepEqual(written, { phones: [["work", "1"], ["home", "3"]] });
   written = {};
-  await contacts.updateContact("id", { ...same, displayName: "Ada King", emails: ["a@x", "b@x"] });
+  await contacts.update("id", { ...same, displayName: "Ada King", emails: ["a@x", "b@x"] });
   assert.deepEqual(written, { givenName: "Ada King", middleName: "", familyName: "", emails: [["work", "a@x"], ["_$!<Home>!$_", "b@x"]] });
 });
 
 test("a refusal that comes as an error is answered as denied: contacts, calendar, notifications", async () => {
   const contacts = await host("contacts/src/host/full/macos.ts");
   globalThis.fakes.contacts.CNContactStore.status = 0n;
-  assert.equal(await contacts.requestPermission(), "denied");
+  assert.equal(await contacts.permission.request(), "denied");
 
   let calendarStatus = 0n;
   globalThis.fakes.calendar = {
@@ -89,7 +89,7 @@ test("a refusal that comes as an error is answered as denied: contacts, calendar
       init: () => handle({ requestFullAccessToEventsWithCompletion(cb) { calendarStatus = 2n; cb(false, new Error("EKErrorDomain")); } }),
     },
   };
-  assert.equal(await (await host("calendar/src/host/full/macos.ts")).requestPermission(), "denied");
+  assert.equal(await (await host("calendar/src/host/full/macos.ts")).permission.request(), "denied");
 
   let noticeStatus = 0n;
   const center = handle({
@@ -125,6 +125,7 @@ test("a macOS scan that fails gives the manager back", async () => {
     CBUUID: {},
   };
   const bluetooth = await host("bluetooth/src/host/macos.ts");
-  await assert.rejects(bluetooth.scan(), /refused/);
+  const feed = bluetooth.scan();
+  await assert.rejects(feed[Symbol.asyncIterator]().next(), /refused/);
   assert.equal(listening, false);
 });

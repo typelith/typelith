@@ -41,6 +41,8 @@ pub struct MetricsSnapshot {
     /// 0 fine, 1 coarse, 2 none. Hover is independent of precision.
     pub primary_pointer: u8,
     pub can_hover: bool,
+    /// 0 normal, 1 maximized, 2 minimized, 3 fullscreen.
+    pub window_state: u8,
     pub keyboard: KeyboardTransition,
 }
 
@@ -131,6 +133,7 @@ impl WindowHostEndpoint {
             reduce_motion: w[10] & (1 << 25) != 0,
             primary_pointer: ((w[10] >> 26) & 3) as u8,
             can_hover: w[10] & (1 << 28) != 0,
+            window_state: ((w[10] >> 29) & 3) as u8,
             text_scale: f(w[11]),
             keyboard: KeyboardTransition {
                 target_bottom: f(w[8]),
@@ -158,7 +161,8 @@ impl WindowHostEndpoint {
             | ((m.high_contrast as u32) << 24)
             | ((m.reduce_motion as u32) << 25)
             | (u32::from(m.primary_pointer.min(2)) << 26)
-            | ((m.can_hover as u32) << 28);
+            | ((m.can_hover as u32) << 28)
+            | (u32::from(m.window_state.min(3)) << 29);
         let [t, r, b, l] = m.safe_area.map(f32::to_bits);
         let [x, y, w, h] = k.occlusion_rect.map(f32::to_bits);
         let words: [u32; 24] = [
@@ -208,6 +212,7 @@ pub(crate) struct View {
     pub(crate) sample_guide: bool,
     pub(crate) primary_pointer: u8,
     pub(crate) can_hover: bool,
+    pub(crate) window_state: u8,
 }
 
 /// Kernels written in Rust (Linux, Windows, Android) publish through the same validation.
@@ -250,6 +255,7 @@ unsafe extern "C" fn lith_metrics_view(session: *const WindowHostEndpoint, v: Vi
         foreground: v.foreground,
         primary_pointer: v.primary_pointer.min(2),
         can_hover: v.can_hover,
+        window_state: v.window_state.min(3),
         ..old
     };
     if v.sample_guide {
@@ -385,6 +391,7 @@ mod tests {
                 reduce_motion: n & 8 != 0,
                 primary_pointer: (n % 3) as u8,
                 can_hover: n & 16 != 0,
+                window_state: (n % 4) as u8,
                 keyboard: KeyboardTransition {
                     transition_id: key,
                     start_ns: key.rotate_left(32),
@@ -444,6 +451,7 @@ mod tests {
                     sample_guide: true,
                     primary_pointer: 1,
                     can_hover: false,
+                    window_state: 0,
                 },
             );
         };

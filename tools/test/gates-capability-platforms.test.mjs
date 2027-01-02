@@ -85,6 +85,8 @@ test('a stub is found by what it does, not by the name of its file', () => {
   assert.deepEqual(linux('export { has } from "./unimplemented.js";\nexport const clear = async () => 1;'), [says('partial'), ...missing]);
   assert.deepEqual(linux('export const has = async (kind) => { if (kind) throw new PlatformError("NOT_IMPLEMENTED"); return true; };'), [says('partial'), ...missing]);
   assert.deepEqual(linux('const no = () => unsupported();\nexport const has = no;\nexport const canRead = () => false;'), [says('none')]);
+  assert.deepEqual(linux('import { latest } from "@lapisui/capability-types/feed";\nexport const has = opts => latest(async () => unsupported(), opts?.signal);'), [says('none')]);
+  assert.deepEqual(linux('const no = async () => unsupported();\nexport const permission = { get: no, request: no };'), [says('none')]);
 });
 
 test('a published entry declares each Android permission it asks for once', () => {

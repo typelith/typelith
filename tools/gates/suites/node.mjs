@@ -15,6 +15,9 @@ export function nodeFiles(files, workers, { env, pattern, limitMs } = {}) {
   return { ok: r.status === 0, status: r.status, why: `exit code ${r.status}${reds ? `; ${reds}` : ""}`, notRunTests: r.notRun };
 }
 
+/** The tests that did not run, of several runs together. */
+export const sumNotRun = counts => counts.length ? Object.fromEntries(Object.keys(counts[0]).map(kind => [kind, counts.reduce((sum, count) => sum + count[kind], 0)])) : undefined;
+
 /** These type check against the declarations that the build of the Lapis packages writes. */
 export const LAPIS_PROJECTS = ["packages/lapis/test/ui/tsconfig.json", "packages/lapis-editor/tsconfig.json", "packages/camera/tsconfig.json"];
 const LAPIS_BUILT = /^packages\/(?:lapis|lapis-compiler|lapis-primitives|lapis-kit|lapis-capability-types|i18n|os-tester|lapis-editor|camera)\/|e2e-(?:app-)?lapis/;
@@ -48,7 +51,6 @@ export function runTests({ suite, files, workers }) {
   if (failed) return failed;
   // each group also runs after a red one: a known red must not hide that the others never ran
   const results = groups.filter(({ files }) => files.length).map(({ files, alone }) => [files, alone ? nodeFiles(files, 1, { env: { ...widthEnv(workers), ...built }, limitMs: suite.limitMs }) : nodeFiles(files, workers, { env: built, limitMs: suite.limitMs })]);
-  const bad = results.filter(([, r]) => !r.ok), counts = results.map(([, r]) => r.notRunTests).filter(Boolean);
-  const notRunTests = counts.length ? Object.fromEntries(Object.keys(counts[0]).map(kind => [kind, counts.reduce((sum, count) => sum + count[kind], 0)])) : undefined;
+  const bad = results.filter(([, r]) => !r.ok), notRunTests = sumNotRun(results.map(([, r]) => r.notRunTests).filter(Boolean));
   return { ...(bad[0] ?? results[0])[1], notRunTests, why: bad.map(([, r]) => r.why).join("; ") };
 }

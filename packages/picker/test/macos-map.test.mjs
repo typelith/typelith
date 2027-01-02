@@ -26,7 +26,7 @@ test("only an accepted panel returns its URLs", () => {
 async function panels(state) {
   state.PlatformError = PlatformError;
   return importWithStubs(new URL("../src/host/macos.ts", import.meta.url), {
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.lifecycle;",
+    "@lapisui/core/window-runtime": "export const windowClosing = () => state.lifecycle?.mounted ? state.lifecycle.closing : undefined;",
     "@lapisui/capability-types/objc": 'export const objcError = e => e instanceof state.PlatformError ? e : new state.PlatformError("INTERNAL", e);',
     "../gen/macos.gen.js": `
       class Handle {
@@ -101,14 +101,17 @@ test("panels belong to the window while mounted and release their native handles
   const pending = host.pickMedia({ mediaTypes: ["image"], maxItems: 2 });
   await shown;
   life.abort();
-  assert.deepEqual((await pending).files, []);
+  assert.equal(await pending, null);
   assert.deepEqual([state.directory, state.files, state.multiple, state.types], [false, true, true, ["public.image"]]);
   assert.deepEqual([state.live, state.cancelled], [0, 1]);
   state.show = undefined;
-  assert.equal(await host.exportFile(new Blob()), "cancelled");
+  assert.equal(await host.exportFile(new Blob()), null);
   assert.deepEqual([state.show, state.live], [undefined, 0]);
   state.lifecycle = undefined;
   state.fail = true;
   await assert.rejects(host.openFiles(), { code: "INTERNAL" });
+  assert.equal(state.multiple, true);
+  await assert.rejects(host.openFile(), { code: "INTERNAL" });
+  assert.equal(state.multiple, false);
   assert.equal(state.live, 0);
 });

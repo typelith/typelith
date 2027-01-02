@@ -15,4 +15,4 @@ export function signing(keychain?: bigint) {
   });
 }
 
-export const { createSigningKey, getSigningKey, sign, deleteSigningKey } = signing();
+export const { createKey, getKey, sign, removeKey } = signing();

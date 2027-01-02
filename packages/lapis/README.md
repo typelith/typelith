@@ -14,10 +14,10 @@ JSX needs `@lapisui/compiler` on both targets. For native programs, [Getting sta
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 
-const app = render(() => <Text>Hello</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text>Hello</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms
@@ -26,7 +26,7 @@ Built from npm on Linux and macOS, and for the Web with Vite. Android and iOS ap
 
 ## Entries
 
-This is the reference of the API of this package and of `@lapisui/primitives`. Start with the [overview](https://github.com/typelith/typelith/blob/main/docs/lapis/overview.md); classes, themes and variants are in [styling](https://github.com/typelith/typelith/blob/main/docs/lapis/styling.md), signals in [SIGNALS.md](https://github.com/typelith/typelith/blob/main/packages/lapis/SIGNALS.md). The package has no run-time dependencies.
+This is the reference of the API of this package and of `@lapisui/primitives`. Start with the [overview](https://github.com/typelith/typelith/blob/main/docs/lapis/overview.md); classes, themes and variants are in [styling](https://github.com/typelith/typelith/blob/main/docs/lapis/styling.md), signals in [SIGNALS.md](https://github.com/typelith/typelith/blob/main/packages/lapis/SIGNALS.md). Its only run-time dependency is `@typelith/bindgen-runtime` for `PlatformError`.
 
 | Entry | Contents |
 | --- | --- |
@@ -41,9 +41,8 @@ This is the reference of the API of this package and of `@lapisui/primitives`. S
 
 | Export | Behavior |
 | --- | --- |
-| `render(fn, target, options?): App` | On the Web, target is a DOM element; options takes a theme object, initial window data (`window`) and `links: { activate(href) { … } }`, which takes over link clicks that were not cancelled. App has `refresh()`, `dispose()` / `using` (removes the tree at once, no exit animations) and `await using` (waits for async cleanup). |
-| `render(fn, options?): WindowApp` | Natively it opens a window, 800 × 600 by default. `await app.nextFrame()` waits for the next frame, `app.close()` closes the window, `await app.closed` waits for the end of the frame loop. |
-| `renderScenes(id => () => <App scene={id} />, options)` | Several UIKit scenes, each with its own root. |
+| `Window.open(view, options?): Window`, `Window.open(options?): Window` | Opens a window (800 × 600 by default on desktop, a root element in `document.body` on the Web, or a same-origin Web popup when called without a view). `await win.opened` waits for the platform window (or rejects with `PlatformError`), `win.close()` closes it, and `await win.closed` settles when it has closed. |
+| `render(fn, target, options?): App` | Mounts into an existing element `target` (a DOM element on the Web or a native Lapis element); options takes a theme object, initial window data (`window`) and `links: { activate(href) { … } }`, which takes over link clicks that were not cancelled. App has `refresh()`, `dispose()` / `using` (removes the tree at once, no exit animations) and `await using` (waits for async cleanup). |
 | `requestAnimationFrame(callback): number` | Run the callback once with the next frame's time in milliseconds and return a handle. |
 | `cancelAnimationFrame(handle)` | Cancel a pending frame callback. |
 | `View`, `Text`, `Image`, `Icon`, `Input`, `TextArea`, `Scroll`, `Link`, `Path` | Element functions, see "Elements". There is no built-in Button; `@lapisui/primitives` has one. |
@@ -61,7 +60,7 @@ This is the reference of the API of this package and of `@lapisui/primitives`. S
 | `exit(fn, { onDone, onCancel }?)` | Attachment for exit work. fn may return a PromiseLike. |
 | `drag`, `swipe`, `pinch`, `press` | Gesture attachments. |
 | `a11y`, `contextMenu`, `focusWithin`, `avoidKeyboard`, `back` | Attachments for accessibility, context menus, focus within a subtree, the soft keyboard and back navigation. |
-| `Window`, `Theme` | Static getters of the window and the theme, see "Window". |
+| `Window`, `PlatformError`, `Theme` | Window instances, static getters of the current window and the theme, see "Window". |
 | `variants`, `cls` | Recipes and checked class values, see [styling](https://github.com/typelith/typelith/blob/main/docs/lapis/styling.md). |
 | `setLanguage(tag)` | Language the app displays (BCP 47, such as `zh-Hans`), shared by all windows; an empty string follows the system again. CJK glyph choice (Linux, Android), the screen reader language (Linux) and `<html lang>` (Web) follow. `@typelith/i18n/lapis` calls it. |
 | `NavigationStack`, `Single`, `Sheet`, `ListDetail` | See "Navigation". |
@@ -183,7 +182,9 @@ const stack = NavigationStack.entries<Route>({ initial: [{ kind: 'list' }], url:
 
 ## Window
 
-`Window` has static getters: innerWidth, innerHeight, devicePixelRatio, navigation, systemColorScheme, pointer (`{ kind, coarse, hover }`), highContrast, reducedMotion, fontScale, maxFps, safeArea, keyboard, active, root and topLayer. They read the window of the nearest render root, else that of the event being dispatched, else they throw. Reads are tracked. `systemColorScheme` is the preference of the system; what the app shows is `Theme.colorScheme`.
+`Window.open(view, options?)` opens a window and returns a `Window` instance synchronously (`opened`, `closed`, `url`, `title`, `state`, `active`, `titleBarArea`, `close()`, `setState(state)`, `resize(w, h)`, `activate(after?)`, `onClose(fn)`, `protectFromCapture(on)`, `beginMove()`, `showMenu()`). The first window opened with a `view` while `Window.main` is `null` becomes `Window.main`, and its view is retained for `Window.open(options)` and system-opened UIKit scenes. `Window.current` returns the `Window` of the nearest render root, `Window.all` lists open windows, and `Window.canOpen` reports whether another window can be opened.
+
+`Window` also has static and instance getters: innerWidth, innerHeight, devicePixelRatio, navigation, systemColorScheme, pointer (`{ kind, coarse, hover }`), highContrast, reducedMotion, fontScale, maxFps, safeArea, keyboard, active, state, titleBarArea, root and topLayer. Static getters read `Window.current` (the nearest render root, else the event being dispatched, else they throw). Reads are tracked. `systemColorScheme` is the preference of the system; what the app shows is `Theme.colorScheme`.
 
 - `keyboard.height` is the final amount that the keyboard covers; `durationMs` and `curve` describe its animation.
 - The classes `pt-safe`, `pr-safe`, `pb-safe`, `pl-safe`, `px-safe` and `py-safe` pad by the safe area; `-[6px]` adds 6 px. `pb-keyboard` pads by the larger of the bottom safe area and the keyboard, with a new layout.

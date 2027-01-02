@@ -18,8 +18,8 @@ test("Security status codes and Touch ID outcomes", () => {
   for (const interaction of ["allow", "requireUnlocked"])
     assert.throws(() => checkStatus(-25308, interaction), { code: "LOCKED" });
   assert.throws(() => checkStatus(-50), { code: "INTERNAL", message: "-50", cause: "-50" });
-  assert.equal(verified("authenticated"), undefined);
-  for (const [outcome, code] of [["failed", "PERMISSION_DENIED"], ["locked-out", "PERMISSION_DENIED"], ["cancelled", "USER_CANCELLED"]])
+  assert.equal(verified(true), undefined);
+  for (const [outcome, code] of [[false, "PERMISSION_DENIED"], [null, "USER_CANCELLED"]])
     assert.throws(() => verified(outcome), { code });
   assert.throws(() => verified("unknown"), { code: "INTERNAL" });
   assert.equal(application("org.example", "/dir/program"), "org.example");
@@ -104,7 +104,7 @@ const store = `
   }`;
 
 test("Touch ID gates every operation, before access and only after option checks", async () => {
-  const state = { calls: 0, items: [], buffers: [], outcome: "authenticated" };
+  const state = { calls: 0, items: [], buffers: [], outcome: true };
   const host = await importWithStubs(new URL("../src/host/biometric/macos.ts", import.meta.url), {
     "../macos.js": true,
     "./macos-store.js": store,
@@ -119,28 +119,30 @@ test("Touch ID gates every operation, before access and only after option checks
   for (const call of [
     opts => api.getPassword("a", opts), opts => api.getBytes("a", opts),
     opts => api.setPassword("a", "test", opts), opts => api.setBytes("a", Uint8Array.of(0), opts),
-    opts => api.deleteItem("a", opts),
+    opts => api.remove("a", opts),
   ]) {
     await assert.rejects(call({ interaction: "deny" }), { code: "PERMISSION_DENIED" });
     for (const accessibility of ["whenUnlocked", "whenUnlockedThisDeviceOnly"])
       await assert.rejects(call({ accessibility }), { code: "UNSUPPORTED_OPTION" });
   }
   assert.equal(state.calls, 0);
-  state.outcome = "cancelled";
+  state.outcome = null;
   await assert.rejects(api.getBytes("a"), { code: "USER_CANCELLED" });
+  state.error = new PlatformError("LOCKED");
+  await assert.rejects(api.getBytes("a"), { code: "PERMISSION_DENIED" });
   state.error = new PlatformError("HARDWARE_UNAVAILABLE", "detail");
   await assert.rejects(api.getBytes("a"), e => e === state.error && e.code === "HARDWARE_UNAVAILABLE" && e.cause === "detail");
   state.error = new Error("LocalAuthentication failed");
   await assert.rejects(api.getBytes("a"), e => e instanceof PlatformError && e.code === "INTERNAL" && e.cause === state.error);
   assert.equal(state.items.length, 0);
   state.error = undefined;
-  state.outcome = "authenticated";
+  state.outcome = true;
   await api.setPassword("a", "test", { accessibility: "afterFirstUnlock" });
   assert.equal(await api.getPassword("a", { accessibility: "afterFirstUnlockThisDeviceOnly" }), "test");
   await api.setBytes("a", Uint8Array.of(0));
   assert.equal((await api.getBytes("a"))[0], 0);
-  await api.deleteItem("a");
-  assert.equal(state.calls, 8);
+  await api.remove("a");
+  assert.equal(state.calls, 9);
   assert.equal(state.items.length, 5);
   for (const item of state.items) assert.deepEqual(item, { account: "a", service: "program:biometric", interaction: "allow", keychain: 1n });
 });
@@ -151,14 +153,14 @@ test("a duplicate signing key is read back and both candidates are wiped", async
     "../macos-store.js": store,
   }, state);
   const keys = host.signing(2n);
-  const [one, two] = await Promise.all([keys.createSigningKey("id"), keys.createSigningKey("id")]);
+  const [one, two] = await Promise.all([keys.createKey("id"), keys.createKey("id")]);
   assert.equal(state.duplicates, 1);
   assert.deepEqual(one, two);
-  assert.deepEqual(await keys.getSigningKey("id"), one);
+  assert.deepEqual(await keys.getKey("id"), one);
   assert.equal(one.protection, "keychain");
   state.saved[0] = 0;
-  await assert.rejects(keys.createSigningKey("id"), { code: "KEY_INVALIDATED" });
-  await keys.deleteSigningKey("id");
+  await assert.rejects(keys.createKey("id"), { code: "KEY_INVALIDATED" });
+  await keys.removeKey("id");
   await assert.rejects(keys.sign("id", Uint8Array.of(1)), { code: "KEY_INVALIDATED" });
   for (const item of state.items) {
     assert.equal(item.keychain, 2n);

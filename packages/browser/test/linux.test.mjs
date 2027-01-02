@@ -51,7 +51,7 @@ for (const mode of ["dev", "release"]) {
       assert.equal(code, 0, `${out}${err}`);
 
       assert.match(out, /^external external\nno fallback UNSUPPORTED_OS\nfile url UNSUPPORTED_OPTION\nfixed redirect UNSUPPORTED_OPTION\n/);
-      assert.match(out, /\nauth good success \?code=abc&state=S-good\nauth bad state SYSTEM_POLICY\nauth cancelled cancelled\n$/);
+      assert.match(out, /\nauth good \?code=abc&state=S-good\nauth bad state SYSTEM_POLICY\nauth cancelled null\n$/);
 
       const opened = await session.waitOpened(4);
       assert.equal(opened[0], "https://example.org/a?x=1&y=2", "the default browser handler got the URL through the portal");

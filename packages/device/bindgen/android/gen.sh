@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# Regenerates src/gen/android.{gen,jni.gen}.ts of @lapisui/device (the package ships its pre-generated bindings) — module
-# device_android: power (battery sticky broadcast + a woven BroadcastReceiver for ACTION_BATTERY_CHANGED, PowerManager thermal status via
-# Context.getSystemService + --cast, LapisWindow's keep-screen-on flag) and network (ConnectivityManager: active network, its capabilities, a woven default-network callback). See packages/bindgen-android/bindgen/gen-module.sh.
-# Only the ./network entry needs the network permission. The power API shares this binding.
-# Usage: gen.sh [<dest dir>]  (with a dest only the two .ts files are written there: the drift check in test/android.test.mjs)
-# Needs: JDK (javac, jar), ANDROID_HOME (android-29, and android-35 for compiling the firmware).
+# Regenerates src/gen/android.gen.ts of @lapisui/device over `jni` of `lith:ffi`:
+# power (Context.registerReceiver/unregisterReceiver, Intent, IntentFilter, PowerManager, LapisWindow.keepScreenOn)
+# and network (ConnectivityManager, Network, NetworkCapabilities). BroadcastReceiver and NetworkCallback use `extend`.
+# See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module device_android ${1:+--dest "$1"} \
-  --classes 'lith/lapis/LapisContext lith/lapis/LapisWindow android/content/Context android/content/Intent android/content/IntentFilter android/content/BroadcastReceiver android/os/PowerManager android/net/ConnectivityManager android/net/ConnectivityManager$NetworkCallback android/net/Network android/net/NetworkCapabilities' \
-  -- \
-  --roots LapisContext,LapisWindow,Context,Intent,IntentFilter,BroadcastReceiver,PowerManager,ConnectivityManager,ConnectivityManager_NetworkCallback,NetworkCapabilities \
-  --members Context=registerReceiver,unregisterReceiver,getSystemService --members Intent=getIntExtra,getBooleanExtra,ACTION_BATTERY_CHANGED \
-  --members IntentFilter='<init>' --members BroadcastReceiver=- \
-  --members PowerManager=getCurrentThermalStatus --members LapisWindow=keepScreenOn --members '@LapisWindow=keepScreenOn' \
-  --members ConnectivityManager=getActiveNetwork,getNetworkCapabilities,registerDefaultNetworkCallback,unregisterNetworkCallback --members 'ConnectivityManager$NetworkCallback'='<init>' \
-  --members Network=getNetworkHandle --members NetworkCapabilities=hasCapability \
-  --cast Context.getSystemService=android.os.PowerManager,android.net.ConnectivityManager --weave BroadcastReceiver \
-  --weave 'ConnectivityManager$NetworkCallback#onCapabilitiesChanged,onLost' \
-  --members '@ConnectivityManager_NetworkCallback=-' \
-  --members '@Context=getSystemServiceAsConnectivityManager,getSystemServiceAsPowerManager,registerReceiver,unregisterReceiver' \
-  --members '@IntentFilter=initString' \
-  --members '@Network=getNetworkHandle'
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+  --classes 'lith/lapis/LapisWindow android/content/Context android/content/Intent android/content/IntentFilter android/os/PowerManager android/net/ConnectivityManager android/net/Network android/net/NetworkCapabilities' -- \
+  --roots LapisWindow,Context,Intent,IntentFilter,PowerManager,ConnectivityManager,Network,NetworkCapabilities \
+  --members LapisWindow=keepScreenOn \
+  --members 'Context=registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;,unregisterReceiver' \
+  --members Intent=getIntExtra,getBooleanExtra,ACTION_BATTERY_CHANGED \
+  --members 'IntentFilter=<init>(Ljava/lang/String;)V' \
+  --members PowerManager=getCurrentThermalStatus \
+  --members 'ConnectivityManager=getActiveNetwork,getNetworkCapabilities,registerDefaultNetworkCallback(Landroid/net/ConnectivityManager$NetworkCallback;)V,unregisterNetworkCallback(Landroid/net/ConnectivityManager$NetworkCallback;)V' \
+  --members Network=getNetworkHandle \
+  --members NetworkCapabilities=hasCapability \
+  --pool 'Context=registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;,unregisterReceiver' \
+  --pool 'ConnectivityManager=registerDefaultNetworkCallback(Landroid/net/ConnectivityManager$NetworkCallback;)V,unregisterNetworkCallback(Landroid/net/ConnectivityManager$NetworkCallback;)V'

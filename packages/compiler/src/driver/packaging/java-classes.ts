@@ -63,6 +63,11 @@ class Reader {
     return entries;
   }
 
+  /** The Java class name of `JavaClass<"...">` if `n` has that type, else undefined. */
+  javaClass(n: NodeId): string | undefined {
+    const t = this.#seg.types.getType(this.#seg.typeOf(n));
+    return t?.tag === TY_CLASS && t.def === JAVA_CLASS ? this.#ofType(t.typeArgs[0]!) : undefined;
+  }
   /** The Java class that `n`, which is read, is `extend` of: "" when its type does not say; undefined when it is something else. */
   parent(n: NodeId): string | undefined {
     const seg = this.#seg;
@@ -95,9 +100,9 @@ class Reader {
   }
 }
 
-/** The class files by the name of the class, with dots, and what stands in the way of others. */
-export function extendedClasses(fe: FrontendSuccessOutput): { readonly classes: Map<string, Uint8Array>; readonly errors: readonly FrontendDiag[] } {
-  const classes = new Map<string, Uint8Array>(), errors: FrontendDiag[] = [];
+/** The class files by the name of the class, with dots, the internal names of `jni.find` classes, and what stands in the way of others. */
+export function extendedClasses(fe: FrontendSuccessOutput): { readonly classes: Map<string, Uint8Array>; readonly referenced: readonly string[]; readonly errors: readonly FrontendDiag[] } {
+  const classes = new Map<string, Uint8Array>(), referenced = new Set<string>(), errors: FrontendDiag[] = [];
   for (const [key, seg] of fe.tirModules) {
     if (isLibraryModule(key) || fe.executedModules?.has(key) === false) continue;
     const reader = new Reader(seg), called = new Set<NodeId>(), others: NodeId[] = [];
@@ -115,6 +120,8 @@ export function extendedClasses(fe: FrontendSuccessOutput): { readonly classes: 
       const n = asNodeId(i);
       if (reader.parent(n) !== undefined) others.push(n);
       if (!seg.is(n, TK_CALL)) continue;
+      const found = reader.javaClass(n);
+      if (found !== undefined) referenced.add(found.replaceAll(".", "/"));
       const callee = asNodeId(seg.slotA(n)), parent = reader.parent(callee);
       if (parent === undefined) continue;
       called.add(callee);
@@ -125,5 +132,5 @@ export function extendedClasses(fe: FrontendSuccessOutput): { readonly classes: 
     }
     for (const n of others) if (!called.has(n)) attempt(n, () => { throw new Unreadable(n, "call it directly"); });
   }
-  return { classes, errors };
+  return { classes, referenced: [...referenced].sort(), errors };
 }

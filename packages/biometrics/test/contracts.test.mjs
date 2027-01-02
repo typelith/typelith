@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assertHost, CAP_TARGETS, listResolvedFiles } from "../../lapis-capability-types/test/support/contracts.mjs";
+import { assertHost, CAP_TARGETS, listResolvedFiles, refusals } from "../../lapis-capability-types/test/support/contracts.mjs";
 
 const entries = {
   biometrics: ["index"],
@@ -66,8 +66,8 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
               continue;
             }
             const host = await import(new URL("../../" + path, import.meta.url));
-            for (const fn of Object.values(host)) {
-              await assert.rejects(async () => fn(), { code: real ?? (os === "unsupported" ? "UNSUPPORTED_OS" : "NOT_IMPLEMENTED") });
+            for (const call of Object.values(host).flatMap(refusals)) {
+              await assert.rejects(call, { code: real ?? (os === "unsupported" ? "UNSUPPORTED_OS" : "NOT_IMPLEMENTED") });
             }
           }
         }
@@ -91,9 +91,10 @@ for (const [pkg, names] of Object.entries(entries)) {
       const api = await import(new URL(path, base));
       for (const [name, fn] of Object.entries(api)) {
         if (name === "PlatformError") continue;
-        assert.ok(!seen.has(name), name);
+        // location and location/background have a permission and a watch each
+        assert.ok(pkg === "location" || !seen.has(name), name);
         seen.add(name);
-        await assert.rejects(async () => fn(), (e) => e instanceof api.PlatformError && e.code === "UNSUPPORTED_OS");
+        for (const call of refusals(fn)) await assert.rejects(call, (e) => e instanceof api.PlatformError && e.code === "UNSUPPORTED_OS");
       }
     }
   });

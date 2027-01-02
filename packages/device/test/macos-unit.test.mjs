@@ -68,7 +68,7 @@ function initial() {
 
 test("power updates ignore absent batteries, UPSs and repeated readings, and release on failure", async () => {
   const state = initial(), host = await power(state);
-  const feed = host.watchPower(), iterator = feed[Symbol.asyncIterator]();
+  const feed = host.watch(), iterator = feed[Symbol.asyncIterator]();
   assert.deepEqual((await iterator.next()).value, snapshotOf(null, 1n));
   const change = iterator.next();
   state.refresh();
@@ -93,7 +93,7 @@ test("only a refused power source subscription needs the 30 second fallback", as
   t.mock.timers.enable({ apis: ["setInterval"] });
   for (const notifications of [true, false]) {
     const state = { ...initial(), notifications }, host = await power(state);
-    const feed = host.watchPower();
+    const feed = host.watch();
     t.mock.timers.tick(29999);
     assert.equal(state.reads, 1);
     t.mock.timers.tick(1);
@@ -173,10 +173,10 @@ async function network(state) {
 
 test("a gateway change distinguishes two networks with the same status, a reorder does not", async () => {
   const state = { closed: 0 }, host = await network(state);
-  for (const watch of [host.watchDefaultNetwork, host.watchNetwork]) {
+  for (const watch of [host.watchDefault, host.watch]) {
     const feed = watch(), it = feed[Symbol.asyncIterator]();
     state.receive(path);
-    const names = watch === host.watchDefaultNetwork;
+    const names = watch === host.watchDefault;
     assert.deepEqual((await it.next()).value, names ? networkOf(path) : statusOf(path));
     const next = it.next();
     state.receive({ ...path, gateways: [...path.gateways].reverse() });
@@ -195,12 +195,40 @@ test("a gateway change distinguishes two networks with the same status, a reorde
 test("the first real path supplies a snapshot and a missing callback times out and closes", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const state = { closed: 0 }, host = await network(state);
-  const snapshot = host.networkStatus();
+  const snapshot = host.status();
   state.receive(path);
   assert.deepEqual(await snapshot, statusOf(path));
   assert.equal(state.closed, 1);
-  const missing = host.networkStatus();
+  const missing = host.status();
   t.mock.timers.tick(30000);
   await assert.rejects(missing, refused("TIMED_OUT"));
   assert.equal(state.closed, 2);
+});
+
+test("an aborted signal ends macOS power and network feeds and releases resources", async () => {
+  const pState = initial(), pHost = await power(pState);
+  const pPre = pHost.watch({ signal: AbortSignal.abort() });
+  assert.equal((await pPre[Symbol.asyncIterator]().next()).done, true);
+  assert.equal(pState.reads, 0, "pre-aborted power feed starts nothing");
+  const pCaller = new AbortController();
+  const pFeed = pHost.watch({ signal: pCaller.signal }), pIt = pFeed[Symbol.asyncIterator]();
+  assert.deepEqual((await pIt.next()).value, snapshotOf(null, 1n));
+  const pWaiting = pIt.next();
+  pCaller.abort();
+  assert.equal((await pWaiting).done, true);
+  assert.equal(pState.closed, 1);
+  assert.deepEqual(pState.cancelled, [7]);
+
+  const nState = { closed: 0 }, nHost = await network(nState);
+  const nPre = nHost.watch({ signal: AbortSignal.abort() });
+  assert.equal((await nPre[Symbol.asyncIterator]().next()).done, true);
+  assert.equal(nState.closed, 0, "pre-aborted network feed starts nothing");
+  const nCaller = new AbortController();
+  const nFeed = nHost.watch({ signal: nCaller.signal }), nIt = nFeed[Symbol.asyncIterator]();
+  nState.receive(path);
+  assert.deepEqual((await nIt.next()).value, statusOf(path));
+  const nWaiting = nIt.next();
+  nCaller.abort();
+  assert.equal((await nWaiting).done, true);
+  assert.equal(nState.closed, 1);
 });

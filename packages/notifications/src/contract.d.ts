@@ -46,7 +46,7 @@ export interface Interaction {
   notificationId: string;
   actionId: string | null;
   reply: string | null;
-  /** For `currentWindow().activate()` of @lapisui/window, to show the window after a button was pressed. Valid once, for a short time. */
+  /** For `Window.prototype.activate` of @lapisui/core, to show the window after a button was pressed. Valid once, for a short time. */
   userAction: UserAction;
   ack(): Promise<void>;
 }

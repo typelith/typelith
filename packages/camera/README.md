@@ -14,12 +14,12 @@ Follow [Getting started](https://github.com/typelith/typelith/blob/main/docs/get
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 import { getPermission } from "@lapisui/camera";
 
 const permission = await getPermission();
-const app = render(() => <Text>Camera permission: {permission}</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text>Camera permission: {permission}</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms

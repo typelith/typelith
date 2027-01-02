@@ -16,6 +16,7 @@ import type { AnchorPlacement, Box, ElementKind, UiEventName } from '../protocol
 import { maxLength as maxLengthFilter, singleLine } from '../../text-input/filters.js';
 import type { InputFilter } from '../../text-input/filters.js';
 import { applyFilters } from '../../text-input/filter-engine.js';
+import { ensureWindowRegistered } from '../../window/window-class.js';
 
 /** Grapheme boundaries of s (0 and length included); code points when Intl.Segmenter is missing. */
 export function graphemeBoundaries(s:string):number[] {
@@ -247,6 +248,7 @@ export class TestingHost extends MountHost<number> {
   private layerRoots:{root:number;hierarchy:number;top:number}|undefined;
   // F6: these members implement the MountHost contract.
   override createWindow(options:RenderOptions):WindowState {
+    ensureWindowRegistered();
     return new WindowState(options,()=>this.element(0),()=>this.element(this.layers().top));
   }
   constructor(readonly sizes: Readonly<Record<string, TestBox>> = {}, override readonly motion: 'instant'|'clock' = 'clock', readonly strictClasses = false) {

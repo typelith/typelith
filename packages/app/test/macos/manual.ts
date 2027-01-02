@@ -1,13 +1,13 @@
 // Run by hand in a disposable app bundle, check the Dock, Finder and sheets, then send the declared URL and document and close the window.
-import { render, View } from "@lapisui/core";
+import { Window, View } from "@lapisui/core";
 import { autostartStatus, deepLinks, openItems, openUrl, revealFile, setAutostart, setBadge } from "@lapisui/app";
 import { alert, confirm } from "@lapisui/app/dialog";
 import { requestReview } from "@lapisui/app/review";
 import { watchLocale } from "@lapisui/app/locale";
 import { execPath } from "lith:process";
 
-const window = render(() => View({}), { width: 480, height: 300 });
-await window.nextFrame();
+const window = Window.open(() => View({}), { width: 480, height: 300 });
+await window.opened;
 const changes = watchLocale();
 const links = deepLinks({ consumer: "manual" });
 const items = openItems({ consumer: "manual" });

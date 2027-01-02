@@ -20,6 +20,7 @@ pub struct WindowMetrics {
     pub active: bool,
     pub primary_pointer: u32,
     pub can_hover: bool,
+    pub state: u32,
 }
 
 impl lith_core::sab::schema::Row for WindowMetrics {
@@ -42,6 +43,7 @@ impl lith_core::sab::schema::Row for WindowMetrics {
         lith_core::sab::schema::Field { name: "active", scalar: lith_core::sab::schema::Scalar::Bool },
         lith_core::sab::schema::Field { name: "primary_pointer", scalar: lith_core::sab::schema::Scalar::U32 },
         lith_core::sab::schema::Field { name: "can_hover", scalar: lith_core::sab::schema::Scalar::Bool },
+        lith_core::sab::schema::Field { name: "state", scalar: lith_core::sab::schema::Scalar::U32 },
     ];
 
     fn encode(&self, out: &mut [u32]) {
@@ -63,6 +65,7 @@ impl lith_core::sab::schema::Row for WindowMetrics {
         out[27] = u32::from(self.active);
         out[28] = self.primary_pointer;
         out[29] = u32::from(self.can_hover);
+        out[30] = self.state;
     }
 
     fn decode(words: &[u32]) -> Self {
@@ -85,6 +88,7 @@ impl lith_core::sab::schema::Row for WindowMetrics {
             active: words[27] != 0,
             primary_pointer: words[28],
             can_hover: words[29] != 0,
+            state: words[30],
         }
     }
 }
@@ -94,7 +98,7 @@ impl WindowMetrics {
     pub const SCHEMA: lith_core::sab::schema::Mirror = lith_core::sab::schema::Mirror {
         name: "WindowMetrics",
         major: 1,
-        version: 0x00010b18,
+        version: 0x0001b284,
         fields: <Self as lith_core::sab::schema::Row>::FIELDS,
         typescript: "packages/lapis/src/protocol/window-metrics.gen.ts",
     };
@@ -102,7 +106,7 @@ impl WindowMetrics {
 
 const _: () = {
     assert!(
-        WindowMetrics::SCHEMA.version() == 0x00010b18
+        WindowMetrics::SCHEMA.version() == 0x0001b284
             && lith_core::sab::slot::FREE == 0
             && lith_core::sab::slot::WRITING == 1
             && lith_core::sab::slot::READY == 2

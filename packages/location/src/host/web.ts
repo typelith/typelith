@@ -1,12 +1,12 @@
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, unsupported, webError, type Feed } from "@lapisui/capability-types";
-import { latestFeed } from "@lapisui/capability-types/feed";
+import { aborted, latest } from "@lapisui/capability-types/feed";
 
 function geo() {
   return globalThis.navigator?.geolocation ?? unsupported();
 }
 
-export async function getPermission(): Promise<Contract.LocationPermission> {
+async function getPermission(): Promise<Contract.LocationPermission> {
   geo();
   if (!navigator.permissions?.query) unsupported();
   try {
@@ -17,7 +17,7 @@ export async function getPermission(): Promise<Contract.LocationPermission> {
   } catch (error) { throw webError(error); }
 }
 
-export async function requestForeground(): Promise<Contract.LocationPermission> {
+async function requestPermission(): Promise<Contract.LocationPermission> {
   try {
     await current({ timeoutMs: 30000 });
     return { state: "granted", scope: "foreground", accuracy: "reduced" };
@@ -31,6 +31,11 @@ export async function requestForeground(): Promise<Contract.LocationPermission> 
     throw error;
   }
 }
+
+export const permission: typeof Contract.permission = {
+  get: getPermission,
+  request: requestPermission,
+};
 
 function position({ coords, timestamp }: GeolocationPosition): Contract.GeoPosition {
   return { latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy, epochMs: timestamp };
@@ -53,20 +58,25 @@ export async function current(options?: Contract.LocationOptions): Promise<Contr
   } catch (error) { throw webError(error); }
 }
 
-export async function watch(options?: Contract.LocationOptions): Promise<Feed<Contract.GeoPosition>> {
-  const service = geo();
-  let id: number | undefined;
-  const feed = latestFeed<Contract.GeoPosition>(() => { if (id !== undefined) service.clearWatch(id); });
-  try {
-    id = service.watchPosition(p => feed.push(position(p)), e => {
-      if (e.code === 3) return; // TIMEOUT: no point within timeoutMs; the browser goes on looking
-      feed.fail(failure(e));
-    }, settings(options));
-  } catch (error) { throw webError(error); }
-  return feed;
+export function watch(options?: Contract.LocationOptions & { signal?: AbortSignal }): Feed<Contract.GeoPosition> {
+  return latest<Contract.GeoPosition>(async (emit, signal) => {
+    const service = geo();
+    let id: number | undefined;
+    const failed = Promise.withResolvers<never>();
+    failed.promise.catch(() => {});
+    try {
+      id = service.watchPosition(p => emit(position(p)), e => {
+        if (e.code === 3) return; // TIMEOUT: no point within timeoutMs; the browser goes on looking
+        failed.reject(failure(e));
+      }, settings(options));
+      await Promise.race([aborted(signal), failed.promise]);
+    } catch (error) {
+      throw webError(error);
+    } finally {
+      if (id !== undefined) service.clearWatch(id);
+    }
+  }, options?.signal);
 }
 
-getPermission satisfies typeof Contract.getPermission;
-requestForeground satisfies typeof Contract.requestForeground;
 current satisfies typeof Contract.current;
 watch satisfies typeof Contract.watch;

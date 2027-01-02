@@ -5,13 +5,22 @@
   "license": "MIT",
   "type": "module",
   "description": "What the modules that `lith bindgen` writes need at run time: the codec and the transport",
-  "files": ["src"],
+  "files": ["src", "dist"],
   "exports": {
     ".": "./src/index.ts",
     "./bincode-le": "./src/bincode-le.ts",
+    "./error": {
+      "lith": "./src/error.ts",
+      "typelith": "./src/error.ts",
+      "types": "./src/error.ts",
+      "default": "./dist/error.js"
+    },
     "./transport": "./src/transport.ts",
     "./bridge": "./src/bridge.ts",
     "./bytes": "./src/bytes.ts",
     "./source": "./src/source.ts"
+  },
+  "scripts": {
+    "build": "node ../../node_modules/typescript7/bin/tsc -p tsconfig.build.json && node ../../tools/build/package-outputs.mjs --stamp bindgen-runtime"
   }
 }

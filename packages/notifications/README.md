@@ -14,7 +14,7 @@ Use the same copy of `@lapisui/core` as your application so clicking a notice ca
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 import { requestPermission, show } from "@lapisui/notifications";
 
 async function notify(): Promise<void> {
@@ -22,8 +22,8 @@ async function notify(): Promise<void> {
     await show({ id: "export", title: "Export complete", body: "Your report is ready." });
   }
 }
-const app = render(() => <Text onClick={() => { void notify(); }}>Notify me</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text onClick={() => { void notify(); }}>Notify me</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 Use the same id to replace the notice. To receive clicks, open `interactions()` before showing the notice, call `ack()` on each interaction you handle and close the feed when done.

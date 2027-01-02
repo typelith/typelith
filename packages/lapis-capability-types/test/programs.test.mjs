@@ -13,7 +13,7 @@ const packages = resolve(import.meta.dirname, "../..");
 const lapis = join(packages, "lapis/types/generated");
 
 // It uses the sealed @lapisui/core/native-test, which the sources of Lapis and not its declarations have: macos.test.mjs compiles it with its own tsconfig.
-const OWN_CONFIG = new Set(["window/test/macos/headless.ts"]);
+const OWN_CONFIG = new Set(["lapis/test/macos/headless.ts"]);
 
 describe("platform end-to-end programs", { concurrency: 3 }, () => {
   for (const os of ["android", "linux", "macos", "windows"]) {

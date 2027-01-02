@@ -296,7 +296,7 @@ async function waylandRegistration(window, between = false) {
     "@typelith/bindgen-dbus/bus": bus,
     "@typelith/bindgen-dbus/portal": true,
     "./bus.js": bus,
-    "@typelith/bindgen-dbus/errors": "export const dbusErrorName = () => null, dbusServiceAbsent = () => false, busError = e => e;",
+    "@typelith/bindgen-dbus/errors": "export const UNKNOWN_IS_FAULT = {}, dbusErrorName = () => null, dbusServiceAbsent = () => false, busError = e => e;",
     "../gen/linux.gen.js": `
       export class GlobalShortcuts {
         async getVersion() { return 1; }
@@ -321,13 +321,13 @@ async function waylandRegistration(window, between = false) {
       }`,
   }, state);
   const linux = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
+    "@lapisui/core/window-runtime": "export const windowClosing = () => state.owner?.mounted ? state.owner.closing : undefined;",
     "lith:process": 'export const env = { WAYLAND_DISPLAY: "wayland-test" };',
-    "./app.js": "export function registerAppShortcut() {}",
+    "./app.js": "export function openAppShortcut() {}",
     "./x11.js": "export const CONTROL=0, LOCKS=[], LOCK_BITS=0, MOD1=0, MOD4=0, SHIFT=0, X11={}, X11Error=Error, displaySocket=()=>undefined;",
-    "./portal.js": "export const { portalHasGlobalShortcuts, registerPortal } = state.portal;",
+    "./portal.js": "export const { portalHasGlobalShortcuts, openPortal } = state.portal;",
   }, state);
-  state.pending = linux.registerShortcut("Ctrl+K", state.handler ?? (() => {}), { scope: "global" }).catch(error => error.code);
+  state.pending = linux.open("Ctrl+K", { scope: "global" }).catch(error => error.code);
   state.owner = undefined; // The version probe yields before registerPortal runs.
   await turn();
   assert.deepEqual(state.calls, ["create"]);
@@ -381,7 +381,7 @@ for (const answers of [[1], [2], [0, 1], [0, 2], [0, 0]]) {
     }
     const result = await state.pending;
     if (bind === 0) {
-      assert.equal(result.effectiveAccelerator, "Ctrl+K");
+      assert.equal(result.accelerator, "Ctrl+K");
       await result.close();
     } else assert.equal(result, (create || bind) === 1 ? "USER_CANCELLED" : "INTERNAL");
     assert.deepEqual(state.closed, []);
@@ -390,8 +390,7 @@ for (const answers of [[1], [2], [0, 1], [0, 2], [0, 0]]) {
   });
 }
 
-test("Wayland global shortcut handler that throws once still gets the next press", async () => {
-  const presses = [], reported = [];
+test("Wayland global shortcut delivers presses and changes through feeds and ends them on signal or close", async () => {
   let pushActivated;
   const bus = `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)};
   export const sessionBus = async () => ({
@@ -438,28 +437,25 @@ test("Wayland global shortcut handler that throws once still gets the next press
       }
       export class Session { async close() {} }`,
   }, state);
-  const orig = console.error;
-  console.error = (...a) => reported.push(a);
-  try {
-    const regPromise = portal.registerPortal({ ctrl: true, alt: false, shift: false, meta: false, key: "K" }, () => {
-      presses.push(presses.length + 1);
-      if (presses.length === 1) throw new Error("boom");
-    }, "Test");
-    await turn();
-    state.matches.get(state.path)(0, created());
-    await turn();
-    state.matches.get(state.path)(0, new Map());
-    const reg = await regPromise;
-    pushActivated("/session/1", "lapis-Ctrl+K");
-    pushActivated("/session/1", "lapis-Ctrl+K");
-    await turn();
-    assert.deepEqual(presses, [1, 2]);
-    assert.equal(reported.length, 1);
-    assert.match(String(reported[0][1]), /boom/);
-    await reg.close();
-  } finally {
-    console.error = orig;
-  }
+  const regPromise = portal.openPortal({ ctrl: true, alt: false, shift: false, meta: false, key: "K" }, "Test");
+  await turn();
+  state.matches.get(state.path)(0, created());
+  await turn();
+  state.matches.get(state.path)(0, new Map());
+  const reg = await regPromise;
+  const presses = reg.presses();
+  const ac = new AbortController();
+  const scoped = reg.presses({ signal: ac.signal });
+  pushActivated("/session/1", "lapis-Ctrl+K");
+  assert.deepEqual(await presses.next(), { done: false, value: undefined });
+  assert.deepEqual(await scoped.next(), { done: false, value: undefined });
+  ac.abort();
+  assert.equal((await scoped.next()).done, true);
+  pushActivated("/session/1", "lapis-Ctrl+K");
+  assert.deepEqual(await presses.next(), { done: false, value: undefined });
+  const end = presses.next();
+  await reg.close();
+  assert.equal((await end).done, true);
 });
 
 test("X11 error packet (kind 0) rejects pending reply and cleans errors", async () => {

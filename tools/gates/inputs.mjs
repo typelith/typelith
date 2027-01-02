@@ -64,7 +64,7 @@ const MEANS = new Map([
   ["tools/gen.mjs", undefined], ["tools/test/gen-steps.test.mjs", undefined], ["tools/bench.mjs", undefined],
   ["packages/lapis-capability-types/test/support/browser.mjs", undefined], ["tests/lapis-probe/census.mjs", undefined], ["tools/test/test-results.test.mjs", undefined],
   // modules that the test writes, or that whoever starts it names
-  ...["packages/compiler/test/host-output.test.mjs", "packages/lapis-compiler/test/spec.test.mjs", "packages/bindgen-android/test-support/host.mjs", "packages/app/test/windows.test.mjs",
+  ...["packages/compiler/test/host-output.test.mjs", "packages/lapis-compiler/test/spec.test.mjs", "packages/bindgen-android/test-support/host.mjs", "packages/bindgen-android/test-support/e2e.mjs", "packages/app/test/windows.test.mjs",
     "packages/background/test/calls.mjs", "packages/clipboard/test/linux.test.mjs"].map(file => [file, undefined]),
   // .git
   ["packages/host-node/src/cache-root.mjs", undefined],

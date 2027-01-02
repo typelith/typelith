@@ -37,6 +37,7 @@ const picker = posixPicker(async request => {
   return outcome.response === 0 ? chosenPaths(outcome) : [];
 });
 
+export const openFile = picker.openFile;
 export const openFiles = picker.openFiles;
 export const openDirectory = picker.openDirectory;
 export const saveFile = picker.saveFile;

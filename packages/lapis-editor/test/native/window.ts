@@ -1,4 +1,4 @@
-import { View, cls, render } from "@lapisui/core"
+import { View, Window, cls } from "@lapisui/core"
 import { editor } from "../../src/native/index.ts"
 import { writerSpec } from "../contract/protocol.ts"
 
@@ -8,7 +8,7 @@ async function main() {
     schema.node("paragraph"),
     schema.node("paragraph", {}, [schema.text("第二段 · 東京")]),
   ])
-  const app = render(
+  const win = Window.open(
     () =>
       View({
         class: cls("p-6 text-xl"),
@@ -40,6 +40,6 @@ async function main() {
       }),
     { width: 720, height: 480 },
   )
-  await app.closed
+  await win.closed
 }
 main()

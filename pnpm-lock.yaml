@@ -482,6 +482,9 @@ importers:
       '@lapisui/compiler':
         specifier: workspace:*
         version: link:../lapis-compiler
+      '@typelith/bindgen-runtime':
+        specifier: workspace:*
+        version: link:../bindgen-runtime
 
   packages/lapis-capability-types:
     dependencies:
@@ -731,9 +734,6 @@ importers:
       '@lapisui/capability-types':
         specifier: workspace:*
         version: link:../lapis-capability-types
-      '@lapisui/window':
-        specifier: workspace:*
-        version: link:../window
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus
@@ -791,24 +791,6 @@ importers:
       '@typelith/bindgen-runtime':
         specifier: workspace:*
         version: link:../bindgen-runtime
-
-  packages/window:
-    dependencies:
-      '@lapisui/capability-types':
-        specifier: workspace:*
-        version: link:../lapis-capability-types
-      '@lapisui/core':
-        specifier: workspace:*
-        version: link:../lapis
-      '@typelith/bindgen-android':
-        specifier: workspace:*
-        version: link:../bindgen-android
-      '@typelith/bindgen-runtime':
-        specifier: workspace:*
-        version: link:../bindgen-runtime
-      '@typelith/bindgen-windows':
-        specifier: workspace:*
-        version: link:../bindgen-windows
 
 packages:
 

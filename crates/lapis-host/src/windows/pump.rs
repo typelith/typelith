@@ -44,8 +44,8 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// POINTER_FLAG_FIRSTBUTTON … POINTER_FLAG_FIFTHBUTTON.
 const ANY_BUTTON: u32 = 0x10 | 0x20 | 0x40 | 0x80 | 0x100;
 
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(Some(0)).collect()
+pub(super) fn wide(s: &str) -> Vec<u16> {
+    s.split('\0').next().unwrap_or_default().encode_utf16().chain(Some(0)).collect()
 }
 fn lo(v: usize) -> u32 {
     (v & 0xffff) as u32

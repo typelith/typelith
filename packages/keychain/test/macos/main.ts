@@ -22,7 +22,7 @@ async function refused(api: ReturnType<typeof passwords>, account: string, opts:
   await rejects(code, () => api.getBytes(account, opts));
   await rejects(code, () => api.setPassword(account, "test", opts));
   await rejects(code, () => api.setBytes(account, Uint8Array.of(1), opts));
-  await rejects(code, () => api.deleteItem(account, opts));
+  await rejects(code, () => api.remove(account, opts));
 }
 
 async function refusals(ref: bigint): Promise<void> {
@@ -54,31 +54,31 @@ async function items(ref: bigint): Promise<void> {
     } finally { data?.fill(0); }
   } finally { source.fill(0); }
   await rejects("CORRUPT", () => api.getPassword("b", opts));
-  await api.deleteItem("b", opts);
-  await api.deleteItem("b", opts);
+  await api.remove("b", opts);
+  await api.remove("b", opts);
   if (await api.getBytes("b", opts) !== null || await api.getPassword("a", opts) !== "é\0🌙") throw new Error("delete");
 }
 
 async function keys(ref: bigint, path: string): Promise<void> {
   const api = signing(ref);
-  if (await api.getSigningKey("key") !== null) throw new Error("unexpected key");
+  if (await api.getKey("key") !== null) throw new Error("unexpected key");
   const create = () => spawnAsync(execPath, ["create", path], { encoding: "utf8" });
   const children = await Promise.all([create(), create()]);
-  const key = await api.getSigningKey("key");
+  const key = await api.getKey("key");
   if (!key || key.protection !== "keychain" || key.publicKey[0] !== 4 || key.publicKey.length !== 65)
     throw new Error("missing public point");
   for (const child of children) {
     if (child.status !== 0 || child.stdout.trim() !== key.publicKey.toHex()) throw new Error("creators disagreed");
   }
-  if ((await api.createSigningKey("key")).publicKey.toHex() !== key.publicKey.toHex()) throw new Error("key replaced");
+  if ((await api.createKey("key")).publicKey.toHex() !== key.publicKey.toHex()) throw new Error("key replaced");
   const publicKey = await crypto.subtle.importKey("raw", key.publicKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
   const message = Uint8Array.of(0, 1, 255);
   const signature = await api.sign("key", message);
   if (signature.length !== 64 || !await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, publicKey, signature, message))
     throw new Error("signature");
-  await api.deleteSigningKey("key");
-  await api.deleteSigningKey("key");
-  if (await api.getSigningKey("key") !== null) throw new Error("key deletion");
+  await api.removeKey("key");
+  await api.removeKey("key");
+  if (await api.getKey("key") !== null) throw new Error("key deletion");
   await rejects("KEY_INVALIDATED", () => api.sign("key", message));
 }
 
@@ -87,7 +87,7 @@ if (argv[2] === "bundle") {
   console.log("bundle");
 } else if (argv[2] === "create") {
   await withoutPrompts(() => existing(argv[3]!, async ref => {
-    const key = await signing(ref).createSigningKey("key");
+    const key = await signing(ref).createKey("key");
     console.log(key.publicKey.toHex());
   }));
 } else {
@@ -100,10 +100,10 @@ if (argv[2] === "bundle") {
     await refused(passwords(ref), "a", deny, "LOCKED");
     await withoutPrompts(async () => {
       const api = signing(ref);
-      await rejects("LOCKED", () => api.getSigningKey("key"));
-      await rejects("LOCKED", () => api.createSigningKey("key"));
+      await rejects("LOCKED", () => api.getKey("key"));
+      await rejects("LOCKED", () => api.createKey("key"));
       await rejects("LOCKED", () => api.sign("key", Uint8Array.of(1)));
-      await rejects("LOCKED", () => api.deleteSigningKey("key"));
+      await rejects("LOCKED", () => api.removeKey("key"));
     });
     if (interaction() !== before) throw new Error("interaction setting changed");
   });
