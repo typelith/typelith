@@ -105,7 +105,8 @@ test("N-07 unsupported texture import must not prompt for a camera grant", async
 test("a portal without the Camera interface is an unsupported system", async () => {
   const { host, state } = await cameraHost();
   state.present = Object.assign(new Error("No such interface"), { dbus: "org.freedesktop.DBus.Error.InvalidArgs" });
-  await assert.rejects(host.getPermission(), { code: "UNSUPPORTED_OS" });
+  await assert.rejects(host.permission.get(), { code: "UNSUPPORTED_OS" });
+  await assert.rejects(host.permission.request(), { code: "UNSUPPORTED_OS" });
   await assert.rejects(host.openRemote(), { code: "UNSUPPORTED_OS" });
 });
 

@@ -573,8 +573,10 @@ export function fromPointer<const T extends string>(type: T, pointer: bigint, op
 /** @internal */
 export function fromPointer(...args: Nobody): never;
 export function fromPointer(type: string, pointer: bigint, options?: { readonly owned?: boolean }): unknown {
-  const of = typeOf(type), native = NativeObject.at(pointer, options?.owned === true);
+  const of = typeOf(type);
   if (!isObjectType(of) || of.nullable) bad(type);
+  if (typeof pointer !== "bigint" || pointer < 0n || pointer >= 2n * INT64) throw new TypeError("fromPointer: the pointer must be a non-negative 64-bit bigint");
+  const native = NativeObject.at(pointer, options?.owned === true);
   return native === undefined ? null : new ObjcObject(native, of.name);
 }
 

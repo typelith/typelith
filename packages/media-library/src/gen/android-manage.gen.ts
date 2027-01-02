@@ -3,7 +3,7 @@
 import { jni } from "lith:ffi";
 
 const $LapisDocument = jni.find("lith.lapis.LapisDocument");
-const $LapisDocument_at = $LapisDocument.staticMethod("at", { arguments: ["android.content.Context?", "android.net.Uri?"], return: "lith.lapis.LapisDocument?" });
+const $LapisDocument_$s_at = $LapisDocument.staticMethod("at", { arguments: ["android.content.Context?", "android.net.Uri?"], return: "lith.lapis.LapisDocument?" });
 const $LapisDocument_open = $LapisDocument.method("open", { arguments: ["lith.lapis.LapisDocument$Callback?"], return: "void" });
 const $LapisDocument_read = $LapisDocument.method("read", { arguments: ["int", "lith.lapis.LapisDocument$Callback?"], return: "void" });
 const $LapisDocument_stat = $LapisDocument.method("stat", { arguments: ["lith.lapis.LapisDocument$Callback?"], return: "void" });
@@ -13,7 +13,7 @@ const $LapisDocument_release = $LapisDocument.method("release", { arguments: [],
 export class LapisDocument extends jni.JavaObject<"lith.lapis.LapisDocument" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisDocument">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisDocument"> | null): LapisDocument | null { return object && new LapisDocument(object); }
-  static at(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.net.Uri"> | null): LapisDocument | null { return LapisDocument.$of($LapisDocument_at(p0, p1)); }
+  static at(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.net.Uri"> | null): LapisDocument | null { return LapisDocument.$of($LapisDocument_$s_at(p0, p1)); }
   open(p0: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_open(this, p0); }
   read(p0: number, p1: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_read(this, p0, p1); }
   stat(p0: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_stat(this, p0); }
@@ -64,12 +64,12 @@ export class ContentResolver extends jni.JavaObject<"android.content.ContentReso
 }
 
 const $ContentUris = jni.find("android.content.ContentUris");
-const $ContentUris_withAppendedId = $ContentUris.staticMethod("withAppendedId", { arguments: ["android.net.Uri", "long"], return: "android.net.Uri" });
+const $ContentUris_$s_withAppendedId = $ContentUris.staticMethod("withAppendedId", { arguments: ["android.net.Uri", "long"], return: "android.net.Uri" });
 /** `android.content.ContentUris` */
 export class ContentUris extends jni.JavaObject<"android.content.ContentUris" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.content.ContentUris">) { super(object); }
   static $of(object: jni.Instance<"android.content.ContentUris"> | null): ContentUris | null { return object && new ContentUris(object); }
-  static withAppendedId(p0: jni.JavaObject<"android.net.Uri">, p1: bigint | number): Uri { return new Uri($ContentUris_withAppendedId(p0, p1)); }
+  static withAppendedId(p0: jni.JavaObject<"android.net.Uri">, p1: bigint | number): Uri { return new Uri($ContentUris_$s_withAppendedId(p0, p1)); }
 }
 
 const $Cursor = jni.find("android.database.Cursor");
@@ -116,25 +116,25 @@ export class Cursor extends jni.JavaObject<"android.database.Cursor" | "java.lan
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }
 
 const $Bundle = jni.find("android.os.Bundle");
-const $Bundle_create = $Bundle.constructorMethod({ arguments: [] });
+const $Bundle_$s_create = $Bundle.constructorMethod({ arguments: [] });
 const $Bundle_putInt = $Bundle.method("putInt", { arguments: ["java.lang.String?", "int"], return: "void" });
 const $Bundle_putString = $Bundle.method("putString", { arguments: ["java.lang.String?", "java.lang.String?"], return: "void" });
 const $Bundle_putStringArray = $Bundle.method("putStringArray", { arguments: ["java.lang.String?", "java.lang.String?[]?"], return: "void" });
@@ -142,28 +142,28 @@ const $Bundle_putStringArray = $Bundle.method("putStringArray", { arguments: ["j
 export class Bundle extends jni.JavaObject<"android.os.Bundle" | "android.os.BaseBundle" | "java.lang.Object" | "java.lang.Cloneable" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.os.Bundle">) { super(object); }
   static $of(object: jni.Instance<"android.os.Bundle"> | null): Bundle | null { return object && new Bundle(object); }
-  static create(): Bundle { return new Bundle($Bundle_create()); }
+  static create(): Bundle { return new Bundle($Bundle_$s_create()); }
   putInt(p0: string | null, p1: number): void { $Bundle_putInt(this, p0, p1); }
   putString(p0: string | null, p1: string | null): void { $Bundle_putString(this, p0, p1); }
   putStringArray(p0: string | null, p1: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null): void { $Bundle_putStringArray(this, p0, p1); }
 }
 
 const $MediaStore = jni.find("android.provider.MediaStore");
-const $MediaStore_setRequireOriginal = $MediaStore.staticMethod("setRequireOriginal", { arguments: ["android.net.Uri"], return: "android.net.Uri" });
+const $MediaStore_$s_setRequireOriginal = $MediaStore.staticMethod("setRequireOriginal", { arguments: ["android.net.Uri"], return: "android.net.Uri" });
 /** `android.provider.MediaStore` */
 export class MediaStore extends jni.JavaObject<"android.provider.MediaStore" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.provider.MediaStore">) { super(object); }
   static $of(object: jni.Instance<"android.provider.MediaStore"> | null): MediaStore | null { return object && new MediaStore(object); }
-  static setRequireOriginal(p0: jni.JavaObject<"android.net.Uri">): Uri { return new Uri($MediaStore_setRequireOriginal(p0)); }
+  static setRequireOriginal(p0: jni.JavaObject<"android.net.Uri">): Uri { return new Uri($MediaStore_$s_setRequireOriginal(p0)); }
 }
 
 const $MediaStore_Files = jni.find("android.provider.MediaStore$Files");
-const $MediaStore_Files_getContentUri = $MediaStore_Files.staticMethod("getContentUri", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $MediaStore_Files_$s_getContentUri = $MediaStore_Files.staticMethod("getContentUri", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.provider.MediaStore$Files` */
 export class MediaStore_Files extends jni.JavaObject<"android.provider.MediaStore$Files" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.provider.MediaStore$Files">) { super(object); }
   static $of(object: jni.Instance<"android.provider.MediaStore$Files"> | null): MediaStore_Files | null { return object && new MediaStore_Files(object); }
-  static getContentUri(p0: string | null): Uri | null { return Uri.$of($MediaStore_Files_getContentUri(p0)); }
+  static getContentUri(p0: string | null): Uri | null { return Uri.$of($MediaStore_Files_$s_getContentUri(p0)); }
 }
 
 const $PendingIntent = jni.find("android.app.PendingIntent");
@@ -201,12 +201,12 @@ export class IntentSender extends jni.JavaObject<"android.content.IntentSender" 
 }
 
 const $Collections = jni.find("java.util.Collections");
-const $Collections_singletonList = $Collections.staticMethod("singletonList", { arguments: ["java.lang.Object?"], return: "java.util.List" });
+const $Collections_$s_singletonList = $Collections.staticMethod("singletonList", { arguments: ["java.lang.Object?"], return: "java.util.List" });
 /** `java.util.Collections` */
 export class Collections extends jni.JavaObject<"java.util.Collections" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.util.Collections">) { super(object); }
   static $of(object: jni.Instance<"java.util.Collections"> | null): Collections | null { return object && new Collections(object); }
-  static singletonList(p0: jni.Input<"java.lang.Object"> | null): List { return new List($Collections_singletonList(p0)); }
+  static singletonList(p0: jni.Input<"java.lang.Object"> | null): List { return new List($Collections_$s_singletonList(p0)); }
 }
 
 const $List = jni.find("java.util.List");

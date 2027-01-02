@@ -5,6 +5,7 @@
 import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, eachChunk, type Source } from "@lapisui/capability-types";
+import { withCloseableAsync } from "@typelith/bindgen-android/closeable";
 import { application } from "@typelith/bindgen-android/context";
 import { javaError, javaErrorName } from "@typelith/bindgen-android/errors";
 import {
@@ -19,8 +20,7 @@ import {
 } from "../gen/android.gen.js";
 import { commonMimeType, sendExtras, shareable } from "./android-map.js";
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+const app = (): Context => new Context(application());
 
 let tokenSeq = 0;
 
@@ -40,22 +40,9 @@ async function stageInput(item: Source | File): Promise<StagedFile> {
   using file = LapisFileProvider.prepareStage(app(), token, name, mimeType);
   if (file === null) throw new PlatformError("INTERNAL", "failed to prepare share stage");
   try {
-    {
-      using out = FileOutputStream.create(file);
-      let failed = false;
-      try {
-        await eachChunk(source !== undefined ? await source.openStream() : (item as File).stream(), chunk => out.write(chunk));
-      } catch (e) {
-        failed = true;
-        throw e;
-      } finally {
-        if (failed) {
-          try { out.close_(); } catch {}
-        } else {
-          out.close_();
-        }
-      }
-    }
+    await withCloseableAsync(FileOutputStream.create(file), async out => {
+      await eachChunk(source !== undefined ? await source.openStream() : (item as File).stream(), chunk => out.write(chunk));
+    });
     const uri = LapisFileProvider.uriForStage(app(), token, file.getName() ?? name);
     if (uri === null) throw new PlatformError("INTERNAL", "failed to build FileProvider URI");
     return { token, uri, mimeType };

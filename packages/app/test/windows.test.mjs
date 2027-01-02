@@ -168,7 +168,7 @@ for (const mode of ["dev", "release"]) {
       "primary-closed",
       "secondary true",
       "truth-alert-clicked True",
-      "alert-ok",
+      "alert-ok 0",
       "truth-confirm-ok-clicked True",
       "confirm true",
       "truth-confirm-cancel-clicked True",

@@ -86,10 +86,10 @@
   {
     "issue": 35,
     "stack": "compiler/backend",
-    "tier": "Clang 23 cross IR and object emission, paired with lith-core winrt tests",
-    "entry": "crates/lith-core/tests/fixtures/winrt/aggregate-abi.tsv",
+    "tier": "Clang 23 cross IR and object emission, paired with lith-core com tests",
+    "entry": "crates/lith-core/tests/fixtures/com/aggregate-abi.tsv",
     "producer": "packages/compiler/src/emit/runtime/m5-ffi.ts",
-    "consumer": "crates/lith-core/src/winrt/call.rs",
+    "consumer": "crates/lith-core/src/com/call.rs",
     "observable": "Both classifiers use the same fixed-argument reference rows. Two nested Points occupy four FP registers on Windows ARM64. Clang also checks variadic arguments and returns.",
     "test": "packages/compiler/test/ffi-struct.test.mjs",
     "cases": 14,

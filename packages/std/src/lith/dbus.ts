@@ -801,10 +801,12 @@ export class Signals<T> implements AsyncIterableIterator<T, undefined>, Disposab
     return this.#subscription.next(this) as Promise<IteratorResult<T, undefined>>;
   }
   async return(): Promise<IteratorResult<T, undefined>> {
-    this[Symbol.dispose]();
+    this.close();
     return { done: true, value: undefined };
   }
-  [Symbol.dispose](): void { stop(this.#connection, this.#subscription); }
+  /** Stops listening and discards any signals that were not taken yet. */
+  close(): void { stop(this.#connection, this.#subscription); }
+  [Symbol.dispose](): void { this.close(); }
   [Symbol.asyncIterator](): this { return this; }
 }
 function stop(connection: Connection, subscription: Subscription): void {
@@ -873,7 +875,7 @@ export class Exported<P extends { readonly [name: string]: unknown }, G extends 
     try {
       for (const name of Object.keys(properties)) this.#set(name, properties[name]!.value, false);
     } catch (e) {
-      this[Symbol.dispose]();
+      this.close();
       throw e;
     }
   }
@@ -899,5 +901,7 @@ export class Exported<P extends { readonly [name: string]: unknown }, G extends 
     if (signature === undefined) throw new TypeError(`${this.interface} has no signal ${name}`);
     this.#connection.serving(this.#key).emit(this.path, this.interface, name, writeAll(typesOf(signature), values, i => i < 0 ? name : `Value ${i + 1} of ${name}`));
   }
-  [Symbol.dispose](): void { this.#connection.withdraw(this.#key, this.path, this.interface); }
+  /** Withdraws the object from the bus. */
+  close(): void { this.#connection.withdraw(this.#key, this.path, this.interface); }
+  [Symbol.dispose](): void { this.close(); }
 }

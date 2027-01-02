@@ -13,6 +13,10 @@ export const SetCurrentProcessExplicitAppUserModelID = $fn($lib1.getSymbol("SetC
 export const SHGetKnownFolderPath = $fn($lib1.getSymbol("SHGetKnownFolderPath"), {"arguments":["pointer","uint32","pointer","pointer"],"return":"int32"} as const);
 export const GetModuleFileNameW = $fn($lib2.getSymbol("GetModuleFileNameW"), {"arguments":["pointer","pointer","uint32"],"return":"uint32"} as const);
 export const GetCurrentPackageFamilyName = $fn($lib2.getSymbol("GetCurrentPackageFamilyName"), {"arguments":["pointer","pointer"],"return":"uint32"} as const);
+export const CreateMutexW = $fn($lib2.getSymbol("CreateMutexW"), {"arguments":["pointer","int32","pointer"],"return":"pointer"} as const);
+export const WaitForSingleObject = $fn($lib2.getSymbol("WaitForSingleObject"), {"arguments":["pointer","uint32"],"return":"uint32"} as const);
+export const ReleaseMutex = $fn($lib2.getSymbol("ReleaseMutex"), {"arguments":["pointer"],"return":"int32"} as const);
+export const CloseHandle = $fn($lib2.getSymbol("CloseHandle"), {"arguments":["pointer"],"return":"int32"} as const);
 export const FOLDERID_Programs = new Uint8Array([119, 93, 127, 167, 43, 46, 195, 68, 166, 162, 171, 166, 1, 5, 74, 81]);
 const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
   platform: "windows",

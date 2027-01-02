@@ -63,6 +63,7 @@ export interface InteractionOptions {
   activateWindow?: boolean;
   signal?: AbortSignal;
 }
+/** macOS: one isolate in the process at a time; another gets UNSUPPORTED_OPTION at the first read while the delegate is held. */
 export declare function interactions(options?: InteractionOptions): Feed<Interaction>;
 /** Whether a button can have `authenticationRequired`: true on Android 12 and later, false on older Android, Windows, Linux, macOS and in a browser.
  * When false, say in the notice that the answer is given in the application. */

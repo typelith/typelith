@@ -107,7 +107,7 @@ export function checkCleanup(root, files = tracked(root), modules = LITH_NODE_MO
     if (bodies.has(path)) {
       const code = stripRustComments(bodies.get(path), { blankStrings: true });
       if (lockCount(code) > (locks.get(file) ?? 0)) issues["rust-sync"].push(file);
-      if (/^crates\/lith-core\/src\/winrt[/.]/.test(file) && /\bjni\s*::|::\s*jni\b|\buse\s+[^;]*\bjni\b/.test(code))
+      if (/^crates\/lith-core\/src\/com[/.]/.test(file) && /\bjni\s*::|::\s*jni\b|\buse\s+[^;]*\bjni\b/.test(code))
         issues["layer-deps"].push(file);
     } else if (file === "crates/lapis-gpu/Cargo.toml") {
       if (/^\s*(?:["']?lapis-host["']?\s*=|\[.*dependencies\.["']?lapis-host["']?\]|[^#\n]*\bpackage\s*=\s*["']lapis-host["'])/m.test(read()))

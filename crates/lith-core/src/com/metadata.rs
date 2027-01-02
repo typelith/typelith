@@ -4,7 +4,7 @@
 //! windows-metadata reads the files. They stay loaded, one for each part of Windows that the program uses.
 use super::types::{short, Scalar, Signature, Type};
 use super::{Fail, Kind, Result};
-use crate::winrt::Guid;
+use super::abi::Guid;
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -370,8 +370,8 @@ pub(super) fn is_unsigned(name: &str) -> Result<bool> { Ok(known(name)?.underlyi
 pub(super) fn id(t: &Type) -> Result<Guid> {
     static KNOWN: Mutex<Option<HashMap<String, Guid>>> = Mutex::new(None);
     let key = match t {
-        Type::Any => return Ok(crate::winrt::own::IID_IINSPECTABLE),
-        Type::Unknown => return Ok(crate::winrt::IID_IUNKNOWN),
+        Type::Any => return Ok(super::abi::IID_IINSPECTABLE),
+        Type::Unknown => return Ok(super::abi::IID_IUNKNOWN),
         Type::Interface(_, id) => return Ok(*id),
         _ => t.to_string(),
     };

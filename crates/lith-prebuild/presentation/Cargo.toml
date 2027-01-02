@@ -26,11 +26,5 @@ lapis-host = { path = "../../lapis-host", features = ["launcher"] }
 [target.'cfg(any(target_os = "linux", windows, target_os = "android"))'.dependencies]
 lapis = { path = "../../lapis", features = ["runtime", "text-harfrust", "vulkan"] }
 
-[target.'cfg(target_os = "android")'.dependencies]
-lith-jni = { path = "../../lith-jni", features = ["native"] }
-
-[target.'cfg(windows)'.dependencies]
-lith-winrt = { path = "../../lith-winrt", features = ["native"] }
-
 [lints]
 workspace = true

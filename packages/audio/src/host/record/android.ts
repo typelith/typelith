@@ -2,7 +2,7 @@
 // openPcmStream is NOT_IMPLEMENTED because the optional real-time AAudio audio-rt SPSC micro-shard is not linked.
 import type * as Contract from "../../contract.d.ts";
 import { ownBytes, PlatformError, type Bytes, type OwnedSource } from "@lapisui/capability-types";
-import { application, ensurePermissions, hasPermission, permissionAsked } from "@typelith/bindgen-android/context";
+import { application, ensurePermissions, hasPermission, permissionAsked, requestPermissions } from "@typelith/bindgen-android/context";
 import { readdirSync, readStream, statSync, unlinkSync } from "lith:fs";
 import {
   Context, MediaRecorder, MediaRecorder_AudioEncoder, MediaRecorder_AudioSource, MediaRecorder_OutputFormat,
@@ -114,9 +114,19 @@ class AndroidAudioRecorder implements Contract.Recorder {
   [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
 
-export const microphonePermission: typeof Contract.microphonePermission = async () => {
+function micState(): "prompt" | "granted" | "denied" {
   if (hasPermission(RECORD_AUDIO)) return "granted";
   return permissionAsked(RECORD_AUDIO) ? "denied" : "prompt";
+}
+
+export const permission: typeof Contract.permission = {
+  async get() { return micState(); },
+  async request() {
+    if (micState() !== "granted") {
+      await requestPermissions([RECORD_AUDIO], "request microphone permission");
+    }
+    return micState();
+  },
 };
 
 /** What record() writes with MediaRecorder. */

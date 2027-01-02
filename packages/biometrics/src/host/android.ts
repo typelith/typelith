@@ -3,7 +3,7 @@ import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { activity, application, systemService } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
 import {
   BiometricManager, BiometricPrompt_Builder, CancellationSignal, Context, DialogInterface_OnClickListener,
 } from "../gen/android.gen.js";
@@ -11,26 +11,19 @@ import { outcomeOfError, statusOf } from "./android-map.js";
 
 const BIOMETRIC_SERVICE = "biometric"; // Context.BIOMETRIC_SERVICE
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+export const status: typeof Contract.status = () => javaCallAsync(async () => {
+  using raw = systemService(BIOMETRIC_SERVICE);
+  if (raw === null) return "unavailable";
+  using bm = new BiometricManager(raw.as("android.hardware.biometrics.BiometricManager"));
+  return statusOf(bm.canAuthenticate());
+});
 
-export const status: typeof Contract.status = async () => {
-  try {
-    using raw = systemService(BIOMETRIC_SERVICE);
-    if (raw === null) return "unavailable";
-    using bm = new BiometricManager(raw.as("android.hardware.biometrics.BiometricManager"));
-    return statusOf(bm.canAuthenticate());
-  } catch (error) {
-    throw javaError(error);
-  }
-};
-
-export const authenticate: typeof Contract.authenticate = async options => {
-  if (!options.reason) throw new PlatformError("UNSUPPORTED_OPTION", "reason is required");
-  try {
+export const authenticate: typeof Contract.authenticate = options => {
+  if (!options.reason) return Promise.reject(new PlatformError("UNSUPPORTED_OPTION", "reason is required"));
+  return javaCallAsync(async () => {
     using act = activity();
     using actCtx = act === null ? null : act.as("android.content.Context");
-    using executor = app().getMainExecutor();
+    using executor = new Context(application()).getMainExecutor();
     if (executor === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
     using builder = BiometricPrompt_Builder.create(actCtx ?? application());
     const done = Promise.withResolvers<boolean | null>();
@@ -91,7 +84,5 @@ export const authenticate: typeof Contract.authenticate = async options => {
     using cb = cbExt.create();
     prompt.authenticate(cancel, executor, cb);
     return await done.promise;
-  } catch (error) {
-    throw javaError(error);
-  }
+  });
 };

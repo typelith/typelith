@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { androidHost } from "../../bindgen-android/test-support/host.mjs";
-import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
 test("a notice shown again keeps no handle", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts?handles", import.meta.url), `
@@ -46,16 +45,4 @@ test("a notice shown again keeps no handle", async () => {
     icon: { mimeType: "image/png", openStream: async () => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])]).stream() } });
   assert.equal(fixture.live.size, 1, "all but the application's Context");
   await assert.rejects(host.createChannel({ id: "", name: "n", importance: "default" }), { code: "UNSUPPORTED_OPTION" });
-});
-
-test("the application's Context is asked for once", async () => {
-  const { androidApplication } = await importWithStubs(new URL("../../bindgen-android/src/index.ts", import.meta.url), {
-    "lith:native:jni": `export const Jni = {}, JniListener = {};`,
-  }, {});
-  let asked = 0, app;
-  const context = androidApplication(() => {}, () => { asked++; return app; });
-  assert.throws(context, { code: "UNSUPPORTED_OS" });
-  app = {};
-  for (let i = 0; i < 3; i++) assert.equal(context(), app);
-  assert.equal(asked, 2);
 });

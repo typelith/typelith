@@ -1,4 +1,4 @@
-//! Test-only state shared by the fake JNI and COM dispatchers. Zero is null.
+//! Test-only state of the fake JNI dispatcher. Zero is null.
 //! Never recycle an id while an old callback may still refer to it.
 #[derive(Clone)]
 pub struct Handles<T>(Vec<Option<T>>);

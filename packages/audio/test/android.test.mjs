@@ -1,5 +1,6 @@
 // @lapisui/audio + /record on Android: dev/release E2E against MediaPlayer, MediaSession, AudioManager, and MediaRecorder.
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
@@ -99,3 +100,46 @@ for (const mode of ["dev", "release"]) {
     }
   });
 }
+
+test("main program and Worker share one process-wide audio focus and MediaSession, and survive Worker termination", { skip }, async () => {
+  const APP_W = "dev.typelith.e2eaudio.workers";
+  const M1 = "/data/local/tmp/lith-audio-workers-1";
+  const M2 = "/data/local/tmp/lith-audio-workers-2";
+  const M3 = "/data/local/tmp/lith-audio-workers-3";
+  const built = await buildApk({
+    pkgDir: PKG,
+    mainTs: join(PKG, "test/android/audio-workers-main.ts"),
+    appId: APP_W,
+    name: "E2EAudioWorkers",
+    mode: "dev",
+    extraFiles: { "audio-worker.ts": readFileSync(join(PKG, "test/android/audio-worker.ts"), "utf8") },
+  });
+  try {
+    installAndStart(built.apk, APP_W, { before: () => shell("rm", "-f", M1, M2, M3) });
+    const both = JSON.parse(waitLog(afterPrefix("both "), "both", { seconds: 60 }));
+    assert.deepEqual(both, { main: "playing", worker: "playing" }, "program and Worker must both keep playing without stealing focus");
+
+    const sess = shell("dumpsys", "media_session");
+    const ownSessions = [...sess.matchAll(/package=dev\.typelith\.e2eaudio\.workers\b/g)];
+    assert.equal(ownSessions.length, 1, `expected exactly one MediaSession for the process, got ${ownSessions.length}:\n${sess}`);
+    assert.match(sess, /WorkerTrack/, `expected WorkerTrack metadata on the single MediaSession:\n${sess}`);
+    assert.equal(adb("shell", "touch", M1).status, 0);
+
+    const terminated = JSON.parse(waitLog(afterPrefix("terminated "), "terminated", { seconds: 30 }));
+    assert.deepEqual(terminated, { main: "playing" }, "main player keeps playing after Worker termination");
+    // A lock-screen button after the Worker that owned the session died must not crash and must drop the dead owner.
+    shell("cmd", "media_session", "dispatch", "pause");
+    spawnSync("sleep", ["1"]);
+    assert.equal(adb("shell", "touch", M2).status, 0);
+
+    waitLog(ls => ls.includes("closed") || undefined, "closed", { seconds: 30 });
+    spawnSync("sleep", ["1"]);
+    assert.doesNotMatch(focusStack(), /dev\.typelith\.e2eaudio\.workers\b/, "audio focus is abandoned once main closes and dead Worker is pruned");
+    assert.equal(adb("shell", "touch", M3).status, 0);
+    waitLog(ls => ls.includes("done") || undefined, "done");
+  } finally {
+    shell("rm", "-f", M1, M2, M3);
+    stopApp(APP_W);
+    built.cleanup();
+  }
+});

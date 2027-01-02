@@ -1,4 +1,4 @@
-// macOS @lapisui/calendar/full: EventKit through `lith bindgen objc --ffi` (../../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
+// macOS @lapisui/calendar/full: EventKit through `lith bindgen objc` (../../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
 // Only permission.request() shows the system's dialog: every other call checks the grant first.
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";

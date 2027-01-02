@@ -21,7 +21,7 @@ const GENERATED = [
 ];
 const ready = process.env.ANDROID_HOME && [29, 35].every(api => existsSync(join(process.env.ANDROID_HOME, `platforms/android-${api}/android.jar`))) && !spawnSync("javac", ["-version"]).error;
 const skip = ready ? false : "NOT RUN: needs ANDROID_HOME (with android-29 and android-35) and a JDK (source tools/platform-env/android-env.sh)";
-/** The Android generated files of a directory (both `--ffi` and legacy `.jni.gen.ts` modules). */
+/** The Android generated files of a directory. */
 const androidFiles = dir => readdirSync(dir).filter(f => /^(?:android|handler)(?:[-.].*)?\.gen\.ts$/.test(f)).sort();
 
 test("every package with Android bindings is compared below", () => {

@@ -34,8 +34,8 @@ fn closed() -> Error {
     Error::Message("Library is closed".into())
 }
 
-/// An open shared library and the addresses of the functions the compiler bound from it. Closing it (or dropping it)
-/// unloads it; calls after that are errors, not calls into unmapped code.
+/// An open shared library and the addresses of the functions the compiler bound from it. Closing it (or dropping it, when the
+/// program has no address of it) unloads it; calls after that are errors, not calls into unmapped code.
 pub struct Library {
     handle: Option<libloading::Library>,
     symbols: Vec<usize>,
@@ -43,6 +43,14 @@ pub struct Library {
     in_flight: u32,
     /// `close()` ran while calls were in flight: no new call starts, the last returning one unloads.
     closing: bool,
+    /// The program has addresses of it ([`Library::address`]), and may call them when it has forgotten the library.
+    given: bool,
+}
+impl Drop for Library {
+    fn drop(&mut self) {
+        // only `close` says that they are not used any more
+        if self.given { std::mem::forget(self.handle.take()); }
+    }
 }
 
 impl Library {
@@ -80,7 +88,7 @@ impl Library {
             unsafe { libloading::os::windows::Library::load_with_flags(path.as_ref(), flags) }
         };
         let handle = handle.map_err(|e| Error::Message(format!("dlopen failed: {e}")))?;
-        Ok(Self { handle: Some(handle.into()), symbols: Vec::new(), in_flight: 0, closing: false })
+        Ok(Self { handle: Some(handle.into()), symbols: Vec::new(), in_flight: 0, closing: false, given: false })
     }
     fn handle(&self) -> Result<&libloading::Library> {
         self.handle.as_ref().filter(|_| !self.closing).ok_or_else(closed)
@@ -116,6 +124,12 @@ impl Library {
             return Err(Error::Message("dlsym failed: null symbol".into()));
         }
         Ok(*symbol as usize as u64)
+    }
+    /// The same for the program, which can call it without the library: it stays loaded until `close`.
+    pub fn address(&mut self, name: &str) -> Result<u64> {
+        let address = self.symbol(name)?;
+        self.given = true;
+        Ok(address)
     }
     /// Binds `names` (the compiler's function indices are their positions); a missing one fails the whole bind.
     pub fn bind(&mut self, names: &[std::string::String]) -> Result<()> {
@@ -261,6 +275,27 @@ mod tests {
 
     fn libc_path() -> &'static str {
         if cfg!(windows) { "ucrtbase.dll" } else if cfg!(target_os = "macos") { "/usr/lib/libSystem.B.dylib" } else { "libc.so.6" }
+    }
+
+    /// What `lith bindgen` writes keeps the addresses and not the library.
+    #[cfg(windows)]
+    #[test]
+    fn a_library_stays_for_the_addresses_that_the_program_has() {
+        use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
+        // SAFETY: a string with a zero at its end.
+        let loaded = || !unsafe { GetModuleHandleA(c"avicap32.dll".as_ptr().cast()) }.is_null();
+        let open = || Library::open("avicap32.dll", false).unwrap();
+        open().bind(&names(&["capGetDriverDescriptionW"])).unwrap();
+        assert!(!loaded(), "nothing can call it any more");
+        let mut library = open();
+        library.address("capGetDriverDescriptionW").unwrap();
+        drop(library);
+        assert!(loaded());
+        let mut library = open();
+        library.address("capGetDriverDescriptionW").unwrap();
+        library.close().unwrap();
+        drop(library);
+        assert!(loaded(), "the one that was dropped is still there");
     }
 
     #[test]

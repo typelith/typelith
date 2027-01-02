@@ -21,7 +21,7 @@ export class BiometricPrompt extends jni.JavaObject<"android.hardware.biometrics
 }
 
 const $BiometricPrompt_Builder = jni.find("android.hardware.biometrics.BiometricPrompt$Builder");
-const $BiometricPrompt_Builder_create = $BiometricPrompt_Builder.constructorMethod({ arguments: ["android.content.Context?"] });
+const $BiometricPrompt_Builder_$s_create = $BiometricPrompt_Builder.constructorMethod({ arguments: ["android.content.Context?"] });
 const $BiometricPrompt_Builder_setTitle = $BiometricPrompt_Builder.method("setTitle", { arguments: ["java.lang.CharSequence"], return: "android.hardware.biometrics.BiometricPrompt$Builder" });
 const $BiometricPrompt_Builder_setNegativeButton = $BiometricPrompt_Builder.method("setNegativeButton", { arguments: ["java.lang.CharSequence", "java.util.concurrent.Executor", "android.content.DialogInterface$OnClickListener"], return: "android.hardware.biometrics.BiometricPrompt$Builder" });
 const $BiometricPrompt_Builder_build = $BiometricPrompt_Builder.method("build", { arguments: [], return: "android.hardware.biometrics.BiometricPrompt" });
@@ -29,7 +29,7 @@ const $BiometricPrompt_Builder_build = $BiometricPrompt_Builder.method("build", 
 export class BiometricPrompt_Builder extends jni.JavaObject<"android.hardware.biometrics.BiometricPrompt$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.hardware.biometrics.BiometricPrompt$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.hardware.biometrics.BiometricPrompt$Builder"> | null): BiometricPrompt_Builder | null { return object && new BiometricPrompt_Builder(object); }
-  static create(p0: jni.JavaObject<"android.content.Context"> | null): BiometricPrompt_Builder { return new BiometricPrompt_Builder($BiometricPrompt_Builder_create(p0)); }
+  static create(p0: jni.JavaObject<"android.content.Context"> | null): BiometricPrompt_Builder { return new BiometricPrompt_Builder($BiometricPrompt_Builder_$s_create(p0)); }
   setTitle(p0: jni.Input<"java.lang.CharSequence">): BiometricPrompt_Builder { return new BiometricPrompt_Builder($BiometricPrompt_Builder_setTitle(this, p0)); }
   setNegativeButton(p0: jni.Input<"java.lang.CharSequence">, p1: jni.JavaObject<"java.util.concurrent.Executor">, p2: jni.JavaObject<"android.content.DialogInterface$OnClickListener">): BiometricPrompt_Builder { return new BiometricPrompt_Builder($BiometricPrompt_Builder_setNegativeButton(this, p0, p1, p2)); }
   build(): BiometricPrompt { return new BiometricPrompt($BiometricPrompt_Builder_build(this)); }
@@ -43,12 +43,12 @@ export class BiometricPrompt_AuthenticationCallback extends jni.JavaObject<"andr
 }
 
 const $BiometricPrompt_CryptoObject = jni.find("android.hardware.biometrics.BiometricPrompt$CryptoObject");
-const $BiometricPrompt_CryptoObject_create = $BiometricPrompt_CryptoObject.constructorMethod({ arguments: ["javax.crypto.Cipher"] });
+const $BiometricPrompt_CryptoObject_$s_create = $BiometricPrompt_CryptoObject.constructorMethod({ arguments: ["javax.crypto.Cipher"] });
 /** `android.hardware.biometrics.BiometricPrompt$CryptoObject` */
 export class BiometricPrompt_CryptoObject extends jni.JavaObject<"android.hardware.biometrics.BiometricPrompt$CryptoObject" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.hardware.biometrics.BiometricPrompt$CryptoObject">) { super(object); }
   static $of(object: jni.Instance<"android.hardware.biometrics.BiometricPrompt$CryptoObject"> | null): BiometricPrompt_CryptoObject | null { return object && new BiometricPrompt_CryptoObject(object); }
-  static create(p0: jni.JavaObject<"javax.crypto.Cipher">): BiometricPrompt_CryptoObject { return new BiometricPrompt_CryptoObject($BiometricPrompt_CryptoObject_create(p0)); }
+  static create(p0: jni.JavaObject<"javax.crypto.Cipher">): BiometricPrompt_CryptoObject { return new BiometricPrompt_CryptoObject($BiometricPrompt_CryptoObject_$s_create(p0)); }
 }
 
 const $DialogInterface = jni.find("android.content.DialogInterface");
@@ -77,13 +77,13 @@ export class DialogInterface_OnClickListener extends jni.JavaObject<"android.con
 }
 
 const $CancellationSignal = jni.find("android.os.CancellationSignal");
-const $CancellationSignal_create = $CancellationSignal.constructorMethod({ arguments: [] });
+const $CancellationSignal_$s_create = $CancellationSignal.constructorMethod({ arguments: [] });
 const $CancellationSignal_cancel = $CancellationSignal.method("cancel", { arguments: [], return: "void" });
 /** `android.os.CancellationSignal` */
 export class CancellationSignal extends jni.JavaObject<"android.os.CancellationSignal" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.CancellationSignal">) { super(object); }
   static $of(object: jni.Instance<"android.os.CancellationSignal"> | null): CancellationSignal | null { return object && new CancellationSignal(object); }
-  static create(): CancellationSignal { return new CancellationSignal($CancellationSignal_create()); }
+  static create(): CancellationSignal { return new CancellationSignal($CancellationSignal_$s_create()); }
   cancel(): void { $CancellationSignal_cancel(this); }
 }
 

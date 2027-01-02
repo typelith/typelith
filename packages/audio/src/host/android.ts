@@ -3,7 +3,7 @@
 import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { mediaRequest, PlatformError, type Feed, type MediaRequest, type PlaybackStatus } from "@lapisui/capability-types";
-import { latest, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
+import { latest, queued, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
 import { application } from "@typelith/bindgen-android/context";
 import { javaError } from "@typelith/bindgen-android/errors";
 import {
@@ -680,7 +680,7 @@ class AndroidAudioPlayer implements Contract.AudioPlayer, SessionOwner {
     return scheme === 0 ? null : { encrypted: scheme === 2 };
   }
 
-  async progress(): Promise<Contract.AudioPlaybackProgress> {
+  async progress(): Promise<Contract.AudioProgress> {
     const [position, duration, buffered, track] = this.#snapshot();
     return { position: position / 1000, duration: duration < 0 ? null : duration / 1000, buffered: buffered / 1000, track };
   }
@@ -701,27 +701,30 @@ class AndroidAudioPlayer implements Contract.AudioPlayer, SessionOwner {
     });
   }
 
-  tracks(): Feed<number> {
-    this.#checkOpen();
-    return latest<number>(async (emit, signal) => {
+  tracks(options?: { signal?: AbortSignal }): Feed<number> {
+    return latest<number>(async (emit, signal, end) => {
+      this.#checkOpen();
       const cb = (track: number) => { if (!signal.aborted) emit(track); };
       this.#tracks.add(cb);
-      cb(this.#track);
+      this.#open.signal.addEventListener("abort", end, { once: true, signal });
       signal.addEventListener("abort", () => { this.#tracks.delete(cb); }, { once: true });
-    }, this.#open.signal);
+      cb(this.#track);
+    }, options?.signal);
   }
 
-  commands(): Feed<Contract.PlaybackCommand> {
-    this.#checkOpen();
-    const close = () => { void feed.close(); };
+  commands(options?: { signal?: AbortSignal }): Feed<Contract.PlaybackCommand> {
+    if (this.closed) return queued<Contract.PlaybackCommand>(async () => { this.#checkOpen(); }, options?.signal);
     const cb = (command: "next" | "previous") => { feed.push(command); };
+    const closeFeed = () => { void feed.close(); };
     const feed: EventFeed<Contract.PlaybackCommand> = queuedFeed(() => {
-      this.#open.signal.removeEventListener("abort", close);
+      this.#open.signal.removeEventListener("abort", closeFeed);
       if (this.#commands.delete(cb) && !this.closed) this.refreshSession();
-    }, { discardOnClose: true });
-    this.#commands.add(cb);
-    this.refreshSession();
-    this.#open.signal.addEventListener("abort", close, { once: true });
+    }, { discardOnClose: true, signal: options?.signal });
+    if (!feed.closed) {
+      this.#commands.add(cb);
+      this.refreshSession();
+      this.#open.signal.addEventListener("abort", closeFeed, { once: true });
+    }
     return feed;
   }
 
@@ -730,20 +733,15 @@ class AndroidAudioPlayer implements Contract.AudioPlayer, SessionOwner {
     setSessionMetadata(this, metadata);
   }
 
-  async status(): Promise<PlaybackStatus> {
-    this.#checkOpen();
-    if (this.error !== null) return statusOf("failed", this.error);
-    return statusOf(this.state);
-  }
-
-  changes(): Feed<PlaybackStatus> {
-    this.#checkOpen();
-    return latest<PlaybackStatus>(async (emit, signal) => {
+  status(options?: { signal?: AbortSignal }): Feed<PlaybackStatus> {
+    return latest<PlaybackStatus>(async (emit, signal, end) => {
+      this.#checkOpen();
       const cb = (state: string, error?: string) => { if (!signal.aborted) emit(statusOf(state, error)); };
       this.#watchers.add(cb);
-      cb(this.state, this.error ?? undefined);
+      this.#open.signal.addEventListener("abort", end, { once: true, signal });
       signal.addEventListener("abort", () => { this.#watchers.delete(cb); }, { once: true });
-    }, this.#open.signal);
+      cb(this.state, this.error ?? undefined);
+    }, options?.signal);
   }
 
   async close(): Promise<void> {
@@ -784,4 +782,4 @@ export async function openPlayerWithOutput(source: string | MediaRequest, output
   return player;
 }
 
-export const openAudioPlayer: typeof Contract.openAudioPlayer = source => openPlayerWithOutput(source, null);
+export const open: typeof Contract.open = source => openPlayerWithOutput(source, null);

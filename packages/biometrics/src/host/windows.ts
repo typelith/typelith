@@ -1,15 +1,11 @@
 // Windows (@lapisui/biometrics): Windows Hello via WinRT Windows.Security.Credentials.UI.UserConsentVerifier,
-// projected from Windows.Security.winmd into ../gen/windows.gen.ts via `lith bindgen winmd --ffi`.
+// projected from Windows.Security.winmd into ../gen/windows.gen.ts via `lith bindgen winmd`.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
+import { windowsError } from "@typelith/bindgen-windows/errors";
 import {
   UserConsentVerificationResult, UserConsentVerifier, UserConsentVerifierAvailability,
 } from "../gen/windows.gen.js";
-
-function wrapError(err: unknown): PlatformError {
-  if (err instanceof PlatformError) return err;
-  return new PlatformError("INTERNAL", err);
-}
 
 export async function status(): Promise<Contract.BiometricStatus> {
   try {
@@ -19,7 +15,7 @@ export async function status(): Promise<Contract.BiometricStatus> {
       default: return "unavailable";
     }
   } catch (err) {
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 status satisfies typeof Contract.status;
@@ -51,7 +47,7 @@ export async function authenticate(options: Contract.Challenge): Promise<boolean
         return false;
     }
   } catch (err) {
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 authenticate satisfies typeof Contract.authenticate;

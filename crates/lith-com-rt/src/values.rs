@@ -169,10 +169,10 @@ impl ComObject {
         let of = ComType::get(scope, &of)?;
         Reference::at(address, owned, &of).map(|o| o.map(ComObject::new)).map_err(failure)
     }
-    /// An object of a class of classic COM. The values are those of a call.
-    pub fn create(scope: &mut Scope<'_>, clsid: String, context: u32, of: Pinned<ComInterface>) -> lith::Result<ComValues> {
+    /// An object of a class of classic COM. `receive`: see `ComMember.call`.
+    pub fn create(scope: &mut Scope<'_>, clsid: String, context: u32, of: Pinned<ComInterface>, values: Pinned<ComValues>, receive: Pinned<Any>) -> lith::Result<()> {
         let of = ComInterface::of_program(scope, &of)?;
-        ComValues::outcome(runtime::create(&clsid, context, &of).map(|o| vec![Value::Object(o)]))
+        inside(scope, &values, &receive, || runtime::create(&clsid, context, &of).map(|o| vec![Value::Object(o)]))
     }
     pub fn create_elsewhere(scope: &mut Scope<'_>, clsid: String, context: u32, of: Pinned<ComInterface>, main: bool, completion: StaticCompletion) -> lith::Result<Promise<ComValues>> {
         let of = ComInterface::of_program(scope, &of)?;
@@ -210,25 +210,27 @@ impl ComObject {
     #[lith(receiver)]
     pub fn finish(this: Pinned<ComObject>, scope: &mut Scope<'_>, of: Pinned<ComType>, main: bool, completion: StaticCompletion) -> lith::Result<Promise<ComValues>> {
         let (object, of) = (this.get(scope)?.with(scope, ComObject::open)??, ComType::get(scope, &of)?);
-        let (say, said) = tokio::sync::oneshot::channel();
-        let start = move || runtime::finish(&object, &of, Box::new(move |result| drop(say.send(result))));
-        if main {
-            runtime::on_main(move || if let Err(e) = start() { eprintln!("lith: {:?}", failure(e)) }).map_err(failure)?;
-        } else {
-            start().map_err(failure)?;
-        }
-        completion.scalar(scope, async move { ComValues::outcome(said.await.unwrap_or_else(|_| Err(Fail::Missing("The operation was given up without an end".into())))) })
+        answer(scope, completion, |done| runtime::finish(&object, &of, main, done))
     }
-    /// Has an operation call `handler` while it goes on.
+    /// Has an operation call `handler` while it goes on. `main`: as with `finish`.
     #[lith(receiver)]
-    pub fn progress(this: Pinned<ComObject>, scope: &mut Scope<'_>, of: Pinned<ComType>, handler: Pinned<ComObject>) -> lith::Result<()> {
+    pub fn progress(this: Pinned<ComObject>, scope: &mut Scope<'_>, of: Pinned<ComType>, handler: Pinned<ComObject>, main: bool, completion: StaticCompletion) -> lith::Result<Promise<ComValues>> {
         let (object, of, handler) = (this.get(scope)?.with(scope, ComObject::open)??, ComType::get(scope, &of)?, handler.get(scope)?.with(scope, ComObject::open)??);
-        runtime::progress(&object, &of, handler).map_err(failure)
+        answer(scope, completion, |done| runtime::progress(&object, &of, handler, main, done))
     }
-    pub fn cancel(&self) -> Result<(), Error> {
-        runtime::cancel(&self.open()?).map_err(failure)
+    #[lith(receiver)]
+    pub fn cancel(this: Pinned<ComObject>, scope: &mut Scope<'_>, main: bool, completion: StaticCompletion) -> lith::Result<Promise<ComValues>> {
+        let object = this.get(scope)?.with(scope, ComObject::open)??;
+        answer(scope, completion, |done| runtime::cancel(&object, main, done))
     }
     pub fn close(&mut self) {
         self.reference = None;
     }
+}
+
+/// What an operation says to a question, on any thread.
+fn answer(scope: &mut Scope<'_>, completion: StaticCompletion, ask: impl FnOnce(runtime::Done)) -> lith::Result<Promise<ComValues>> {
+    let (say, said) = tokio::sync::oneshot::channel();
+    ask(Box::new(move |result| drop(say.send(result))));
+    completion.scalar(scope, async move { ComValues::outcome(said.await.unwrap_or_else(|_| Err(Fail::Missing("The operation was given up without an end".into())))) })
 }

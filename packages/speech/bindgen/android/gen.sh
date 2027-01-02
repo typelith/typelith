@@ -4,7 +4,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'android/content/Context android/content/Intent android/content/pm/PackageManager android/speech/tts/TextToSpeech android/speech/tts/TextToSpeech$Engine android/speech/tts/TextToSpeech$OnInitListener android/speech/tts/Voice java/util/Locale java/util/List java/util/Set java/util/Iterator' -- \
   --roots 'Context,Intent,PackageManager,TextToSpeech,TextToSpeech$Engine,TextToSpeech$OnInitListener,Voice,Locale,List,Set,Iterator' \
   --members Context=getPackageManager \

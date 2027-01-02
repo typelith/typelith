@@ -19,6 +19,9 @@ $name = [IO.Path]::GetFileNameWithoutExtension($exe)
 $programs = [Environment]::GetFolderPath('Programs')
 $lnk = Join-Path $programs ($name + '.lnk')
 if (Test-Path $lnk) { Remove-Item -Force $lnk }
+foreach ($i in 1..5) { & $exe threads }
+"truth-lnk-alone " + (@(Get-ChildItem $programs -Filter ($name + '.lnk*')).Count -eq 1)
+Remove-Item -Force $lnk
 $title = 'LithToast-' + [guid]::NewGuid().ToString('N').Substring(0, 6)
 & $exe $title 'Body from the test' '800'
 "truth-lnk-exists " + (Test-Path $lnk)
@@ -64,6 +67,7 @@ for (const mode of ["dev", "release"]) {
     const r = session.run(`$exe = '${exe}'\n` + PS, 120);
     assert.equal(r.status, 0, r.stdout);
     const lines = r.stdout.trim().split("\n").map(l => l.trimEnd());
+    assert.deepEqual(lines.splice(0, 6), [...Array(5).fill("registered"), "truth-lnk-alone True"]);
     assert.match(lines[0] ?? "", /^permission (granted|denied) (granted|denied)$/, r.stdout);
     assert.ok(lines.includes("shown"), r.stdout);
     assert.ok(lines.includes("cancelled"), r.stdout);
@@ -84,6 +88,7 @@ test("a toast activation reaches the feed with its action and the typed reply", 
   const state = { toasts: [] };
   const { interactions, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:ffi": WINRT_STUB,
+    "@typelith/bindgen-windows/errors": true,
     "./icon-file.js": "export const iconUrl = undefined;",
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: true });",
     "../gen/windows-winrt.gen.js": `
@@ -127,10 +132,54 @@ test("a toast activation reaches the feed with its action and the typed reply", 
   assert.equal((await next.next()).done, true);
 });
 
+test("clicks while nobody subscribes to interactions() are not retained for later feeds", async () => {
+  const state = { toasts: [], clicks: 0 };
+  const { interactions, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
+    "lith:ffi": WINRT_STUB,
+    "@typelith/bindgen-windows/errors": true,
+    "./icon-file.js": "export const iconUrl = undefined;",
+    "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: true });",
+    "./click.js": "export const clicked = () => { state.clicks++; }, hasWindow = () => true, manual = new Set(), watchWindow = () => {};",
+    "../gen/windows-winrt.gen.js": `
+      const disp = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() { this.close(); } });
+      export const NotificationSetting = { Enabled: 0 };
+      export const ToastDismissalReason = { UserCanceled: 0, ApplicationHidden: 1, TimedOut: 2 };
+      export class ToastActivatedEventArgs {
+        constructor(raw) { this.arguments_ = raw.arguments_; this.userInput = raw.userInput; }
+        close() {} [Symbol.dispose]() {}
+      }
+      export const ToastDismissedEventArgs = { $of: x => x };
+      export const ToastNotificationManager = { createToastNotifier: () => disp({ show(toast) { state.toasts.push(toast); } }) };
+      export const XmlDocument = { create: () => disp({ loadXml(xml) { this.xml = xml; } }) };
+      export const ToastNotification = { createToastNotification: () => disp({
+        tag: "", group: "", suppressPopup: false,
+        onActivated(handler) { this.activate = handler; return disp(); },
+        onDismissed: () => disp(),
+        onFailed: () => disp(),
+      }) };`,
+  }, state);
+  const click = id => state.toasts.at(-1).activate(
+    { close() {} },
+    { as: () => ({ arguments_: "notice:" + id, userInput: null }), close() {}, [Symbol.dispose]() {} },
+  );
+  for (let i = 0; i < 5; i++) {
+    await show({ id: "unsubscribed-" + i, title: "t" });
+    click("unsubscribed-" + i);
+  }
+  assert.equal(state.clicks, 5);
+  const feed = interactions();
+  await show({ id: "live", title: "t" });
+  click("live");
+  const first = (await feed[Symbol.asyncIterator]().next()).value;
+  assert.equal(first.notificationId, "live");
+  await feed.close();
+});
+
 test("an id names one toast in every channel, cancel removes it, and the icon goes into the toast", async () => {
   const state = { calls: [], xml: [], packaged: false, missing: false };
   const { cancel, canRequireAuthentication, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:ffi": WINRT_STUB,
+    "@typelith/bindgen-windows/errors": true,
     "./icon-file.js": `export const iconUrl = async icon => "file:///C:/a&b/" + icon.name;`,
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: state.packaged, aumid: 'Typelith.app' });",
     "../gen/windows-winrt.gen.js": `
@@ -198,6 +247,7 @@ test("a character XML cannot hold is left out, and a toast the user dismissed sh
   const state = { xml: [], quiet: [], toasts: [] };
   const { interactions, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:ffi": WINRT_STUB,
+    "@typelith/bindgen-windows/errors": true,
     "./icon-file.js": "export const iconUrl = undefined;",
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: true });",
     "../gen/windows-winrt.gen.js": `
@@ -234,6 +284,7 @@ test("a Start menu shortcut that is another program's is left as it is", async (
     const state = { target, saved: [] };
     const { ensureAumid } = await importWithStubs(new URL("../src/host/windows-aumid.ts", import.meta.url), {
       "lith:fs": "export const existsSync = () => state.target !== null;",
+      "@typelith/bindgen-windows/errors": `export const windowsError = error => error;`,
       "@typelith/bindgen-windows/win32": `
         export const wide = text => text, executableName = () => "app", lastError = () => 0;
         export const readPointer = b => BigInt(b[0]), readWide = () => "C:\\\\Programs";
@@ -241,7 +292,9 @@ test("a Start menu shortcut that is another program's is left as it is", async (
       "../gen/windows.gen.js": `
         export const CoTaskMemFree = () => {}, FOLDERID_Programs = 0;
         export const GetCurrentPackageFamilyName = () => 15700, SHGetKnownFolderPath = () => 0, SetCurrentProcessExplicitAppUserModelID = () => 0;
-        export const GetModuleFileNameW = () => 15;`,
+        export const GetModuleFileNameW = () => 15;
+        export const CreateMutexW = () => 3n, WaitForSingleObject = mutex => { state.held = mutex; return 0; };
+        export const ReleaseMutex = mutex => { if (state.held === mutex) state.held = 0n; }, CloseHandle = () => {};`,
       "../gen/windows-com.gen.js": `
         const disp = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() {} });
         export const STGM = { STGM_READWRITE: 2 };
@@ -249,10 +302,11 @@ test("a Start menu shortcut that is another program's is left as it is", async (
           getPath(buf) { for (let i = 0; i < state.target.length; i++) buf[i] = state.target.charCodeAt(i); buf[state.target.length] = 0; return 0; },
           setPath() {},
         }) };
-        export const IPersistFile = { from: () => disp({ load() {}, save(path) { state.saved.push(path); } }) };
+        export const IPersistFile = { from: () => disp({ load() {}, save(path) { state.saved.push([path, state.held]); } }) };
         export const IPropertyStore = { from: () => disp({ setValue() {}, commit() {} }) };`,
     }, state);
     ensureAumid();
-    assert.deepEqual(state.saved, ["C:\\Programs\\" + saved + ".lnk"], String(target));
+    assert.deepEqual(state.saved, [["C:\\Programs\\" + saved + ".lnk", 3n]], String(target));
+    assert.equal(state.held, 0n);
   }
 });

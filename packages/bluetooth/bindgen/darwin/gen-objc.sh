@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc CoreBluetooth --ffi --platform macos \
+"$lith" bindgen objc CoreBluetooth --platform macos \
   --roots CBCentralManager,CBPeripheral,CBService,CBCharacteristic,CBUUID,NSUUID,CBCentralManagerDelegate,CBPeripheralDelegate \
   --main CBCentralManager \
   --members CBCentralManager=init,authorization,state,delegate,scanForPeripheralsWithServicesOptions,stopScan,connectPeripheralOptions,cancelPeripheralConnection \

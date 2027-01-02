@@ -4,7 +4,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisFileProvider android/content/Context android/content/Intent android/content/ClipData android/content/ClipData$Item android/net/Uri java/io/File java/io/FileOutputStream java/util/ArrayList' -- \
   --roots 'LapisFileProvider,Context,Intent,ClipData,ClipData$Item,Uri,File,FileOutputStream,ArrayList' \
   --members LapisFileProvider=expireShared,prepareStage,uriForStage,revoke \

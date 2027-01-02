@@ -6,8 +6,7 @@ use super::shape::{generic, Given, Method, Shape, Way, COLLECTIONS};
 use super::types::Type;
 use super::value::{read, read_items, word, write_items, Frame};
 use super::{Fail, Result, Value};
-use crate::winrt::own::{E_BOUNDS, E_NOTIMPL, IID_IINSPECTABLE};
-use crate::winrt::{Guid, RefCount, E_FAIL, E_NOINTERFACE, E_POINTER, IID_IAGILE_OBJECT, IID_IUNKNOWN, S_OK};
+use super::abi::{Guid, E_BOUNDS, E_FAIL, E_NOINTERFACE, E_NOTIMPL, E_POINTER, IID_IAGILE_OBJECT, IID_IINSPECTABLE, IID_IUNKNOWN, S_OK};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -47,6 +46,26 @@ impl Table {
 
 #[repr(C)]
 struct Face { head: Head, object: *const Object, number: usize }
+/// COM objects start with a single owning reference. Only the last release
+/// needs to acquire the preceding writes before destroying the object.
+#[repr(transparent)]
+struct RefCount(std::sync::atomic::AtomicU32);
+
+impl RefCount {
+    fn new() -> Self { Self(std::sync::atomic::AtomicU32::new(1)) }
+
+    fn retain(&self) -> u32 {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+    }
+
+    fn release(&self) -> u32 {
+        use std::sync::atomic::{fence, Ordering};
+        let left = self.0.fetch_sub(1, Ordering::Release) - 1;
+        if left == 0 { fence(Ordering::Acquire); }
+        left
+    }
+}
+
 struct Object { count: RefCount, faces: Box<[Face]>, tables: Arc<[Table]>, answers: Box<dyn Answers> }
 
 /// A new object.

@@ -49,10 +49,10 @@ export class ClipboardManager extends jni.JavaObject<"android.content.ClipboardM
 }
 
 const $ClipData = jni.find("android.content.ClipData");
-const $ClipData_newPlainText = $ClipData.staticMethod("newPlainText", { arguments: ["java.lang.CharSequence?", "java.lang.CharSequence?"], return: "android.content.ClipData?" });
-const $ClipData_newHtmlText = $ClipData.staticMethod("newHtmlText", { arguments: ["java.lang.CharSequence?", "java.lang.CharSequence?", "java.lang.String?"], return: "android.content.ClipData?" });
-const $ClipData_newUri = $ClipData.staticMethod("newUri", { arguments: ["android.content.ContentResolver?", "java.lang.CharSequence?", "android.net.Uri?"], return: "android.content.ClipData?", thread: "pool" });
-const $ClipData_newRawUri = $ClipData.staticMethod("newRawUri", { arguments: ["java.lang.CharSequence?", "android.net.Uri?"], return: "android.content.ClipData?" });
+const $ClipData_$s_newPlainText = $ClipData.staticMethod("newPlainText", { arguments: ["java.lang.CharSequence?", "java.lang.CharSequence?"], return: "android.content.ClipData?" });
+const $ClipData_$s_newHtmlText = $ClipData.staticMethod("newHtmlText", { arguments: ["java.lang.CharSequence?", "java.lang.CharSequence?", "java.lang.String?"], return: "android.content.ClipData?" });
+const $ClipData_$s_newUri = $ClipData.staticMethod("newUri", { arguments: ["android.content.ContentResolver?", "java.lang.CharSequence?", "android.net.Uri?"], return: "android.content.ClipData?", thread: "pool" });
+const $ClipData_$s_newRawUri = $ClipData.staticMethod("newRawUri", { arguments: ["java.lang.CharSequence?", "android.net.Uri?"], return: "android.content.ClipData?" });
 const $ClipData_getDescription = $ClipData.method("getDescription", { arguments: [], return: "android.content.ClipDescription?" });
 const $ClipData_getItemCount = $ClipData.method("getItemCount", { arguments: [], return: "int" });
 const $ClipData_getItemAt = $ClipData.method("getItemAt", { arguments: ["int"], return: "android.content.ClipData$Item?" });
@@ -60,10 +60,10 @@ const $ClipData_getItemAt = $ClipData.method("getItemAt", { arguments: ["int"], 
 export class ClipData extends jni.JavaObject<"android.content.ClipData" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.content.ClipData">) { super(object); }
   static $of(object: jni.Instance<"android.content.ClipData"> | null): ClipData | null { return object && new ClipData(object); }
-  static newPlainText(p0: jni.Input<"java.lang.CharSequence"> | null, p1: jni.Input<"java.lang.CharSequence"> | null): ClipData | null { return ClipData.$of($ClipData_newPlainText(p0, p1)); }
-  static newHtmlText(p0: jni.Input<"java.lang.CharSequence"> | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: string | null): ClipData | null { return ClipData.$of($ClipData_newHtmlText(p0, p1, p2)); }
-  static async newUri(p0: jni.JavaObject<"android.content.ContentResolver"> | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: jni.JavaObject<"android.net.Uri"> | null): Promise<ClipData | null> { return ClipData.$of(await $ClipData_newUri(p0, p1, p2)); }
-  static newRawUri(p0: jni.Input<"java.lang.CharSequence"> | null, p1: jni.JavaObject<"android.net.Uri"> | null): ClipData | null { return ClipData.$of($ClipData_newRawUri(p0, p1)); }
+  static newPlainText(p0: jni.Input<"java.lang.CharSequence"> | null, p1: jni.Input<"java.lang.CharSequence"> | null): ClipData | null { return ClipData.$of($ClipData_$s_newPlainText(p0, p1)); }
+  static newHtmlText(p0: jni.Input<"java.lang.CharSequence"> | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: string | null): ClipData | null { return ClipData.$of($ClipData_$s_newHtmlText(p0, p1, p2)); }
+  static async newUri(p0: jni.JavaObject<"android.content.ContentResolver"> | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: jni.JavaObject<"android.net.Uri"> | null): Promise<ClipData | null> { return ClipData.$of(await $ClipData_$s_newUri(p0, p1, p2)); }
+  static newRawUri(p0: jni.Input<"java.lang.CharSequence"> | null, p1: jni.JavaObject<"android.net.Uri"> | null): ClipData | null { return ClipData.$of($ClipData_$s_newRawUri(p0, p1)); }
   getDescription(): ClipDescription | null { return ClipDescription.$of($ClipData_getDescription(this)); }
   getItemCount(): number { return $ClipData_getItemCount(this); }
   getItemAt(p0: number): ClipData_Item | null { return ClipData_Item.$of($ClipData_getItemAt(this, p0)); }
@@ -96,32 +96,32 @@ export class ClipDescription extends jni.JavaObject<"android.content.ClipDescrip
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $PersistableBundle = jni.find("android.os.PersistableBundle");
-const $PersistableBundle_create = $PersistableBundle.constructorMethod({ arguments: [] });
+const $PersistableBundle_$s_create = $PersistableBundle.constructorMethod({ arguments: [] });
 const $PersistableBundle_putBoolean = $PersistableBundle.method("putBoolean", { arguments: ["java.lang.String?", "boolean"], return: "void" });
 /** `android.os.PersistableBundle` */
 export class PersistableBundle extends jni.JavaObject<"android.os.PersistableBundle" | "android.os.BaseBundle" | "java.lang.Object" | "java.lang.Cloneable" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.os.PersistableBundle">) { super(object); }
   static $of(object: jni.Instance<"android.os.PersistableBundle"> | null): PersistableBundle | null { return object && new PersistableBundle(object); }
-  static create(): PersistableBundle { return new PersistableBundle($PersistableBundle_create()); }
+  static create(): PersistableBundle { return new PersistableBundle($PersistableBundle_$s_create()); }
   putBoolean(p0: string | null, p1: boolean): void { $PersistableBundle_putBoolean(this, p0, p1); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }
 
 const $InputStream = jni.find("java.io.InputStream");
@@ -136,13 +136,13 @@ export class InputStream extends jni.JavaObject<"java.io.InputStream" | "java.la
 }
 
 const $ByteArrayOutputStream = jni.find("java.io.ByteArrayOutputStream");
-const $ByteArrayOutputStream_create = $ByteArrayOutputStream.constructorMethod({ arguments: [] });
+const $ByteArrayOutputStream_$s_create = $ByteArrayOutputStream.constructorMethod({ arguments: [] });
 const $ByteArrayOutputStream_toByteArray = $ByteArrayOutputStream.method("toByteArray", { arguments: [], return: "byte[]" });
 /** `java.io.ByteArrayOutputStream` */
 export class ByteArrayOutputStream extends jni.JavaObject<"java.io.ByteArrayOutputStream" | "java.io.OutputStream" | "java.lang.Object" | "java.io.Closeable" | "java.io.Flushable"> {
   constructor(object: jni.Instance<"java.io.ByteArrayOutputStream">) { super(object); }
   static $of(object: jni.Instance<"java.io.ByteArrayOutputStream"> | null): ByteArrayOutputStream | null { return object && new ByteArrayOutputStream(object); }
-  static create(): ByteArrayOutputStream { return new ByteArrayOutputStream($ByteArrayOutputStream_create()); }
+  static create(): ByteArrayOutputStream { return new ByteArrayOutputStream($ByteArrayOutputStream_$s_create()); }
   toByteArray(): Uint8Array { return $ByteArrayOutputStream_toByteArray(this); }
 }
 
@@ -158,19 +158,19 @@ export class Bitmap extends jni.JavaObject<"android.graphics.Bitmap" | "java.lan
 }
 
 const $Bitmap_CompressFormat = jni.find("android.graphics.Bitmap$CompressFormat");
-const $Bitmap_CompressFormat_PNG = $Bitmap_CompressFormat.staticField("PNG", "android.graphics.Bitmap$CompressFormat");
+const $Bitmap_CompressFormat_$s_PNG = $Bitmap_CompressFormat.staticField("PNG", "android.graphics.Bitmap$CompressFormat");
 /** `android.graphics.Bitmap$CompressFormat` */
 export class Bitmap_CompressFormat extends jni.JavaObject<"android.graphics.Bitmap$CompressFormat" | "java.lang.Enum" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.graphics.Bitmap$CompressFormat">) { super(object); }
   static $of(object: jni.Instance<"android.graphics.Bitmap$CompressFormat"> | null): Bitmap_CompressFormat | null { return object && new Bitmap_CompressFormat(object); }
-  static get PNG(): Bitmap_CompressFormat { return new Bitmap_CompressFormat($Bitmap_CompressFormat_PNG.get()); }
+  static get PNG(): Bitmap_CompressFormat { return new Bitmap_CompressFormat($Bitmap_CompressFormat_$s_PNG.get()); }
 }
 
 const $BitmapFactory = jni.find("android.graphics.BitmapFactory");
-const $BitmapFactory_decodeByteArray = $BitmapFactory.staticMethod("decodeByteArray", { arguments: ["byte[]?", "int", "int"], return: "android.graphics.Bitmap?", thread: "pool" });
+const $BitmapFactory_$s_decodeByteArray = $BitmapFactory.staticMethod("decodeByteArray", { arguments: ["byte[]?", "int", "int"], return: "android.graphics.Bitmap?", thread: "pool" });
 /** `android.graphics.BitmapFactory` */
 export class BitmapFactory extends jni.JavaObject<"android.graphics.BitmapFactory" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.graphics.BitmapFactory">) { super(object); }
   static $of(object: jni.Instance<"android.graphics.BitmapFactory"> | null): BitmapFactory | null { return object && new BitmapFactory(object); }
-  static async decodeByteArray(p0: Uint8Array | jni.JavaObject<"byte[]"> | null, p1: number, p2: number): Promise<Bitmap | null> { return Bitmap.$of(await $BitmapFactory_decodeByteArray(p0, p1, p2)); }
+  static async decodeByteArray(p0: Uint8Array | jni.JavaObject<"byte[]"> | null, p1: number, p2: number): Promise<Bitmap | null> { return Bitmap.$of(await $BitmapFactory_$s_decodeByteArray(p0, p1, p2)); }
 }

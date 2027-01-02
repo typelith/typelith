@@ -41,10 +41,14 @@ final class IntentsMain {
         open("lithauth://other?code=1");
         System.out.println("router " + LapisIntents.takeNext().getDataString());
         LapisIntents.removeListener(launchToken);
-        // The Worker of a sign-in ends; the next one gets the redirect, but not the late answer to the first
-        LapisIntents.Listener worker = say("worker");
+        // The Worker of a sign-in ends (its jni callback throws IllegalStateException); the next one gets the redirect, but not the late answer to the first
+        boolean[] workerAlive = { true };
+        LapisIntents.Listener worker = new LapisIntents.Listener() {
+            @Override public void onIntent(long id, Intent intent) { System.out.println("worker " + intent.getDataString()); }
+            @Override public int hashCode() { if (!workerAlive[0]) throw new IllegalStateException("ended"); return super.hashCode(); }
+        };
         System.out.println("worker " + (LapisIntents.addRedirectListener("late://callback", "w", worker) != 0));
-        LapisIntents.forget(l -> l == worker);
+        workerAlive[0] = false;
         System.out.println("free " + (LapisIntents.addRedirectListener("late://callback", "n", say("next")) != 0));
         open("late://callback?code=1&state=w");
         open("late://callback?code=1&state=n");

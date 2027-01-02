@@ -1,9 +1,13 @@
 //! Where the callbacks of an isolate / program thread go: each isolate (or thread in standalone bridge tests) that listens
 //! has its own sink, and a call carries its caller's, so what it registers reports there whichever thread runs it.
 //! Callback ids are the listening isolate's own numbers: two isolates may use the same ones without colliding.
+#[cfg(any(feature = "rt", windows, test, feature = "ffi"))]
 use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(any(feature = "rt", windows, test, feature = "ffi"))]
 use std::sync::{Arc, Weak};
+#[cfg(any(windows, test, feature = "ffi"))]
 use std::thread::{current, ThreadId};
+#[cfg(any(feature = "rt", windows, test, feature = "ffi"))]
 use parking_lot::Mutex;
 
 /// Where callbacks go (the export layer forwards them to the Port of the isolate that listens).
@@ -16,12 +20,16 @@ pub trait Sink: Send + Sync {
 }
 
 /// The sink of the isolate that issued a call. None, or no longer alive: nobody hears of its callbacks.
+#[cfg(any(windows, test, feature = "ffi"))]
 pub(crate) type Source = Option<Weak<dyn Sink>>;
 
+#[cfg(any(windows, test, feature = "ffi"))]
 type Owner = (ThreadId, u64);
 
+#[cfg(any(feature = "rt", windows, test, feature = "ffi"))]
 static ISOLATE_ID_READER: AtomicUsize = AtomicUsize::new(0);
 
+#[cfg(any(windows, test, feature = "ffi"))]
 fn current_owner() -> Owner {
     let reader = ISOLATE_ID_READER.load(Ordering::Acquire);
     let isolate_id = if reader == 0 {
@@ -108,8 +116,10 @@ pub(crate) fn with_test_isolate_id<T>(id: u64, f: impl FnOnce() -> T) -> T {
 }
 
 /// The isolates / threads that listen, each with one sink.
+#[cfg(any(windows, test, feature = "ffi"))]
 #[derive(Default)]
 pub(crate) struct Sources(Mutex<Vec<(Owner, Arc<dyn Sink>)>>);
+#[cfg(any(windows, test, feature = "ffi"))]
 impl Sources {
     /// `sink` listens for the calling isolate / thread from here on. True when it replaced another listener, which is told.
     pub(crate) fn open(&self, sink: Arc<dyn Sink>) -> bool {

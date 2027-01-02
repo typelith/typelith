@@ -1,13 +1,12 @@
 // APK assembly for `lith build --target <android triple> --apk`. Everything is the Android SDK's
-// own tools, driven through DriverHost.run: javac + d8 (the fixed firmware under <prefix>/lib/lith/android/firmware, plus the
-// abstract-callback shims weaveCallbacks writes), aapt2 link (binary manifest), our own stored-entry zip writer for classes.dex and
+// own tools, driven through DriverHost.run: javac + d8 (the fixed firmware under <prefix>/lib/lith/android/firmware),
+// aapt2 link (binary manifest), our own stored-entry zip writer for classes.dex and
 // lib/<abi>/libapp.so, zipalign (page-aligned .so) and apksigner with a debug key generated locally on first use
 // (no key is ever committed or shipped in the toolchain prefix). LITH_ANDROID_KEYSTORE names the user's own keystore, with
 // LITH_ANDROID_KEYSTORE_PASSWORD, LITH_ANDROID_KEY_ALIAS and LITH_ANDROID_KEY_PASSWORD.
 import type { DriverHost } from "../host.ts";
 import type { MobileCliHost } from "../commands/mobile.ts";
-import type { NativeRequirements } from "../project/app-modules.ts";
-import { ANDROID_ABI, ANDROID_API, androidFirmware, androidJar, jdkTool, MEDIA_CONFIG, sdkTool, weaveCallbacks, receiverClass } from "./mobile.ts";
+import { ANDROID_ABI, ANDROID_API, androidFirmware, androidJar, jdkTool, MEDIA_CONFIG, sdkTool, receiverClass } from "./mobile.ts";
 import type { AppConfig } from "../project/lith-config.ts";
 import type { FrontendDiag } from "../../fe/diag.ts";
 import type { FrontendSuccessOutput } from "../../fe/session-types.ts";
@@ -100,7 +99,7 @@ export function javaParts(app: AppConfig | undefined, fe: FrontendSuccessOutput)
 }
 
 export interface ApkRequest {
-  /** `<out>.bundle`: AndroidManifest.xml (bundleFiles) and, when the app uses abstract callbacks, the woven shims. */
+  /** `<out>.bundle`: AndroidManifest.xml (bundleFiles) and intermediate files. */
   readonly bundleDir: string;
   /** The linked `libapp.so` (a `--entry library` build). */
   readonly lib: string;
@@ -110,8 +109,6 @@ export interface ApkRequest {
   readonly out: string;
   /** Dev builds are debuggable (`run-as`, jdwp); release builds are not. */
   readonly debuggable: boolean;
-  /** `owner#method(desc)V` shims (requires.abstractCallbacks). */
-  readonly callbacks: readonly string[];
   /** The directory with the resources of the application. */
   readonly resources?: string | undefined;
   /** The notices of third-party code, for `assets/licenses.txt`. */
@@ -158,12 +155,6 @@ export async function buildFirmwareDex(host: ApkHost, prefix: string | undefined
 export async function buildApk(host: DriverHost, r: ApkRequest, firmwareDex: string): Promise<void> {
   const manifest = host.join(r.bundleDir, "AndroidManifest.xml");
   if (!host.exists(manifest)) throw new Error("APK needs the AndroidManifest.xml of --bundle-app: " + manifest);
-  let dex = firmwareDex;
-  if (r.callbacks.length) {
-    const woven = host.join(r.bundleDir, "woven");
-    await weaveCallbacks(host, woven, r.callbacks, firmwareDex);
-    dex = host.join(woven, "classes.dex");
-  }
   const compileJar = androidJar(host, ANDROID_COMPILE_SDK);
   const base = host.join(r.bundleDir, "base.apk");
   const aapt = sdkTool(host, "AAPT2", "aapt2");
@@ -183,7 +174,7 @@ export async function buildApk(host: DriverHost, r: ApkRequest, firmwareDex: str
     "--min-sdk-version", String(ANDROID_API), "--target-sdk-version", String(ANDROID_COMPILE_SDK), ...(r.debuggable ? ["--debug-mode"] : []), "--auto-add-overlay", ...resources]);
   const entries: { name: string; data: Uint8Array; deflate?: boolean }[] = readZip(host.readFile(base), base).filter(e => !e.name.endsWith("/")).map(e => ({ name: e.name, data: e.data }));
   const app = host.readFile(r.lib);
-  entries.push({ name: "classes.dex", data: host.readFile(dex) }, { name: `lib/${r.abi}/libapp.so`, data: app });
+  entries.push({ name: "classes.dex", data: host.readFile(firmwareDex) }, { name: `lib/${r.abi}/libapp.so`, data: app });
   const needed = r.shared?.length ? neededLibraries(app) : [];
   for (const path of r.shared ?? []) {
     const file = path.replace(/^.*[/\\]/, "");
@@ -237,9 +228,9 @@ export async function signingKeystore(host: DriverHost): Promise<string> {
   return path;
 }
 
-/** The dex of the firmware in `dir`: its sources, listed by firmware.json, without the optional ones that no module needs (requires.jvmClasses or jni.find). */
-async function firmwareDex(host: MobileCliHost, prefix: string | undefined, dir: string, needs: NativeRequirements, parts: JavaParts): Promise<string> {
-  const firmware = androidFirmware(host, prefix, true)!, classes = new Map(parts.classes), used = [...needs.get("jvmClasses") ?? [], ...parts.referenced ?? []];
+/** The dex of the firmware in `dir`: its sources, listed by firmware.json, without the optional ones that no module needs (`jni.find` or `android.receivers`). */
+async function firmwareDex(host: MobileCliHost, prefix: string | undefined, dir: string, parts: JavaParts): Promise<string> {
+  const firmware = androidFirmware(host, prefix, true)!, classes = new Map(parts.classes), used = [...parts.referenced ?? []];
   if (parts.receivers.length > 0) {
     used.push(firmware.receiver!.replaceAll(".", "/"));
     for (const entry of parts.receivers) classes.set(receiverClass(entry), namedClass(receiverClass(entry), firmware.receiver!));
@@ -250,13 +241,11 @@ async function firmwareDex(host: MobileCliHost, prefix: string | undefined, dir:
   return buildFirmwareDex(host, prefix, dir, sources, classes, parts.jars);
 }
 
-/** The bundle of a build without --apk: a dex when the program has Java besides the firmware, with the callbacks that its modules need. */
-export async function weaveBundle(host: MobileCliHost, prefix: string | undefined, dir: string, needs: NativeRequirements, parts: JavaParts = NO_PARTS): Promise<void> {
-  const callbacks = needs.get("abstractCallbacks") ?? [];
-  if (callbacks.length === 0 && parts.classes.size + parts.jars.length + parts.receivers.length === 0) return;
-  const dex = await firmwareDex(host, prefix, dir, needs, parts);
-  if (callbacks.length) await weaveCallbacks(host, dir, callbacks, dex);
-  else host.writeFile(host.join(dir, "classes.dex"), host.readFile(dex));
+/** The bundle of a build without --apk: a dex when the program has Java besides the firmware. */
+export async function bundleDex(host: MobileCliHost, prefix: string | undefined, dir: string, parts: JavaParts = NO_PARTS): Promise<void> {
+  if (parts.classes.size + parts.jars.length + parts.receivers.length === 0) return;
+  const dex = await firmwareDex(host, prefix, dir, parts);
+  host.writeFile(host.join(dir, "classes.dex"), host.readFile(dex));
 }
 
 /** The tail of `lith build --apk` after the library link. `<apk>.bundle/` holds the manifest, `libapp.so` and the intermediate files. */
@@ -267,15 +256,14 @@ export async function finishApkBuild(
   prefix: string | undefined,
   rust: string,
   release: boolean,
-  needs: NativeRequirements,
   result?: { output?: string },
   shared: readonly string[] = [],
   licenses?: string,
   parts: JavaParts = NO_PARTS,
 ): Promise<void> {
   const bundleDir = apk + ".bundle";
-  await buildApk(host, { bundleDir, lib, shared, abi: ANDROID_ABI[rust]!, out: apk, debuggable: !release, callbacks: needs.get("abstractCallbacks") ?? [], resources: parts.resources, licenses },
-    await firmwareDex(host, prefix, bundleDir, needs, parts));
+  await buildApk(host, { bundleDir, lib, shared, abi: ANDROID_ABI[rust]!, out: apk, debuggable: !release, resources: parts.resources, licenses },
+    await firmwareDex(host, prefix, bundleDir, parts));
   if (release && host.env("LITH_ANDROID_KEYSTORE") === undefined) {
     host.stderr("warning: this release APK is signed with the local debug key. You can only install it yourself, not publish it, and a build from another machine cannot install over it. Set the keystore with LITH_ANDROID_KEYSTORE.\n");
   }

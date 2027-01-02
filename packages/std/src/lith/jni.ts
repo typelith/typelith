@@ -247,16 +247,16 @@ function found<T>(result: T | undefined, failed: JniValues): T {
 
 /** The exception of Java for what a function threw. */
 function exceptionFor(error: unknown): JniObject {
+  let exception: JniObject | undefined;
   if (error instanceof JavaException) {
-    if (error.object !== undefined) return JavaObject.nativeOf(error.object);
     try {
-      const made = find(error.name).constructorMethod({ arguments: ["java.lang.String"] })(error.message);
-      return JavaObject.nativeOf(made.as("java.lang.Throwable"));
+      const object = error.object ?? find(error.name).constructorMethod({ arguments: ["java.lang.String"] })(error.message);
+      exception = JavaObject.nativeOf(object.as("java.lang.Throwable")); // a handle of our own: the program can close that of the error
     } catch {
       // no such exception with a message: the text says what was meant
     }
   }
-  const exception = JavaObject.nativeOf(state.newRuntimeException(error instanceof Error ? `${error.name}: ${error.message}` : String(error)));
+  exception ??= JavaObject.nativeOf(state.newRuntimeException(error instanceof Error ? `${error.name}: ${error.message}` : String(error)));
   state.passing.push({ exception, error });
   return exception;
 }

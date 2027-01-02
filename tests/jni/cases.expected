@@ -33,6 +33,7 @@ TypeError: "java.util.List<String>" is not a type of Java as it is written here:
 what is not there: java.lang.ClassNotFoundException: no.such.Class | java.lang.NoSuchMethodError: org.example.words.Cases.nope()V
 through functions: false -127 中 32766 -2147483647 9223372036854775806 3.0 1.0E299 null 2 5
 a default method: a listener without a name
+inherited defaults: hix2 okx3 java.lang.IllegalStateException: The program has no function for org.example.words.Cases$Derived.value
 methods of Object: true true true
 no function: java.lang.IllegalStateException: The program has no function for org.example.words.Cases$Everything.b
 a wrong result: java.lang.RuntimeException: TypeError: The result of run must be int
@@ -42,6 +43,7 @@ before and after close: result 1
 before and after close: java.lang.IllegalStateException: The program has closed this object, or has ended
 calls inside calls: result 45
 the same error: true
+the same JavaException: true true
 called by the constructor: 1099511627776 0.5 text org.example.words.Cases$Early
 its methods: true 42
 an abstract super: java.lang.AbstractMethodError

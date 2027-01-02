@@ -4,7 +4,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'android/bluetooth/BluetoothManager android/bluetooth/BluetoothAdapter android/bluetooth/BluetoothDevice android/bluetooth/BluetoothGatt android/bluetooth/BluetoothGattService android/bluetooth/BluetoothGattCharacteristic android/bluetooth/BluetoothProfile android/bluetooth/le/BluetoothLeScanner android/bluetooth/le/ScanFilter android/bluetooth/le/ScanFilter$Builder android/bluetooth/le/ScanSettings android/bluetooth/le/ScanSettings$Builder android/bluetooth/le/ScanResult android/bluetooth/le/ScanRecord android/os/ParcelUuid android/os/Build$VERSION java/util/ArrayList java/util/AbstractList java/util/AbstractCollection java/util/List java/util/Collection java/util/UUID' -- \
   --roots 'BluetoothManager,BluetoothAdapter,BluetoothDevice,BluetoothGatt,BluetoothGattService,BluetoothGattCharacteristic,BluetoothProfile,BluetoothLeScanner,ScanFilter,ScanFilter$Builder,ScanSettings,ScanSettings$Builder,ScanResult,ScanRecord,ParcelUuid,Build$VERSION,ArrayList,UUID' \
   --members BluetoothManager=getAdapter \

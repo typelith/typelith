@@ -4,7 +4,7 @@
 import type { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
 import {
   ArrayList, KeyboardShortcutGroup, KeyboardShortcutInfo, LapisActivity,
   LapisActivity_ShortcutListener, LapisActivity_ShortcutProvider, type List,
@@ -48,24 +48,22 @@ function onProvideKeyboardShortcuts(data: List | null): void {
 
 /** Pushes the table to LapisActivity on the UI thread; installs callbacks with timeout: 0 on hits, clears when empty. */
 function syncShortcuts(): Promise<void> {
-  const next = sync.then(async () => {
-    try {
-      if (entries.size > 0) {
-        if (listener === undefined) {
-          // timeout: 0 so LapisActivity.dispatchKeyEvent never blocks the UI thread on TS.
-          listener = LapisActivity_ShortcutListener.implement({ onShortcut(id) { entries.get(id)?.presses.push(undefined); } }, 0).ref();
-          provider = LapisActivity_ShortcutProvider.implement({ onProvideKeyboardShortcuts });
-        }
-        owner = await LapisActivity.setShortcuts(owner, packTable(), listener, provider ?? null);
-      } else if (listener !== undefined || provider !== undefined) {
-        const l = listener, p = provider;
-        listener = undefined;
-        provider = undefined;
-        try { owner = await LapisActivity.setShortcuts(owner, new Int32Array(0), null, null); }
-        finally { l?.close(); p?.close(); }
+  const next = sync.then(() => javaCallAsync(async () => {
+    if (entries.size > 0) {
+      if (listener === undefined) {
+        // timeout: 0 so LapisActivity.dispatchKeyEvent never blocks the UI thread on TS.
+        listener = LapisActivity_ShortcutListener.implement({ onShortcut(id) { entries.get(id)?.presses.push(undefined); } }, 0).ref();
+        provider = LapisActivity_ShortcutProvider.implement({ onProvideKeyboardShortcuts });
       }
-    } catch (e) { throw javaError(e); }
-  });
+      owner = await LapisActivity.setShortcuts(owner, packTable(), listener, provider ?? null);
+    } else if (listener !== undefined || provider !== undefined) {
+      const l = listener, p = provider;
+      listener = undefined;
+      provider = undefined;
+      try { owner = await LapisActivity.setShortcuts(owner, new Int32Array(0), null, null); }
+      finally { l?.close(); p?.close(); }
+    }
+  }));
   sync = next.catch(() => {});
   return next;
 }

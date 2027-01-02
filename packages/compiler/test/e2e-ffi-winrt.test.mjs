@@ -1,7 +1,7 @@
 // `winrt` and `wincom` of lith:ffi on Windows: the programs of tests/winrt print what their .expected files have, and the examples of the
 // documentation what their comments say. None of them asks a person for anything or shows anything. On other systems these are reported as not
 // run; the types of calls, and that a program without `winrt` has nothing of it, are checked everywhere, and that a call says there is no
-// Windows Runtime, on Linux. What `lith bindgen winmd --ffi` writes is in bindgen-winmd.test.mjs.
+// Windows Runtime, on Linux. What `lith bindgen winmd` writes is in bindgen-winmd.test.mjs.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -68,7 +68,7 @@ timer.staticMethod("CreateTimer", { arguments: [elapsed, "TimeSpan"], return: "W
 
   it("bindgen reads the metadata of this version of Windows", { skip }, async () => {
     const metadata = join(process.env.SystemRoot, "System32/WinMetadata");
-    const { code, output } = await runLith(["bindgen", "winmd", ...readdirSync(metadata).filter(f => f.endsWith(".winmd")).map(f => join(metadata, f)), "--ffi", "--roots",
+    const { code, output } = await runLith(["bindgen", "winmd", ...readdirSync(metadata).filter(f => f.endsWith(".winmd")).map(f => join(metadata, f)), "--roots",
       "Windows.Devices.Enumeration.DeviceInformation,Windows.Devices.Enumeration.DeviceWatcher,Windows.Storage.Pickers.FileOpenPicker", "--main", "Windows.Storage.Pickers.FileOpenPicker", "-o", dir.path, "--name", "again.gen.ts"]);
     assert.equal(code, 0, output);
     const checked = await runLith(["check", join(dir.path, "again.gen.ts")], { cwd: dir.path });

@@ -589,7 +589,7 @@ test("enum members (jwsRepresentation): functions of the value, rebuilt natively
   assert.deepEqual(vr.methods.map((m) => [m.name, m.static, m.returns.kind, m.native.member]),
     [["jwsRepresentation", false, "string", "get"], ["unsafePayloadValue", false, "ref", "get"]]);
   const g = generate(PROBES[0]);
-  assert.match(g.ts, /^export function VerificationResult_Transaction_jwsRepresentation\(self: VerificationResult_Transaction\): string \{ return \$VerificationResult_Transaction_jwsRepresentation\(\$\$write_VerificationResult_Transaction\(self\)\); \}$/m);
+  assert.match(g.ts, /^export function VerificationResult_Transaction_jwsRepresentation\(self: VerificationResult_Transaction\): string \{ using \$0 = \$\$write_VerificationResult_Transaction\(self\); return \$VerificationResult_Transaction_jwsRepresentation\(\$0\); \}$/m);
   assert.match(g.swift, /s_jwsRepresentation\(_ a0: L_VerificationResult_Transaction\) -> String \{ a0\.value\.jwsRepresentation \}/);
   assert.match(g.swift, /make_1\(_ a0: L_Transaction\) -> L_VerificationResult_Transaction \{ L_VerificationResult_Transaction\(StoreKit\.VerificationResult<StoreKit\.Transaction>\.verified\(a0\.value\)\) \}/);
 
@@ -632,10 +632,10 @@ public enum Wrapped {
   const m = await load(root, "shape.gen.ts", ts);
   const seen = [];
   globalThis.swift = {
-    "Shape make_0:": (radius) => ({ radius }),
-    "Shape s_scaled:a1:": (self, k) => { seen.push(self, k); return { square: 4, [Symbol.dispose]() { seen.push("closed"); } }; },
+    "Shape make_0:": (radius) => ({ radius, [Symbol.dispose]() { seen.push("closed self"); } }),
+    "Shape s_scaled:a1:": (self, k) => { seen.push(self.radius, k); return { square: 4, [Symbol.dispose]() { seen.push("closed"); } }; },
     "Shape kind": () => 1, "Shape case_1_0": (box) => box.square,
   };
   assert.deepEqual(m.Shape_scaled({ kind: "circle", radius: 1 }, 2), { kind: "square", _0: 4 });
-  assert.deepEqual(seen, [{ radius: 1 }, 2, "closed"]);
+  assert.deepEqual(seen, [1, 2, "closed", "closed self"]);
 });

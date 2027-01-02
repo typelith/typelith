@@ -22,8 +22,7 @@ process = ["dep:gethostname", "tokio", "tokio/net"]
 ffi = ["rt", "dep:libloading", "dep:objc2", "dep:windows-core", "dep:windows-metadata"]
 # Node-API runtime (versions 1 to 10) (src/napi/): only for programs that use Node-API
 napi = ["rt", "tokio"]
-# the fake JavaVM / JNIEnv of src/jni/fake.rs outside lith-core's own tests (the jni_loopback example that
-# packages/bindgen-android/test drives). Never in production.
+# the fake JavaVM / JNIEnv of src/jni/fake.rs outside lith-core's own tests (lapis-host's Android unit tests). Never in production.
 jni-fake = []
 # Test-only probes: seg_wire_touched_take and its TLS counter. Enabled only by the lith-runtime kernel tests; never in production.
 test-probes = []
@@ -71,17 +70,13 @@ windows-sys = { version = "0.61.2", default-features = false, features = [
     "Win32_System_LibraryLoader",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Kernel",
-    # the STA queue of src/winrt/sta.rs (CoInitializeEx, MsgWaitForMultipleObjectsEx + PeekMessageW)
+    # the thread with a message loop (src/com/sta.rs) (CoInitializeEx, MsgWaitForMultipleObjectsEx + PeekMessageW)
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Variant",
     "Win32_System_Ole",
     "Win32_UI_WindowsAndMessaging",
 ] }
-
-[[example]]
-name = "jni_loopback"
-required-features = ["jni-fake"]
 
 # lith::sab loom models, only under RUSTFLAGS="--cfg lith_loom" (never in liblith.a)
 # tests/dev_descriptors.rs. The transport depends on this crate: a unit test that uses it would have two of them

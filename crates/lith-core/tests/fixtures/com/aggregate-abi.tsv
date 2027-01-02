@@ -1,0 +1,9 @@
+# C fields	FFI type	SysV	Win64	AAPCS64
+float a,b	{float:float}	<2 x float>	i64	[2 x float]
+Point a,b	{{float:float}:{float:float}}	<2 x float>, <2 x float>	ptr	[4 x float]
+Point a; float b	{{float:float}:float}	<2 x float>, float	ptr	[3 x float]
+double a; int b	{double:int32}	double, i32	ptr	[2 x i64]
+int a; Point b	{int32:{float:float}}	i64, float	ptr	[2 x i64]
+float a; double b	{float:double}	float, double	ptr	[2 x i64]
+double a,b,c	{double:double:double}	byval	ptr	[3 x double]
+V a,b	{<float:float:float:float>:<float:float:float:float>}	byval	ptr	[2 x <4 x float>]

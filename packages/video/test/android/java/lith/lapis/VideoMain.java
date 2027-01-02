@@ -7,8 +7,6 @@ import android.os.Handler;
 import static android.graphics.ImageFormat.*;
 import static android.media.MediaFormat.*;
 
-final class LapisActivity extends android.app.Activity { boolean resumed = true; }
-final class LapisNative { static LapisActivity activity = new LapisActivity(); }
 final class LapisFrames {
     static int matrix, slots;
     static boolean full, reject;

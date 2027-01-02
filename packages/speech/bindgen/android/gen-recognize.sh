@@ -4,7 +4,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen-recognize.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --name android-recognize ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --name android-recognize ${1:+--dest "$1"} \
   --classes 'android/content/Intent android/os/Build$VERSION android/os/Bundle android/speech/RecognitionListener android/speech/RecognizerIntent android/speech/SpeechRecognizer java/util/ArrayList java/util/AbstractList java/util/AbstractCollection java/util/List java/util/Collection' -- \
   --roots 'Intent,Build$VERSION,Bundle,RecognitionListener,RecognizerIntent,SpeechRecognizer,ArrayList' \
   --members 'Intent=<init>(Ljava/lang/String;)V,putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;,putExtra(Ljava/lang/String;Z)Landroid/content/Intent;' \

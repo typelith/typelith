@@ -16,7 +16,6 @@
   },
   "include": [
     "src/**/*.ts",
-    "../bindgen-windows/types/lith-native-winrt.d.ts",
     "../std/lith-modules.d.ts"
   ]
 }

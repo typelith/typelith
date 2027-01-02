@@ -653,8 +653,8 @@ export class WinrtError extends Error {
 /** The same for an interface of COM. */
 export class WincomError extends WinrtError { override readonly name: string = "WincomError"; }
 
-/** What a call threw, of which `values` has the HRESULT and the text. */
-function thrown(values: ComValues, com: boolean): unknown {
+/** @internal What a call threw, of which `values` has the HRESULT and the text. */
+export function thrown(values: ComValues, com: boolean): unknown {
   const code = values.number() >>> 0, text = values.text(), known = state.passing.find(p => p.code === code && (p.own || p.text === text));
   if (known !== undefined) return known.error;
   const message = text !== "" ? text : `The call failed with the HRESULT 0x${code.toString(16).padStart(8, "0")}`;
@@ -758,8 +758,9 @@ export function fromPointer<const T extends string | AnyInterface>(type: T, poin
 export function fromPointer(...args: Nobody): never;
 export function fromPointer(type: AnyType, pointer: bigint, options?: { readonly owned?: boolean }): unknown {
   const of = valueType(type);
-  if (!"@lm~".includes(of.code)) bad(of.name);
-  const native = NativeObject.at(BigInt.asUintN(64, pointer), options?.owned === true, of.native);
+  if (!"@lm~".includes(of.code) || of.nullable) bad(of.nullable ? of.name + (of.orNull ?? "?") : of.name);
+  if (typeof pointer !== "bigint" || pointer < 0n || pointer >= 2n * INT64) throw new TypeError("fromPointer: the pointer must be a non-negative 64-bit bigint");
+  const native = NativeObject.at(pointer, options?.owned === true, of.native);
   return native === undefined ? null : new WinrtObject(native, of.name);
 }
 
@@ -840,8 +841,8 @@ function readAfter(type: Type, value: unknown, what: () => string): After | unde
   };
   return undefined;
 }
-/** Runs a call on this thread. An error of a function that nobody else can hear of comes out of it. */
-function inside(call: () => void, finish: () => unknown): unknown {
+/** @internal Runs a call on this thread. An error of a function that nobody else can hear of comes out of it. */
+export function inside(call: () => void, finish: () => unknown): unknown {
   const before = state.failed;
   state.failed = undefined;
   state.open++;
@@ -923,14 +924,19 @@ export class Member {
       const call = handleTypes(name, [type, type.to!], VOID, { timeout: 0 });
       const delegate = ComType.delegate(ComType.generic("Windows.Foundation." + name, typesOf(of)), call.types, VOID.native);
       handler = makeDelegate({ name, nullable: false, code: "?", native: delegate, call }, (_operation, value) => { progress(value); }, false);
-      native.progress(type.native, handler.object);
     }
-    const cancel = (): void => { native.cancel(); };
+    // an operation that cannot be cancelled may never end
+    const main = thread === "main", refused = Promise.withResolvers<never>();
+    const cancel = (): void => { native.cancel(main).then(said => { if (said.failed()) refused.reject(thrown(said, false)); }, refused.reject); };
     signal?.addEventListener("abort", cancel, { once: true });
     try {
+      if (handler !== undefined) {
+        const said = await native.progress(type.native, handler.object, main);
+        if (said.failed()) throw thrown(said, false);
+      }
       // aborted while the call ran
       if (signal?.aborted) cancel();
-      const values = await native.finish(type.native, thread === "main");
+      const values = await Promise.race([native.finish(type.native, main), refused.promise]);
       if (values.failed()) {
         if (signal?.aborted) throw signal.reason;
         throw thrown(values, false);
@@ -943,7 +949,8 @@ export class Member {
     }
   }
 }
-async function open<T>(run: () => Promise<T>): Promise<T> {
+/** @internal */
+export async function open<T>(run: () => Promise<T>): Promise<T> {
   state.open++;
   try { return await run(); } finally { state.over(); }
 }

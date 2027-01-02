@@ -12,18 +12,12 @@ import { consoleSession } from "../../bindgen-windows/test-support/session.mjs";
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const session = consoleSession();
 
-const PS = String.raw`
-& $exe
-# Dismiss the Share host popup if it stays open after the short-lived test process exits
-Add-Type -AssemblyName System.Windows.Forms
-[Windows.Forms.SendKeys]::SendWait('{ESC}')
-`;
 
 for (const mode of ["dev", "release"]) {
   test(`@lapisui/share invokes real IDataTransferManagerInterop on Windows (${mode})`, { skip: session.skip }, async (t) => {
     const { exe, skip } = await session.buildProgram(PKG, resolve(PKG, "test/windows/share-main.ts"), "share", mode);
     if (skip) return t.skip(skip);
-    const r = session.run(`$exe = '${exe}'\n` + PS, 240);
+    const r = session.run(`& '${exe}'`, 240);
     assert.equal(r.status, 0, r.stdout);
     const lines = r.stdout.trim().split("\n").map(l => l.trimEnd());
     assert.deepEqual(lines, [

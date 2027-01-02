@@ -3,13 +3,13 @@
 import { jni } from "lith:ffi";
 
 const $LapisScanner = jni.find("lith.lapis.LapisScanner");
-const $LapisScanner_start = $LapisScanner.staticMethod("start", { arguments: ["lith.lapis.LapisCamera?", "lith.lapis.LapisScanner$Callback?"], return: "lith.lapis.LapisScanner?" });
+const $LapisScanner_$s_start = $LapisScanner.staticMethod("start", { arguments: ["lith.lapis.LapisCamera?", "lith.lapis.LapisScanner$Callback?"], return: "lith.lapis.LapisScanner?" });
 const $LapisScanner_stop = $LapisScanner.method("stop", { arguments: [], return: "void" });
 /** `lith.lapis.LapisScanner` */
 export class LapisScanner extends jni.JavaObject<"lith.lapis.LapisScanner" | "java.lang.Object" | "lith.lapis.LapisCamera$FrameSink"> {
   constructor(object: jni.Instance<"lith.lapis.LapisScanner">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisScanner"> | null): LapisScanner | null { return object && new LapisScanner(object); }
-  static start(p0: jni.JavaObject<"lith.lapis.LapisCamera"> | null, p1: jni.JavaObject<"lith.lapis.LapisScanner$Callback"> | null): LapisScanner | null { return LapisScanner.$of($LapisScanner_start(p0, p1)); }
+  static start(p0: jni.JavaObject<"lith.lapis.LapisCamera"> | null, p1: jni.JavaObject<"lith.lapis.LapisScanner$Callback"> | null): LapisScanner | null { return LapisScanner.$of($LapisScanner_$s_start(p0, p1)); }
   stop(): void { $LapisScanner_stop(this); }
 }
 

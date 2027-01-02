@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 meta=${1:-C:/Windows/System32/WinMetadata}
 win32=${2:-${LITH_WIN32_WINMD:-C:/lith-tools/win32metadata/Windows.Win32.winmd}}
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen winmd "$meta/Windows.ApplicationModel.winmd" "$meta/Windows.Foundation.winmd" --ffi \
+"$lith" bindgen winmd "$meta/Windows.ApplicationModel.winmd" "$meta/Windows.Foundation.winmd" \
   --roots DataTransferManager,DataRequestedEventArgs,DataRequest,DataRequestDeferral,DataPackage,DataPackagePropertySet,Uri \
   --members DataTransferManager=onDataRequested \
   --members DataRequestedEventArgs=request \
@@ -16,7 +16,7 @@ lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
   --members DataPackagePropertySet=title \
   --members Uri=createUri \
   --name windows-winrt.gen.ts -o "$pkg/src/gen"
-"$lith" bindgen winmd "$win32" --ffi \
+"$lith" bindgen winmd "$win32" \
   --roots IDataTransferManagerInterop \
   --members IDataTransferManagerInterop=getForWindow,showShareUIForWindow \
   --name windows-com.gen.ts -o "$pkg/src/gen"

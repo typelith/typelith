@@ -212,7 +212,7 @@ export function openWebWindow(
     return;
   }
 
-  if (!claimedPages.has(page)) {
+  if (explicitView && !claimedPages.has(page)) {
     if (options.customTitleBar) {
       failWindowOpened(win, new PlatformError('UNSUPPORTED_OS'));
       return;
@@ -230,11 +230,13 @@ export function openWebWindow(
     try {
       app = renderHost(() => view(win), createHost(container, win), container, options);
     } catch (error) {
+      claimedPages.delete(page);
       container.parentNode?.removeChild(container);
       failWindowOpened(win, error);
       return;
     }
     bindTargetDriver(win, page, false, resolveFallbackUrl(page), () => {
+      claimedPages.delete(page);
       app.dispose();
       container.parentNode?.removeChild(container);
     });
@@ -265,18 +267,16 @@ export function openWebWindow(
     features.push(key + '=' + value);
   }
   const baseUrl = resolveFallbackUrl(page);
-  let route: URL | null = null;
-  if (options.url !== undefined) {
-    try {
-      route = new URL(options.url, baseUrl.href);
-    } catch {
-      failWindowOpened(win, new PlatformError('UNSUPPORTED_OPTION'));
-      return;
-    }
-    if (route.origin !== baseUrl.origin || (route.protocol !== 'http:' && route.protocol !== 'https:')) {
-      failWindowOpened(win, new PlatformError('UNSUPPORTED_OPTION'));
-      return;
-    }
+  let route: URL;
+  try {
+    route = options.url === undefined ? baseUrl : new URL(options.url, baseUrl.href);
+  } catch {
+    failWindowOpened(win, new PlatformError('UNSUPPORTED_OPTION'));
+    return;
+  }
+  if (route.origin !== baseUrl.origin || (route.protocol !== 'http:' && route.protocol !== 'https:')) {
+    failWindowOpened(win, new PlatformError('UNSUPPORTED_OPTION'));
+    return;
   }
 
   let child: BrowserTarget | null = null;
@@ -302,17 +302,10 @@ export function openWebWindow(
       if (!popup.closed) popup.close?.();
       finishWindow(win);
     },
-    getUrl: () => route ?? baseUrl,
+    getUrl: () => route,
     getTitle: () => pendingTitle ?? '',
     setTitle(title: string) { pendingTitle = title; },
   });
-
-  if (!route) {
-    if (pendingTitle !== undefined) popup.document.title = pendingTitle;
-    bindTargetDriver(win, popup, true, baseUrl);
-    settleWindowOpened(win);
-    return;
-  }
 
   const targetRoute = route;
   void (async () => {

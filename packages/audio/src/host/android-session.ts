@@ -1,132 +1,55 @@
 // Process-wide Android audio focus, becoming-noisy receiver, and framework MediaSession over `jni` of `lith:ffi`.
-import { jni } from "lith:ffi";
+// Shared process state (one AudioFocusRequest, one BroadcastReceiver, one MediaSession across main program and Workers)
+// lives in LapisAudioSession.java; metadata, artwork downscaling, and PlaybackState construction stay in TypeScript.
+import type { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { application, systemService } from "@typelith/bindgen-android/context";
+import { application } from "@typelith/bindgen-android/context";
 import {
-  AudioAttributes, AudioAttributes_Builder, AudioFocusRequest_Builder, AudioManager,
-  AudioManager_OnAudioFocusChangeListener, BitmapFactory, BitmapFactory_Options, Context, Handler,
-  Intent, IntentFilter, Looper, MediaMetadata, MediaMetadata_Builder, MediaSession, PlaybackState,
-  PlaybackState_Builder, type AudioFocusRequest,
+  BitmapFactory, BitmapFactory_Options, Context, LapisAudioSession, LapisAudioSession_PauseHook,
+  LapisAudioSession_SessionCallback, MediaMetadata, MediaMetadata_Builder, PlaybackState,
+  PlaybackState_Builder,
 } from "../gen/android.gen.js";
-
-const AUDIO_SERVICE = "audio"; // Context.AUDIO_SERVICE
 
 let appContext: Context | undefined;
 export const app = (): Context => appContext ??= new Context(application());
 
-let cachedMainHandler: Handler | undefined;
-function mainHandler(): Handler {
-  if (cachedMainHandler !== undefined) return cachedMainHandler;
-  using looper = Looper.getMainLooper();
-  if (looper === null) throw new PlatformError("INTERNAL", "missing Android main looper");
-  cachedMainHandler = Handler.create(looper);
-  return cachedMainHandler;
+// ---- Process-wide audio focus & becoming-noisy (per-player token in this isolate) ----
+interface FocusEntry {
+  token: number;
+  hook: jni.Implementation<"lith.lapis.LapisAudioSession$PauseHook">;
 }
-
-// ---- Process-wide audio focus & becoming-noisy ----
-const activePauseHooks = new Set<() => void>();
-let focusRequest: AudioFocusRequest | null = null;
-let focusListener: jni.Implementation<"android.media.AudioManager$OnAudioFocusChangeListener"> | null = null;
-let noisyExt: jni.Extension<"android.content.BroadcastReceiver", readonly []> | null = null;
-let noisyReceiver: jni.Instance<"android.content.BroadcastReceiver"> | null = null;
-let hasFocus = false;
-
-function pauseAllActive(): void {
-  for (const hook of [...activePauseHooks]) {
-    try { hook(); } catch {}
-  }
-}
+const focusEntries = new Map<() => void, FocusEntry>();
 
 export function requestMediaFocus(onPause: () => void): boolean {
-  activePauseHooks.add(onPause);
-  using rawAm = systemService(AUDIO_SERVICE);
-  if (rawAm === null) return false;
-  using am = new AudioManager(rawAm.as("android.media.AudioManager"));
-  if (!hasFocus) {
-    if (focusListener === null) {
-      // Main-thread AudioFocus callback: void + timeout: 0 so the UI thread never waits on TS.
-      focusListener = AudioManager_OnAudioFocusChangeListener.implement({
-        onAudioFocusChange(change) {
-          // Without the focus, the next play() asks for it again.
-          if (change === AudioManager.AUDIOFOCUS_GAIN) hasFocus = focusRequest !== null;
-          if (change === AudioManager.AUDIOFOCUS_LOSS || change === AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            hasFocus = false;
-            pauseAllActive();
-          }
-        },
-      }, 0);
+  let entry = focusEntries.get(onPause);
+  if (entry === undefined) {
+    // PauseHook runs on MAIN (focus loss / becoming-noisy): void + timeout: 0.
+    const hook = LapisAudioSession_PauseHook.implement({ onPause }, 0);
+    const token = LapisAudioSession.acquireFocus(application(), 0, hook);
+    if (token === 0) {
+      hook.close();
+      return false;
     }
-    using ab = AudioAttributes_Builder.create();
-    ab.setUsage(AudioAttributes.USAGE_MEDIA)?.close();
-    ab.setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)?.close();
-    using attrs = ab.build();
-    using fb = AudioFocusRequest_Builder.create(AudioManager.AUDIOFOCUS_GAIN);
-    if (attrs !== null) fb.setAudioAttributes(attrs)?.close();
-    fb.setOnAudioFocusChangeListener(focusListener, mainHandler())?.close();
-    focusRequest?.close();
-    focusRequest = fb.build();
-    if (focusRequest === null) return false;
-    hasFocus = am.requestAudioFocus(focusRequest) === AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    focusEntries.set(onPause, { token, hook });
+    return true;
   }
-  if (!hasFocus) return false;
-  if (noisyReceiver === null) {
-    try {
-      // Becoming-noisy broadcast arrives on main thread: void + timeout: 0.
-      noisyExt = jni.find("android.content.BroadcastReceiver").extend({
-        arguments: [],
-        methods: {
-          onReceive: {
-            arguments: ["android.content.Context?", "android.content.Intent?"], return: "void", timeout: 0,
-            call(self, ctx, rawIntent) {
-              self.close();
-              ctx?.close();
-              using intent = Intent.$of(rawIntent);
-              if (intent?.getAction() === AudioManager.ACTION_AUDIO_BECOMING_NOISY) pauseAllActive();
-            },
-          },
-        },
-      });
-      noisyReceiver = noisyExt.create();
-      using filter = IntentFilter.create(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
-      app().registerReceiver(noisyReceiver, filter)?.close();
-    } catch {
-      noisyReceiver?.close();
-      noisyExt?.close();
-      noisyReceiver = null;
-      noisyExt = null;
-    }
-  }
+  const token = LapisAudioSession.acquireFocus(application(), entry.token, entry.hook);
+  if (token === 0) return false;
+  entry.token = token;
   return true;
 }
 
 export function releaseMediaFocus(onPause: () => void): void {
-  activePauseHooks.delete(onPause);
-  if (activePauseHooks.size > 0) return;
-  if (noisyReceiver !== null) {
-    try { app().unregisterReceiver(noisyReceiver); } catch {}
-    noisyReceiver.close();
-    noisyReceiver = null;
-  }
-  noisyExt?.close();
-  noisyExt = null;
-  if (focusRequest !== null) {
-    try {
-      using rawAm = systemService(AUDIO_SERVICE);
-      if (rawAm !== null) {
-        using am = new AudioManager(rawAm.as("android.media.AudioManager"));
-        am.abandonAudioFocusRequest(focusRequest);
-      }
-    } catch {}
-    focusRequest.close();
-    focusRequest = null;
-    hasFocus = false;
-  }
-  focusListener?.close();
-  focusListener = null;
+  const entry = focusEntries.get(onPause);
+  if (entry === undefined) return;
+  focusEntries.delete(onPause);
+  try { LapisAudioSession.releaseFocus(application(), entry.token); } catch {}
+  const hook = entry.hook;
+  queueMicrotask(() => hook.close());
 }
 
-// ---- Framework MediaSession (zero AndroidX) ----
+// ---- Process-wide framework MediaSession ----
 export interface SessionOwner {
   readonly state: string;
   readonly hasError: boolean;
@@ -138,40 +61,13 @@ export interface SessionOwner {
   onSystemCommand(command: "next" | "previous"): void;
 }
 
-let mediaSession: MediaSession | null = null;
-let sessionExt: jni.Extension<"android.media.session.MediaSession$Callback", readonly []> | null = null;
-let sessionCb: jni.Instance<"android.media.session.MediaSession$Callback"> | null = null;
-let nowPlayingOwner: SessionOwner | null = null;
-
-function ensureSession(): MediaSession {
-  if (mediaSession !== null) return mediaSession;
-  mediaSession = MediaSession.create(application(), "LapisAudio");
-  // MediaSession.Callback runs on MAIN: all void + timeout: 0 so lock-screen/headset dispatches never stall UI.
-  sessionExt = jni.find("android.media.session.MediaSession$Callback").extend({
-    arguments: [],
-    methods: {
-      onPlay: { arguments: [], return: "void", timeout: 0, call(self) { self.close(); nowPlayingOwner?.onSystemPlay(); } },
-      onPause: { arguments: [], return: "void", timeout: 0, call(self) { self.close(); nowPlayingOwner?.onSystemPause(); } },
-      onSkipToNext: { arguments: [], return: "void", timeout: 0, call(self) { self.close(); nowPlayingOwner?.onSystemCommand("next"); } },
-      onSkipToPrevious: { arguments: [], return: "void", timeout: 0, call(self) { self.close(); nowPlayingOwner?.onSystemCommand("previous"); } },
-      onSeekTo: {
-        arguments: ["long"], return: "void", timeout: 0,
-        call(self, pos) {
-          self.close();
-          const clamped = pos < 0n ? 0 : pos > 0x7fffffffn ? 0x7fffffff : Number(pos);
-          nowPlayingOwner?.onSystemSeekTo(clamped);
-        },
-      },
-    },
-  });
-  sessionCb = sessionExt.create();
-  mediaSession.setCallback(sessionCb, mainHandler());
-  return mediaSession;
+interface SessionEntry {
+  token: number;
+  cb: jni.Implementation<"lith.lapis.LapisAudioSession$SessionCallback">;
 }
+const sessionEntries = new Map<SessionOwner, SessionEntry>();
 
-/** The session shows what the player that owns it does. */
-export function updateSession(owner: SessionOwner, positionMs?: number): void {
-  if (mediaSession === null || nowPlayingOwner !== owner) return;
+function buildPlaybackState(owner: SessionOwner, positionMs?: number): PlaybackState | null {
   const playing = owner.state === "playing";
   const state = playing ? PlaybackState.STATE_PLAYING : owner.hasError ? PlaybackState.STATE_ERROR : PlaybackState.STATE_PAUSED;
   const actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_SEEK_TO
@@ -180,8 +76,15 @@ export function updateSession(owner: SessionOwner, positionMs?: number): void {
   using pb = PlaybackState_Builder.create();
   pb.setActions(actions)?.close();
   pb.setState(state, pos, playing ? 1.0 : 0.0)?.close();
-  using built = pb.build();
-  if (built !== null) mediaSession.setPlaybackState(built);
+  return pb.build();
+}
+
+/** The session shows what the player that owns it does. */
+export function updateSession(owner: SessionOwner, positionMs?: number): void {
+  const entry = sessionEntries.get(owner);
+  if (entry === undefined) return;
+  using built = buildPlaybackState(owner, positionMs);
+  if (built !== null) LapisAudioSession.updateSession(entry.token, built);
 }
 
 function decodeArtwork(bytes: Uint8Array): jni.Instance<"android.graphics.Bitmap"> | null {
@@ -210,22 +113,38 @@ export function setSessionMetadata(owner: SessionOwner, metadata: Contract.NowPl
     if (art === null) throw new PlatformError("UNSUPPORTED_OPTION", "invalid artwork");
     b.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)?.close();
   }
-  const session = ensureSession();
-  using built = b.build();
-  session.setMetadata(built);
-  nowPlayingOwner = owner;
-  updateSession(owner);
-  session.setActive(true);
+  using builtMeta = b.build();
+  using builtState = buildPlaybackState(owner);
+  let entry = sessionEntries.get(owner);
+  if (entry === undefined) {
+    // SessionCallback runs on MAIN: all void + timeout: 0 so lock-screen/headset dispatches never stall UI.
+    const cb = LapisAudioSession_SessionCallback.implement({
+      onPlay: () => owner.onSystemPlay(),
+      onPause: () => owner.onSystemPause(),
+      onSkipToNext: () => owner.onSystemCommand("next"),
+      onSkipToPrevious: () => owner.onSystemCommand("previous"),
+      onSeekTo: pos => {
+        const clamped = pos < 0n ? 0 : pos > 0x7fffffffn ? 0x7fffffff : Number(pos);
+        owner.onSystemSeekTo(clamped);
+      },
+    }, 0);
+    const token = LapisAudioSession.claimSession(application(), 0, cb, builtMeta, builtState);
+    sessionEntries.set(owner, { token, cb });
+  } else {
+    entry.token = LapisAudioSession.claimSession(application(), entry.token, entry.cb, builtMeta, builtState);
+  }
 }
 
 export function clearSessionMetadata(owner: SessionOwner): void {
-  if (nowPlayingOwner === owner && mediaSession !== null) mediaSession.setMetadata(null);
+  const entry = sessionEntries.get(owner);
+  if (entry !== undefined) LapisAudioSession.clearSessionMetadata(entry.token);
 }
 
 export function clearSession(owner: SessionOwner): void {
-  if (nowPlayingOwner === owner && mediaSession !== null) {
-    mediaSession.setMetadata(null);
-    mediaSession.setActive(false);
-    nowPlayingOwner = null;
-  }
+  const entry = sessionEntries.get(owner);
+  if (entry === undefined) return;
+  sessionEntries.delete(owner);
+  try { LapisAudioSession.clearSession(entry.token); } catch {}
+  const cb = entry.cb;
+  queueMicrotask(() => cb.close());
 }

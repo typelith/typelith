@@ -1,8 +1,5 @@
 package lith.lapis;
 
-import android.app.Activity;
-import android.app.Application;
-import android.content.Context;
 import android.graphics.ImageFormat;
 import android.hardware.DataSpace;
 import android.media.Image;
@@ -10,7 +7,6 @@ import android.media.ImageReader;
 import android.media.MediaFormat;
 import android.media.MediaPlayer;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.view.Surface;
@@ -18,32 +14,6 @@ import android.view.Surface;
 /** Per-frame video picture sink: drains ImageReader buffers into LapisFrames without crossing into TypeScript. */
 public final class LapisVideo {
     public interface FailCallback { void onFailure(String message); }
-    /** Forwards LapisActivity resume(1)/pause(0)/finish(-1) without a reflect.Proxy hitting hidden default methods on API 35. */
-    public interface LifecycleCallback { void onState(int state); }
-
-    public static Application.ActivityLifecycleCallbacks watchLifecycle(Context ctx, LifecycleCallback cb) {
-        Application.ActivityLifecycleCallbacks w = new Application.ActivityLifecycleCallbacks() {
-            @Override public void onActivityResumed(Activity a) { if (a instanceof LapisActivity) cb.onState(1); }
-            @Override public void onActivityPaused(Activity a) { if (a instanceof LapisActivity) cb.onState(0); }
-            @Override public void onActivityDestroyed(Activity a) { if (a instanceof LapisActivity && a.isFinishing()) cb.onState(-1); }
-            @Override public void onActivityCreated(Activity a, Bundle b) {}
-            @Override public void onActivityStarted(Activity a) {}
-            @Override public void onActivityStopped(Activity a) {}
-            @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
-        };
-        ((Application) ctx.getApplicationContext()).registerActivityLifecycleCallbacks(w);
-        return w;
-    }
-
-    public static void unwatchLifecycle(Context ctx, Application.ActivityLifecycleCallbacks w) {
-        if (w != null) ((Application) ctx.getApplicationContext()).unregisterActivityLifecycleCallbacks(w);
-    }
-
-    public static int activityState() {
-        LapisActivity a = LapisNative.activity;
-        if (a == null || a.isFinishing()) return -1;
-        return a.resumed ? 1 : 0;
-    }
 
     private final FailCallback onFail;
     private int slot, turns, standard, range, width, height;

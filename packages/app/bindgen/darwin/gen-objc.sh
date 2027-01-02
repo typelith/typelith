@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc AppKit --ffi --platform macos \
+"$lith" bindgen objc AppKit --platform macos \
   --roots NSBundle,NSFileManager,NSURL,NSLocale,NSTimeZone,NSDateFormatter,NSProcessInfo,NSNotificationCenter,NSMutableArray,NSApplication,NSDockTile,NSWorkspace,NSAlert,NSButton,NSWindow,SMAppService,SKStoreReviewController \
   --main NSApplication --main NSDockTile --main NSWorkspace --main NSAlert --main NSButton --main NSWindow --main SKStoreReviewController \
   --members NSBundle=mainBundle,bundleIdentifier,bundleURL,appStoreReceiptURL \

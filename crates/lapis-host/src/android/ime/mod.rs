@@ -12,7 +12,7 @@
 //! synchronous input handler — lapis's `MainEditState`, behind a lock held for one call that T1 never holds while waiting — so the
 //! IC reads back its own composition at once and never waits for the UI worker; TS gets the edits through T0's
 //! existing delta queue. Changes from elsewhere (focus, T1's rewrites, geometry) reach the main thread through
-//! lith-core's main-Looper hop (`jni::on_main`), raised by the edit platform's `invalidate` and by a per-frame
+//! `LapisNative.post`'s main-Looper hop (`jni::on_main`), raised by the edit platform's `invalidate` and by a per-frame
 //! state check on T0 (as on Linux), coalesced into one sync. Inside a `beginBatchEdit` nothing is sent; its end is.
 //!
 //! Safety of the JNI calls below: install retains the firmware class as a global reference with its static
@@ -134,7 +134,7 @@ impl Ime {
         let was = std::mem::take(&mut i.sync.lock().sent);
         if let Some(state) = model::plan(&was, &State::default(), false, false) {
             let owner = i.clone();
-            let _ = lith_core::jni::on_main(Box::new(move |env| {
+            let _ = super::jni::on_main(Box::new(move |env| {
                 let _ = emit(&owner, env, state, &[], None);
             }));
         }
@@ -169,7 +169,7 @@ impl Ime {
     }
 }
 
-/// Any thread: run one sync on the main thread (coalesced). False without lith-core's bridge.
+/// Any thread: run one sync on the main thread (coalesced). False without `LapisNative`'s main hop.
 pub(crate) fn wake(i: &Arc<Ime>) -> bool {
     schedule(i)
 }
@@ -179,7 +179,7 @@ fn schedule(i: &Arc<Ime>) -> bool {
         return true;
     }
     let owner = i.clone();
-    let posted = lith_core::jni::on_main(Box::new(move |env| sync(&owner, env)));
+    let posted = super::jni::on_main(Box::new(move |env| sync(&owner, env)));
     if !posted {
         i.scheduled.store(false, Ordering::Release);
     }

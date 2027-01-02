@@ -1,4 +1,4 @@
-// macOS: UNUserNotificationCenter through `lith bindgen objc --ffi` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
+// macOS: UNUserNotificationCenter through `lith bindgen objc` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
 // No channels (a channel is its importance: a low one is silent), no inline reply, no ongoing notice or progress bar.
 // A click that started the program is not delivered (notification cold start).
 import type * as Contract from "../contract.d.ts";
@@ -211,6 +211,8 @@ function received(response: UN.UNNotificationResponse, completion: () => void): 
 function listen(): void {
   if (listening) return;
   const c = center();
+  using existing = c.delegate;
+  if (existing !== null) throw new PlatformError("UNSUPPORTED_OPTION", "another isolate already holds the notification center delegate");
   c.delegate = notificationDelegate();
   delegateClass!.ref();
   listening = true;
@@ -226,7 +228,9 @@ export function interactions(options?: Contract.InteractionOptions): Feed<Contra
       feeds.delete(emit);
       if (feeds.size === 0 && listening) {
         listening = false;
-        center().delegate = null;
+        const c = center();
+        using current = c.delegate;
+        if (current !== null && delegateObject !== undefined && current.isSame(delegateObject)) c.delegate = null;
         delegateClass?.unref();
       }
     }

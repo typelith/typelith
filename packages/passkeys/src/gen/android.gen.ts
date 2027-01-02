@@ -25,12 +25,12 @@ export class Context extends jni.JavaObject<"android.content.Context" | "java.la
 }
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
 /** `android.content.Intent` */
 export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Cloneable"> {
   constructor(object: jni.Instance<"android.content.Intent">) { super(object); }
   static $of(object: jni.Instance<"android.content.Intent"> | null): Intent | null { return object && new Intent(object); }
-  static create(p0: string | null): Intent { return new Intent($Intent_create(p0)); }
+  static create(p0: string | null): Intent { return new Intent($Intent_$s_create(p0)); }
 }
 
 const $PackageManager = jni.find("android.content.pm.PackageManager");
@@ -54,23 +54,23 @@ export class BaseBundle extends jni.JavaObject<"android.os.BaseBundle" | "java.l
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }
 
 const $Bundle = jni.find("android.os.Bundle");
-const $Bundle_create = $Bundle.constructorMethod({ arguments: [] });
+const $Bundle_$s_create = $Bundle.constructorMethod({ arguments: [] });
 const $Bundle_putString = $Bundle.method("putString", { arguments: ["java.lang.String?", "java.lang.String?"], return: "void" });
 const $Bundle_getString = $Bundle.method("getString", { arguments: ["java.lang.String?"], return: "java.lang.String?" });
 /** `android.os.Bundle` */
 export class Bundle extends jni.JavaObject<"android.os.Bundle" | "android.os.BaseBundle" | "java.lang.Object" | "java.lang.Cloneable" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.os.Bundle">) { super(object); }
   static $of(object: jni.Instance<"android.os.Bundle"> | null): Bundle | null { return object && new Bundle(object); }
-  static create(): Bundle { return new Bundle($Bundle_create()); }
+  static create(): Bundle { return new Bundle($Bundle_$s_create()); }
   putString(p0: string | null, p1: string | null): void { $Bundle_putString(this, p0, p1); }
   getString(p0: string | null): string | null { return $Bundle_getString(this, p0); }
 }

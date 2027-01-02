@@ -1,4 +1,4 @@
-// macOS @lapisui/bluetooth: CoreBluetooth through `lith bindgen objc --ffi` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
+// macOS @lapisui/bluetooth: CoreBluetooth through `lith bindgen objc` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
 // The first scan() makes the central manager, which is when the system asks the user. A peripheral belongs to the manager
 // that found it, so there is one; its delegate is there only while a scan or a connection is, which is what lets the
 // program end. A write asks for a response.

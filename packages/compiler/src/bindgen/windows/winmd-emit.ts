@@ -1,4 +1,4 @@
-// `lith bindgen winmd --ffi`: classes over `winrt` and `wincom` of lith:ffi, which a person could write as well. The entry of a method in its
+// `lith bindgen winmd`: classes over `winrt` and `wincom` of lith:ffi, which a person could write as well. The entry of a method in its
 // table, and the identifier of an interface of COM, are written into the output; what the Windows Runtime needs of both it looks up when the
 // program runs. The metadata does not say which objects can be null, so every one that Windows gives can be.
 import { canDeclareMember, isIdent, ScopeNamer, skipUnsupported, Unsupported } from "../ir.ts";
@@ -497,7 +497,7 @@ export function emitWindowsClasses(files: readonly Winmd[], roots: readonly stri
   let e = new Emitter(files, new Set());
   const find = (name: string, of: Emitter = e): string => {
     const all = of.types.has(name) ? [name] : [...of.types.keys()].filter(full => last(full) === name);
-    if (all.length !== 1) throw new Unsupported(all.length === 0 ? `no type ${name} in the metadata that was given` : `${name} can be ${all.join(" or ")}: give the whole name`);
+    if (all.length !== 1) throw new Unsupported(all.length === 0 ? `no type or function ${name} in the metadata that was given` : `${name} can be ${all.join(" or ")}: give the whole name`);
     return all[0]!;
   };
   e = new Emitter(files, new Set(main.map(n => find(n))));

@@ -27,27 +27,27 @@ export class ContentResolver extends jni.JavaObject<"android.content.ContentReso
 }
 
 const $ContentValues = jni.find("android.content.ContentValues");
-const $ContentValues_create = $ContentValues.constructorMethod({ arguments: [] });
+const $ContentValues_$s_create = $ContentValues.constructorMethod({ arguments: [] });
 const $ContentValues_put = $ContentValues.method("put", { arguments: ["java.lang.String?", "java.lang.String?"], return: "void" });
 const $ContentValues_putStringLong = $ContentValues.method("put", { arguments: ["java.lang.String?", "java.lang.Long?"], return: "void" });
 /** `android.content.ContentValues` */
 export class ContentValues extends jni.JavaObject<"android.content.ContentValues" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.content.ContentValues">) { super(object); }
   static $of(object: jni.Instance<"android.content.ContentValues"> | null): ContentValues | null { return object && new ContentValues(object); }
-  static create(): ContentValues { return new ContentValues($ContentValues_create()); }
+  static create(): ContentValues { return new ContentValues($ContentValues_$s_create()); }
   put(p0: string | null, p1: string | null): void { $ContentValues_put(this, p0, p1); }
   putStringLong(p0: string | null, p1: bigint | number | null): void { $ContentValues_putStringLong(this, p0, p1); }
 }
 
 const $ContentUris = jni.find("android.content.ContentUris");
-const $ContentUris_parseId = $ContentUris.staticMethod("parseId", { arguments: ["android.net.Uri"], return: "long" });
-const $ContentUris_withAppendedId = $ContentUris.staticMethod("withAppendedId", { arguments: ["android.net.Uri", "long"], return: "android.net.Uri" });
+const $ContentUris_$s_parseId = $ContentUris.staticMethod("parseId", { arguments: ["android.net.Uri"], return: "long" });
+const $ContentUris_$s_withAppendedId = $ContentUris.staticMethod("withAppendedId", { arguments: ["android.net.Uri", "long"], return: "android.net.Uri" });
 /** `android.content.ContentUris` */
 export class ContentUris extends jni.JavaObject<"android.content.ContentUris" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.content.ContentUris">) { super(object); }
   static $of(object: jni.Instance<"android.content.ContentUris"> | null): ContentUris | null { return object && new ContentUris(object); }
-  static parseId(p0: jni.JavaObject<"android.net.Uri">): bigint { return $ContentUris_parseId(p0); }
-  static withAppendedId(p0: jni.JavaObject<"android.net.Uri">, p1: bigint | number): Uri { return new Uri($ContentUris_withAppendedId(p0, p1)); }
+  static parseId(p0: jni.JavaObject<"android.net.Uri">): bigint { return $ContentUris_$s_parseId(p0); }
+  static withAppendedId(p0: jni.JavaObject<"android.net.Uri">, p1: bigint | number): Uri { return new Uri($ContentUris_$s_withAppendedId(p0, p1)); }
 }
 
 const $Cursor = jni.find("android.database.Cursor");
@@ -99,21 +99,21 @@ export class Cursor extends jni.JavaObject<"android.database.Cursor" | "java.lan
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $TimeZone = jni.find("java.util.TimeZone");
 const $TimeZone_getID = $TimeZone.method("getID", { arguments: [], return: "java.lang.String?" });
-const $TimeZone_getDefault = $TimeZone.staticMethod("getDefault", { arguments: [], return: "java.util.TimeZone?" });
+const $TimeZone_$s_getDefault = $TimeZone.staticMethod("getDefault", { arguments: [], return: "java.util.TimeZone?" });
 /** `java.util.TimeZone` */
 export class TimeZone extends jni.JavaObject<"java.util.TimeZone" | "java.lang.Object" | "java.io.Serializable" | "java.lang.Cloneable"> {
   constructor(object: jni.Instance<"java.util.TimeZone">) { super(object); }
   static $of(object: jni.Instance<"java.util.TimeZone"> | null): TimeZone | null { return object && new TimeZone(object); }
   getID(): string | null { return $TimeZone_getID(this); }
-  static getDefault(): TimeZone | null { return TimeZone.$of($TimeZone_getDefault()); }
+  static getDefault(): TimeZone | null { return TimeZone.$of($TimeZone_$s_getDefault()); }
 }

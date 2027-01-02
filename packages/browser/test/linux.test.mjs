@@ -54,9 +54,11 @@ for (const mode of ["dev", "release"]) {
       assert.match(out, /\nauth good \?code=abc&state=S-good\nauth bad state SYSTEM_POLICY\nauth cancelled null\n$/);
 
       const opened = await session.waitOpened(4);
-      assert.equal(opened[0], "https://example.org/a?x=1&y=2", "the default browser handler got the URL through the portal");
-      assert.deepEqual(opened.slice(1).map((l) => new URL(l).searchParams.get("state")), ["S-good", "S-bad", "S-cancel"]);
-      assert.ok(opened.slice(1).every((l) => new URL(l).searchParams.get("redirect_uri").startsWith("http://127.0.0.1:")));
+      // each URL starts a process of its own, and the first may write its line after the second
+      const plain = opened.filter((l) => !l.startsWith("https://idp.example/")), asked = opened.filter((l) => l.startsWith("https://idp.example/"));
+      assert.deepEqual(plain, ["https://example.org/a?x=1&y=2"], "the default browser handler got the URL through the portal");
+      assert.deepEqual(asked.map((l) => new URL(l).searchParams.get("state")), ["S-good", "S-bad", "S-cancel"]);
+      assert.ok(asked.every((l) => new URL(l).searchParams.get("redirect_uri").startsWith("http://127.0.0.1:")));
       assert.equal(opened.length, 4, "no other URL was opened (file:// and the missing fallback were refused before the portal)");
     } finally {
       await session.stop();

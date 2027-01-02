@@ -1,6 +1,6 @@
 import { Av } from "lith:native:av";
 import { mediaRequest, PlatformError, type MediaRequest, type Source, type PlaybackStatus } from "@lapisui/capability-types";
-import { latestFeed, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
+import { latest, queued, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
 import type { AudioPlayer, PlaybackCommand } from "../contract.d.ts";
 import { Session } from "./mpris.js";
 import { parseError, statusOf } from "./playback.js";
@@ -39,8 +39,8 @@ export async function linuxPlayer(source: string | MediaRequest | Source, video:
     const req = request(source);
     av = await Av.start(req.url, req.fields, video, muted);
   }
-  const statuses = new Set<EventFeed<PlaybackStatus>>(), numbers = new Set<EventFeed<number>>();
-  const commands = new Set<EventFeed<PlaybackCommand>>();
+  const statuses = new Set<(s: PlaybackStatus) => void>(), numbers = new Set<(n: number) => void>();
+  const commands = new Set<(c: PlaybackCommand) => void>();
   const session = new Session();
   function check() {
     if (open.signal.aborted) throw new PlatformError("HARDWARE_UNAVAILABLE", "player closed");
@@ -69,10 +69,10 @@ export async function linuxPlayer(source: string | MediaRequest | Source, video:
     let last = "", track = -1;
     while (!open.signal.aborted) {
       const revision = av.revision(), s = status(), n = snapshot()[3]!;
-      if (s.state !== last) for (const f of statuses) f.push(s);
+      if (s.state !== last) for (const f of statuses) f(s);
       if (n !== track) {
         session.advance(n);
-        for (const f of numbers) f.push(n);
+        for (const f of numbers) f(n);
       }
       last = s.state;
       track = n;
@@ -84,9 +84,9 @@ export async function linuxPlayer(source: string | MediaRequest | Source, video:
       av.cancel();
       open.abort();
       activeSource.abort();
-      for (const f of statuses) void f.close();
-      for (const f of numbers) void f.close();
-      for (const f of commands) void f.close();
+      statuses.clear();
+      numbers.clear();
+      commands.clear();
       await session.close();
     }
     await Av.closed(av);
@@ -96,7 +96,7 @@ export async function linuxPlayer(source: string | MediaRequest | Source, video:
     const state = av.state();
     if (state.includes(":")) throw parseError(state);
     void watch();
-    await session.start(act, key => { for (const f of commands) f.push(key); }, snapshot, () => av.state());
+    await session.start(act, key => { for (const f of commands) f(key); }, snapshot, () => av.state());
   } catch (e) { await close(); throw e; }
 
   const player: AudioPlayer = {
@@ -115,7 +115,6 @@ export async function linuxPlayer(source: string | MediaRequest | Source, video:
       const [position, duration, buffered, track] = snapshot();
       return { position: position!, duration: duration! < 0 ? null : duration!, buffered: buffered!, track: track! };
     },
-    async status() { return status(); },
     async setNext(next) {
       check();
       if (next === null) return act("next");
@@ -123,29 +122,43 @@ export async function linuxPlayer(source: string | MediaRequest | Source, video:
       await act("next", 0, r.url, r.fields);
     },
     async setNowPlaying(info) { session.advance(snapshot()[3]!); await session.set(info); },
-    changes() {
-      check();
-      const feed: EventFeed<PlaybackStatus> = latestFeed(() => { statuses.delete(feed); });
-      statuses.add(feed);
-      feed.push(status());
-      return feed;
+    status(options) {
+      return latest<PlaybackStatus>(async (emit, signal, end) => {
+        const now = status();
+        const cb = (s: PlaybackStatus) => { if (!signal.aborted) emit(s); };
+        statuses.add(cb);
+        open.signal.addEventListener("abort", end, { once: true, signal });
+        signal.addEventListener("abort", () => { statuses.delete(cb); }, { once: true });
+        emit(now);
+      }, options?.signal);
     },
-    tracks() {
-      check();
-      const feed: EventFeed<number> = latestFeed(() => { numbers.delete(feed); });
-      numbers.add(feed);
-      feed.push(snapshot()[3]!);
-      return feed;
+    tracks(options) {
+      return latest<number>(async (emit, signal, end) => {
+        const now = snapshot()[3]!;
+        const cb = (n: number) => { if (!signal.aborted) emit(n); };
+        numbers.add(cb);
+        open.signal.addEventListener("abort", end, { once: true, signal });
+        signal.addEventListener("abort", () => { numbers.delete(cb); }, { once: true });
+        emit(now);
+      }, options?.signal);
     },
-    commands() {
-      check();
-      const feed: EventFeed<PlaybackCommand> = queuedFeed(() => { commands.delete(feed); }, { discardOnClose: true });
-      commands.add(feed);
+    commands(options) {
+      if (open.signal.aborted) return queued<PlaybackCommand>(async () => { check(); }, options?.signal);
+      const cb = (c: PlaybackCommand) => { feed.push(c); };
+      const closeFeed = () => { void feed.close(); };
+      const feed: EventFeed<PlaybackCommand> = queuedFeed(() => {
+        open.signal.removeEventListener("abort", closeFeed);
+        commands.delete(cb);
+      }, { discardOnClose: true, signal: options?.signal });
+      if (!feed.closed) {
+        commands.add(cb);
+        open.signal.addEventListener("abort", closeFeed, { once: true });
+      }
       return feed;
     },
   };
   return { player, snapshot, rate: (r: number) => act("rate", r) };
 }
-export async function openAudioPlayer(source: string | MediaRequest): Promise<AudioPlayer> {
+export async function open(source: string | MediaRequest): Promise<AudioPlayer> {
   return (await linuxPlayer(source, false, false)).player;
 }

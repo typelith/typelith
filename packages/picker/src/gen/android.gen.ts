@@ -3,7 +3,7 @@
 import { jni } from "lith:ffi";
 
 const $LapisDocument = jni.find("lith.lapis.LapisDocument");
-const $LapisDocument_at = $LapisDocument.staticMethod("at", { arguments: ["android.content.Context?", "android.net.Uri?"], return: "lith.lapis.LapisDocument?" });
+const $LapisDocument_$s_at = $LapisDocument.staticMethod("at", { arguments: ["android.content.Context?", "android.net.Uri?"], return: "lith.lapis.LapisDocument?" });
 const $LapisDocument_open = $LapisDocument.method("open", { arguments: ["lith.lapis.LapisDocument$Callback?"], return: "void" });
 const $LapisDocument_read = $LapisDocument.method("read", { arguments: ["int", "lith.lapis.LapisDocument$Callback?"], return: "void" });
 const $LapisDocument_stat = $LapisDocument.method("stat", { arguments: ["lith.lapis.LapisDocument$Callback?"], return: "void" });
@@ -16,7 +16,7 @@ const $LapisDocument_discard = $LapisDocument.method("discard", { arguments: [],
 export class LapisDocument extends jni.JavaObject<"lith.lapis.LapisDocument" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisDocument">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisDocument"> | null): LapisDocument | null { return object && new LapisDocument(object); }
-  static at(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.net.Uri"> | null): LapisDocument | null { return LapisDocument.$of($LapisDocument_at(p0, p1)); }
+  static at(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.net.Uri"> | null): LapisDocument | null { return LapisDocument.$of($LapisDocument_$s_at(p0, p1)); }
   open(p0: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_open(this, p0); }
   read(p0: number, p1: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_read(this, p0, p1); }
   stat(p0: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_stat(this, p0); }
@@ -66,7 +66,7 @@ export class ContentResolver extends jni.JavaObject<"android.content.ContentReso
 }
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
 const $Intent_getData = $Intent.method("getData", { arguments: [], return: "android.net.Uri?" });
 const $Intent_getClipData = $Intent.method("getClipData", { arguments: [], return: "android.content.ClipData?" });
 const $Intent_setType = $Intent.method("setType", { arguments: ["java.lang.String?"], return: "android.content.Intent" });
@@ -89,7 +89,7 @@ export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang
   static readonly EXTRA_TITLE: string = "android.intent.extra.TITLE";
   static readonly FLAG_GRANT_READ_URI_PERMISSION: number = 1;
   static readonly FLAG_GRANT_WRITE_URI_PERMISSION: number = 2;
-  static create(p0: string | null): Intent { return new Intent($Intent_create(p0)); }
+  static create(p0: string | null): Intent { return new Intent($Intent_$s_create(p0)); }
   getData(): Uri | null { return Uri.$of($Intent_getData(this)); }
   getClipData(): ClipData | null { return ClipData.$of($Intent_getClipData(this)); }
   setType(p0: string | null): Intent { return new Intent($Intent_setType(this, p0)); }
@@ -179,23 +179,23 @@ export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" |
 }
 
 const $DocumentsContract = jni.find("android.provider.DocumentsContract");
-const $DocumentsContract_buildDocumentUriUsingTree = $DocumentsContract.staticMethod("buildDocumentUriUsingTree", { arguments: ["android.net.Uri?", "java.lang.String?"], return: "android.net.Uri?" });
-const $DocumentsContract_buildChildDocumentsUriUsingTree = $DocumentsContract.staticMethod("buildChildDocumentsUriUsingTree", { arguments: ["android.net.Uri?", "java.lang.String?"], return: "android.net.Uri?" });
-const $DocumentsContract_getTreeDocumentId = $DocumentsContract.staticMethod("getTreeDocumentId", { arguments: ["android.net.Uri?"], return: "java.lang.String?" });
+const $DocumentsContract_$s_buildDocumentUriUsingTree = $DocumentsContract.staticMethod("buildDocumentUriUsingTree", { arguments: ["android.net.Uri?", "java.lang.String?"], return: "android.net.Uri?" });
+const $DocumentsContract_$s_buildChildDocumentsUriUsingTree = $DocumentsContract.staticMethod("buildChildDocumentsUriUsingTree", { arguments: ["android.net.Uri?", "java.lang.String?"], return: "android.net.Uri?" });
+const $DocumentsContract_$s_getTreeDocumentId = $DocumentsContract.staticMethod("getTreeDocumentId", { arguments: ["android.net.Uri?"], return: "java.lang.String?" });
 /** `android.provider.DocumentsContract` */
 export class DocumentsContract extends jni.JavaObject<"android.provider.DocumentsContract" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.provider.DocumentsContract">) { super(object); }
   static $of(object: jni.Instance<"android.provider.DocumentsContract"> | null): DocumentsContract | null { return object && new DocumentsContract(object); }
-  static buildDocumentUriUsingTree(p0: jni.JavaObject<"android.net.Uri"> | null, p1: string | null): Uri | null { return Uri.$of($DocumentsContract_buildDocumentUriUsingTree(p0, p1)); }
-  static buildChildDocumentsUriUsingTree(p0: jni.JavaObject<"android.net.Uri"> | null, p1: string | null): Uri | null { return Uri.$of($DocumentsContract_buildChildDocumentsUriUsingTree(p0, p1)); }
-  static getTreeDocumentId(p0: jni.JavaObject<"android.net.Uri"> | null): string | null { return $DocumentsContract_getTreeDocumentId(p0); }
+  static buildDocumentUriUsingTree(p0: jni.JavaObject<"android.net.Uri"> | null, p1: string | null): Uri | null { return Uri.$of($DocumentsContract_$s_buildDocumentUriUsingTree(p0, p1)); }
+  static buildChildDocumentsUriUsingTree(p0: jni.JavaObject<"android.net.Uri"> | null, p1: string | null): Uri | null { return Uri.$of($DocumentsContract_$s_buildChildDocumentsUriUsingTree(p0, p1)); }
+  static getTreeDocumentId(p0: jni.JavaObject<"android.net.Uri"> | null): string | null { return $DocumentsContract_$s_getTreeDocumentId(p0); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }

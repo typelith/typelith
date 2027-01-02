@@ -41,13 +41,5 @@ lith = { path = "../lith", features = ["runtime"] }
 lapis-av = { path = "../lapis-av", optional = true }
 lith-secret-service = { path = "../lith-secret-service" }
 
-# lith:native:jni (AndroidTransport of @typelith/bindgen-android calls the generic JNI dispatcher of lith-core through it) on Android only
-[target.'cfg(target_os = "android")'.dependencies]
-lith-jni = { path = "../lith-jni", features = ["native"] }
-
-# lith:native:winrt (WinRtTransport of @typelith/bindgen-windows calls the WinRT dispatcher of lith-core through it) on Windows only
-[target.'cfg(windows)'.dependencies]
-lith-winrt = { path = "../lith-winrt", features = ["native"] }
-
 [lints]
 workspace = true

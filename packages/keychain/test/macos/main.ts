@@ -1,4 +1,6 @@
+import { dlopen } from "lith:ffi";
 import { argv, execPath, spawnAsync } from "lith:process";
+import { Worker } from "lith:worker";
 import { PlatformError, type KeychainOptions } from "@lapisui/keychain";
 import { passwords } from "../../src/host/macos.js";
 import { defaultService } from "../../src/host/macos-store.js";
@@ -7,6 +9,38 @@ import { biometric } from "../../src/host/biometric/macos.js";
 import { existing, interaction, lock, temporary, withoutPrompts } from "./temporary.js";
 
 const deny = { interaction: "deny" } as const;
+const { functions: objcRuntime } = dlopen("/usr/lib/libobjc.A.dylib", {
+  objc_getClass: { arguments: ["string"], return: "pointer" },
+  objc_sync_enter: { arguments: ["pointer"], return: "int32" },
+  objc_sync_exit: { arguments: ["pointer"], return: "int32" },
+});
+const accessLock = objcRuntime.objc_getClass("NSObject");
+
+async function workerAccess(path: string, expected: string, holdLock: boolean): Promise<void> {
+  const shared = new SharedArrayBuffer(8);
+  const view = new Int32Array(shared);
+  if (holdLock && objcRuntime.objc_sync_enter(accessLock) !== 0) throw new Error("objc_sync_enter failed");
+  let w: Worker | undefined;
+  try {
+    w = new Worker(new URL("./lock-worker.ts", import.meta.url), { workerData: { path, shared } });
+    const done = new Promise<string>((resolve, reject) => {
+      w!.on("message", m => resolve(String(m)));
+      w!.on("error", reject);
+    });
+    if (holdLock) {
+      if (Atomics.wait(view, 0, 0, 5000) === "timed-out") throw new Error("worker did not start");
+      Atomics.wait(view, 1, 0, 50);
+      if (Atomics.load(view, 1) !== 0) throw new Error("second thread did not wait for objc_sync");
+      objcRuntime.objc_sync_exit(accessLock);
+      holdLock = false;
+    }
+    const outcome = await done;
+    if (outcome !== expected) throw new Error(`worker expected ${expected}, got ${outcome}`);
+  } finally {
+    if (holdLock) objcRuntime.objc_sync_exit(accessLock);
+    await w?.terminate();
+  }
+}
 
 async function rejects(code: string, call: () => Promise<unknown>): Promise<void> {
   try { await call(); }
@@ -95,9 +129,11 @@ if (argv[2] === "bundle") {
     const before = interaction();
     await refusals(ref);
     await items(ref);
+    await workerAccess(path, "ok", true);
     await withoutPrompts(() => keys(ref, path));
     lock(ref);
     await refused(passwords(ref), "a", deny, "LOCKED");
+    await workerAccess(path, "LOCKED", false);
     await withoutPrompts(async () => {
       const api = signing(ref);
       await rejects("LOCKED", () => api.getKey("key"));

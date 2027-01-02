@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Predicate;
 
 /**
  * In-process FIFO queue of incoming launch Intents captured by {@link LapisActivity#onCreate} and
@@ -134,19 +133,6 @@ public final class LapisIntents {
             LapisOwner<SignIn> owner = new LapisOwner<>(new SignIn(state, listener));
             redirects.put(key, owner);
             return owner.token;
-        }
-    }
-
-    /** Frees the redirects and launch listeners that nobody hears any more. */
-    static void forget(Predicate<Object> gone) {
-        synchronized (LOCK) {
-            launchListeners.values().removeIf(gone);
-            redirects.entrySet().removeIf(e -> {
-                SignIn s = e.getValue().value;
-                if (!gone.test(s.listener)) return false;
-                late.add(answer(e.getKey(), s.state));
-                return true;
-            });
         }
     }
 

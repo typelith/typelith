@@ -9,21 +9,22 @@ use super::types::{Scalar, Signature, Type};
 use super::value::{self, boxed, convert, Block, Frame};
 use super::{implement, Entry, Fail, Interface as Com, Kind, Operation, Result, Value};
 use crate::seat::inside;
-use crate::winrt::call::{self, Arg};
-use crate::winrt::sta::StaQueue;
-use crate::winrt::{sys, Guid, IID_IAGILE_OBJECT};
+use super::call::{self, Arg};
+use super::sta::StaQueue;
+use super::abi::{Guid, IID_IAGILE_OBJECT};
+use super::sys;
 use parking_lot::Mutex;
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
 use std::sync::{Arc, OnceLock};
 use windows_core::{IUnknown, Interface, HRESULT, HSTRING};
-use windows_sys::Win32::System::Com::CoGetContextToken;
+use windows_sys::Win32::System::Com::{CoCreateInstance, CoGetContextToken};
 
-pub(super) const CANCELLED: i32 = crate::winrt::HRESULT_ERROR_CANCELLED;
+pub(super) const CANCELLED: i32 = super::abi::HRESULT_ERROR_CANCELLED;
 
 /// What Windows says of a failure, with the words of whoever failed if there are any.
 pub(super) fn failed(code: i32) -> Fail { Fail::Result(code, windows_core::Error::from(HRESULT(code)).message()) }
-fn ready() -> Result<()> { (sys::SYSTEM.enter_mta)().map_err(|e| Fail::Missing(e.message)) }
+fn ready() -> Result<()> { sys::enter_apartment().map_err(failed) }
 /// The apartment of this thread.
 fn apartment() -> Result<usize> {
     let mut token = 0;
@@ -126,7 +127,7 @@ impl Reference {
         // SAFETY: a live object, in its apartment.
         match unsafe { query(self.here()?, id) } {
             Ok(o) => Ok(Some(o)),
-            Err(crate::winrt::E_NOINTERFACE) => Ok(None),
+            Err(super::abi::E_NOINTERFACE) => Ok(None),
             Err(code) => Err(failed(code)),
         }
     }
@@ -149,12 +150,12 @@ impl Reference {
     }
     pub fn address(&self) -> u64 { self.0.object.as_raw() as u64 }
     pub fn is_same(&self, other: &Reference) -> Result<bool> {
-        let id = crate::winrt::IID_IUNKNOWN;
+        let id = super::abi::IID_IUNKNOWN;
         Ok(self.query(&id)?.map(|o| o.as_raw()) == other.query(&id)?.map(|o| o.as_raw()))
     }
     /// The name of its class, or nothing when it does not say.
     pub fn class_name(&self) -> Result<String> {
-        let Some(object) = self.query(&crate::winrt::own::IID_IINSPECTABLE)? else { return Ok(String::new()) };
+        let Some(object) = self.query(&super::abi::IID_IINSPECTABLE)? else { return Ok(String::new()) };
         let mut name = HSTRING::new();
         // SAFETY: GetRuntimeClassName, with a place for a string.
         unsafe { entry(&object, 4, &[Arg::Int(&raw mut name as u64)]) }?;
@@ -174,7 +175,7 @@ unsafe fn query(object: &IUnknown, id: &Guid) -> std::result::Result<IUnknown, i
     // SAFETY: by the caller; a `Guid` is laid out as that of Windows.
     unsafe {
         let code = object.query(std::ptr::from_ref(id).cast(), &mut found).0;
-        if code < 0 || found.is_null() { Err(if code < 0 { code } else { crate::winrt::E_NOINTERFACE }) } else { Ok(IUnknown::from_raw(found)) }
+        if code < 0 || found.is_null() { Err(if code < 0 { code } else { super::abi::E_NOINTERFACE }) } else { Ok(IUnknown::from_raw(found)) }
     }
 }
 
@@ -184,7 +185,7 @@ unsafe fn query(object: &IUnknown, id: &Guid) -> std::result::Result<IUnknown, i
 /// The entry must take these arguments, and every address among them must be right for it.
 pub(super) unsafe fn entry(object: &IUnknown, slot: usize, arguments: &[Arg]) -> Result<()> {
     // SAFETY: by the caller.
-    let code = unsafe { call::call(call::slot(object.as_raw(), slot), object.as_raw(), arguments) }.map_err(|e| Fail::Type(e.message))?;
+    let code = unsafe { call::call(call::slot(object.as_raw(), slot), object.as_raw(), arguments) }.map_err(|e| Fail::Type(e.into()))?;
     if code < 0 { Err(failed(code)) } else { Ok(()) }
 }
 
@@ -234,7 +235,7 @@ impl Method {
                         super::callee::Machine::Word => args.push(Arg::Int(value::word(to))),
                         super::callee::Machine::Float => args.push(Arg::Float(value::word(to))),
                         super::callee::Machine::Struct(_, leaves) => {
-                            let group = call::struct_args(call::HOST, to, &leaves, &mut keep).map_err(|e| Fail::Type(e.message))?;
+                            let group = call::struct_args(call::HOST, to, &leaves, &mut keep).map_err(|e| Fail::Type(e.into()))?;
                             call::assign(call::HOST, &mut args, group, to);
                         }
                     }
@@ -297,7 +298,7 @@ impl Method {
             _ => None,
         };
         // SAFETY: by the caller; `frame`, `keep`, `after` and the two that are kept have what the addresses lead to.
-        let word = unsafe { call::call_word(call::slot(this.as_raw(), self.slot), this.as_raw(), &args) }.map_err(|e| Fail::Type(e.message))?;
+        let word = unsafe { call::call_word(call::slot(this.as_raw(), self.slot), this.as_raw(), &args) }.map_err(|e| Fail::Type(e.into()))?;
         drop((values_kept, items_kept));
         // SAFETY: null, or an object that is ours.
         drop(unsafe { value::object(inner, true) });
@@ -345,7 +346,7 @@ fn activation(class: &str, id: &Guid) -> Result<IUnknown> {
     let (name, mut found) = (HSTRING::from(class), std::ptr::null_mut());
     // SAFETY: a live string, which is a pointer, an identifier, and a place for an object.
     unsafe {
-        let code = (sys::SYSTEM.get_activation_factory)(std::mem::transmute_copy(&name), id, &mut found);
+        let code = sys::RoGetActivationFactory(std::mem::transmute_copy(&name), id, &mut found);
         if code < 0 { Err(failed(code)) } else { Ok(IUnknown::from_raw(found)) }
     }
 }
@@ -382,7 +383,7 @@ impl Member {
             let (name, mut made) = (HSTRING::from(&**class), std::ptr::null_mut());
             // SAFETY: a live string, which is a pointer, and a place for an object, which is ours then.
             return unsafe {
-                let code = (sys::SYSTEM.activate_instance)(std::mem::transmute_copy(&name), &mut made);
+                let code = sys::RoActivateInstance(std::mem::transmute_copy(&name), &mut made);
                 if code < 0 { Err(failed(code)) } else { Ok(vec![Value::Object(Reference::new(IUnknown::from_raw(made))?)]) }
             };
         };
@@ -431,11 +432,11 @@ pub fn exists(t: &Type) -> bool { ready().is_ok() && metadata::exists(t) }
 pub fn create(class: &str, context: u32, of: &Com) -> Result<Reference> {
     ready()?;
     let id = Guid::parse(class).ok_or_else(|| Fail::Type(format!("{class} is no identifier of a class")))?;
-    let (own, mut made) = (of.ids.first().copied().unwrap_or(crate::winrt::IID_IUNKNOWN), std::ptr::null_mut());
+    let (own, mut made) = (of.ids.first().copied().unwrap_or(super::abi::IID_IUNKNOWN), std::ptr::null_mut());
     // SAFETY: two identifiers and a place for an object, which is ours then.
     unsafe {
-        let code = (sys::SYSTEM.co_create_instance)(&id, std::ptr::null_mut(), context, &own, &mut made);
-        if code == crate::winrt::E_NOINTERFACE { return Err(Fail::Type(format!("An object of the class {id} is no {}", of.name))) }
+        let code = CoCreateInstance((&raw const id).cast(), std::ptr::null_mut(), context, (&raw const own).cast(), &mut made);
+        if code == super::abi::E_NOINTERFACE { return Err(Fail::Type(format!("An object of the class {id} is no {}", of.name))) }
         if code < 0 { return Err(failed(code)) }
         Reference::new(IUnknown::from_raw(made))
     }
@@ -445,28 +446,61 @@ pub fn create(class: &str, context: u32, of: &Com) -> Result<Reference> {
 
 /// The end of an operation: its result, or why there is none.
 pub type Done = Box<dyn FnOnce(Result<Vec<Value>>) + Send>;
-/// Has `done` called when the operation ends, on any thread.
-pub fn finish(operation: &Reference, t: &Operation, done: Done) -> Result<()> {
-    ready()?;
+/// Runs `ask` where the operation can be asked: with `main` on the thread with the message loop, as the call that gave it, else here, or on
+/// a thread of the apartment that the operation belongs to when this one is in another.
+fn ask(operation: &Reference, main: bool, done: Done, ask: impl FnOnce(Done) + Send + 'static) {
+    let other = || -> Result<bool> {
+        ready()?;
+        Ok(match operation.0.home { Some(home) => home != apartment()?, None => false })
+    };
+    if main {
+        // without that thread `done` is dropped, which its owner hears of
+        drop(on_main(move || ask(done)));
+    } else {
+        match other() {
+            Err(e) => done(Err(e)),
+            Ok(false) => ask(done),
+            Ok(true) => drop(std::thread::Builder::new().spawn(move || match ready() { Ok(()) => ask(done), Err(e) => done(Err(e)) })),
+        }
+    }
+}
+/// Has `done` called when the operation ends, on any thread, or when it cannot be waited for.
+pub fn finish(operation: &Reference, t: &Operation, main: bool, done: Done) {
+    let (o, t) = (operation.clone(), t.clone());
+    ask(operation, main, done, move |done| {
+        let done = Arc::new(Mutex::new(Some(done)));
+        if let Err(e) = complete(&o, &t, done.clone()) {
+            let done = done.lock().take();
+            if let Some(done) = done { done(Err(e)) }
+        }
+    });
+}
+fn complete(operation: &Reference, t: &Operation, done: Arc<Mutex<Option<Done>>>) -> Result<()> {
     let handler = metadata::exactly(t, "put_Completed")?.parameters.pop().ok_or_else(|| Fail::Type(format!("{t} is no operation")))?.0;
-    let (own, done) = (t.clone(), Mutex::new(Some(done)));
+    let own = t.clone();
     let completed = implement::delegate(&handler, move |mut values| {
         let status = match values.pop() { Some(Value::Number(n)) => n as i32, _ => 3 };
         let result = match values.pop() {
             Some(Value::Object(_)) if status == 2 => Err(failed(CANCELLED)),
             // one that failed says why when it is asked for its result
-            Some(Value::Object(o)) => exact(&own, "GetResults", &o, &[]).and_then(|v| if status == 1 { Ok(v) } else { Err(failed(crate::winrt::E_FAIL)) }),
-            _ => Err(failed(crate::winrt::E_POINTER)),
+            Some(Value::Object(o)) => exact(&own, "GetResults", &o, &[]).and_then(|v| if status == 1 { Ok(v) } else { Err(failed(super::abi::E_FAIL)) }),
+            _ => Err(failed(super::abi::E_POINTER)),
         };
-        if let Some(done) = done.lock().take() { done(result) }
+        let done = done.lock().take();
+        if let Some(done) = done { done(result) }
         Ok(Vec::new())
     })?;
     exact(t, "put_Completed", operation, &[Value::Object(completed)]).map(drop)
 }
-/// Has the operation call `handler` while it goes on.
-pub fn progress(operation: &Reference, t: &Operation, handler: Reference) -> Result<()> {
-    exact(t, "put_Progress", operation, &[Value::Object(handler)]).map(drop)
+/// Has the operation call `handler` while it goes on. `done` is called once it knows.
+pub fn progress(operation: &Reference, t: &Operation, handler: Reference, main: bool, done: Done) {
+    let (o, t) = (operation.clone(), t.clone());
+    ask(operation, main, done, move |done| done(exact(&t, "put_Progress", &o, &[Value::Object(handler)])));
 }
-pub fn cancel(operation: &Reference) -> Result<()> {
-    exact(&Type::Named("Windows.Foundation.IAsyncInfo".into()), "Cancel", operation, &[]).map(drop)
+pub fn cancel(operation: &Reference, main: bool, done: Done) {
+    let o = operation.clone();
+    ask(operation, main, done, move |done| done(exact(&Type::Named("Windows.Foundation.IAsyncInfo".into()), "Cancel", &o, &[])));
 }
+
+#[cfg(test)]
+mod tests;

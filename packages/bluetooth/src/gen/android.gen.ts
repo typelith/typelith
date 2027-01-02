@@ -107,14 +107,14 @@ export class ScanFilter extends jni.JavaObject<"android.bluetooth.le.ScanFilter"
 }
 
 const $ScanFilter_Builder = jni.find("android.bluetooth.le.ScanFilter$Builder");
-const $ScanFilter_Builder_create = $ScanFilter_Builder.constructorMethod({ arguments: [] });
+const $ScanFilter_Builder_$s_create = $ScanFilter_Builder.constructorMethod({ arguments: [] });
 const $ScanFilter_Builder_setServiceUuid = $ScanFilter_Builder.method("setServiceUuid", { arguments: ["android.os.ParcelUuid?"], return: "android.bluetooth.le.ScanFilter$Builder?" });
 const $ScanFilter_Builder_build = $ScanFilter_Builder.method("build", { arguments: [], return: "android.bluetooth.le.ScanFilter?" });
 /** `android.bluetooth.le.ScanFilter$Builder` */
 export class ScanFilter_Builder extends jni.JavaObject<"android.bluetooth.le.ScanFilter$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.bluetooth.le.ScanFilter$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.bluetooth.le.ScanFilter$Builder"> | null): ScanFilter_Builder | null { return object && new ScanFilter_Builder(object); }
-  static create(): ScanFilter_Builder { return new ScanFilter_Builder($ScanFilter_Builder_create()); }
+  static create(): ScanFilter_Builder { return new ScanFilter_Builder($ScanFilter_Builder_$s_create()); }
   setServiceUuid(p0: jni.JavaObject<"android.os.ParcelUuid"> | null): ScanFilter_Builder | null { return ScanFilter_Builder.$of($ScanFilter_Builder_setServiceUuid(this, p0)); }
   build(): ScanFilter | null { return ScanFilter.$of($ScanFilter_Builder_build(this)); }
 }
@@ -128,14 +128,14 @@ export class ScanSettings extends jni.JavaObject<"android.bluetooth.le.ScanSetti
 }
 
 const $ScanSettings_Builder = jni.find("android.bluetooth.le.ScanSettings$Builder");
-const $ScanSettings_Builder_create = $ScanSettings_Builder.constructorMethod({ arguments: [] });
+const $ScanSettings_Builder_$s_create = $ScanSettings_Builder.constructorMethod({ arguments: [] });
 const $ScanSettings_Builder_setScanMode = $ScanSettings_Builder.method("setScanMode", { arguments: ["int"], return: "android.bluetooth.le.ScanSettings$Builder?" });
 const $ScanSettings_Builder_build = $ScanSettings_Builder.method("build", { arguments: [], return: "android.bluetooth.le.ScanSettings?" });
 /** `android.bluetooth.le.ScanSettings$Builder` */
 export class ScanSettings_Builder extends jni.JavaObject<"android.bluetooth.le.ScanSettings$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.bluetooth.le.ScanSettings$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.bluetooth.le.ScanSettings$Builder"> | null): ScanSettings_Builder | null { return object && new ScanSettings_Builder(object); }
-  static create(): ScanSettings_Builder { return new ScanSettings_Builder($ScanSettings_Builder_create()); }
+  static create(): ScanSettings_Builder { return new ScanSettings_Builder($ScanSettings_Builder_$s_create()); }
   setScanMode(p0: number): ScanSettings_Builder | null { return ScanSettings_Builder.$of($ScanSettings_Builder_setScanMode(this, p0)); }
   build(): ScanSettings | null { return ScanSettings.$of($ScanSettings_Builder_build(this)); }
 }
@@ -161,39 +161,39 @@ export class ScanRecord extends jni.JavaObject<"android.bluetooth.le.ScanRecord"
 }
 
 const $ParcelUuid = jni.find("android.os.ParcelUuid");
-const $ParcelUuid_fromString = $ParcelUuid.staticMethod("fromString", { arguments: ["java.lang.String?"], return: "android.os.ParcelUuid?" });
+const $ParcelUuid_$s_fromString = $ParcelUuid.staticMethod("fromString", { arguments: ["java.lang.String?"], return: "android.os.ParcelUuid?" });
 /** `android.os.ParcelUuid` */
 export class ParcelUuid extends jni.JavaObject<"android.os.ParcelUuid" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.os.ParcelUuid">) { super(object); }
   static $of(object: jni.Instance<"android.os.ParcelUuid"> | null): ParcelUuid | null { return object && new ParcelUuid(object); }
-  static fromString(p0: string | null): ParcelUuid | null { return ParcelUuid.$of($ParcelUuid_fromString(p0)); }
+  static fromString(p0: string | null): ParcelUuid | null { return ParcelUuid.$of($ParcelUuid_$s_fromString(p0)); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }
 
 const $ArrayList = jni.find("java.util.ArrayList");
-const $ArrayList_create = $ArrayList.constructorMethod({ arguments: [] });
+const $ArrayList_$s_create = $ArrayList.constructorMethod({ arguments: [] });
 const $ArrayList_add = $ArrayList.method("add", { arguments: ["java.lang.Object?"], return: "boolean" });
 /** `java.util.ArrayList` */
 export class ArrayList extends jni.JavaObject<"java.util.ArrayList" | "java.util.AbstractList" | "java.util.AbstractCollection" | "java.lang.Object" | "java.util.Collection" | "java.lang.Iterable" | "java.util.List" | "java.util.RandomAccess" | "java.lang.Cloneable" | "java.io.Serializable"> {
   constructor(object: jni.Instance<"java.util.ArrayList">) { super(object); }
   static $of(object: jni.Instance<"java.util.ArrayList"> | null): ArrayList | null { return object && new ArrayList(object); }
-  static create(): ArrayList { return new ArrayList($ArrayList_create()); }
+  static create(): ArrayList { return new ArrayList($ArrayList_$s_create()); }
   add(p0: jni.Input<"java.lang.Object"> | null): boolean { return $ArrayList_add(this, p0); }
 }
 
 const $UUID = jni.find("java.util.UUID");
-const $UUID_fromString = $UUID.staticMethod("fromString", { arguments: ["java.lang.String?"], return: "java.util.UUID?" });
+const $UUID_$s_fromString = $UUID.staticMethod("fromString", { arguments: ["java.lang.String?"], return: "java.util.UUID?" });
 /** `java.util.UUID` */
 export class UUID extends jni.JavaObject<"java.util.UUID" | "java.lang.Object" | "java.io.Serializable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"java.util.UUID">) { super(object); }
   static $of(object: jni.Instance<"java.util.UUID"> | null): UUID | null { return object && new UUID(object); }
-  static fromString(p0: string | null): UUID | null { return UUID.$of($UUID_fromString(p0)); }
+  static fromString(p0: string | null): UUID | null { return UUID.$of($UUID_$s_fromString(p0)); }
 }

@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc AVFAudio --ffi --platform macos \
+"$lith" bindgen objc AVFAudio --platform macos \
   --roots AVSpeechSynthesizer,AVSpeechUtterance,AVSpeechSynthesisVoice,AVSpeechSynthesizerDelegate \
   --members AVSpeechSynthesizer=init,delegate,speakUtterance,stopSpeakingAtBoundary \
   --members AVSpeechUtterance=initWithString,voice \

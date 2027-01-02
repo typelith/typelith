@@ -3,12 +3,12 @@
 import { jni } from "lith:ffi";
 
 const $LapisWindow = jni.find("lith.lapis.LapisWindow");
-const $LapisWindow_keepScreenOn = $LapisWindow.staticMethod("keepScreenOn", { arguments: ["boolean"], return: "boolean" });
+const $LapisWindow_$s_keepScreenOn = $LapisWindow.staticMethod("keepScreenOn", { arguments: ["boolean"], return: "boolean" });
 /** `lith.lapis.LapisWindow` */
 export class LapisWindow extends jni.JavaObject<"lith.lapis.LapisWindow" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisWindow">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisWindow"> | null): LapisWindow | null { return object && new LapisWindow(object); }
-  static keepScreenOn(p0: boolean): boolean { return $LapisWindow_keepScreenOn(p0); }
+  static keepScreenOn(p0: boolean): boolean { return $LapisWindow_$s_keepScreenOn(p0); }
 }
 
 const $Context = jni.find("android.content.Context");
@@ -35,12 +35,12 @@ export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang
 }
 
 const $IntentFilter = jni.find("android.content.IntentFilter");
-const $IntentFilter_create = $IntentFilter.constructorMethod({ arguments: ["java.lang.String?"] });
+const $IntentFilter_$s_create = $IntentFilter.constructorMethod({ arguments: ["java.lang.String?"] });
 /** `android.content.IntentFilter` */
 export class IntentFilter extends jni.JavaObject<"android.content.IntentFilter" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.content.IntentFilter">) { super(object); }
   static $of(object: jni.Instance<"android.content.IntentFilter"> | null): IntentFilter | null { return object && new IntentFilter(object); }
-  static create(p0: string | null): IntentFilter { return new IntentFilter($IntentFilter_create(p0)); }
+  static create(p0: string | null): IntentFilter { return new IntentFilter($IntentFilter_$s_create(p0)); }
 }
 
 const $PowerManager = jni.find("android.os.PowerManager");

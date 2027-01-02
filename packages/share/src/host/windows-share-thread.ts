@@ -88,7 +88,8 @@ async function share(req: ShareRequestData): Promise<ShareThreadReply> {
     hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, className, wide(req.title || "Share"), WS_POPUP, 0, 0, 1, 1, 0n, 0n, instance, 0n);
     if (hwnd === 0n) throw new Error("CreateWindowExW failed: " + String(lastError()));
     ShowWindow(hwnd, SW_SHOWNA);
-    SetForegroundWindow(hwnd);
+    // Without the foreground Windows shows no sheet and asks for nothing. With it the first sheet after a start of Windows can take seconds.
+    const patience = SetForegroundWindow(hwnd) === 0 ? 2500n : 15_000n;
 
     const out = new Uint8Array(8);
     const hr = withHString("Windows.ApplicationModel.DataTransfer.DataTransferManager", hs =>
@@ -132,7 +133,7 @@ async function share(req: ShareRequestData): Promise<ShareThreadReply> {
     });
 
     interop.showShareUIForWindow(hwnd);
-    await pumpSta(2500n, () => dataRequested || delegateError.length > 0);
+    await pumpSta(patience, () => dataRequested || delegateError.length > 0);
     if (delegateError) throw new Error(delegateError);
     return { ok: true, dataRequested };
   } catch (e) {

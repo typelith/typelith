@@ -4,12 +4,12 @@
 //   saveFile       ACTION_CREATE_DOCUMENT via launchActivityForResult -> a WritableStream into a LapisDocument, which replaces the document on close
 //   exportFile     saveFile + streaming pipeTo
 //   pickMedia      Android 13+ Photo Picker (ACTION_PICK_IMAGES) for image/video; SAF ACTION_OPEN_DOCUMENT fallback for audio or API < 33
-import { jni } from "lith:ffi";
 import type * as Contract from "../contract.ts";
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
+import { cursorLong, cursorRows, cursorString, withCursor } from "@typelith/bindgen-android/closeable";
 import { application, launchActivityForResult } from "@typelith/bindgen-android/context";
 import { ContentUriSource, ffiDocument, ffiDocumentCall, type DocumentReader } from "@typelith/bindgen-android/document";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCall, javaCallAsync } from "@typelith/bindgen-android/errors";
 import {
   Build_VERSION,
   Context,
@@ -33,8 +33,7 @@ const COL_FLAGS = "flags";
 const FLAG_SUPPORTS_WRITE = 2;
 const MIME_DIR = "vnd.android.document/directory";
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+const app = (): Context => new Context(application());
 
 const makeDocumentCallback = (onResult: (chunk: Uint8Array | null, code: string | null, message: string | null) => void) =>
   LapisDocument_Callback.implement({ onResult }, 0);
@@ -79,22 +78,13 @@ function queryMeta(uri: Uri): { name: string; mimeType: string; size: number | n
   if (cr !== null) {
     const resolved = cr.getType(uri);
     if (resolved !== null && resolved !== "") mimeType = resolved;
-    using cursor = cr.query(uri, [DISPLAY_NAME, SIZE], null, null, null);
-    if (cursor !== null) {
-      try {
-        if (cursor.moveToFirst()) {
-          const ni = cursor.getColumnIndex(DISPLAY_NAME);
-          if (ni >= 0 && !cursor.isNull(ni)) {
-            const dn = cursor.getString(ni);
-            if (dn !== null && dn !== "") name = dn;
-          }
-          const si = cursor.getColumnIndex(SIZE);
-          if (si >= 0 && !cursor.isNull(si)) size = Number(cursor.getLong(si));
-        }
-      } finally {
-        cursor.close_();
-      }
-    }
+    withCursor(cr.query(uri, [DISPLAY_NAME, SIZE], null, null, null), c => {
+      if (!c.moveToFirst()) return;
+      const dn = cursorString(c, DISPLAY_NAME);
+      if (dn !== null && dn !== "") name = dn;
+      const s = cursorLong(c, SIZE);
+      if (s !== null) size = Number(s);
+    });
   }
   return { name, mimeType, size };
 }
@@ -103,14 +93,10 @@ function queryMeta(uri: Uri): { name: string; mimeType: string; size: number | n
 function supportsWrite(uri: Uri): boolean {
   using cr = app().getContentResolver();
   if (cr === null) return true;
-  using cursor = cr.query(uri, [COL_FLAGS], null, null, null);
-  if (cursor === null) return true;
-  try {
-    const column = cursor.moveToFirst() ? cursor.getColumnIndex(COL_FLAGS) : -1;
-    return column < 0 || cursor.isNull(column) || (Number(cursor.getLong(column)) & FLAG_SUPPORTS_WRITE) !== 0;
-  } finally {
-    cursor.close_();
-  }
+  return withCursor(cr.query(uri, [COL_FLAGS], null, null, null), c => {
+    const flags = c.moveToFirst() ? cursorLong(c, COL_FLAGS) : null;
+    return flags === null || (Number(flags) & FLAG_SUPPORTS_WRITE) !== 0;
+  }) ?? true;
 }
 
 /** Collects what is written and replaces the document's content when the writable closes; `discard` before that leaves it as it was.
@@ -129,8 +115,8 @@ function replacement(uri: Uri, settled: (size: number | null) => void): { writab
     async write(chunk) {
       if (document === null) throw new PlatformError("INTERNAL", "saved file stream is closed");
       // An errored stream calls no sink again: what was staged goes now.
-      try { if (chunk.byteLength > 0) await document.write(chunk); }
-      catch (error) { await discard(); throw error instanceof jni.JavaException ? javaError(error) : error; }
+      try { if (chunk.byteLength > 0) await javaCallAsync(() => document!.write(chunk)); }
+      catch (error) { await discard(); throw error; }
       size += chunk.byteLength;
     },
     async close() {
@@ -203,14 +189,7 @@ function selected(data: Intent, max: number, readOnly: string | null): AndroidSe
   }
 }
 
-async function openDocuments(types: Contract.FileType[] | undefined, multiple: boolean): Promise<Intent | null> {
-  const mimes = mimeTypesOf(types);
-  using intent = Intent.create(Intent.ACTION_OPEN_DOCUMENT);
-  using _c = intent.addCategory(Intent.CATEGORY_OPENABLE);
-  using _t = intent.setType(mimes.length === 1 ? mimes[0]! : "*/*");
-  if (mimes.length > 1) { using _m = intent.putExtraStringStringArray(Intent.EXTRA_MIME_TYPES, mimes); }
-  if (multiple) { using _a = intent.putExtraStringBoolean(Intent.EXTRA_ALLOW_MULTIPLE, true); }
-  using _f = intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+async function pickResult(intent: Intent): Promise<Intent | null> {
   const res = await launchActivityForResult(intent, "launch picker");
   if (res.resultCode !== RESULT_OK || res.data === null) {
     res.data?.close();
@@ -219,27 +198,39 @@ async function openDocuments(types: Contract.FileType[] | undefined, multiple: b
   return new Intent(res.data);
 }
 
-export const openFile: typeof Contract.openFile = async (opts = {}) => {
-  try {
-    using data = await openDocuments(opts.types, false);
-    if (data === null) return null;
-    const uris = collectUris(data, 1);
-    if (uris.length === 0) return null;
-    try {
-      return new AndroidPickedFile(uris[0]!, null);
-    } catch (error) {
-      uris[0]!.close();
-      throw error;
-    }
-  } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
-};
+async function pickResultUri(intent: Intent): Promise<Uri | null> {
+  using data = await pickResult(intent);
+  return data === null ? null : data.getData();
+}
 
-export const openFiles: typeof Contract.openFiles = async (opts = {}) => {
+async function openDocuments(types: Contract.FileType[] | undefined, multiple: boolean): Promise<Intent | null> {
+  const mimes = mimeTypesOf(types);
+  using intent = Intent.create(Intent.ACTION_OPEN_DOCUMENT);
+  using _c = intent.addCategory(Intent.CATEGORY_OPENABLE);
+  using _t = intent.setType(mimes.length === 1 ? mimes[0]! : "*/*");
+  if (mimes.length > 1) { using _m = intent.putExtraStringStringArray(Intent.EXTRA_MIME_TYPES, mimes); }
+  if (multiple) { using _a = intent.putExtraStringBoolean(Intent.EXTRA_ALLOW_MULTIPLE, true); }
+  using _f = intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+  return pickResult(intent);
+}
+
+export const openFile: typeof Contract.openFile = (opts = {}) => javaCallAsync(async () => {
+  using data = await openDocuments(opts.types, false);
+  if (data === null) return null;
+  const uris = collectUris(data, 1);
+  if (uris.length === 0) return null;
   try {
-    using data = await openDocuments(opts.types, true);
-    return data === null ? null : selected(data, Infinity, null);
-  } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
-};
+    return new AndroidPickedFile(uris[0]!, null);
+  } catch (error) {
+    uris[0]!.close();
+    throw error;
+  }
+});
+
+export const openFiles: typeof Contract.openFiles = (opts = {}) => javaCallAsync(async () => {
+  using data = await openDocuments(opts.types, true);
+  return data === null ? null : selected(data, Infinity, null);
+});
 
 /** What the user chose, held by it and the directories opened under it: any of them may be closed first. */
 interface Tree { readonly uri: Uri; users: number }
@@ -260,34 +251,22 @@ class AndroidPickedDirectory implements Contract.PickedDirectory {
 
   async *entries(): AsyncIterable<Contract.DirectoryEntry> {
     if (this.#closed) throw new PlatformError("INTERNAL", "directory lease is closed");
-    const rows: Contract.DirectoryEntry[] = [];
-    try {
+    const rows = javaCall(() => {
       using cr = app().getContentResolver();
       if (cr === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
       using childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(this.#tree.uri, this.#docId);
-      if (childrenUri === null) return;
-      using cursor = cr.query(childrenUri, [COL_DOC_ID, DISPLAY_NAME, COL_MIME_TYPE], null, null, null);
-      if (cursor === null) throw new PlatformError("INTERNAL", "the document provider did not answer");
-      try {
-        const idCol = cursor.getColumnIndex(COL_DOC_ID);
-        const nameCol = cursor.getColumnIndex(DISPLAY_NAME);
-        const mimeCol = cursor.getColumnIndex(COL_MIME_TYPE);
-        if (cursor.moveToFirst()) {
-          do {
-            if (idCol < 0 || cursor.isNull(idCol)) continue;
-            const docId = cursor.getString(idCol);
-            if (docId === null) continue;
-            const name = (nameCol >= 0 && !cursor.isNull(nameCol) ? cursor.getString(nameCol) : null) ?? docId;
-            const mime = mimeCol >= 0 && !cursor.isNull(mimeCol) ? cursor.getString(mimeCol) : null;
-            const kind: "file" | "directory" = mime === MIME_DIR ? "directory" : "file";
-            this.#children.set(docId, { docId, kind });
-            rows.push({ id: docId, name, kind });
-          } while (cursor.moveToNext());
-        }
-      } finally {
-        cursor.close_();
-      }
-    } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
+      if (childrenUri === null) return [];
+      const out: Contract.DirectoryEntry[] = [];
+      cursorRows(cr.query(childrenUri, [COL_DOC_ID, DISPLAY_NAME, COL_MIME_TYPE], null, null, null), c => {
+        const docId = cursorString(c, COL_DOC_ID);
+        if (docId === null) return;
+        const name = cursorString(c, DISPLAY_NAME) ?? docId;
+        const kind: "file" | "directory" = cursorString(c, COL_MIME_TYPE) === MIME_DIR ? "directory" : "file";
+        this.#children.set(docId, { docId, kind });
+        out.push({ id: docId, name, kind });
+      }, "the document provider did not answer");
+      return out;
+    });
     for (const r of rows) yield r;
   }
 
@@ -295,11 +274,11 @@ class AndroidPickedDirectory implements Contract.PickedDirectory {
     if (this.#closed) throw new PlatformError("INTERNAL", "directory lease is closed");
     const entry = this.#children.get(id);
     if (entry === undefined || entry.kind !== "file") throw new PlatformError("UNSUPPORTED_OPTION", "not a file entry");
-    try {
+    return javaCall(() => {
       const uri = DocumentsContract.buildDocumentUriUsingTree(this.#tree.uri, entry.docId);
       if (uri === null) throw new PlatformError("INTERNAL");
       return new AndroidPickedFile(uri, this.#writable ? null : "the directory was opened for reading: openDirectory({ mode: \"readwrite\" })");
-    } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
+    });
   }
 
   async openDirectory(id: string): Promise<Contract.PickedDirectory> {
@@ -319,28 +298,17 @@ class AndroidPickedDirectory implements Contract.PickedDirectory {
   [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
 
-export const openDirectory: typeof Contract.openDirectory = async opts => {
-  try {
-    using intent = Intent.create(Intent.ACTION_OPEN_DOCUMENT_TREE);
-    using _f = intent.addFlags(opts?.mode === "readwrite"
-      ? (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-      : Intent.FLAG_GRANT_READ_URI_PERMISSION);
-    const res = await launchActivityForResult(intent, "launch picker");
-    if (res.resultCode !== RESULT_OK || res.data === null) {
-      res.data?.close();
-      return null;
-    }
-    let treeUri: Uri | null;
-    {
-      using data = new Intent(res.data);
-      treeUri = data.getData();
-    }
-    if (treeUri === null) return null;
-    const docId = DocumentsContract.getTreeDocumentId(treeUri);
-    if (docId === null) { treeUri.close(); throw new PlatformError("INTERNAL", "missing tree document id"); }
-    return new AndroidPickedDirectory({ uri: treeUri, users: 0 }, docId, opts?.mode === "readwrite");
-  } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
-};
+export const openDirectory: typeof Contract.openDirectory = opts => javaCallAsync(async () => {
+  using intent = Intent.create(Intent.ACTION_OPEN_DOCUMENT_TREE);
+  using _f = intent.addFlags(opts?.mode === "readwrite"
+    ? (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    : Intent.FLAG_GRANT_READ_URI_PERMISSION);
+  const treeUri = await pickResultUri(intent);
+  if (treeUri === null) return null;
+  const docId = DocumentsContract.getTreeDocumentId(treeUri);
+  if (docId === null) { treeUri.close(); throw new PlatformError("INTERNAL", "missing tree document id"); }
+  return new AndroidPickedDirectory({ uri: treeUri, users: 0 }, docId, opts?.mode === "readwrite");
+});
 
 class AndroidSavedFile implements Contract.SavedFile {
   readonly name: string;
@@ -355,30 +323,21 @@ class AndroidSavedFile implements Contract.SavedFile {
   [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
 
-export const saveFile: typeof Contract.saveFile = async (opts = {}) => {
+export const saveFile: typeof Contract.saveFile = (opts = {}) => {
   const mimes = mimeTypesOf(opts.types);
-  try {
+  return javaCallAsync(async () => {
     using intent = Intent.create(Intent.ACTION_CREATE_DOCUMENT);
     using _c = intent.addCategory(Intent.CATEGORY_OPENABLE);
     using _t = intent.setType(mimes[0] ?? "application/octet-stream");
     if (opts.suggestedName !== undefined) { using _n = intent.putExtra(Intent.EXTRA_TITLE, opts.suggestedName); }
     using _f = intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-    const res = await launchActivityForResult(intent, "launch picker");
-    if (res.resultCode !== RESULT_OK || res.data === null) {
-      res.data?.close();
-      return null;
-    }
-    let uri: Uri | null;
-    {
-      using data = new Intent(res.data);
-      uri = data.getData();
-    }
+    const uri = await pickResultUri(intent);
     if (uri === null) return null;
     const meta = queryMeta(uri);
     const { writable, discard } = replacement(uri, () => { uri.close(); });
     // Closing the lease without closing `writable` abandons the save: an existing document keeps its content.
     return new AndroidSavedFile(meta.name, writable, discard);
-  } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
+  });
 };
 
 export const exportFile: typeof Contract.exportFile = async (source, opts = {}) => {
@@ -394,9 +353,9 @@ export const exportFile: typeof Contract.exportFile = async (source, opts = {}) 
   }
 };
 
-export const pickMedia: typeof Contract.pickMedia = async (opts = {}) => {
+export const pickMedia: typeof Contract.pickMedia = (opts = {}) => {
   const spec = mediaIntentSpec(opts, Build_VERSION.SDK_INT);
-  try {
+  return javaCallAsync(async () => {
     using intent = Intent.create(spec.action);
     if (!spec.photoPicker) { using _c = intent.addCategory(Intent.CATEGORY_OPENABLE); }
     using _t = intent.setType(spec.mimeType);
@@ -407,12 +366,7 @@ export const pickMedia: typeof Contract.pickMedia = async (opts = {}) => {
       if (spec.maxItems > 1) { using _a = intent.putExtraStringBoolean(Intent.EXTRA_ALLOW_MULTIPLE, true); }
     }
     using _f = intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-    const res = await launchActivityForResult(intent, "launch picker");
-    if (res.resultCode !== RESULT_OK || res.data === null) {
-      res.data?.close();
-      return null;
-    }
-    using data = new Intent(res.data);
-    return selected(data, spec.maxItems, "picked media can only be read: use openFile or openFiles to save to the file");
-  } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
+    using data = await pickResult(intent);
+    return data === null ? null : selected(data, spec.maxItems, "picked media can only be read: use openFile or openFiles to save to the file");
+  });
 };

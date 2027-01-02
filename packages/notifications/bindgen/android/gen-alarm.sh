@@ -5,7 +5,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen-alarm.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --name android-alarm ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --name android-alarm ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisReceiver android/content/Context android/app/AlarmManager android/app/AppOpsManager android/app/NotificationManager android/app/NotificationChannel android/app/PendingIntent android/os/Process android/os/Build$VERSION' -- \
   --roots 'LapisReceiver,Context,AlarmManager,AppOpsManager,NotificationManager,NotificationChannel,PendingIntent,Process,Build$VERSION' \
   --members LapisReceiver=alarmPendingIntent,saveAlarm,removeAlarm,setNoticeIcon \

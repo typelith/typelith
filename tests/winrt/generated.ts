@@ -1,4 +1,4 @@
-// The classes that `lith bindgen winmd --ffi` wrote (devices.gen.ts from the metadata of Windows, shell.gen.ts from Win32Metadata), as a
+// The classes that `lith bindgen winmd` wrote (devices.gen.ts from the metadata of Windows, shell.gen.ts from Win32Metadata), as a
 // program uses them. No dialog is shown.
 import { dlopen, wincom } from "lith:ffi";
 import { DeviceInformation, DeviceWatcherStatus, FileOpenPicker, PickerViewMode } from "./devices.gen.js";

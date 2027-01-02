@@ -4,7 +4,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'android/content/Context android/hardware/biometrics/BiometricManager android/hardware/biometrics/BiometricPrompt android/hardware/biometrics/BiometricPrompt$Builder android/hardware/biometrics/BiometricPrompt$AuthenticationCallback android/content/DialogInterface android/content/DialogInterface$OnClickListener android/os/CancellationSignal java/util/concurrent/Executor' -- \
   --roots 'Context,BiometricManager,BiometricPrompt,BiometricPrompt$Builder,BiometricPrompt$AuthenticationCallback,DialogInterface,DialogInterface$OnClickListener,CancellationSignal,Executor' \
   --members Context=getMainExecutor \

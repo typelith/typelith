@@ -40,7 +40,7 @@ import { ProjectMacros, libraryMacroFiles } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 import type { CliHost } from "./cli-host.ts";
 import { verifies } from "./environment.ts";
-import type { finishApkBuild, JavaParts, javaParts, weaveBundle } from "./packaging/apk.ts";
+import type { bundleDex, finishApkBuild, JavaParts, javaParts } from "./packaging/apk.ts";
 
 /** What only some builds need. Handed in, because the others read nothing of it: tools/gates/boundaries.mjs refuses an import. */
 export interface Parts {
@@ -52,7 +52,7 @@ export interface Parts {
   /** Makes the APK of a linked library. */
   finishApk: typeof finishApkBuild;
   /** Finishes the bundle of an Android library that goes into no APK. */
-  weaveBundle: typeof weaveBundle;
+  bundleDex: typeof bundleDex;
   /** What a program for Android has in Java. */
   javaParts: typeof javaParts;
 }
@@ -411,7 +411,7 @@ async function afterPoolStart(
     if (requirementsFile !== undefined) host.writeFile(host.resolvePath(requirementsFile), encodeRequirements(needs));
     if (target.app) {
       const output = host.resolvePath(str(p, "-o") ?? (emit ? host.cwd() : defaultOutput(host, targetFile, os)));
-      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"), parts.weaveBundle, java?.parts);
+      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"), parts.bundleDex, java?.parts);
     }
     if (emit === "hir") {
       writeHirSegments(host, host.resolvePath(str(p, "-o") ?? host.cwd()), fe);
@@ -549,7 +549,7 @@ async function backEnd(
     if (beside && !devAssets) host.writeFileAtomic(output + ".licenses.txt", new TextEncoder().encode(licenses!));
     timing.set("link", host.now() - t);
     if (apk !== undefined) {
-      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", toolchain.liblith), licenses, java);
+      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), p.result, sharedLibraries(links, "android", toolchain.liblith), licenses, java);
       return 0;
     }
     if (runDir === undefined) { if (p.result) p.result.output = output; return 0; }

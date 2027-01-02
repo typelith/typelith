@@ -170,6 +170,41 @@ async function apartments(): Promise<void> {
 }
 function onMakes(i: number): void { winrt.box("String", "x".repeat(i % 100)); }
 
+/** Operations of the thread with the message loop: what is asked of them, and what comes of their errors. */
+async function operations(): Promise<void> {
+  const readText = winrt.find("Windows.Storage.PathIO").staticMethod("ReadTextAsync", { arguments: ["String"], return: "IAsyncOperation<String>", thread: "main" });
+  console.log("an operation that fails:", await failureOf(readText("C:\\no such directory\\a.txt")));
+
+  // one of the program itself
+  const own = new RangeError("not now"), asked: string[] = [], kept: winrt.WinrtObject[] = [], controller = new AbortController();
+  let refuse = "put_Completed";
+  // it ends when nobody holds what it was given
+  const answer = (name: string) => (...given: winrt.WinrtObject[]) => { asked.push(name); kept.push(...given); if (name === refuse) throw own; };
+  using operation = winrt.find("IAsyncActionWithProgress<Int32>").implement({
+    put_Progress: { arguments: ["Windows.Foundation.AsyncActionProgressHandler<Int32>"], return: "void", call: answer("put_Progress") },
+    put_Completed: { arguments: ["Windows.Foundation.AsyncActionWithProgressCompletedHandler<Int32>"], return: "void", call: answer("put_Completed") },
+    Cancel: { arguments: [], return: "void", call: answer("Cancel") },
+  });
+  const IStart = wincom.find("5d2d0c5e-5a3c-4b8e-9d1d-2f6a3f1a7c04", { name: "IStart" });
+  using start = IStart.implement({ start: { entry: 3, arguments: [], return: "Object", call: () => operation } });
+  const begin = IStart.method(3, { arguments: [], return: "IAsyncActionWithProgress<Int32>", thread: "main" });
+  const outcome = async (options: winrt.AsyncOptions<number>): Promise<string> => {
+    asked.length = 0;
+    try {
+      await begin(start, options);
+      return "it ended";
+    } catch (e) { return `${e === own ? "its own error" : String(e)} after ${asked.join(", ")}`; }
+    finally { for (const k of kept.splice(0)) k.close(); }
+  };
+  console.log("one that cannot be waited for:", await outcome({}));
+  console.log("one with progress:", await outcome({ progress() {} }));
+  refuse = "put_Progress";
+  console.log("one without:", await outcome({ progress() {} }));
+  refuse = "Cancel";
+  setTimeout(() => { controller.abort(new Error("enough")); }, 50);
+  console.log("one that cannot be cancelled:", await outcome({ signal: controller.signal }));
+}
+
 /** An interface of COM from both sides, by the program alone. */
 function com(): void {
   const IOwn = wincom.find("5d2d0c5e-5a3c-4b8e-9d1d-2f6a3f1a7c01", { name: "IOwn" });
@@ -227,4 +262,5 @@ await errors();
 await threads();
 await closing();
 await apartments();
+await operations();
 com();

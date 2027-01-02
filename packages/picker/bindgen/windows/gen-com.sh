@@ -5,7 +5,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 win32=${1:-${LITH_WIN32_WINMD:-C:/lith-tools/win32metadata/Windows.Win32.winmd}}
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen winmd "$win32" --ffi \
+"$lith" bindgen winmd "$win32" \
   --roots FileOpenDialog=IFileOpenDialog,FileSaveDialog=IFileSaveDialog,IShellItem,IShellItemArray \
   --members FileOpenDialog=getOptions,getResult,getResults,setFileName,setFileTypes,setOptions,show \
   --members FileSaveDialog=getOptions,getResult,setFileName,setFileTypes,setOptions,show \

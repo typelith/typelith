@@ -5,7 +5,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'android/view/WindowManager android/view/Display android/hardware/SensorManager android/hardware/Sensor android/hardware/SensorEvent android/hardware/SensorEventListener android/os/HandlerThread java/lang/Thread android/os/Handler android/os/Looper' -- \
   --roots WindowManager,Display,SensorManager,Sensor,SensorEvent,SensorEventListener,HandlerThread,Handler \
   --members WindowManager=getDefaultDisplay \

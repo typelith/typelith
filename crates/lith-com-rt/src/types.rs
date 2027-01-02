@@ -2,7 +2,7 @@
 use lith::{Error, Pinned, Scope};
 use lith_core::com::types::{Scalar, Signature, Type};
 use lith_core::com::Interface;
-use lith_core::winrt::Guid;
+use lith_core::com::Guid;
 use std::sync::Arc;
 
 /// An interface of classic COM.

@@ -24,7 +24,7 @@ const lith = (name, ...args) => {
 };
 
 const metadata = name => `C:\\Windows\\System32\\WinMetadata\\Windows.${name}.winmd`, exe = join(work.path, "clipboard.exe");
-lith("lith bindgen winmd --ffi", "bindgen", "winmd", metadata("ApplicationModel"), metadata("Foundation"), metadata("Storage"), "--ffi",
+lith("lith bindgen winmd", "bindgen", "winmd", metadata("ApplicationModel"), metadata("Foundation"), metadata("Storage"),
   "--roots", "Clipboard,DataPackage,DataPackageView", "--members", "Clipboard=setContent,getContent,flush", "--members", "DataPackage=create,setText",
   "--members", "DataPackageView=contains,getTextAsync", "--main", "Clipboard", "--name", "clipboard.gen.ts", "-o", work.path);
 writeFileSync(join(work.path, "main.ts"), readFileSync(join(import.meta.dirname, "winrt-clipboard.main.ts")));

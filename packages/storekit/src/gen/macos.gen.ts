@@ -35,7 +35,7 @@ const $VerificationResult_Transaction_make_1 = $VerificationResult_Transaction.s
 export type VerificationResult_Transaction =
   | { readonly kind: "unverified"; readonly _0: Transaction; readonly _1: VerificationResult_Transaction_VerificationError }
   | { readonly kind: "verified"; readonly _0: Transaction };
-export function VerificationResult_Transaction_jwsRepresentation(self: VerificationResult_Transaction): string { return $VerificationResult_Transaction_jwsRepresentation($$write_VerificationResult_Transaction(self)); }
+export function VerificationResult_Transaction_jwsRepresentation(self: VerificationResult_Transaction): string { using $0 = $$write_VerificationResult_Transaction(self); return $VerificationResult_Transaction_jwsRepresentation($0); }
 function $$read_VerificationResult_Transaction(object: objc.Instance<"Lith_StoreKit_050bafa3_VerificationResult_Transaction">): VerificationResult_Transaction {
   using box = object;
   switch ($VerificationResult_Transaction_kind(box)) {

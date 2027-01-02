@@ -33,12 +33,24 @@ test("a scan feed that has nothing outstanding stops no other feed's scan", asyn
       export const toError = (c, m) => Object.assign(new Error(m), { code: c });
     `,
   }, state);
-  const idle = await scan({});
+  const idle = scan({});
   await idle.close();
   assert.equal(state.stopped, 0);
-  const busy = await scan({});
+  const busy = scan({});
   void busy[Symbol.asyncIterator]().next();
   await busy.close();
   assert.equal(state.stopped, 1);
   assert.deepEqual(state.scanning, [true, false]);
+
+  // Invalid format throws at first read, not when scan() is called
+  const bad = scan({}, { formats: ["ean_13"] });
+  await assert.rejects(bad[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OPTION" });
+
+  // Aborting signal stops an in-flight scan and ends the feed
+  const ac = new AbortController();
+  const aborted = scan({}, { signal: ac.signal });
+  const pending = aborted[Symbol.asyncIterator]().next();
+  ac.abort();
+  assert.deepEqual(await pending, { done: true, value: undefined });
+  assert.equal(state.stopped, 2);
 });

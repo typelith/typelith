@@ -49,6 +49,11 @@ no such method: TypeError: Windows.Foundation.IStringable has no toString with t
 events after the end: 1
 an object of the main thread: 1 | TypeError: The object is not agile. It came from a call with thread: "main", and can be used only in such calls
 closed: TypeError: The object is closed
+an operation that fails: WinrtError 0x80070002
+one that cannot be waited for: its own error after put_Completed
+one with progress: its own error after put_Progress, put_Completed
+one without: its own error after put_Progress
+one that cannot be cancelled: its own error after put_Completed, Cancel
 numbers: 2.5 200 502
 strings: é-b -null
 structs: {

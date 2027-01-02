@@ -1,6 +1,6 @@
 // Windows (@lapisui/device/power): Win32 GetSystemPowerStatus + PowerCreateRequest / PowerSetRequest / PowerClearRequest
 // (../../gen/windows.gen.ts from Windows.Win32.winmd) paired with WinRT Windows.System.Power.PowerManager change events
-// (../../gen/windows-power.gen.ts from Windows.System.winmd via `lith bindgen winmd --ffi`).
+// (../../gen/windows-power.gen.ts from Windows.System.winmd via `lith bindgen winmd`).
 // - thermal: Windows user-mode APIs do not expose a standardized thermal level, reported honestly as "unknown".
 // - keepAwake: acquires a handle-scoped PowerRequestDisplayRequired + PowerRequestSystemRequired power request.
 import type * as Contract from "../../power/contract.ts";

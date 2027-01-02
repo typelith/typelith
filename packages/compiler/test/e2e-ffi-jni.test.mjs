@@ -73,7 +73,7 @@ describe("jni of lith:ffi", () => {
     execFileSync(tool("jar"), ["cf", classes, "-C", join(jdk, "java.base"), "."]);
     const members = ["StringBuilder=<init>,append,length,charAt", "ArrayList=<init>,add,get,size,sort", "AbstractList=-", "AbstractCollection=-", "List=-", "Collection=-", "CharSequence=-", "Comparator=compare,reversed"];
     for (const [file, input, roots, ...options] of [["java", classes, "StringBuilder,ArrayList,Comparator", ...members.flatMap(m => ["--members", m])], ["words", jar, "Words,Words$Listener"]]) {
-      const { code, output } = await runLith(["bindgen", "android", input, "--ffi", "--roots", roots, ...options, "-o", dir.path, "--name", file + ".again.gen.ts"]);
+      const { code, output } = await runLith(["bindgen", "android", input, "--roots", roots, ...options, "-o", dir.path, "--name", file + ".again.gen.ts"]);
       assert.equal(code, 0, output);
       const now = readFileSync(join(dir.path, file + ".again.gen.ts"), "utf8");
       // the JDK has other methods and interfaces from version to version, and java.gen.ts is of 21

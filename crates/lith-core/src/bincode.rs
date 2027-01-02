@@ -1,7 +1,6 @@
-//! The Bincode-LE cursor and writer of the native `lith bindgen` dispatchers (byte for byte bindgen's
+//! The Bincode-LE cursor and writer of the native `lith bindgen android` dispatcher (byte for byte bindgen's
 //! `runtime/bincode-le.ts`) and the reply envelope of `runtime/transport.ts` (u8 0 + result, or u8 1 + str code + str
-//! message). One copy shared by the JNI (`jni/`) and WinRT (`winrt/`) dispatchers; each adds its own conversions as
-//! inherent methods in its `wire.rs` (`prim` for `jvalue`s, `hresult` for HRESULTs).
+//! message). The camera of lapis-host uses it too.
 
 /// Why a call failed: a `PlatformError` code of the generated module and its message.
 #[derive(Debug, Clone, PartialEq, Eq)]

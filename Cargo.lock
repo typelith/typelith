@@ -2265,15 +2265,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lith-jni"
-version = "0.1.0"
-dependencies = [
- "lith",
- "lith-core",
- "parking_lot",
-]
-
-[[package]]
 name = "lith-jni-rt"
 version = "0.1.0"
 dependencies = [
@@ -2310,11 +2301,9 @@ dependencies = [
  "lith-core-napi",
  "lith-db-sqlite",
  "lith-image",
- "lith-jni",
  "lith-presentation",
  "lith-quickjs",
  "lith-secret-service",
- "lith-winrt",
 ]
 
 [[package]]
@@ -2325,8 +2314,6 @@ dependencies = [
  "lapis-camera",
  "lapis-host",
  "lith",
- "lith-jni",
- "lith-winrt",
 ]
 
 [[package]]
@@ -2378,15 +2365,6 @@ dependencies = [
  "lith",
  "sha2",
  "zeroize",
-]
-
-[[package]]
-name = "lith-winrt"
-version = "0.1.0"
-dependencies = [
- "lith",
- "lith-core",
- "parking_lot",
 ]
 
 [[package]]

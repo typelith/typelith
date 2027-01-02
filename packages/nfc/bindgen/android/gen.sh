@@ -5,7 +5,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisHost android/app/Activity android/app/Application android/app/Application$ActivityLifecycleCallbacks android/nfc/NfcAdapter android/nfc/NfcAdapter$ReaderCallback android/nfc/Tag android/nfc/NdefMessage android/nfc/NdefRecord android/nfc/tech/Ndef android/nfc/tech/NdefFormatable android/nfc/tech/IsoDep android/nfc/tech/TagTechnology' -- \
   --roots 'LapisHost,Activity,Application,Application$ActivityLifecycleCallbacks,NfcAdapter,NfcAdapter$ReaderCallback,Tag,NdefMessage,NdefRecord,Ndef,NdefFormatable,IsoDep' \
   --members LapisHost=acquireLock,releaseLock,claimSlot,yieldSlot,releaseSlot \

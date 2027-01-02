@@ -5,10 +5,10 @@ import { permission, selectedTypes, barcodeFormat } from "../src/host/macos-valu
 import { PlatformError, $fail, $ok, $writeVoid } from "@typelith/bindgen-runtime";
 import { writeBytes, writeStr } from "@typelith/bindgen-runtime/bincode-le";
 
-test("camera authorization has one prompt state and two refusals", () => {
+test("camera authorization maps AVAuthorizationStatus to Permission states", () => {
   assert.equal(permission(3n), "granted");
   assert.equal(permission(0n), "prompt");
-  assert.equal(permission(1n), "denied");
+  assert.equal(permission(1n), "restricted");
   assert.equal(permission(2n), "denied");
   assert.throws(() => permission(99n), { code: "INTERNAL" });
 });
@@ -69,7 +69,7 @@ async function fixture() {
   const { scan } = await importWithStubs(new URL("../src/host/scanner/macos.ts", import.meta.url), {
     ...native, "../macos.js": session,
   }, state);
-  const { showPreview } = await importWithStubs(new URL("../src/host/preview/macos.ts", import.meta.url), {
+  const { show } = await importWithStubs(new URL("../src/host/preview/macos.ts", import.meta.url), {
     "../macos.js": session,
     "@lapisui/core/external-runtime": `
       export function showExternalTexture(element, slot) {
@@ -78,17 +78,21 @@ async function fixture() {
         return () => { state.hides++; };
       }`,
   }, state);
-  return { state, ...host, scan, showPreview };
+  return { state, ...host, scan, show };
 }
 
 test("only an undetermined grant with a usage description can ask", async () => {
-  const { state, getPermission, open } = await fixture();
+  const { state, permission, open } = await fixture();
   state.declared = false;
   state.status = 0n;
-  assert.equal(await getPermission(), "prompt");
+  assert.equal(await permission.get(), "prompt");
   assert.equal(state.queried, "vide");
+  await assert.rejects(permission.request(), { code: "BUNDLE_REQUIRED" });
   await assert.rejects(open(), { code: "BUNDLE_REQUIRED" });
   state.declared = true;
+  state.status = 1n;
+  assert.equal(await permission.get(), "restricted");
+  assert.equal(await permission.request(), "restricted");
   for (state.status of [2n, 1n]) await assert.rejects(open(), { code: "PERMISSION_DENIED" });
   assert.equal(state.requests, 0);
   state.status = 0n;
@@ -105,15 +109,15 @@ test("only an undetermined grant with a usage description can ask", async () => 
 });
 
 test("preview bindings and a replayable JPEG have independent lifetimes", async () => {
-  const { state, open, showPreview, scan } = await fixture();
+  const { state, open, show, scan } = await fixture();
   const camera = await open();
   assert.deepEqual(camera.preview, { kind: "external-texture" });
-  const hide = showPreview(camera, {});
+  const hide = show(camera, {});
   assert.equal(state.shown, 37);
-  hide();
-  hide();
+  hide[Symbol.dispose]();
+  hide[Symbol.dispose]();
   assert.equal(state.hides, 1);
-  assert.throws(() => showPreview(camera, null), { code: "INTERNAL" });
+  assert.throws(() => show(camera, null), { code: "INTERNAL" });
   assert.deepEqual(state.detached, [37, 37]);
   const photo = await camera.capture();
   state.capture = error("INTERNAL");
@@ -123,8 +127,8 @@ test("preview bindings and a replayable JPEG have independent lifetimes", async 
   await Promise.all([camera.close(), camera[Symbol.asyncDispose]()]);
   assert.equal(state.closes, 1);
   await assert.rejects(camera.capture(), { code: "INTERNAL" });
-  await assert.rejects(scan(camera), { code: "INTERNAL" });
-  assert.throws(() => showPreview(camera, {}), { code: "INTERNAL" });
+  await assert.rejects(scan(camera)[Symbol.asyncIterator]().next(), { code: "INTERNAL" });
+  assert.throws(() => show(camera, {}), { code: "INTERNAL" });
   assert.deepEqual([photo.name, photo.mimeType, photo.size, photo.replay], ["capture.jpg", "image/jpeg", jpeg.length, "reopen"]);
   await assert.rejects(photo.openStream({ signal: AbortSignal.abort() }), { name: "AbortError" });
   const first = await new Response(await photo.openStream()).bytes();
@@ -136,14 +140,14 @@ test("preview bindings and a replayable JPEG have independent lifetimes", async 
 test("each pending read owns metadata until a code, cancellation or session close", async () => {
   const { state, open, scan } = await fixture();
   const camera = await open();
-  await assert.rejects(scan(camera, ["aztec"]), { code: "UNSUPPORTED_OPTION" });
-  const feed = await scan(camera, ["qr_code"]);
+  await assert.rejects(scan(camera, { formats: ["aztec"] })[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OPTION" });
+  const feed = scan(camera, { formats: ["qr_code"] });
   const it = feed[Symbol.asyncIterator]();
   assert.deepEqual(state.scans, []);
   const pending = it.next();
   assert.deepEqual(state.scans, [[qr]]);
   await assert.rejects(feed[Symbol.asyncIterator]().next(), { code: "INTERNAL" });
-  const other = await scan(camera);
+  const other = scan(camera);
   await assert.rejects(other[Symbol.asyncIterator]().next(), { code: "INTERNAL" });
   assert.equal(state.stops, 0);
   state.answer($ok(w => { writeStr(w, qr); writeStr(w, "a\0b"); }).bytes);
@@ -151,7 +155,7 @@ test("each pending read owns metadata until a code, cancellation or session clos
   assert.equal(state.scans.length, 1);
   await it.return();
   assert.equal(state.stops, 0);
-  const next = await scan(camera);
+  const next = scan(camera);
   const reading = next[Symbol.asyncIterator]().next();
   state.delayStop = true;
   let closed = false;
@@ -164,20 +168,26 @@ test("each pending read owns metadata until a code, cancellation or session clos
   assert.equal(closed, true);
   assert.equal((await reading).done, true);
   assert.equal(state.stops, 1);
-  const last = (await scan(camera))[Symbol.asyncIterator]().next();
+  const ac = new AbortController();
+  const sigRead = scan(camera, { signal: ac.signal })[Symbol.asyncIterator]().next();
+  ac.abort();
+  state.answer(ok);
+  assert.equal((await sigRead).done, true);
+  assert.equal(state.stops, 2);
+  const last = scan(camera)[Symbol.asyncIterator]().next();
   await camera.close();
   assert.equal((await last).done, true);
 });
 
 test("interruption fails pending and future work with HARDWARE_UNAVAILABLE", async () => {
-  const { state, open, scan, showPreview } = await fixture();
+  const { state, open, scan, show } = await fixture();
   const camera = await open();
-  const pending = (await scan(camera))[Symbol.asyncIterator]().next();
+  const pending = scan(camera)[Symbol.asyncIterator]().next();
   state.failed = true;
   state.answer(error("HARDWARE_UNAVAILABLE"));
   await assert.rejects(pending, { code: "HARDWARE_UNAVAILABLE" });
-  await assert.rejects(scan(camera), { code: "HARDWARE_UNAVAILABLE" });
+  await assert.rejects(scan(camera)[Symbol.asyncIterator]().next(), { code: "HARDWARE_UNAVAILABLE" });
   await assert.rejects(camera.capture(), { code: "HARDWARE_UNAVAILABLE" });
-  assert.throws(() => showPreview(camera, {}), { code: "HARDWARE_UNAVAILABLE" });
+  assert.throws(() => show(camera, {}), { code: "HARDWARE_UNAVAILABLE" });
   await camera.close();
 });

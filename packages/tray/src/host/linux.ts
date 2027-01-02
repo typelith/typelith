@@ -1,5 +1,5 @@
 // Linux: a StatusNotifierItem on the session bus. The program *is* the service: it owns a bus name
-// `org.kde.StatusNotifierItem-<pid>-<n>`, exports /StatusNotifierItem (org.kde.StatusNotifierItem) and /MenuBar
+// `org.kde.StatusNotifierItem-<pid>-0`, exports /StatusNotifierItem (org.kde.StatusNotifierItem) and /MenuBar
 // (com.canonical.dbusmenu) with `bus.export`, and registers the name with org.kde.StatusNotifierWatcher.
 // The watcher / bus proxies come from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/org.kde.StatusNotifier.xml).
 // The watcher (the desktop's tray host) may come later than the program, which is started with the session, or be restarted:
@@ -15,7 +15,7 @@ import { dbus } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { listen, sessionBus } from "@typelith/bindgen-dbus/bus";
-import { UNKNOWN_IS_FAULT, busError, dbusServiceAbsent } from "@typelith/bindgen-dbus/errors";
+import { UNKNOWN_IS_FAULT, busError, dbusErrorName, dbusServiceAbsent } from "@typelith/bindgen-dbus/errors";
 import { programName, republish } from "@typelith/bindgen-dbus/service";
 import * as fs from "lith:fs";
 import * as process from "lith:process";
@@ -32,7 +32,6 @@ const ITEM = "org.kde.StatusNotifierItem";
 const MENU = "com.canonical.dbusmenu";
 
 let live = false;
-let counter = 0;
 
 const fail = (error: unknown): PlatformError => busError(error, UNKNOWN_IS_FAULT);
 
@@ -134,8 +133,8 @@ class LinuxTray implements Contract.Tray {
     let menu: MenuExport | undefined;
     const dispose = () => {
       stop.abort();
-      if (menu !== undefined) menu[Symbol.dispose]();
-      item[Symbol.dispose]();
+      if (menu !== undefined) menu.close();
+      item.close();
     };
     try {
       menu = bus.export(MENU_PATH, MENU, {
@@ -171,7 +170,15 @@ class LinuxTray implements Contract.Tray {
         if (name !== WATCHER || owner === "" || this.published === null) return;
         this.announce(bus).catch((error: unknown) => { console.error(`tray: ${String(error)}`); });
       });
-      const claimed = await bus.requestName(this.name);
+      let claimed: dbus.BusName;
+      try {
+        claimed = await bus.requestName(this.name);
+      } catch (error) {
+        if (dbusErrorName(error) === "dev.typelith.Error.NameTaken") {
+          throw new PlatformError("UNSUPPORTED_OPTION", "one tray per program on Linux");
+        }
+        throw error;
+      }
       if (this.closed !== null) {
         if (!lost && !bus.closed) await claimed.release().catch(() => {});
         dispose();
@@ -301,8 +308,8 @@ class LinuxTray implements Contract.Tray {
     try {
       if (current !== null) {
         current.stop.abort();
-        current.menu[Symbol.dispose]();
-        current.item[Symbol.dispose]();
+        current.menu.close();
+        current.item.close();
         // the watcher drops the item when its name loses its owner
         await current.name.release().catch(() => {});
       }
@@ -322,8 +329,7 @@ export const open: typeof Contract.open = async (options) => {
   let dir = "";
   try {
     const root = process.env["XDG_RUNTIME_DIR"] ?? "/tmp";
-    const n = counter++;
-    const name = `org.kde.StatusNotifierItem-${process.pid}-${n}`;
+    const name = `org.kde.StatusNotifierItem-${process.pid}-0`;
     dir = await fs.mkdtemp(`${root}/lapis-tray-`);
     tray = new LinuxTray(name, dir);
     await tray.start(options);

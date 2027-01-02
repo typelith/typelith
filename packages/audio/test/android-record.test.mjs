@@ -19,8 +19,9 @@ function makeRecordStubs() {
   return {
     "@typelith/bindgen-android/context": `
       export const application = () => ({});
-      export const hasPermission = () => true;
-      export const permissionAsked = () => false;
+      export const hasPermission = () => state.granted ?? true;
+      export const permissionAsked = () => state.permAsked ?? false;
+      export const requestPermissions = async () => { state.asked++; state.permAsked = true; if (state.grantOnRequest) state.granted = true; };
       export const ensurePermissions = async () => { state.asked++; };
     `,
     "lith:fs": `
@@ -92,4 +93,16 @@ test("each recording format asks for a rate and a bit rate that its encoder has 
     "audio/3gpp: encoder 1, rate 8000, bits 12200", // AMR-NB has this rate alone
     "audio/ogg: encoder 7, rate 48000, bits 96000", // Opus has 8000, 12000, 16000, 24000 and 48000
   ]);
+});
+
+test("audio/record permission.get() never asks and permission.request() asks and returns the new state", async () => {
+  const state = { started: [], unlinked: [], asked: 0, broken: false, granted: false, permAsked: false, grantOnRequest: true };
+  const { permission } = await importWithStubs(new URL("../src/host/record/android.ts", import.meta.url), makeRecordStubs(), state);
+  assert.equal(await permission.get(), "prompt");
+  assert.equal(state.asked, 0);
+  assert.equal(await permission.request(), "granted");
+  assert.equal(state.asked, 1);
+  assert.equal(await permission.get(), "granted");
+  assert.equal(await permission.request(), "granted");
+  assert.equal(state.asked, 1, "already granted does not ask again");
 });

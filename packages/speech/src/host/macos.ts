@@ -1,4 +1,4 @@
-// macOS text to speech: AVSpeechSynthesizer through `lith bindgen objc --ffi` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
+// macOS text to speech: AVSpeechSynthesizer through `lith bindgen objc` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
 // Recognition (the "./recognize" entry) is not implemented here.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";

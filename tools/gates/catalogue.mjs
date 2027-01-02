@@ -159,7 +159,7 @@ export const SUITES = [
     "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview"),
   { when: "daily", needs: [...BUILT, "dbus", "android-sdk", "desktop-services"] }),
   // the emulator has one screen
-  row("packages/android", "android", "capability packages and Lapis on an Android emulator", { tests: /^packages\/(?:[^/]+\/test\/(?:scanner\.)?android(?:-(?:alarm|body|foreground|handles|jni|lock|permissions|rows))?|lapis\/test\/android\/[^/]+|compiler\/test\/driver-android-weave)\.test\./ },
+  row("packages/android", "android", "capability packages and Lapis on an Android emulator", { tests: /^packages\/(?:[^/]+\/test\/(?:scanner\.)?android(?:-(?:alarm|body|foreground|handles|jni|lock|permissions|rows))?|lapis\/test\/android\/[^/]+)\.test\./ },
     { when: "daily", needs: [...BUILT, "android-emulator"], own: true, single: true }),
   row("compiler/corpus-single", "single corpus", "the trace corpus, development build, each program compiled by itself and not in a bundle with others", corpus(), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("compiler/corpus-release", "release corpus", "the trace corpus, release build", corpus("--release"), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),

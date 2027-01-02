@@ -4,7 +4,7 @@ import { compileSource } from "./support/front-end.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseAppConfig } from "../src/driver/project/lith-config.ts";
-import { bundleFiles, callbackSources, weaveCallbacks } from "../src/driver/packaging/mobile.ts";
+import { bundleFiles } from "../src/driver/packaging/mobile.ts";
 import { nativeRequirements } from "../src/driver/project/app-modules.ts";
 import { extendedClasses } from "../src/driver/packaging/java-classes.ts";
 
@@ -103,10 +103,10 @@ test("Android URI schemes, permissions and components are escaped and deduplicat
   const host = { frontendFs: { readFileUtf8: () => JSON.stringify(manifest), fileExists: file => file === "/pkg/index.ts", realpath: file => file } };
   const android = { dir: "/pkg", entry: false, conditions: ["lith", "lith-android"] };
   const key = "camera:index.ts";
-  const files = new Map([[key, { file: "/pkg/index.ts", android, native: { platform: "android", requires: { jvmClasses: ["Camera"] } } }],
+  const files = new Map([[key, { file: "/pkg/index.ts", android, native: { platform: "android", requires: { libraries: ["libcamera.so"] } } }],
     ["camera:other.ts", { file: "/pkg/other.ts", android }]]);
   const needs = nativeRequirements(host, files, new Set([key]), "android", new Set());
-  assert.deepEqual(needs.get("jvmClasses"), ["Camera"]);
+  assert.deepEqual(needs.get("libraries"), ["libcamera.so"]);
   needs.get("permissions").push("android.permission.CAMERA");
   const xml = bundleFiles(app, "android", needs).get("AndroidManifest.xml");
   assert.match(xml, /A &amp; &quot;B&quot;/);
@@ -171,32 +171,7 @@ test("Apple purpose keys are mandatory and privacy reasons grouped by API", () =
   assert.match(files.get("Info.plist"), /UIBackgroundModes.*fetch/);
 });
 
-test("abstract callback forwarding uses erased JVM descriptors and passes every class to d8", async () => {
-  const specs = ["android/net/ConnectivityManager$NetworkCallback#onAvailable(Landroid/net/Network;)V",
-    "android/net/ConnectivityManager$NetworkCallback#onLosing(Landroid/net/Network;I)V"];
-  const sources = callbackSources(specs);
-  assert.equal(sources.size, 1);
-  const [name, source] = [...sources][0];
-  assert.match(source, /extends android.net.ConnectivityManager.NetworkCallback/);
-  assert.match(source, /onLosing\(android.net.Network a0, int a1\).*listener.onLosing\(a0, a1\)/);
-  assert.throws(() => callbackSources(["bad#returnsValue()I"]), /invalid/);
-  const calls = [];
-  const host = { join: (...p) => p.join("/"), env: key => ({ ANDROID_HOME: "sdk" })[key],
-    mkdirp() {}, writeFile() {}, exists: path => path === "out/classes.dex" || path === "sdk/platforms/android-29/android.jar",
-    runTool(cmd, args) { calls.push([cmd, ...args]); return { status: 0 }; } };
-  await weaveCallbacks(host, "out", specs, "host.dex");
-  assert.equal(calls[0][0], "javac");
-  assert.deepEqual(calls[1], ["d8", "--min-api", "29", "--lib", "sdk/platforms/android-29/android.jar", "--output", "out", "host.dex",
-    ...["", "$Listener", "$Listener0", "$Listener1", "$Fan"].map(c => "out/lith/callbacks/" + name + c + ".class")]);
-  // several methods: one single-method interface each (sorted spec order), a constructor of functions, a Fan fanning into the shared Listener
-  assert.match(source, /public interface Listener0 \{\n    void onAvailable\(android.net.Network a0\);/);
-  assert.match(source, /public interface Listener1 \{\n    void onLosing\(android.net.Network a0, int a1\);/);
-  assert.match(source, /public Lith_[\w]+\(Listener0 f0, Listener1 f1\) \{ listener = new Fan\(f0, f1\); \}/);
-  assert.doesNotMatch([...callbackSources([specs[0]]).values()][0], /Listener0|Fan/, "one method keeps the single Listener");
-  await assert.rejects(() => weaveCallbacks({ ...host, exists: path => path !== "out/classes.dex" }, "out", specs, "host.dex"), /d8/);
-});
-
-test("Android providers, exported/merged receivers, share types, and multi-method interface weaving", () => {
+test("Android providers, exported/merged receivers, and share types", () => {
   const fw = { dir: "/fw", application: "ex.App", components: ['<activity android:name="ex.Act" android:label="@LABEL@">@INTENT_FILTERS@</activity>'], sources: ["ex"] };
   const needs = new Map([
     ["components", [
@@ -222,14 +197,6 @@ test("Android providers, exported/merged receivers, share types, and multi-metho
   assert.match(xml, /"p\.FINE"\/>/);
   assert.equal(xml.match(/p\.FINE/g).length, 1);
   assert.throws(() => bundleFiles(app, "android", new Map([["components", ["provider:ex.FP"]]]), fw), /authorities/);
-  const ifaceSources = callbackSources([
-    "android/location/LocationListener@onLocationChanged(Landroid/location/Location;)V",
-    "android/location/LocationListener~onProviderDisabled(Ljava/lang/String;)V",
-  ]);
-  const src = [...ifaceSources.values()][0];
-  assert.match(src, /implements android\.location\.LocationListener/);
-  assert.match(src, /onLocationChanged\(android\.location\.Location a0\) \{ listener\.onLocationChanged\(a0\); \}/);
-  assert.match(src, /onProviderDisabled\(java\.lang\.String a0\) \{\}/);
 });
 
 test("a foreground service declares the union of its types, only on services", () => {

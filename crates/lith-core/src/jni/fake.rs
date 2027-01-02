@@ -1,10 +1,8 @@
-//! A fake JavaVM / JNIEnv for host tests of the bridge (feature `jni-fake` or lith-core's tests): real
-//! `jni_sys::JNINativeInterface_` and `jni_sys::JNIInvokeInterface_` tables over a small object model written in Rust —
-//! strings, classes with
-//! supertypes, instances with fields, boxes, primitive and object arrays, ArrayList / HashSet / HashMap, enums, throwables,
-//! `java.lang.reflect.Proxy` objects of the firmware, `android.os.Handler` on a queued "main Looper", and Kotlin's
-//! `COROUTINE_SUSPENDED` / `Result$Failure`. Test code registers methods as Rust closures. One fake per process at a time
-//! (`start` resets it); a test serializes on [`lock`].
+//! A fake JavaVM / JNIEnv for host tests (`sys` and `lapis-host` Android unit tests, feature `jni-fake` or tests):
+//! real `jni_sys::JNINativeInterface_` and `jni_sys::JNIInvokeInterface_` tables over a small object model written in
+//! Rust — strings, classes with supertypes, instances with fields, primitive and object arrays, and throwables. Test
+//! code registers methods as Rust closures. One fake per process at a time (`start` resets it); a test serializes on
+//! [`lock`].
 #![allow(clippy::missing_safety_doc)]
 use crate::fake_support::{CallLog, Handles};
 use super::sys::{
@@ -13,10 +11,10 @@ use super::sys::{
     jni_sys, jobject, jobjectArray, jshort, jshortArray, jsize, jstring, jthrowable, jvalue,
     JNIEnv, JNINativeMethod, JavaVM, JNI_EDETACHED, JNI_OK,
 };
+use parking_lot::{Mutex, MutexGuard};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
-use parking_lot::{Mutex, MutexGuard};
 use std::sync::Arc;
 
 pub type Ref = usize;
@@ -28,14 +26,9 @@ pub enum Obj {
     Str(Vec<u16>),
     Class(String),
     Inst { class: String, fields: HashMap<String, u64> },
-    Box(u8, u64),
     Prims(u8, Vec<u8>),
     Objs(String, Vec<Ref>),
-    List(String, Vec<Ref>),
-    Map(Vec<(Ref, Ref)>),
-    Entry(Ref, Ref),
     Throwable(String, String),
-    Proxy { kind: i32, id: i64, iface: String, method: String },
 }
 
 #[derive(Default)]
@@ -50,13 +43,10 @@ pub struct Fake {
     natives: HashMap<String, usize>,
     pending: Ref,
     pub globals: HashMap<Ref, i64>,
-    pub main_queue: Vec<Ref>,
     pub attaches: usize,
     pub frames: i64,
     pub fail_push_frame: bool,
     pub calls: CallLog,
-    /// The listeners the firmware was told nobody hears any more.
-    pub unheard: Vec<i64>,
 }
 
 static STATE: Mutex<Option<Fake>> = Mutex::new(None);
@@ -65,7 +55,7 @@ thread_local! {
     static ATTACHED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Serializes tests that use the (process-wide) fake and bridge.
+/// Serializes tests that use the process-wide fake VM.
 pub fn lock() -> MutexGuard<'static, ()> {
     SERIAL.lock()
 }
@@ -84,8 +74,31 @@ fn r<T>(o: *mut T) -> Ref {
 fn p<T>(o: Ref) -> *mut T {
     o as *mut T
 }
-fn jv(o: Ref) -> jvalue {
-    jvalue { l: p(o) }
+fn width(k: u8) -> usize {
+    match k {
+        b'Z' | b'B' => 1,
+        b'C' | b'S' => 2,
+        b'I' | b'F' => 4,
+        _ => 8,
+    }
+}
+fn param_count(desc: &str) -> usize {
+    let b = desc.as_bytes();
+    assert_eq!(b.first(), Some(&b'('), "bad descriptor {desc}");
+    let (mut i, mut n) = (1, 0);
+    while i < b.len() && b[i] != b')' {
+        while b.get(i) == Some(&b'[') {
+            i += 1;
+        }
+        if b.get(i) == Some(&b'L') {
+            while i < b.len() && b[i] != b';' {
+                i += 1;
+            }
+        }
+        i += 1;
+        n += 1;
+    }
+    n
 }
 fn bits(k: u8, v: jvalue) -> u64 {
     // SAFETY: `k` names the active member of `v`.
@@ -111,43 +124,13 @@ const BUILTIN: &[(&str, &[&str])] = &[
     ("java/lang/CharSequence", &[]),
     ("java/lang/Class", &[]),
     ("java/lang/ClassLoader", &[]),
-    ("java/lang/Enum", &[]),
-    ("java/lang/Boolean", &[]),
-    ("java/lang/Byte", &["java/lang/Number"]),
-    ("java/lang/Character", &[]),
-    ("java/lang/Short", &["java/lang/Number"]),
-    ("java/lang/Integer", &["java/lang/Number"]),
-    ("java/lang/Long", &["java/lang/Number"]),
-    ("java/lang/Float", &["java/lang/Number"]),
-    ("java/lang/Double", &["java/lang/Number"]),
-    ("java/lang/Number", &[]),
-    ("java/lang/Runnable", &[]),
     ("java/lang/Throwable", &[]),
     ("java/lang/Exception", &["java/lang/Throwable"]),
     ("java/lang/Error", &["java/lang/Throwable"]),
     ("java/lang/RuntimeException", &["java/lang/Exception"]),
-    ("java/lang/SecurityException", &["java/lang/RuntimeException"]),
-    ("java/lang/IllegalStateException", &["java/lang/RuntimeException"]),
-    ("java/lang/ClassNotFoundException", &["java/lang/Exception"]),
     ("java/lang/NoClassDefFoundError", &["java/lang/Error"]),
     ("java/lang/NoSuchMethodError", &["java/lang/Error"]),
     ("java/lang/NoSuchFieldError", &["java/lang/Error"]),
-    ("java/util/Collection", &[]),
-    ("java/util/List", &["java/util/Collection"]),
-    ("java/util/Set", &["java/util/Collection"]),
-    ("java/util/ArrayList", &["java/util/List"]),
-    ("java/util/HashSet", &["java/util/Set"]),
-    ("java/util/LinkedHashSet", &["java/util/Set"]),
-    ("java/util/Map", &[]),
-    ("java/util/HashMap", &["java/util/Map"]),
-    ("java/util/LinkedHashMap", &["java/util/Map"]),
-    ("java/util/Map$Entry", &[]),
-    ("android/os/Looper", &[]),
-    ("android/os/Handler", &[]),
-    ("lith/lapis/LithProxy", &[]),
-    ("kotlin/Result$Failure", &[]),
-    ("kotlin/coroutines/Continuation", &[]),
-    ("kotlin/coroutines/intrinsics/CoroutineSingletons", &["java/lang/Enum"]),
 ];
 
 impl Fake {
@@ -209,26 +192,8 @@ impl Fake {
             other => panic!("fake: no fields on {other:?}"),
         }
     }
-    /// An enum class whose constants are static fields (ordinal in the `$ordinal` field).
-    pub fn enum_class(&mut self, class: &str, cases: &[&str]) -> Vec<Ref> {
-        self.class(class, &["java/lang/Enum"]);
-        cases.iter().enumerate().map(|(i, c)| {
-            let o = self.inst(class);
-            self.set_field(o, "$ordinal", i as u64);
-            let name = self.str(c);
-            self.set_field(o, "$name", name as u64);
-            self.set_static(class, c, o as u64);
-            o
-        }).collect()
-    }
     pub fn throwable(&mut self, class: &str, message: &str) -> Ref {
         self.alloc(Obj::Throwable(class.to_owned(), message.to_owned()))
-    }
-    pub fn boxed(&mut self, k: u8, v: u64) -> Ref {
-        self.alloc(Obj::Box(k, v))
-    }
-    pub fn list(&mut self, class: &str, items: Vec<Ref>) -> Ref {
-        self.alloc(Obj::List(class.to_owned(), items))
     }
     pub fn global_count(&self) -> i64 {
         self.globals.values().sum()
@@ -237,13 +202,9 @@ impl Fake {
         match self.obj(o) {
             Obj::Str(_) => "java/lang/String".into(),
             Obj::Class(_) => "java/lang/Class".into(),
-            Obj::Inst { class, .. } | Obj::List(class, _) | Obj::Throwable(class, _) => class.clone(),
-            Obj::Box(k, _) => super::bridge::box_class(*k).into(),
+            Obj::Inst { class, .. } | Obj::Throwable(class, _) => class.clone(),
             Obj::Prims(k, _) => format!("[{}", *k as char),
             Obj::Objs(c, _) => format!("[L{c};"),
-            Obj::Map(_) => "java/util/HashMap".into(),
-            Obj::Entry(..) => "java/util/Map$Entry".into(),
-            Obj::Proxy { iface, .. } => iface.clone(),
         }
     }
     fn chain(&self, class: &str) -> Vec<String> {
@@ -272,126 +233,14 @@ impl Fake {
         classes.iter().find_map(|c| self.impls.get(&(c.clone(), name.to_owned(), desc.to_owned())).cloned())
     }
     fn resolvable(&self, class: &str, name: &str, desc: &str) -> bool {
-        let builtin = ["java/", "android/", "kotlin/", "lith/"].iter().any(|p| class.starts_with(p));
-        builtin || self.find_impl(&self.chain(class), name, desc).is_some()
+        self.find_impl(&self.chain(class), name, desc).is_some()
     }
     fn native(&self, name: &str) -> usize {
         *self.natives.get(name).unwrap_or_else(|| panic!("fake: native {name} is not registered"))
     }
-
-    /// A builtin method; None when the fake does not know it.
-    fn builtin(&mut self, class: &str, this: Ref, name: &str, desc: &str, a: &[jvalue]) -> Option<Result<jvalue, Ref>> {
-        let obj = |i: usize| r(unsafe { a[i].l });
-        let ok = |v: jvalue| Some(Ok(v));
-        let class_name = |f: &Fake, o: Ref| match f.obj(o) {
-            Obj::Class(n) => n.clone(),
-            other => panic!("fake: not a class {other:?}"),
-        };
-        match (name, desc) {
-            ("forName", "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;") => {
-                let n = self.string_of(obj(0)).replace('.', "/");
-                if self.known(&n) || n.starts_with("java/") {
-                    let c = self.class_obj(&n);
-                    ok(jv(c))
-                } else {
-                    let t = self.throwable("java/lang/ClassNotFoundException", &n.replace('/', "."));
-                    Some(Err(t))
-                }
-            }
-            ("getClassLoader", _) => {
-                let l = self.inst("java/lang/ClassLoader");
-                ok(jv(l))
-            }
-            ("valueOf", _) => {
-                let k = desc.as_bytes()[1];
-                let b = self.boxed(k, bits(k, a[0]));
-                ok(jv(b))
-            }
-            ("<init>", "()V") if class == "java/util/ArrayList" || class == "java/util/LinkedHashSet" => {
-                let l = self.list(class, Vec::new());
-                ok(jv(l))
-            }
-            ("<init>", "()V") if class == "java/util/LinkedHashMap" => ok(jv(self.alloc(Obj::Map(Vec::new())))),
-            ("add", "(Ljava/lang/Object;)Z") => {
-                let x = obj(0);
-                if let Obj::List(_, items) = self.obj_mut(this) {
-                    items.push(x);
-                }
-                ok(jvalue { z: true })
-            }
-            ("put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;") => {
-                let (k, v) = (obj(0), obj(1));
-                if let Obj::Map(e) = self.obj_mut(this) {
-                    e.push((k, v));
-                }
-                ok(jv(0))
-            }
-            ("toArray", "()[Ljava/lang/Object;") => {
-                let items = match self.obj(this) {
-                    Obj::List(_, items) => items.clone(),
-                    other => panic!("fake: toArray on {other:?}"),
-                };
-                ok(jv(self.alloc(Obj::Objs("java/lang/Object".into(), items))))
-            }
-            ("entrySet", "()Ljava/util/Set;") => {
-                let entries = match self.obj(this) {
-                    Obj::Map(e) => e.clone(),
-                    other => panic!("fake: entrySet on {other:?}"),
-                };
-                let refs = entries.into_iter().map(|(k, v)| self.alloc(Obj::Entry(k, v))).collect();
-                ok(jv(self.list("java/util/HashSet", refs)))
-            }
-            ("getKey", _) | ("getValue", _) => match self.obj(this) {
-                Obj::Entry(k, v) => ok(jv(if name == "getKey" { *k } else { *v })),
-                other => panic!("fake: {name} on {other:?}"),
-            },
-            ("name", "()Ljava/lang/String;") => ok(jv(self.field(this, "$name") as Ref)),
-            ("ordinal", "()I") => ok(jvalue { i: self.field(this, "$ordinal") as i32 }),
-            ("toString", "()Ljava/lang/String;") => {
-                let s = match self.obj(this).clone() {
-                    Obj::Str(_) => return ok(jv(this)),
-                    Obj::Throwable(c, m) => format!("{}: {m}", c.replace('/', ".")),
-                    Obj::Inst { class, fields } => match fields.get("$text") {
-                        Some(&t) => self.string_of(t as Ref),
-                        None => format!("{class}@{this}"),
-                    },
-                    other => format!("{other:?}"),
-                };
-                ok(jv(self.str(&s)))
-            }
-            (_, "()Z" | "()B" | "()C" | "()S" | "()I" | "()J" | "()F" | "()D") if name.ends_with("Value") => match self.obj(this) {
-                Obj::Box(k, b) => ok(from_bits(*k, *b)),
-                other => panic!("fake: {name} on {other:?}"),
-            },
-            ("getMainLooper", _) => ok(jv(self.inst("android/os/Looper"))),
-            ("<init>", "(Landroid/os/Looper;)V") => ok(jv(self.inst("android/os/Handler"))),
-            ("post", "(Ljava/lang/Runnable;)Z") => {
-                self.main_queue.push(obj(0));
-                ok(jvalue { z: true })
-            }
-            ("listener", _) => {
-                let iface = class_name(self, obj(0));
-                let method = self.string_of(obj(1));
-                let id = unsafe { a[2].j };
-                ok(jv(self.alloc(Obj::Proxy { kind: 0, id, iface, method })))
-            }
-            ("unheard", "(J)V") => {
-                self.unheard.push(unsafe { a[0].j });
-                ok(jvalue { j: 0 })
-            }
-            ("runnable", _) | ("continuation", _) => {
-                let (kind, iface) = if name == "runnable" { (1, "java/lang/Runnable") } else { (2, "kotlin/coroutines/Continuation") };
-                let id = unsafe { a[0].j };
-                ok(jv(self.alloc(Obj::Proxy { kind, id, iface: iface.into(), method: String::new() })))
-            }
-            _ => None,
-        }
-    }
-
     fn dispatch(&mut self, mid: usize, this: Ref, cls: Ref, args: *const jvalue, is_new: bool) -> jvalue {
         let (class, name, desc, is_static) = self.methods.get(mid).clone();
-        let n = super::table::param_count(&desc).expect("a method descriptor");
-        // the caller passes a jvalue array of the descriptor's parameter count
+        let n = param_count(&desc);
         let a: Vec<jvalue> = (0..n).map(|i| unsafe { *args.add(i) }).collect();
         self.calls.record(format!("{class}.{name}{desc}"));
         let mut classes = Vec::new();
@@ -400,14 +249,8 @@ impl Fake {
         }
         classes.extend(self.chain(&class));
         let _ = cls;
-        let result = match self.find_impl(&classes, &name, &desc) {
-            Some(f) => f(self, this, &a),
-            None => match self.builtin(&class, this, &name, &desc, &a) {
-                Some(r) => r,
-                None => panic!("fake: no method {class}.{name}{desc}"),
-            },
-        };
-        match result {
+        let f = self.find_impl(&classes, &name, &desc).unwrap_or_else(|| panic!("fake: no method {class}.{name}{desc}"));
+        match f(self, this, &a) {
             Ok(v) => v,
             Err(t) => {
                 self.pending = t;
@@ -418,7 +261,6 @@ impl Fake {
 }
 
 fn cs(s: *const c_char) -> String {
-    // JNI passes NUL-terminated modified UTF-8 (ASCII here)
     unsafe { CStr::from_ptr(s) }.to_string_lossy().into_owned()
 }
 
@@ -492,7 +334,7 @@ fn member_id<T>(c: jclass, name: *const c_char, desc: *const c_char, is_static: 
             _ => panic!("fake: a member id of a non-class"),
         };
         if field {
-            let ok = !is_static || f.statics.contains_key(&(class.clone(), n.clone())) || class.starts_with("kotlin/");
+            let ok = !is_static || f.statics.contains_key(&(class.clone(), n.clone()));
             if !ok {
                 return p(f.throw("java/lang/NoSuchFieldError", &n));
             }
@@ -550,10 +392,10 @@ fn install_typed(t: &mut jni_sys::JNINativeInterface__1_6) {
     macro_rules! primitive { ($ty:ty, $arr:ty, $m:ident, $k:literal, $call:ident, $scall:ident, $get:ident, $sget:ident, $set:ident, $sset:ident, $new:ident, $rget:ident, $rset:ident) => {{
         calls!($ty, $m, $k, $call, $scall, $get, $sget, $set, $sset);
         unsafe extern "system" fn new(_: *mut JNIEnv, n: jsize) -> $arr {
-            with(|f| p(f.alloc(Obj::Prims($k, vec![0; n as usize * super::wire::width($k)]))))
+            with(|f| p(f.alloc(Obj::Prims($k, vec![0; n as usize * width($k)]))))
         }
         unsafe extern "system" fn rget(_: *mut JNIEnv, a: $arr, start: jsize, n: jsize, out: *mut $ty) {
-            let w = super::wire::width($k);
+            let w = width($k);
             with(|f| match f.obj(r(a)) {
                 // SAFETY: `Get<P>ArrayRegion` contract provides room for `n` elements at `out`.
                 Obj::Prims(_, b) => unsafe { std::ptr::copy_nonoverlapping(b[start as usize * w..].as_ptr(), out.cast::<u8>(), n as usize * w) },
@@ -561,7 +403,7 @@ fn install_typed(t: &mut jni_sys::JNINativeInterface__1_6) {
             })
         }
         unsafe extern "system" fn rset(_: *mut JNIEnv, a: $arr, start: jsize, n: jsize, data: *const $ty) {
-            let w = super::wire::width($k);
+            let w = width($k);
             with(|f| match f.obj_mut(r(a)) {
                 // SAFETY: `Set<P>ArrayRegion` contract provides `n` elements at `data`.
                 Obj::Prims(_, b) => unsafe { std::ptr::copy_nonoverlapping(data.cast::<u8>(), b[start as usize * w..].as_mut_ptr(), n as usize * w) },
@@ -587,16 +429,7 @@ unsafe extern "system" fn call_void(_: *mut JNIEnv, o: jobject, m: jmethodID, ar
 unsafe extern "system" fn call_static_void(_: *mut JNIEnv, c: jclass, m: jmethodID, args: *const jvalue) {
     with(|f| f.dispatch(r(m), 0, r(c), args, false));
 }
-
-/// Run once by the next `NewString`, with no lock of the fake held: what another thread does between the bridge taking a
-/// receiver and calling it (a string argument is made in between).
-pub static ON_NEW_STRING: Mutex<Option<Box<dyn FnOnce() + Send>>> = Mutex::new(None);
-
 unsafe extern "system" fn new_string(_: *mut JNIEnv, u: *const jchar, n: jsize) -> jstring {
-    let hook = ON_NEW_STRING.lock().take();
-    if let Some(hook) = hook {
-        hook();
-    }
     // SAFETY: `NewString` contract provides `n` UTF-16 code units at `u`.
     let units = unsafe { std::slice::from_raw_parts(u, n as usize) }.to_vec();
     with(|f| p(f.alloc(Obj::Str(units))))
@@ -616,7 +449,7 @@ unsafe extern "system" fn get_string_region(_: *mut JNIEnv, s: jstring, start: j
 }
 unsafe extern "system" fn get_array_length(_: *mut JNIEnv, a: jarray) -> jsize {
     with(|f| match f.obj(r(a)) {
-        Obj::Prims(k, b) => (b.len() / super::wire::width(*k)) as jsize,
+        Obj::Prims(k, b) => (b.len() / width(*k)) as jsize,
         Obj::Objs(_, v) => v.len() as jsize,
         other => panic!("fake: GetArrayLength of {other:?}"),
     })
@@ -727,96 +560,15 @@ pub fn vm_ptr() -> *mut JavaVM {
     (&tables().vm as *const JavaVM).cast_mut()
 }
 
-/// Resets the fake (builtin classes, the Kotlin marker) and lets `setup` add the test's classes and methods; then installs
-/// the bridge as JNI_OnLoad would.
+/// Resets the fake (builtin classes) and lets `setup` add the test's classes and methods.
 pub fn start(setup: impl FnOnce(&mut Fake)) {
     let mut f = Fake::default();
     for (c, s) in BUILTIN {
         f.class(c, s);
     }
-    let marker = f.inst("kotlin/coroutines/intrinsics/CoroutineSingletons");
-    f.set_static("kotlin/coroutines/intrinsics/CoroutineSingletons", "COROUTINE_SUSPENDED", marker as u64);
     setup(&mut f);
-    ATTACHED.with(|a| a.set(true));
-    // the old bridge gives its references back to the VM they are of
-    super::uninstall();
     *st() = Some(f);
-    // the fake's own VM and env, as JNI_OnLoad receives them
-    unsafe { super::install(vm_ptr(), env_ptr()) }.expect("install");
     ATTACHED.with(|a| a.set(false));
-}
-
-fn as_java<T>(g: impl FnOnce() -> T) -> T {
-    let was = ATTACHED.with(|a| a.replace(true));
-    let v = g();
-    ATTACHED.with(|a| a.set(was));
-    v
-}
-
-/// The Java side calls the listener proxy `proxy` with `args` (the handler's `nativeInvoke(id, Object[])`).
-pub fn fire(proxy: Ref, args: &[Ref]) {
-    let (id, fp, array, cls) = with(|f| {
-        let id = match f.obj(proxy) {
-            Obj::Proxy { kind: 0, id, .. } => *id,
-            other => panic!("fake: fire on {other:?}"),
-        };
-        let a = f.alloc(Obj::Objs("java/lang/Object".into(), args.to_vec()));
-        (id, f.native("lith/lapis/LithProxy.nativeInvoke(J[Ljava/lang/Object;)V"), a, f.class_obj("lith/lapis/LithProxy"))
-    });
-    // SAFETY: `LithProxy.nativeInvoke` was registered with signature `(J[Ljava/lang/Object;)V`.
-    let func: extern "system" fn(*mut JNIEnv, jclass, jlong, jobjectArray) = unsafe { std::mem::transmute(fp) };
-    as_java(|| func(env_ptr(), p(cls), id, p(array)));
-}
-
-/// Runs the Runnables posted to the main Looper (their `nativeRun(token)`); how many ran.
-pub fn pump_main() -> usize {
-    let mut ran = 0;
-    loop {
-        let next = with(|f| {
-            if f.main_queue.is_empty() {
-                return None;
-            }
-            let o = f.main_queue.remove(0);
-            let id = match f.obj(o) {
-                Obj::Proxy { kind: 1, id, .. } => *id,
-                other => panic!("fake: a posted non-runnable {other:?}"),
-            };
-            Some((id, f.native("lith/lapis/LithProxy.nativeRun(J)V"), f.class_obj("lith/lapis/LithProxy")))
-        });
-        let Some((id, fp, cls)) = next else { return ran };
-        // SAFETY: `LithProxy.nativeRun` was registered with signature `(J)V`.
-        let func: extern "system" fn(*mut JNIEnv, jclass, jlong) = unsafe { std::mem::transmute(fp) };
-        as_java(|| func(env_ptr(), p(cls), id));
-        ran += 1;
-    }
-}
-
-/// `Continuation.resumeWith(result)` on the continuation proxy `cont`.
-pub fn resume(cont: Ref, result: Ref) {
-    let (id, fp, cls) = with(|f| {
-        let id = match f.obj(cont) {
-            Obj::Proxy { kind: 2, id, .. } => *id,
-            other => panic!("fake: resume on {other:?}"),
-        };
-        (id, f.native("lith/lapis/LithProxy.nativeResume(JLjava/lang/Object;)V"), f.class_obj("lith/lapis/LithProxy"))
-    });
-    // SAFETY: `LithProxy.nativeResume` was registered with signature `(JLjava/lang/Object;)V`.
-    let func: extern "system" fn(*mut JNIEnv, jclass, jlong, jobject) = unsafe { std::mem::transmute(fp) };
-    as_java(|| func(env_ptr(), p(cls), id, p(result)));
-}
-
-/// The handler's finalizer: `nativeDrop(kind, id)` for the proxy `proxy`.
-pub fn collect(proxy: Ref) {
-    let (kind, id, fp, cls) = with(|f| {
-        let (kind, id) = match f.obj(proxy) {
-            Obj::Proxy { kind, id, .. } => (*kind, *id),
-            other => panic!("fake: collect on {other:?}"),
-        };
-        (kind, id, f.native("lith/lapis/LithProxy.nativeDrop(IJ)V"), f.class_obj("lith/lapis/LithProxy"))
-    });
-    // SAFETY: `LithProxy.nativeDrop` was registered with signature `(IJ)V`.
-    let func: extern "system" fn(*mut JNIEnv, jclass, jint, jlong) = unsafe { std::mem::transmute(fp) };
-    as_java(|| func(env_ptr(), p(cls), kind, id));
 }
 
 /// The function pointer RegisterNatives stored for `class.nameSignature` (e.g. `lith/lapis/X.nativeY(I)V`), so a test can
@@ -827,154 +579,13 @@ pub fn native_fn(name: &str) -> usize {
 
 /// Runs `g` as a Java thread of the fake VM would (attached), as the registered natives are called.
 pub fn as_java_thread<T>(g: impl FnOnce() -> T) -> T {
-    as_java(g)
+    let was = ATTACHED.with(|a| a.replace(true));
+    let v = g();
+    ATTACHED.with(|a| a.set(was));
+    v
 }
 
 /// Releases the calling thread's attachment flag (a fresh test thread starts detached).
 pub fn detach_current() {
     ATTACHED.with(|a| a.set(false));
-}
-
-/// The `sensors` probe of `tests/bindgen/android` (Sensors.java / Store.kt, golden `sensors.gen.jni.json`) as fake
-/// classes: what the unit tests and the jni_loopback example run the generated table against.
-pub mod sensors {
-    use super::*;
-    pub const S: &str = "com/example/sensors/Sensors";
-    pub const ACC: &str = "com/example/sensors/Sensors$Accuracy";
-    pub const STORE: &str = "com/example/sensors/Store";
-    pub const COMPANION: &str = "com/example/sensors/Store$Companion";
-    pub const REG: &str = "com/example/sensors/Registry";
-    pub const KT: &str = "com/example/sensors/StoreKt";
-
-    fn obj(o: Ref) -> jvalue {
-        jv(o)
-    }
-    fn int(i: i32) -> jvalue {
-        jvalue { i }
-    }
-    fn arg(a: &[jvalue], i: usize) -> Ref {
-        r(unsafe { a[i].l })
-    }
-
-    const ZERO: jvalue = jvalue { j: 0 };
-
-    pub fn model(f: &mut Fake) {
-        f.class(S, &[]);
-        f.class(STORE, &[]);
-        f.class(COMPANION, &[]);
-        f.class(REG, &[]);
-        f.class(KT, &[]);
-        f.class("com/example/sensors/Sensors$Listener", &[]);
-        f.class("com/example/sensors/Sensors$MultiListener", &[]);
-        let cases = f.enum_class(ACC, &["LOW", "MEDIUM", "HIGH"]);
-        f.set_static(S, "MAX_LISTENERS", 8);
-        f.set_static(S, "tag", 0);
-        let new_sensor = |f: &mut Fake, a: &[jvalue], rate: i32| {
-            let o = f.inst(S);
-            f.set_field(o, "name", arg(a, 0) as u64);
-            f.set_field(o, "rate", rate as u64);
-            f.set_field(o, "createdAt", 1_700_000_000_123);
-            Ok(obj(o))
-        };
-        f.method(S, "<init>", "(Ljava/lang/String;)V", move |f, _, a| new_sensor(f, a, 50));
-        f.method(S, "<init>", "(Ljava/lang/String;I)V", move |f, _, a| {
-            let rate = unsafe { a[1].i };
-            new_sensor(f, a, rate)
-        });
-        f.method(S, "units", "()Ljava/util/List;", |f, _, _| {
-            let (a, c) = (f.str("m/s²"), f.str("°C"));
-            Ok(obj(f.list("java/util/ArrayList", vec![a, 0, c])))
-        });
-        f.method(S, "counts", "()Ljava/util/Map;", |f, this, _| {
-            if f.field(this, "rate") == 0 {
-                return Ok(obj(0));
-            }
-            let (k1, k2) = (f.str("x"), f.str("y"));
-            let v1 = f.boxed(b'I', 3);
-            Ok(obj(f.alloc(Obj::Map(vec![(k1, v1), (k2, 0)]))))
-        });
-        let high = cases[2];
-        f.method(S, "accuracy", "()Lcom/example/sensors/Sensors$Accuracy;", move |_, _, _| Ok(obj(high)));
-        f.method(S, "snapshot", "()[B", |f, _, _| Ok(obj(f.alloc(Obj::Prims(b'B', vec![0, 1, 0xfe, 0xff])))));
-        f.method(S, "calibrate", "(Ljava/util/List;Ljava/util/Map;)V", |f, this, a| {
-            f.set_field(this, "$offsets", arg(a, 0) as u64);
-            f.set_field(this, "$labels", arg(a, 1) as u64);
-            Ok(ZERO)
-        });
-        f.method(S, "close", "()V", |f, this, _| {
-            f.set_field(this, "$closed", 1);
-            Ok(ZERO)
-        });
-        f.method(S, "register", "(Lcom/example/sensors/Sensors$Listener;)V", |f, _, a| {
-            f.set_static(S, "$listener", arg(a, 0) as u64);
-            Ok(ZERO)
-        });
-        f.method(S, "registerAll", "(Lcom/example/sensors/Sensors$MultiListener;)V", |f, _, a| {
-            f.set_static(S, "$multi", arg(a, 0) as u64);
-            Ok(ZERO)
-        });
-        f.method(S, "showPanel", "(Ljava/lang/String;)V", |f, _, a| {
-            f.set_static(S, "$panel", arg(a, 0) as u64);
-            Ok(ZERO)
-        });
-        f.method(S, "lastUnit", "()Ljava/lang/String;", |f, _, _| Ok(obj(f.get_static(S, "$panel") as Ref)));
-        f.method("com/example/sensors/Sensors$MultiListener", "onStart", "()V", |f, _, _| {
-            f.set_static(S, "$started", 1);
-            Ok(ZERO)
-        });
-
-        f.method(STORE, "<init>", "(Ljava/lang/String;)V", |f, _, a| {
-            let o = f.inst(STORE);
-            f.set_field(o, "name", arg(a, 0) as u64);
-            Ok(obj(o))
-        });
-        f.method(STORE, "getName", "()Ljava/lang/String;", |f, this, _| Ok(obj(f.field(this, "name") as Ref)));
-        f.method(STORE, "getLabel", "()Ljava/lang/String;", |f, this, _| Ok(obj(f.field(this, "label") as Ref)));
-        f.method(STORE, "setLabel", "(Ljava/lang/String;)V", |f, this, a| {
-            f.set_field(this, "label", arg(a, 0) as u64);
-            Ok(ZERO)
-        });
-        f.method(STORE, "tags", "()Ljava/util/List;", |f, _, _| {
-            let t = f.str("t1");
-            Ok(obj(f.list("java/util/ArrayList", vec![t])))
-        });
-        f.method(STORE, "count", "(Ljava/lang/String;)I", |f, _, a| {
-            let k = f.string_of(arg(a, 0));
-            if k == "secret" {
-                return Err(f.throwable("java/lang/SecurityException", "no access to secret"));
-            }
-            if k == "boom" {
-                return Err(f.throwable("java/lang/IllegalStateException", "boom"));
-            }
-            Ok(int(k.len() as i32))
-        });
-        f.method(STORE, "put", "(Ljava/lang/String;Ljava/lang/String;)V", |f, this, a| {
-            f.set_field(this, "$put", arg(a, 1) as u64);
-            Ok(ZERO)
-        });
-        f.method(STORE, "fetch", "(Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;", |f, _, a| {
-            let k = f.string_of(arg(a, 0));
-            if k == "now" {
-                return Ok(obj(f.str("v:now")));
-            }
-            f.set_static(STORE, "$cont", arg(a, 1) as u64);
-            Ok(obj(f.get_static("kotlin/coroutines/intrinsics/CoroutineSingletons", "COROUTINE_SUSPENDED") as Ref))
-        });
-        let companion = f.inst(COMPANION);
-        f.set_static(STORE, "Companion", companion as u64);
-        f.method(COMPANION, "open", "(Ljava/lang/String;)Lcom/example/sensors/Store;", |f, _, a| {
-            let o = f.inst(STORE);
-            f.set_field(o, "name", arg(a, 0) as u64);
-            Ok(obj(o))
-        });
-        let instance = f.inst(REG);
-        f.set_static(REG, "INSTANCE", instance as u64);
-        f.method(REG, "size", "()I", |_, _, _| Ok(int(3)));
-        f.method(REG, "getNames", "()Ljava/util/List;", |f, _, _| {
-            let (a, c) = (f.str("a"), f.str("c"));
-            Ok(obj(f.list("java/util/ArrayList", vec![a, 0, c])))
-        });
-        f.method(KT, "defaultStore", "()Lcom/example/sensors/Store;", |_, _, _| Ok(obj(0)));
-        f.method(KT, "warmUp", "(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;", |f, _, _| Ok(obj(f.inst("kotlin/Unit"))));
-    }
 }

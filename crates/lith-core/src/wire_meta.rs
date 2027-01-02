@@ -1,4 +1,4 @@
-//! Metadata shared by JNI and WinRT. Tape validates the entire input before we
+//! Metadata for WinRT. Tape validates the entire input before we
 //! walk a bounded tree, including the shape of escapes and numeric literals.
 use crate::json::Tape;
 
@@ -18,12 +18,6 @@ impl Json {
             Json::Obj(fields) => fields.iter().find(|(k, _)| k == key).map(|(_, v)| v),
             _ => None,
         }
-    }
-    pub fn str(&self) -> Option<&str> {
-        if let Json::Str(s) = self { Some(s) } else { None }
-    }
-    pub fn arr(&self) -> Option<&[Json]> {
-        if let Json::Arr(a) = self { Some(a) } else { None }
     }
 }
 

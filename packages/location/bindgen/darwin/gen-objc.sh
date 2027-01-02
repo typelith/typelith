@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc CoreLocation --ffi --platform macos \
+"$lith" bindgen objc CoreLocation --platform macos \
   --roots CLLocationManager,CLLocation,CLLocationManagerDelegate,NSDate \
   --main CLLocationManager \
   --members CLLocationManager=init,authorizationStatus,accuracyAuthorization,delegate,desiredAccuracy,requestWhenInUseAuthorization,requestLocation,startUpdatingLocation,stopUpdatingLocation \

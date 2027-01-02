@@ -11,9 +11,10 @@ import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { aborted, latest } from "@lapisui/capability-types/feed";
+import { cursorLong, cursorString, withCursor } from "@typelith/bindgen-android/closeable";
 import { application } from "@typelith/bindgen-android/context";
 import { ContentUriSource, ffiDocument, type DocumentReader } from "@typelith/bindgen-android/document";
-import { javaError, javaErrorName } from "@typelith/bindgen-android/errors";
+import { javaCall, javaCallAsync, javaError, javaErrorName } from "@typelith/bindgen-android/errors";
 import {
   Context,
   DateFormat,
@@ -40,8 +41,7 @@ export const autostart: Contract.Autostart = { get: unsupported, set: unsupporte
 const DISPLAY_NAME = "_display_name";
 const SIZE = "_size";
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+const app = (): Context => new Context(application());
 
 const makeDocumentCallback = (onResult: (chunk: Uint8Array | null, code: string | null, message: string | null) => void) =>
   LapisDocument_Callback.implement({ onResult }, 0);
@@ -51,26 +51,20 @@ function openDocument(uri: Uri): DocumentReader | undefined {
   return doc === null ? undefined : ffiDocument(doc, makeDocumentCallback);
 }
 
-export const info: typeof Contract.info = async () => {
-  try {
-    return { id: app().getPackageName() ?? null, packaging: "apk" };
-  } catch (e) { throw javaError(e); }
-};
+export const info: typeof Contract.info = () => javaCallAsync(async () => ({ id: app().getPackageName() ?? null, packaging: "apk" }));
 
-export const dirs: typeof Contract.dirs = async () => {
-  try {
-    const path = (dir: File | null): string => {
-      if (dir === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
-      using _d = dir;
-      return dir.getAbsolutePath() ?? "";
-    };
-    const data = path(app().getFilesDir());
-    const cache = path(app().getCacheDir());
-    using tmp = File.create(cache, "tmp");
-    tmp.mkdirs();
-    return { data, cache, temp: tmp.getAbsolutePath() ?? `${cache}/tmp` };
-  } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
-};
+export const dirs: typeof Contract.dirs = () => javaCallAsync(async () => {
+  const path = (dir: File | null): string => {
+    if (dir === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
+    using _d = dir;
+    return dir.getAbsolutePath() ?? "";
+  };
+  const data = path(app().getFilesDir());
+  const cache = path(app().getCacheDir());
+  using tmp = File.create(cache, "tmp");
+  tmp.mkdirs();
+  return { data, cache, temp: tmp.getAbsolutePath() ?? `${cache}/tmp` };
+});
 
 function start(action: string, uriText: string): boolean {
   using uri = Uri.parse(uriText);
@@ -82,19 +76,17 @@ function start(action: string, uriText: string): boolean {
     return true;
   } catch (error) {
     if (javaErrorName(error) === "android.content.ActivityNotFoundException") return false;
-    throw error instanceof jni.JavaException ? javaError(error) : error;
+    throw javaError(error);
   }
 }
 
 export const openUrl: typeof Contract.openUrl = async url => start(Intent.ACTION_VIEW, checkUrl(url));
 
-export const openSettings: typeof Contract.openSettings = async () => {
-  try {
-    if (!start(SETTINGS_ACTION, `package:${app().getPackageName() ?? ""}`)) {
-      throw new PlatformError("UNSUPPORTED_OS", "no settings activity");
-    }
-  } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
-};
+export const openSettings: typeof Contract.openSettings = () => javaCallAsync(async () => {
+  if (!start(SETTINGS_ACTION, `package:${app().getPackageName() ?? ""}`)) {
+    throw new PlatformError("UNSUPPORTED_OS", "no settings activity");
+  }
+});
 
 function currentLocale(): Contract.Locale {
   using loc = JLocale.getDefault();
@@ -107,45 +99,41 @@ function currentLocale(): Contract.Locale {
   };
 }
 
-export const locale: typeof Contract.locale = async () => {
-  try { return currentLocale(); } catch (e) { throw javaError(e); }
-};
+export const locale: typeof Contract.locale = () => javaCallAsync(async () => currentLocale());
 
-export const watchLocale: typeof Contract.watchLocale = opts => latest<Contract.Locale>(async (emit, signal) => {
-  try {
-    let previous = currentLocale();
-    // onReceive runs on Android's UI thread: timeout: 0 ensures locale broadcasts never stall the UI thread.
-    using Receiver = jni.find("android.content.BroadcastReceiver").extend({
-      arguments: [],
-      methods: {
-        onReceive: {
-          arguments: ["android.content.Context?", "android.content.Intent?"], return: "void", timeout: 0,
-          call(self, context, intent) {
-            using _s = self;
-            using _c = context;
-            using _i = intent;
-            if (signal.aborted) return;
-            const next = currentLocale();
-            if (sameLocale(previous, next)) return;
-            previous = next;
-            emit(next);
-          },
+export const watchLocale: typeof Contract.watchLocale = opts => latest<Contract.Locale>((emit, signal) => javaCallAsync(async () => {
+  let previous = currentLocale();
+  // onReceive runs on Android's UI thread: timeout: 0 ensures locale broadcasts never stall the UI thread.
+  using Receiver = jni.find("android.content.BroadcastReceiver").extend({
+    arguments: [],
+    methods: {
+      onReceive: {
+        arguments: ["android.content.Context?", "android.content.Intent?"], return: "void", timeout: 0,
+        call(self, context, intent) {
+          using _s = self;
+          using _c = context;
+          using _i = intent;
+          if (signal.aborted) return;
+          const next = currentLocale();
+          if (sameLocale(previous, next)) return;
+          previous = next;
+          emit(next);
         },
       },
-    }).ref();
-    using receiver = Receiver.create();
-    {
-      using filter = IntentFilter.create(LOCALE_ACTIONS[0]!);
-      for (const action of LOCALE_ACTIONS.slice(1)) filter.addAction(action);
-      using _sticky = await app().registerReceiver(receiver, filter);
-    }
-    try {
-      await aborted(signal);
-    } finally {
-      await app().unregisterReceiver(receiver);
-    }
-  } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
-}, opts?.signal);
+    },
+  }).ref();
+  using receiver = Receiver.create();
+  {
+    using filter = IntentFilter.create(LOCALE_ACTIONS[0]!);
+    for (const action of LOCALE_ACTIONS.slice(1)) filter.addAction(action);
+    using _sticky = await app().registerReceiver(receiver, filter);
+  }
+  try {
+    await aborted(signal);
+  } finally {
+    await app().unregisterReceiver(receiver);
+  }
+}), opts?.signal);
 
 function buildItemSource(uri: Uri, fallbackMime: string | null): Contract.OpenedFile {
   let name = uri.getLastPathSegment() ?? "item";
@@ -155,22 +143,13 @@ function buildItemSource(uri: Uri, fallbackMime: string | null): Contract.Opened
   if (cr !== null) {
     const resolvedMime = cr.getType(uri);
     if (resolvedMime !== null && resolvedMime !== "") mimeType = resolvedMime;
-    using cursor = cr.query(uri, [DISPLAY_NAME, SIZE], null, null, null);
-    if (cursor !== null) {
-      try {
-        if (cursor.moveToFirst()) {
-          const nameIdx = cursor.getColumnIndex(DISPLAY_NAME);
-          if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
-            const dn = cursor.getString(nameIdx);
-            if (dn !== null && dn !== "") name = dn;
-          }
-          const sizeIdx = cursor.getColumnIndex(SIZE);
-          if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = Number(cursor.getLong(sizeIdx));
-        }
-      } finally {
-        cursor.close_();
-      }
-    }
+    withCursor(cr.query(uri, [DISPLAY_NAME, SIZE], null, null, null), c => {
+      if (!c.moveToFirst()) return;
+      const dn = cursorString(c, DISPLAY_NAME);
+      if (dn !== null && dn !== "") name = dn;
+      const s = cursorLong(c, SIZE);
+      if (s !== null) size = Number(s);
+    });
   }
   return new ContentUriSource<Uri>(openDocument, uri, name, mimeType, size, "item lease is closed");
 }
@@ -209,10 +188,7 @@ function intentToLaunch(intent: Intent): Contract.Launch {
 
 const androidLaunches = new LaunchHub<Intent>({
   materialize: intentToLaunch,
-  pullExternal: () => {
-    try { return LapisIntents.takeNext(); }
-    catch (e) { throw javaError(e); }
-  },
+  pullExternal: () => javaCall(() => LapisIntents.takeNext()),
   watch(wake) {
     application();
     // onLaunch runs on Android's UI thread: timeout: 0 ensures Activity.onNewIntent never stalls.

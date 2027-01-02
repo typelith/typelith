@@ -5,16 +5,12 @@ import { jni } from "lith:ffi";
 const $Context = jni.find("android.content.Context");
 const $Context_getPackageManager = $Context.method("getPackageManager", { arguments: [], return: "android.content.pm.PackageManager?" });
 const $Context_getPackageName = $Context.method("getPackageName", { arguments: [], return: "java.lang.String?" });
-const $Context_registerReceiver = $Context.method("registerReceiver", { arguments: ["android.content.BroadcastReceiver?", "android.content.IntentFilter?"], return: "android.content.Intent?" });
-const $Context_unregisterReceiver = $Context.method("unregisterReceiver", { arguments: ["android.content.BroadcastReceiver?"], return: "void" });
 /** `android.content.Context` */
 export class Context extends jni.JavaObject<"android.content.Context" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.content.Context">) { super(object); }
   static $of(object: jni.Instance<"android.content.Context"> | null): Context | null { return object && new Context(object); }
   getPackageManager(): PackageManager | null { return PackageManager.$of($Context_getPackageManager(this)); }
   getPackageName(): string | null { return $Context_getPackageName(this); }
-  registerReceiver(p0: jni.JavaObject<"android.content.BroadcastReceiver"> | null, p1: jni.JavaObject<"android.content.IntentFilter"> | null): Intent | null { return Intent.$of($Context_registerReceiver(this, p0, p1)); }
-  unregisterReceiver(p0: jni.JavaObject<"android.content.BroadcastReceiver"> | null): void { $Context_unregisterReceiver(this, p0); }
 }
 
 const $PackageManager = jni.find("android.content.pm.PackageManager");
@@ -53,31 +49,13 @@ export class Bundle extends jni.JavaObject<"android.os.Bundle" | "android.os.Bas
   getString(p0: string | null): string | null { return $Bundle_getString(this, p0); }
 }
 
-const $Intent = jni.find("android.content.Intent");
-const $Intent_getAction = $Intent.method("getAction", { arguments: [], return: "java.lang.String?" });
-/** `android.content.Intent` */
-export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Cloneable"> {
-  constructor(object: jni.Instance<"android.content.Intent">) { super(object); }
-  static $of(object: jni.Instance<"android.content.Intent"> | null): Intent | null { return object && new Intent(object); }
-  getAction(): string | null { return $Intent_getAction(this); }
-}
-
-const $IntentFilter = jni.find("android.content.IntentFilter");
-const $IntentFilter_create = $IntentFilter.constructorMethod({ arguments: ["java.lang.String?"] });
-/** `android.content.IntentFilter` */
-export class IntentFilter extends jni.JavaObject<"android.content.IntentFilter" | "java.lang.Object" | "android.os.Parcelable"> {
-  constructor(object: jni.Instance<"android.content.IntentFilter">) { super(object); }
-  static $of(object: jni.Instance<"android.content.IntentFilter"> | null): IntentFilter | null { return object && new IntentFilter(object); }
-  static create(p0: string | null): IntentFilter { return new IntentFilter($IntentFilter_create(p0)); }
-}
-
 const $BitmapFactory = jni.find("android.graphics.BitmapFactory");
-const $BitmapFactory_decodeByteArray = $BitmapFactory.staticMethod("decodeByteArray", { arguments: ["byte[]?", "int", "int", "android.graphics.BitmapFactory$Options?"], return: "android.graphics.Bitmap?" });
+const $BitmapFactory_$s_decodeByteArray = $BitmapFactory.staticMethod("decodeByteArray", { arguments: ["byte[]?", "int", "int", "android.graphics.BitmapFactory$Options?"], return: "android.graphics.Bitmap?" });
 /** `android.graphics.BitmapFactory` */
 export class BitmapFactory extends jni.JavaObject<"android.graphics.BitmapFactory" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.graphics.BitmapFactory">) { super(object); }
   static $of(object: jni.Instance<"android.graphics.BitmapFactory"> | null): BitmapFactory | null { return object && new BitmapFactory(object); }
-  static decodeByteArray(p0: Uint8Array | jni.JavaObject<"byte[]"> | null, p1: number, p2: number, p3: jni.JavaObject<"android.graphics.BitmapFactory$Options"> | null): jni.Instance<"android.graphics.Bitmap"> | null { return $BitmapFactory_decodeByteArray(p0, p1, p2, p3); }
+  static decodeByteArray(p0: Uint8Array | jni.JavaObject<"byte[]"> | null, p1: number, p2: number, p3: jni.JavaObject<"android.graphics.BitmapFactory$Options"> | null): jni.Instance<"android.graphics.Bitmap"> | null { return $BitmapFactory_$s_decodeByteArray(p0, p1, p2, p3); }
 }
 
 const $BitmapFactory_Options = jni.find("android.graphics.BitmapFactory$Options");
@@ -85,7 +63,7 @@ const $BitmapFactory_Options_inJustDecodeBounds = $BitmapFactory_Options.field("
 const $BitmapFactory_Options_inSampleSize = $BitmapFactory_Options.field("inSampleSize", "int");
 const $BitmapFactory_Options_outHeight = $BitmapFactory_Options.field("outHeight", "int");
 const $BitmapFactory_Options_outWidth = $BitmapFactory_Options.field("outWidth", "int");
-const $BitmapFactory_Options_create = $BitmapFactory_Options.constructorMethod({ arguments: [] });
+const $BitmapFactory_Options_$s_create = $BitmapFactory_Options.constructorMethod({ arguments: [] });
 /** `android.graphics.BitmapFactory$Options` */
 export class BitmapFactory_Options extends jni.JavaObject<"android.graphics.BitmapFactory$Options" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.graphics.BitmapFactory$Options">) { super(object); }
@@ -98,7 +76,7 @@ export class BitmapFactory_Options extends jni.JavaObject<"android.graphics.Bitm
   set outHeight(value: number) { $BitmapFactory_Options_outHeight.set(this, value); }
   get outWidth(): number { return $BitmapFactory_Options_outWidth.get(this); }
   set outWidth(value: number) { $BitmapFactory_Options_outWidth.set(this, value); }
-  static create(): BitmapFactory_Options { return new BitmapFactory_Options($BitmapFactory_Options_create()); }
+  static create(): BitmapFactory_Options { return new BitmapFactory_Options($BitmapFactory_Options_$s_create()); }
 }
 
 const $AudioAttributes = jni.find("android.media.AudioAttributes");
@@ -111,7 +89,7 @@ export class AudioAttributes extends jni.JavaObject<"android.media.AudioAttribut
 }
 
 const $AudioAttributes_Builder = jni.find("android.media.AudioAttributes$Builder");
-const $AudioAttributes_Builder_create = $AudioAttributes_Builder.constructorMethod({ arguments: [] });
+const $AudioAttributes_Builder_$s_create = $AudioAttributes_Builder.constructorMethod({ arguments: [] });
 const $AudioAttributes_Builder_build = $AudioAttributes_Builder.method("build", { arguments: [], return: "android.media.AudioAttributes?" });
 const $AudioAttributes_Builder_setUsage = $AudioAttributes_Builder.method("setUsage", { arguments: ["int"], return: "android.media.AudioAttributes$Builder?" });
 const $AudioAttributes_Builder_setContentType = $AudioAttributes_Builder.method("setContentType", { arguments: ["int"], return: "android.media.AudioAttributes$Builder?" });
@@ -119,66 +97,10 @@ const $AudioAttributes_Builder_setContentType = $AudioAttributes_Builder.method(
 export class AudioAttributes_Builder extends jni.JavaObject<"android.media.AudioAttributes$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.media.AudioAttributes$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.media.AudioAttributes$Builder"> | null): AudioAttributes_Builder | null { return object && new AudioAttributes_Builder(object); }
-  static create(): AudioAttributes_Builder { return new AudioAttributes_Builder($AudioAttributes_Builder_create()); }
+  static create(): AudioAttributes_Builder { return new AudioAttributes_Builder($AudioAttributes_Builder_$s_create()); }
   build(): AudioAttributes | null { return AudioAttributes.$of($AudioAttributes_Builder_build(this)); }
   setUsage(p0: number): AudioAttributes_Builder | null { return AudioAttributes_Builder.$of($AudioAttributes_Builder_setUsage(this, p0)); }
   setContentType(p0: number): AudioAttributes_Builder | null { return AudioAttributes_Builder.$of($AudioAttributes_Builder_setContentType(this, p0)); }
-}
-
-const $AudioFocusRequest = jni.find("android.media.AudioFocusRequest");
-/** `android.media.AudioFocusRequest` */
-export class AudioFocusRequest extends jni.JavaObject<"android.media.AudioFocusRequest" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.media.AudioFocusRequest">) { super(object); }
-  static $of(object: jni.Instance<"android.media.AudioFocusRequest"> | null): AudioFocusRequest | null { return object && new AudioFocusRequest(object); }
-}
-
-const $AudioFocusRequest_Builder = jni.find("android.media.AudioFocusRequest$Builder");
-const $AudioFocusRequest_Builder_create = $AudioFocusRequest_Builder.constructorMethod({ arguments: ["int"] });
-const $AudioFocusRequest_Builder_setOnAudioFocusChangeListener = $AudioFocusRequest_Builder.method("setOnAudioFocusChangeListener", { arguments: ["android.media.AudioManager$OnAudioFocusChangeListener", "android.os.Handler"], return: "android.media.AudioFocusRequest$Builder" });
-const $AudioFocusRequest_Builder_setAudioAttributes = $AudioFocusRequest_Builder.method("setAudioAttributes", { arguments: ["android.media.AudioAttributes"], return: "android.media.AudioFocusRequest$Builder" });
-const $AudioFocusRequest_Builder_build = $AudioFocusRequest_Builder.method("build", { arguments: [], return: "android.media.AudioFocusRequest?" });
-/** `android.media.AudioFocusRequest$Builder` */
-export class AudioFocusRequest_Builder extends jni.JavaObject<"android.media.AudioFocusRequest$Builder" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.media.AudioFocusRequest$Builder">) { super(object); }
-  static $of(object: jni.Instance<"android.media.AudioFocusRequest$Builder"> | null): AudioFocusRequest_Builder | null { return object && new AudioFocusRequest_Builder(object); }
-  static create(p0: number): AudioFocusRequest_Builder { return new AudioFocusRequest_Builder($AudioFocusRequest_Builder_create(p0)); }
-  setOnAudioFocusChangeListener(p0: jni.JavaObject<"android.media.AudioManager$OnAudioFocusChangeListener">, p1: jni.JavaObject<"android.os.Handler">): AudioFocusRequest_Builder { return new AudioFocusRequest_Builder($AudioFocusRequest_Builder_setOnAudioFocusChangeListener(this, p0, p1)); }
-  setAudioAttributes(p0: jni.JavaObject<"android.media.AudioAttributes">): AudioFocusRequest_Builder { return new AudioFocusRequest_Builder($AudioFocusRequest_Builder_setAudioAttributes(this, p0)); }
-  build(): AudioFocusRequest | null { return AudioFocusRequest.$of($AudioFocusRequest_Builder_build(this)); }
-}
-
-const $AudioManager = jni.find("android.media.AudioManager");
-const $AudioManager_requestAudioFocus = $AudioManager.method("requestAudioFocus", { arguments: ["android.media.AudioFocusRequest"], return: "int" });
-const $AudioManager_abandonAudioFocusRequest = $AudioManager.method("abandonAudioFocusRequest", { arguments: ["android.media.AudioFocusRequest"], return: "int" });
-/** `android.media.AudioManager` */
-export class AudioManager extends jni.JavaObject<"android.media.AudioManager" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.media.AudioManager">) { super(object); }
-  static $of(object: jni.Instance<"android.media.AudioManager"> | null): AudioManager | null { return object && new AudioManager(object); }
-  static readonly ACTION_AUDIO_BECOMING_NOISY: string = "android.media.AUDIO_BECOMING_NOISY";
-  static readonly AUDIOFOCUS_GAIN: number = 1;
-  static readonly AUDIOFOCUS_LOSS: number = -1;
-  static readonly AUDIOFOCUS_LOSS_TRANSIENT: number = -2;
-  static readonly AUDIOFOCUS_REQUEST_GRANTED: number = 1;
-  requestAudioFocus(p0: jni.JavaObject<"android.media.AudioFocusRequest">): number { return $AudioManager_requestAudioFocus(this, p0); }
-  abandonAudioFocusRequest(p0: jni.JavaObject<"android.media.AudioFocusRequest">): number { return $AudioManager_abandonAudioFocusRequest(this, p0); }
-}
-
-const $AudioManager_OnAudioFocusChangeListener = jni.find("android.media.AudioManager$OnAudioFocusChangeListener");
-const $AudioManager_OnAudioFocusChangeListener_onAudioFocusChange = $AudioManager_OnAudioFocusChangeListener.method("onAudioFocusChange", { arguments: ["int"], return: "void" });
-/** `android.media.AudioManager$OnAudioFocusChangeListener` */
-export class AudioManager_OnAudioFocusChangeListener extends jni.JavaObject<"android.media.AudioManager$OnAudioFocusChangeListener" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.media.AudioManager$OnAudioFocusChangeListener">) { super(object); }
-  static $of(object: jni.Instance<"android.media.AudioManager$OnAudioFocusChangeListener"> | null): AudioManager_OnAudioFocusChangeListener | null { return object && new AudioManager_OnAudioFocusChangeListener(object); }
-  onAudioFocusChange(p0: number): void { $AudioManager_OnAudioFocusChangeListener_onAudioFocusChange(this, p0); }
-  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
-  static implement(methods: {
-    onAudioFocusChange(p0: number): void;
-  }, timeout = 5000): jni.Implementation<"android.media.AudioManager$OnAudioFocusChangeListener"> {
-    return $AudioManager_OnAudioFocusChangeListener.implement({
-      onAudioFocusChange: { arguments: ["int"], return: "void", timeout,
-        call(p0) { methods.onAudioFocusChange(p0); } },
-    });
-  }
 }
 
 const $MediaMetadata = jni.find("android.media.MediaMetadata");
@@ -193,7 +115,7 @@ export class MediaMetadata extends jni.JavaObject<"android.media.MediaMetadata" 
 }
 
 const $MediaMetadata_Builder = jni.find("android.media.MediaMetadata$Builder");
-const $MediaMetadata_Builder_create = $MediaMetadata_Builder.constructorMethod({ arguments: [] });
+const $MediaMetadata_Builder_$s_create = $MediaMetadata_Builder.constructorMethod({ arguments: [] });
 const $MediaMetadata_Builder_putString = $MediaMetadata_Builder.method("putString", { arguments: ["java.lang.String?", "java.lang.String?"], return: "android.media.MediaMetadata$Builder?" });
 const $MediaMetadata_Builder_putBitmap = $MediaMetadata_Builder.method("putBitmap", { arguments: ["java.lang.String?", "android.graphics.Bitmap?"], return: "android.media.MediaMetadata$Builder?" });
 const $MediaMetadata_Builder_build = $MediaMetadata_Builder.method("build", { arguments: [], return: "android.media.MediaMetadata?" });
@@ -201,14 +123,14 @@ const $MediaMetadata_Builder_build = $MediaMetadata_Builder.method("build", { ar
 export class MediaMetadata_Builder extends jni.JavaObject<"android.media.MediaMetadata$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.media.MediaMetadata$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.media.MediaMetadata$Builder"> | null): MediaMetadata_Builder | null { return object && new MediaMetadata_Builder(object); }
-  static create(): MediaMetadata_Builder { return new MediaMetadata_Builder($MediaMetadata_Builder_create()); }
+  static create(): MediaMetadata_Builder { return new MediaMetadata_Builder($MediaMetadata_Builder_$s_create()); }
   putString(p0: string | null, p1: string | null): MediaMetadata_Builder | null { return MediaMetadata_Builder.$of($MediaMetadata_Builder_putString(this, p0, p1)); }
   putBitmap(p0: string | null, p1: jni.JavaObject<"android.graphics.Bitmap"> | null): MediaMetadata_Builder | null { return MediaMetadata_Builder.$of($MediaMetadata_Builder_putBitmap(this, p0, p1)); }
   build(): MediaMetadata | null { return MediaMetadata.$of($MediaMetadata_Builder_build(this)); }
 }
 
 const $MediaPlayer = jni.find("android.media.MediaPlayer");
-const $MediaPlayer_create = $MediaPlayer.constructorMethod({ arguments: [] });
+const $MediaPlayer_$s_create = $MediaPlayer.constructorMethod({ arguments: [] });
 const $MediaPlayer_setDataSource = $MediaPlayer.method("setDataSource", { arguments: ["java.lang.String?"], return: "void", thread: "pool" });
 const $MediaPlayer_setDataSourceMediaDataSource = $MediaPlayer.method("setDataSource", { arguments: ["android.media.MediaDataSource?"], return: "void" });
 const $MediaPlayer_setDataSourceContextUriMap = $MediaPlayer.method("setDataSource", { arguments: ["android.content.Context", "android.net.Uri", "java.util.Map?"], return: "void", thread: "pool" });
@@ -230,7 +152,7 @@ const $MediaPlayer_setOnErrorListener = $MediaPlayer.method("setOnErrorListener"
 export class MediaPlayer extends jni.JavaObject<"android.media.MediaPlayer" | "java.lang.Object" | "android.media.VolumeAutomation" | "android.media.AudioRouting"> {
   constructor(object: jni.Instance<"android.media.MediaPlayer">) { super(object); }
   static $of(object: jni.Instance<"android.media.MediaPlayer"> | null): MediaPlayer | null { return object && new MediaPlayer(object); }
-  static create(): MediaPlayer { return new MediaPlayer($MediaPlayer_create()); }
+  static create(): MediaPlayer { return new MediaPlayer($MediaPlayer_$s_create()); }
   setDataSource(p0: string | null): Promise<void> { return $MediaPlayer_setDataSource(this, p0); }
   setDataSourceMediaDataSource(p0: jni.JavaObject<"android.media.MediaDataSource"> | null): void { $MediaPlayer_setDataSourceMediaDataSource(this, p0); }
   setDataSourceContextUriMap(p0: jni.JavaObject<"android.content.Context">, p1: jni.JavaObject<"android.net.Uri">, p2: jni.JavaObject<"java.util.Map"> | null): Promise<void> { return $MediaPlayer_setDataSourceContextUriMap(this, p0, p1, p2); }
@@ -304,23 +226,6 @@ export class MediaPlayer_OnPreparedListener extends jni.JavaObject<"android.medi
   }
 }
 
-const $MediaSession = jni.find("android.media.session.MediaSession");
-const $MediaSession_create = $MediaSession.constructorMethod({ arguments: ["android.content.Context", "java.lang.String"] });
-const $MediaSession_setCallback = $MediaSession.method("setCallback", { arguments: ["android.media.session.MediaSession$Callback?", "android.os.Handler?"], return: "void" });
-const $MediaSession_setActive = $MediaSession.method("setActive", { arguments: ["boolean"], return: "void" });
-const $MediaSession_setPlaybackState = $MediaSession.method("setPlaybackState", { arguments: ["android.media.session.PlaybackState?"], return: "void" });
-const $MediaSession_setMetadata = $MediaSession.method("setMetadata", { arguments: ["android.media.MediaMetadata?"], return: "void" });
-/** `android.media.session.MediaSession` */
-export class MediaSession extends jni.JavaObject<"android.media.session.MediaSession" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.media.session.MediaSession">) { super(object); }
-  static $of(object: jni.Instance<"android.media.session.MediaSession"> | null): MediaSession | null { return object && new MediaSession(object); }
-  static create(p0: jni.JavaObject<"android.content.Context">, p1: string): MediaSession { return new MediaSession($MediaSession_create(p0, p1)); }
-  setCallback(p0: jni.JavaObject<"android.media.session.MediaSession$Callback"> | null, p1: jni.JavaObject<"android.os.Handler"> | null): void { $MediaSession_setCallback(this, p0, p1); }
-  setActive(p0: boolean): void { $MediaSession_setActive(this, p0); }
-  setPlaybackState(p0: jni.JavaObject<"android.media.session.PlaybackState"> | null): void { $MediaSession_setPlaybackState(this, p0); }
-  setMetadata(p0: jni.JavaObject<"android.media.MediaMetadata"> | null): void { $MediaSession_setMetadata(this, p0); }
-}
-
 const $PlaybackState = jni.find("android.media.session.PlaybackState");
 /** `android.media.session.PlaybackState` */
 export class PlaybackState extends jni.JavaObject<"android.media.session.PlaybackState" | "java.lang.Object" | "android.os.Parcelable"> {
@@ -338,7 +243,7 @@ export class PlaybackState extends jni.JavaObject<"android.media.session.Playbac
 }
 
 const $PlaybackState_Builder = jni.find("android.media.session.PlaybackState$Builder");
-const $PlaybackState_Builder_create = $PlaybackState_Builder.constructorMethod({ arguments: [] });
+const $PlaybackState_Builder_$s_create = $PlaybackState_Builder.constructorMethod({ arguments: [] });
 const $PlaybackState_Builder_setState = $PlaybackState_Builder.method("setState", { arguments: ["int", "long", "float"], return: "android.media.session.PlaybackState$Builder?" });
 const $PlaybackState_Builder_setActions = $PlaybackState_Builder.method("setActions", { arguments: ["long"], return: "android.media.session.PlaybackState$Builder?" });
 const $PlaybackState_Builder_build = $PlaybackState_Builder.method("build", { arguments: [], return: "android.media.session.PlaybackState?" });
@@ -346,7 +251,7 @@ const $PlaybackState_Builder_build = $PlaybackState_Builder.method("build", { ar
 export class PlaybackState_Builder extends jni.JavaObject<"android.media.session.PlaybackState$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.media.session.PlaybackState$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.media.session.PlaybackState$Builder"> | null): PlaybackState_Builder | null { return object && new PlaybackState_Builder(object); }
-  static create(): PlaybackState_Builder { return new PlaybackState_Builder($PlaybackState_Builder_create()); }
+  static create(): PlaybackState_Builder { return new PlaybackState_Builder($PlaybackState_Builder_$s_create()); }
   setState(p0: number, p1: bigint | number, p2: number): PlaybackState_Builder | null { return PlaybackState_Builder.$of($PlaybackState_Builder_setState(this, p0, p1, p2)); }
   setActions(p0: bigint | number): PlaybackState_Builder | null { return PlaybackState_Builder.$of($PlaybackState_Builder_setActions(this, p0)); }
   build(): PlaybackState | null { return PlaybackState.$of($PlaybackState_Builder_build(this)); }
@@ -355,32 +260,14 @@ export class PlaybackState_Builder extends jni.JavaObject<"android.media.session
 const $Uri = jni.find("android.net.Uri");
 const $Uri_getScheme = $Uri.method("getScheme", { arguments: [], return: "java.lang.String?" });
 const $Uri_getPath = $Uri.method("getPath", { arguments: [], return: "java.lang.String?" });
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
   getScheme(): string | null { return $Uri_getScheme(this); }
   getPath(): string | null { return $Uri_getPath(this); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
-}
-
-const $Handler = jni.find("android.os.Handler");
-const $Handler_create = $Handler.constructorMethod({ arguments: ["android.os.Looper"] });
-/** `android.os.Handler` */
-export class Handler extends jni.JavaObject<"android.os.Handler" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.os.Handler">) { super(object); }
-  static $of(object: jni.Instance<"android.os.Handler"> | null): Handler | null { return object && new Handler(object); }
-  static create(p0: jni.JavaObject<"android.os.Looper">): Handler { return new Handler($Handler_create(p0)); }
-}
-
-const $Looper = jni.find("android.os.Looper");
-const $Looper_getMainLooper = $Looper.staticMethod("getMainLooper", { arguments: [], return: "android.os.Looper?" });
-/** `android.os.Looper` */
-export class Looper extends jni.JavaObject<"android.os.Looper" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.os.Looper">) { super(object); }
-  static $of(object: jni.Instance<"android.os.Looper"> | null): Looper | null { return object && new Looper(object); }
-  static getMainLooper(): Looper | null { return Looper.$of($Looper_getMainLooper()); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $Runnable = jni.find("java.lang.Runnable");
@@ -402,18 +289,93 @@ export class Runnable extends jni.JavaObject<"java.lang.Runnable" | "java.lang.O
 }
 
 const $HashMap = jni.find("java.util.HashMap");
-const $HashMap_create = $HashMap.constructorMethod({ arguments: [] });
+const $HashMap_$s_create = $HashMap.constructorMethod({ arguments: [] });
 const $HashMap_put = $HashMap.method("put", { arguments: ["java.lang.Object?", "java.lang.Object?"], return: "java.lang.Object?" });
 /** `java.util.HashMap` */
 export class HashMap extends jni.JavaObject<"java.util.HashMap" | "java.util.AbstractMap" | "java.lang.Object" | "java.util.Map" | "java.lang.Cloneable" | "java.io.Serializable"> {
   constructor(object: jni.Instance<"java.util.HashMap">) { super(object); }
   static $of(object: jni.Instance<"java.util.HashMap"> | null): HashMap | null { return object && new HashMap(object); }
-  static create(): HashMap { return new HashMap($HashMap_create()); }
+  static create(): HashMap { return new HashMap($HashMap_$s_create()); }
   put(p0: jni.Input<"java.lang.Object"> | null, p1: jni.Input<"java.lang.Object"> | null): jni.Instance<"java.lang.Object"> | null { return $HashMap_put(this, p0, p1); }
 }
 
+const $LapisAudioSession = jni.find("lith.lapis.LapisAudioSession");
+const $LapisAudioSession_$s_acquireFocus = $LapisAudioSession.staticMethod("acquireFocus", { arguments: ["android.content.Context?", "int", "lith.lapis.LapisAudioSession$PauseHook?"], return: "int" });
+const $LapisAudioSession_$s_releaseFocus = $LapisAudioSession.staticMethod("releaseFocus", { arguments: ["android.content.Context?", "int"], return: "void" });
+const $LapisAudioSession_$s_claimSession = $LapisAudioSession.staticMethod("claimSession", { arguments: ["android.content.Context?", "int", "lith.lapis.LapisAudioSession$SessionCallback?", "android.media.MediaMetadata?", "android.media.session.PlaybackState?"], return: "int" });
+const $LapisAudioSession_$s_updateSession = $LapisAudioSession.staticMethod("updateSession", { arguments: ["int", "android.media.session.PlaybackState?"], return: "void" });
+const $LapisAudioSession_$s_clearSessionMetadata = $LapisAudioSession.staticMethod("clearSessionMetadata", { arguments: ["int"], return: "void" });
+const $LapisAudioSession_$s_clearSession = $LapisAudioSession.staticMethod("clearSession", { arguments: ["int"], return: "void" });
+/** `lith.lapis.LapisAudioSession` */
+export class LapisAudioSession extends jni.JavaObject<"lith.lapis.LapisAudioSession" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"lith.lapis.LapisAudioSession">) { super(object); }
+  static $of(object: jni.Instance<"lith.lapis.LapisAudioSession"> | null): LapisAudioSession | null { return object && new LapisAudioSession(object); }
+  static acquireFocus(p0: jni.JavaObject<"android.content.Context"> | null, p1: number, p2: jni.JavaObject<"lith.lapis.LapisAudioSession$PauseHook"> | null): number { return $LapisAudioSession_$s_acquireFocus(p0, p1, p2); }
+  static releaseFocus(p0: jni.JavaObject<"android.content.Context"> | null, p1: number): void { $LapisAudioSession_$s_releaseFocus(p0, p1); }
+  static claimSession(p0: jni.JavaObject<"android.content.Context"> | null, p1: number, p2: jni.JavaObject<"lith.lapis.LapisAudioSession$SessionCallback"> | null, p3: jni.JavaObject<"android.media.MediaMetadata"> | null, p4: jni.JavaObject<"android.media.session.PlaybackState"> | null): number { return $LapisAudioSession_$s_claimSession(p0, p1, p2, p3, p4); }
+  static updateSession(p0: number, p1: jni.JavaObject<"android.media.session.PlaybackState"> | null): void { $LapisAudioSession_$s_updateSession(p0, p1); }
+  static clearSessionMetadata(p0: number): void { $LapisAudioSession_$s_clearSessionMetadata(p0); }
+  static clearSession(p0: number): void { $LapisAudioSession_$s_clearSession(p0); }
+}
+
+const $LapisAudioSession_PauseHook = jni.find("lith.lapis.LapisAudioSession$PauseHook");
+const $LapisAudioSession_PauseHook_onPause = $LapisAudioSession_PauseHook.method("onPause", { arguments: [], return: "void" });
+/** `lith.lapis.LapisAudioSession$PauseHook` */
+export class LapisAudioSession_PauseHook extends jni.JavaObject<"lith.lapis.LapisAudioSession$PauseHook" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"lith.lapis.LapisAudioSession$PauseHook">) { super(object); }
+  static $of(object: jni.Instance<"lith.lapis.LapisAudioSession$PauseHook"> | null): LapisAudioSession_PauseHook | null { return object && new LapisAudioSession_PauseHook(object); }
+  onPause(): void { $LapisAudioSession_PauseHook_onPause(this); }
+  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
+  static implement(methods: {
+    onPause(): void;
+  }, timeout = 5000): jni.Implementation<"lith.lapis.LapisAudioSession$PauseHook"> {
+    return $LapisAudioSession_PauseHook.implement({
+      onPause: { arguments: [], return: "void", timeout,
+        call() { methods.onPause(); } },
+    });
+  }
+}
+
+const $LapisAudioSession_SessionCallback = jni.find("lith.lapis.LapisAudioSession$SessionCallback");
+const $LapisAudioSession_SessionCallback_onPlay = $LapisAudioSession_SessionCallback.method("onPlay", { arguments: [], return: "void" });
+const $LapisAudioSession_SessionCallback_onPause = $LapisAudioSession_SessionCallback.method("onPause", { arguments: [], return: "void" });
+const $LapisAudioSession_SessionCallback_onSkipToNext = $LapisAudioSession_SessionCallback.method("onSkipToNext", { arguments: [], return: "void" });
+const $LapisAudioSession_SessionCallback_onSkipToPrevious = $LapisAudioSession_SessionCallback.method("onSkipToPrevious", { arguments: [], return: "void" });
+const $LapisAudioSession_SessionCallback_onSeekTo = $LapisAudioSession_SessionCallback.method("onSeekTo", { arguments: ["long"], return: "void" });
+/** `lith.lapis.LapisAudioSession$SessionCallback` */
+export class LapisAudioSession_SessionCallback extends jni.JavaObject<"lith.lapis.LapisAudioSession$SessionCallback" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"lith.lapis.LapisAudioSession$SessionCallback">) { super(object); }
+  static $of(object: jni.Instance<"lith.lapis.LapisAudioSession$SessionCallback"> | null): LapisAudioSession_SessionCallback | null { return object && new LapisAudioSession_SessionCallback(object); }
+  onPlay(): void { $LapisAudioSession_SessionCallback_onPlay(this); }
+  onPause(): void { $LapisAudioSession_SessionCallback_onPause(this); }
+  onSkipToNext(): void { $LapisAudioSession_SessionCallback_onSkipToNext(this); }
+  onSkipToPrevious(): void { $LapisAudioSession_SessionCallback_onSkipToPrevious(this); }
+  onSeekTo(p0: bigint | number): void { $LapisAudioSession_SessionCallback_onSeekTo(this, p0); }
+  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
+  static implement(methods: {
+    onPlay(): void;
+    onPause(): void;
+    onSkipToNext(): void;
+    onSkipToPrevious(): void;
+    onSeekTo(p0: bigint): void;
+  }, timeout = 5000): jni.Implementation<"lith.lapis.LapisAudioSession$SessionCallback"> {
+    return $LapisAudioSession_SessionCallback.implement({
+      onPlay: { arguments: [], return: "void", timeout,
+        call() { methods.onPlay(); } },
+      onPause: { arguments: [], return: "void", timeout,
+        call() { methods.onPause(); } },
+      onSkipToNext: { arguments: [], return: "void", timeout,
+        call() { methods.onSkipToNext(); } },
+      onSkipToPrevious: { arguments: [], return: "void", timeout,
+        call() { methods.onSkipToPrevious(); } },
+      onSeekTo: { arguments: ["long"], return: "void", timeout,
+        call(p0) { methods.onSeekTo(p0); } },
+    });
+  }
+}
+
 const $MediaHttp = jni.find("lith.lapis.MediaHttp");
-const $MediaHttp_create = $MediaHttp.constructorMethod({ arguments: ["java.lang.String?", "java.lang.String?", "java.util.Map?"] });
+const $MediaHttp_$s_create = $MediaHttp.constructorMethod({ arguments: ["java.lang.String?", "java.lang.String?", "java.util.Map?"] });
 const $MediaHttp_address = $MediaHttp.method("address", { arguments: [], return: "java.lang.String?" });
 const $MediaHttp_encrypted = $MediaHttp.method("encrypted", { arguments: [], return: "boolean" });
 const $MediaHttp_live = $MediaHttp.method("live", { arguments: [], return: "boolean" });
@@ -427,7 +389,7 @@ export class MediaHttp extends jni.JavaObject<"lith.lapis.MediaHttp" | "android.
   constructor(object: jni.Instance<"lith.lapis.MediaHttp">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.MediaHttp"> | null): MediaHttp | null { return object && new MediaHttp(object); }
   static readonly REFUSED: string = "Cannot play unencrypted http:// media. Check android.cleartextMedia in lapis.app.json";
-  static create(p0: string | null, p1: string | null, p2: jni.JavaObject<"java.util.Map"> | null): MediaHttp { return new MediaHttp($MediaHttp_create(p0, p1, p2)); }
+  static create(p0: string | null, p1: string | null, p2: jni.JavaObject<"java.util.Map"> | null): MediaHttp { return new MediaHttp($MediaHttp_$s_create(p0, p1, p2)); }
   address(): string | null { return $MediaHttp_address(this); }
   encrypted(): boolean { return $MediaHttp_encrypted(this); }
   live(): boolean { return $MediaHttp_live(this); }

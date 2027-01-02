@@ -57,6 +57,32 @@ final class LapisNative {
 
     private static native void nativeMenuResult(long session, int request, int row);
 
+    private static volatile android.os.Handler main;
+    private static volatile boolean exiting;
+
+    /** Lazy so loading the class for RegisterNatives never fails if Looper is not ready yet. */
+    private static android.os.Handler main() {
+        android.os.Handler h = main;
+        if (h == null) {
+            android.os.Looper looper = android.os.Looper.getMainLooper();
+            if (looper == null) return null;
+            main = h = new android.os.Handler(looper);
+        }
+        return h;
+    }
+
+    /** Runs a queued native callback on the main (UI) thread. */
+    private static native void nativeRun(long token);
+
+    /** Posts {@code token} to the Android main Looper for {@link #nativeRun}. */
+    static boolean post(long token) {
+        if (exiting) return false;
+        android.os.Handler h = main();
+        return h != null && h.post(() -> {
+            if (!exiting) nativeRun(token);
+        });
+    }
+
     /** From the kernel on Main. */
     static void colorScheme(int dark) {
         LapisWindow.colorScheme(dark != 0);
@@ -196,11 +222,15 @@ final class LapisNative {
      * its globals cannot run a second time, and Android would otherwise keep the process and reopen it on a window nobody draws.
      */
     static void onExit(int code) {
+        exiting = true;
         if (code != 0) android.util.Log.w("Lapis", "lith_ts_main exited with " + code);
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+        android.os.Handler h = main();
+        Runnable stop = () -> {
             LapisActivity a = activity;
             if (a != null) finish(a);
             android.os.Process.killProcess(android.os.Process.myPid());
-        });
+        };
+        if (h != null) h.post(stop);
+        else stop.run();
     }
 }

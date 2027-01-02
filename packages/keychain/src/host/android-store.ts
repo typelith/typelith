@@ -5,20 +5,16 @@
 // Installed applications have items: directories, aliases and the envelope (android-map.ts) stay as they are.
 import type * as Contract from "../contract.ts";
 import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
+import { withCloseable } from "@typelith/bindgen-android/closeable";
 import { application } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCall } from "@typelith/bindgen-android/errors";
 import { Cipher, Context, File, FileOutputStream, Files, GCMParameterSpec, KeyGenParameterSpec_Builder, KeyGenerator, KeyStore, type Key } from "../gen/android.gen.js";
 import { DECRYPT_MODE, ENCRYPT_MODE, GCM_TAG_BITS, KEYCHAIN_ERRORS, KEY_PURPOSE_ENCRYPT_DECRYPT, aad, accountFile, deleteFile, open, seal, serviceDir, serviceOf } from "./android-map.js";
 
 const KEYSTORE = "AndroidKeyStore";
 const GCM = "AES/GCM/NoPadding";
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
-
-export function keychainCall<T>(f: () => T): T {
-  try { return f(); } catch (error) { throw javaError(error, KEYCHAIN_ERRORS); }
-}
+export const keychainCall = <T>(f: () => T): T => javaCall(f, KEYCHAIN_ERRORS);
 
 export interface Store {
   /** The directory of its items. */
@@ -38,7 +34,7 @@ export interface Slot {
 }
 
 export function slot(store: Store, account: string, opts: Contract.KeychainOptions | undefined): Slot {
-  const ctx = app();
+  const ctx = new Context(application());
   return { store, app: ctx, service: serviceOf(opts, ctx.getPackageName() ?? ""), account, file: accountFile(account) };
 }
 
@@ -135,16 +131,11 @@ function itemFile(at: Slot, create: boolean): File {
 /** Replaces `file` with `bytes`, on the disk before it takes the old one's place. */
 function replaceFile(file: File, bytes: Uint8Array): void {
   using staged = File.create(`${file.getAbsolutePath()}.tmp`);
-  {
-    using out = FileOutputStream.create(staged);
-    try {
-      out.write(bytes);
-      using fd = out.getFD();
-      fd?.sync();
-    } finally {
-      out.close_();
-    }
-  }
+  withCloseable(FileOutputStream.create(staged), out => {
+    out.write(bytes);
+    using fd = out.getFD();
+    fd?.sync();
+  });
   if (!staged.renameTo(file)) throw new PlatformError("INTERNAL", "rename failed");
 }
 

@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc EventKit --ffi --platform macos \
+"$lith" bindgen objc EventKit --platform macos \
   --roots EKEventStore,EKEvent,NSDate \
   --members EKEventStore=init,authorizationStatusForEntityType,requestFullAccessToEventsWithCompletion,predicateForEventsWithStartDateEndDateCalendars,eventsMatchingPredicate,defaultCalendarForNewEvents,eventWithIdentifier,saveEventSpanError,removeEventSpanError \
   --members EKEvent=eventWithEventStore,eventIdentifier,title,startDate,endDate,location,calendar,hasRecurrenceRules \

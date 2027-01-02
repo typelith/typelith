@@ -11,7 +11,7 @@ This document covers images, audio and video playback, recording and the camera:
 | PCM capture (`openPcmStream`) | no | no | no | no | planned |
 | Video playback | yes | yes | yes | no | planned |
 | Picture in picture | no | none | yes | no | planned |
-| Camera capture | yes | permission query only | yes | yes | planned |
+| Camera capture | yes | permission only | yes | yes | planned |
 | Camera preview | yes | no | yes | yes | planned |
 | Barcode scan | QR only | no | browser `BarcodeDetector` | the formats the camera offers | planned |
 | Image probe and resize | yes | yes | yes | yes | yes |
@@ -118,14 +118,12 @@ A player that cannot decode reports `UNSUPPORTED_OPTION` with `unsupportedMedia`
 
 ```ts
 import { open } from "@lapisui/camera";
-import { showPreview } from "@lapisui/camera/preview";
+import { show } from "@lapisui/camera/preview";
 import { scan } from "@lapisui/camera/scanner";
 
-const session = await open();
-const hide = showPreview(session, element);
-for await (const { value } of await scan(session)) { handle(value); break; }
-hide();
-await session.close();
+await using session = await open();
+using _preview = show(session, element);
+for await (const { value } of scan(session)) { handle(value); break; }
 ```
 
 - A denied permission gives `PERMISSION_DENIED`, also when Android no longer shows the dialog. Offer another way in.

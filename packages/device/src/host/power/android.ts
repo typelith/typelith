@@ -8,14 +8,13 @@ import type * as Contract from "../../power/contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { aborted, latest } from "@lapisui/capability-types/feed";
 import { application, systemService } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
 import { Context, Intent, IntentFilter, LapisWindow, PowerManager } from "../../gen/android.gen.js";
 import { snapshotOf } from "./android-map.js";
 
 const POWER_SERVICE = "power"; // Context.POWER_SERVICE
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+const app = (): Context => new Context(application());
 
 function thermal(): number {
   using raw = systemService(POWER_SERVICE);
@@ -40,45 +39,41 @@ async function register(receiver: jni.JavaObject<"android.content.BroadcastRecei
   return await app().registerReceiver(receiver, filter);
 }
 
-export const status: typeof Contract.status = async () => {
-  try {
-    using battery = await register(null);
-    if (battery === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
-    return snapshot(battery);
-  } catch (e) { throw javaError(e); }
-};
+export const status: typeof Contract.status = () => javaCallAsync(async () => {
+  using battery = await register(null);
+  if (battery === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
+  return snapshot(battery);
+});
 
-export const watch: typeof Contract.watch = opts => latest<Contract.PowerStatus>(async (emit, signal) => {
-  try {
-    // onReceive runs on Android's UI thread: timeout: 0 ensures a busy program never stalls broadcast delivery.
-    using Receiver = jni.find("android.content.BroadcastReceiver").extend({
-      arguments: [],
-      methods: {
-        onReceive: {
-          arguments: ["android.content.Context?", "android.content.Intent?"], return: "void", timeout: 0,
-          call(self, context, intent) {
-            using _s = self;
-            using _c = context;
-            if (intent === null) return;
-            using battery = new Intent(intent);
-            if (!signal.aborted) emit(snapshot(battery));
-          },
+export const watch: typeof Contract.watch = opts => latest<Contract.PowerStatus>((emit, signal) => javaCallAsync(async () => {
+  // onReceive runs on Android's UI thread: timeout: 0 ensures a busy program never stalls broadcast delivery.
+  using Receiver = jni.find("android.content.BroadcastReceiver").extend({
+    arguments: [],
+    methods: {
+      onReceive: {
+        arguments: ["android.content.Context?", "android.content.Intent?"], return: "void", timeout: 0,
+        call(self, context, intent) {
+          using _s = self;
+          using _c = context;
+          if (intent === null) return;
+          using battery = new Intent(intent);
+          if (!signal.aborted) emit(snapshot(battery));
         },
       },
-    }).ref();
-    using receiver = Receiver.create();
-    // registering returns the sticky broadcast: the first snapshot; later ones arrive through the receiver
-    {
-      using first = await register(receiver);
-      if (first !== null && !signal.aborted) emit(snapshot(first));
-    }
-    try {
-      await aborted(signal);
-    } finally {
-      await app().unregisterReceiver(receiver);
-    }
-  } catch (e) { throw javaError(e); }
-}, opts?.signal);
+    },
+  }).ref();
+  using receiver = Receiver.create();
+  // registering returns the sticky broadcast: the first snapshot; later ones arrive through the receiver
+  {
+    using first = await register(receiver);
+    if (first !== null && !signal.aborted) emit(snapshot(first));
+  }
+  try {
+    await aborted(signal);
+  } finally {
+    await app().unregisterReceiver(receiver);
+  }
+}), opts?.signal);
 
 let activeWakeLocks = 0;
 
@@ -114,14 +109,14 @@ class AndroidWakeLock implements Contract.WakeLock {
   [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
 
-export const keepAwake: typeof Contract.keepAwake = async (opts) => {
+export const keepAwake: typeof Contract.keepAwake = opts => {
   opts?.signal?.throwIfAborted();
-  try {
+  return javaCallAsync(async () => {
     application();
     if (activeWakeLocks === 0 && !LapisWindow.keepScreenOn(true)) {
       throw new PlatformError("INTERNAL", "Android did not apply keepAwake");
     }
     activeWakeLocks++;
     return new AndroidWakeLock(opts?.signal);
-  } catch (e) { throw javaError(e); }
+  });
 };

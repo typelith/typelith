@@ -1,11 +1,9 @@
-// `lith bindgen android --ffi`: classes of Java as classes over `jni` of lith:ffi. What is written here uses public names only, so it is
+// `lith bindgen android`: classes of Java as classes over `jni` of lith:ffi. What is written here uses public names only, so it is
 // what a person would write by hand.
 import { ScopeNamer, Unsupported, canDeclareMember, isIdent } from "../ir.ts";
 import { parseFieldType, parseMethodType, type JType } from "../../util/jvm-signature.ts";
 import { compareLex } from "../../hir/ids.ts";
 import { ACC, type Annotation, type ClassFile, type Member } from "./jvm-class.ts";
-import { MAIN, NONNULL, has, overloadSuffix } from "./jvm-lower.ts";
-import { simple } from "./jvm-weave.ts";
 
 export interface JavaClasses { readonly code: string; readonly count: number; readonly skipped: readonly string[] }
 export type JavaThread = "main" | "pool";
@@ -14,6 +12,11 @@ export interface JavaThreads {
   readonly members: ReadonlyMap<string, JavaThread>;
 }
 
+const NONNULL = new Set(["Landroidx/annotation/NonNull;", "Landroidx/annotation/RecentlyNonNull;", "Landroid/annotation/NonNull;",
+  "Landroid/support/annotation/NonNull;", "Lorg/jetbrains/annotations/NotNull;", "Ljavax/annotation/Nonnull;", "Llombok/NonNull;"]);
+const MAIN = new Set(["Landroidx/annotation/UiThread;", "Landroidx/annotation/MainThread;", "Landroid/annotation/UiThread;",
+  "Landroid/annotation/MainThread;", "Landroid/support/annotation/UiThread;", "Landroid/support/annotation/MainThread;"]);
+const PRIM_NAME: Readonly<Record<string, string>> = { Z: "Boolean", B: "Byte", C: "Char", S: "Short", I: "Int", J: "Long", F: "Float", D: "Double" };
 const PRIMITIVES: Readonly<Record<string, readonly [string, string]>> = { Z: ["boolean", "boolean"], B: ["byte", "number"], C: ["char", "string"], S: ["short", "number"],
   I: ["int", "number"], J: ["long", "bigint"], F: ["float", "number"], D: ["double", "number"], V: ["void", "void"] };
 const ELEMENTS: Readonly<Record<string, string>> = { B: "Uint8Array", S: "Int16Array", I: "Int32Array", F: "Float32Array", D: "Float64Array", C: "string" };
@@ -21,8 +24,21 @@ const VALUES: Readonly<Record<string, string>> = { String: "string", Boolean: "b
 /** What every generated class has from `jni.JavaObject`, and every class of JavaScript. */
 const TAKEN = ["constructor", "as", "className", "close", "is", "isSame", "toString", "type"], STATIC = ["implement", "length", "name", "prototype", "arguments", "caller"];
 
+const has = (as: readonly Annotation[], set: ReadonlySet<string>): boolean => as.some(a => set.has(a.type));
+const simple = (internal: string): string => internal.slice(internal.lastIndexOf("/") + 1);
 const quoted = (text: string): string => JSON.stringify(text);
 const dotted = (internal: string): string => internal.replaceAll("/", ".");
+
+export function matchingClasses(classes: readonly ClassFile[], spec: string): ClassFile[] {
+  const internal = spec.replaceAll(".", "/");
+  return classes.filter(c => c.name === internal || simple(c.name) === spec);
+}
+
+function overloadSuffix(desc: string): string {
+  const name = (t: JType): string => t.k === "prim" ? PRIM_NAME[t.d] ?? "Void" : t.k === "array" ? name(t.of) + "Array" : t.k === "class" ? simple(t.name).replace(/.*\$/, "") : "Object";
+  const ps = parseMethodType(desc).params;
+  return ps.length === 0 ? "NoArgs" : ps.map(name).join("");
+}
 
 class Emitter {
   readonly all: ReadonlyMap<string, ClassFile>;
@@ -125,7 +141,7 @@ class Emitter {
         body.push(`  static readonly ${name}: ${this.type(t, true, false)} = ${literal};`);
         continue;
       }
-      const field = `$${cls}_${name}`, self = fixed ? "" : "this";
+      const field = `$${cls}_${fixed ? "$s_" : ""}${name}`, self = fixed ? "" : "this";
       consts.push(`const ${field} = $${cls}.${fixed ? "staticField" : "field"}(${quoted(f.name)}, ${quoted(this.text(t, known))});`);
       body.push(`  ${side}get ${name}(): ${this.type(t, known, false)} { return ${this.wrap(t, known, `${field}.get(${self})`)}; }`);
       if ((f.access & ACC.FINAL) === 0) body.push(`  ${side}set ${name}(value: ${this.type(t, known, true)}) { ${field}.set(${self}${self && ", "}value); }`);
@@ -134,19 +150,20 @@ class Emitter {
     // The overload with the fewest parameters, or of those one with strings, has the plain name. The others say what they take.
     const arity = (m: Member): number => parseMethodType(m.desc).params.length;
     const other = (m: Member): number => parseMethodType(m.desc).params.filter(p => p.k !== "class" || p.name !== "java/lang/String").length;
-    const groups = Map.groupBy(members, entry => entry.member.name);
+    const key = (fixed: boolean, name: string): string => `${fixed ? "s:" : "i:"}${name}`;
+    const groups = Map.groupBy(members, ({ member: m }) => key(m.name === "<init>" || (m.access & ACC.STATIC) !== 0, m.name));
     for (const group of groups.values()) {
       group.sort((a, b) => arity(a.member) - arity(b.member) || other(a.member) - other(b.member) || compareLex(a.member.desc, b.member.desc));
       group.forEach(({ owner, member: m }, i) => {
         const create = m.name === "<init>", fixed = create || (m.access & ACC.STATIC) !== 0, names = fixed ? taken.static : taken.object, own = create ? "create" : m.name;
         let name = i === 0 ? own : own + overloadSuffix(m.desc);
         if (!isIdent(name)) name += "_";
-        while (names.has(name) || i > 0 && groups.has(name)) name += "_";
+        while (names.has(name) || i > 0 && groups.has(key(fixed, name))) name += "_";
         if (!canDeclareMember(this.skipped, names, cls, `${java}.${m.name}${m.desc}`, name)) return;
         names.add(name);
         const t = parseMethodType(m.desc), params = this.parameters(m, t.params), thread = this.threadOf(c, owner, m), certain = create || nonNull(m.annotations);
         const result: JType = create ? { k: "class", name: c.name, args: [] } : t.returns, returns = result.k === "prim" && result.d === "V" ? "void" : this.type(result, certain, false);
-        const constant = `$${cls}_${name}`, args = [...fixed ? [] : ["this"], ...params.map(p => p.name)].join(", ");
+        const constant = `$${cls}_${fixed ? "$s_" : ""}${name}`, args = [...fixed ? [] : ["this"], ...params.map(p => p.name)].join(", ");
         const types = `arguments: [${params.map(p => quoted(p.text)).join(", ")}]${create ? "" : `, return: ${quoted(this.text(result, certain))}`}${thread === undefined ? "" : `, thread: ${quoted(thread)}`}`;
         consts.push(`const ${constant} = $${cls}.${create ? "constructorMethod(" : `${fixed ? "staticMethod" : "method"}(${quoted(m.name)}, `}{ ${types} });`);
         const call = `${constant}(${args})`, async = thread !== undefined, later = async && this.wrap(result, certain, "v") !== "v", value = this.wrap(result, certain, later ? `await ${call}` : call);

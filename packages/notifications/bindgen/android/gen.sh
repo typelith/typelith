@@ -5,7 +5,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisReceiver lith/lapis/LapisReceiver$InteractionListener android/app/NotificationManager android/app/NotificationChannel android/app/Notification android/app/Notification$Builder android/app/Notification$Action android/app/Notification$Action$Builder android/app/Notification$Style android/app/Notification$BigTextStyle android/app/PendingIntent android/app/RemoteInput android/app/RemoteInput$Builder android/os/Build$VERSION android/R$drawable android/graphics/drawable/Icon' -- \
   --roots 'LapisReceiver,LapisReceiver$InteractionListener,NotificationManager,NotificationChannel,Notification,Notification$Builder,Notification$Action,Notification$Action$Builder,Notification$BigTextStyle,PendingIntent,RemoteInput,RemoteInput$Builder,Build$VERSION,R$drawable,Icon' \
   --members LapisReceiver=addInteractionListener,removeInteractionListener,pendingInteractions,ackInteraction,notificationPendingIntent,requireAuthentication \

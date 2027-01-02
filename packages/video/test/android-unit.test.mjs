@@ -35,7 +35,9 @@ async function createVideoEnv(initial = {}) {
   };
   globalThis.__lithJniShim = {
     running: () => true,
-    classObject: name => ({ name }),
+    classObject: name => ({ name, close() {}, [Symbol.dispose]() {} }),
+    fieldGet: (_cls, name) => () => name === "resumed" ? state.resumed : false,
+    method: (_cls, name) => name === "isInstance" ? (_c, obj) => obj?.isLapis !== false : () => false,
   };
   const playbackUrl = new URL("../../audio/src/host/playback.ts", import.meta.url).href;
   const stubs = {
@@ -80,9 +82,8 @@ async function createVideoEnv(initial = {}) {
           play: async () => output.start(mp),
           pause: async () => {},
           seek: async s => output.seek(mp, s * 1000),
-          status: async () => ({ state: state.playerStatus ?? "paused" }),
+          status: () => ({ async *[Symbol.asyncIterator]() { yield { state: state.playerStatus ?? "paused" }; }, async close() {}, [Symbol.asyncDispose]() { return this.close(); } }),
           connection: () => null,
-          changes: () => ({ async *[Symbol.asyncIterator]() {} }),
           progress: async () => ({ position: 0, duration: 4, buffered: 4 }),
           close: async () => { state.playerClosed = true; output.close(); },
           [Symbol.asyncDispose]() { return this.close(); },
@@ -92,6 +93,12 @@ async function createVideoEnv(initial = {}) {
     "@lapisui/camera/android-frames": `export const installFrames = () => true;`,
     "@typelith/bindgen-android/context": `
       export const application = () => ({ as: () => ({}) });
+      export const activity = () => state.noActivity ? null : ({
+        isFinishing: () => state.finishing,
+        as: () => ({}),
+        close() {},
+        [Symbol.dispose]() {},
+      });
     `,
     "lith:fs": `
       export const readdirSync = () => [];
@@ -101,6 +108,18 @@ async function createVideoEnv(initial = {}) {
     `,
     "../gen/android.gen.js": `
       const disp = (o = {}) => ({ ...o, close() {}, [Symbol.dispose]() {} });
+      export class Activity {
+        constructor(raw) { this._raw = raw; }
+        isFinishing() { return this._raw.isFinishing(); }
+        close() {}
+        [Symbol.dispose]() {}
+      }
+      export class Application {
+        constructor() {}
+        registerActivityLifecycleCallbacks(cb) { state.lifecycleCb = cb; }
+        unregisterActivityLifecycleCallbacks() { state.lifecycleCb = null; }
+      }
+      export const Application_ActivityLifecycleCallbacks = { implement: methods => disp({ methods }) };
       export class Context { constructor() {} getCacheDir() { return disp({ getPath: () => "/tmp" }); } }
       export const File = { createTempFile: () => disp({ getPath: () => "/tmp/video-1.tmp" }) };
       export const HashMap = { create: () => disp({ put() { return null; } }) };
@@ -164,11 +183,7 @@ async function createVideoEnv(initial = {}) {
       export const MediaPlayer_TrackInfo = { MEDIA_TRACK_TYPE_VIDEO: 1 };
       export const MediaPlayer_OnVideoSizeChangedListener = { implement: methods => disp({ methods }) };
       export const LapisVideo_FailCallback = { implement: methods => disp({ methods }) };
-      export const LapisVideo_LifecycleCallback = { implement: methods => disp({ methods }) };
       export const LapisVideo = {
-        activityState() { return (state.noActivity || state.finishing) ? -1 : state.resumed ? 1 : 0; },
-        watchLifecycle(_app, cb) { state.lifecycleCb = cb; return disp(); },
-        unwatchLifecycle() { state.lifecycleCb = null; },
         create(failCb) {
           const sink = disp({
             _slot: 1, _received: false, _shown: false, _transfer: 0, _w: 0, _h: 0, _failure: null,
@@ -208,7 +223,7 @@ test("API 29–35 surface format selection and HDR PQ/HLG refusals", async () =>
     // SDR -> YUV_420_888
     {
       const { host, state } = await createVideoEnv({ sdkInt: api, trackMeta: { width: 640, height: 360 } });
-      const p = await host.openVideoPlayer("/movie");
+      const p = await host.open("/movie");
       assert.equal(state.binds.at(-1).format, 35, `API ${api} SDR`);
       await p.close();
     }
@@ -219,13 +234,13 @@ test("API 29–35 surface format selection and HDR PQ/HLG refusals", async () =>
         trackMeta: { "color-transfer": 7, profile: 2, width: 640, height: 360 },
       });
       if (api < 31) {
-        await assert.rejects(host.openVideoPlayer("/movie"), /unsupported HDR transfer/);
+        await assert.rejects(host.open("/movie"), /unsupported HDR transfer/);
         assert.deepEqual(state.output.refusal(), [
           "UNSUPPORTED_OPTION\ttransfer\t\t\t\thlg\t640\t360",
           "HDR (HLG) video is not supported",
         ]);
       } else {
-        const p = await host.openVideoPlayer("/movie");
+        const p = await host.open("/movie");
         assert.equal(state.binds.at(-1).format, 54, `API ${api} 10-bit HLG uses P010`);
         await p.close();
       }
@@ -236,7 +251,7 @@ test("API 29–35 surface format selection and HDR PQ/HLG refusals", async () =>
         sdkInt: api,
         trackMeta: { "color-transfer": 6, profile: 2, width: 640, height: 360 },
       });
-      await assert.rejects(host.openVideoPlayer("/movie"), /unsupported HDR transfer/);
+      await assert.rejects(host.open("/movie"), /unsupported HDR transfer/);
       assert.deepEqual(state.output.refusal(), [
         "UNSUPPORTED_OPTION\ttransfer\t\t\t\tpq\t640\t360",
         "HDR (PQ) video is not supported",
@@ -250,8 +265,16 @@ test("playback speed, Activity lifecycle, info 805, pending network error, and r
     sdkInt: 35,
     trackMeta: { "color-transfer": 7, profile: 1, width: 640, height: 360 },
   });
-  const player = await host.openVideoPlayer("/movie");
-  assert.deepEqual(player.presentation(), { kind: "texture", slot: "ExternalTextureSlot", id: "1", generation: 1, width: 640, height: 360 });
+  const player = await host.open("/movie");
+  const ac = new AbortController();
+  const pres = player.presentation({ signal: ac.signal })[Symbol.asyncIterator]();
+  assert.deepEqual((await pres.next()).value, { kind: "texture", slot: "ExternalTextureSlot", id: "1", generation: 1, width: 640, height: 360 });
+  ac.abort();
+  assert.deepEqual(await pres.next(), { done: true, value: undefined });
+
+  // seek takes seconds (converted to ms for MediaPlayer)
+  await player.seek(2.5);
+  assert.deepEqual(state.seeks, [2500]);
 
   // Invalid rates rejected; paused setRate defers setPlaybackParams until play
   await assert.rejects(player.setRate(0), { code: "UNSUPPORTED_OPTION" });
@@ -266,10 +289,10 @@ test("playback speed, Activity lifecycle, info 805, pending network error, and r
   assert.deepEqual(state.rates, [1.5, 2], "playing player applies rate immediately");
 
   // Activity pause pauses playback; foreground=false blocks start
-  state.lifecycleCb.methods.onState(0);
+  state.lifecycleCb.methods.onActivityPaused({ isLapis: true, close() {}, [Symbol.dispose]() {} });
   assert.equal(state.paused, 1);
   await assert.rejects(player.play(), /foreground activity/);
-  state.lifecycleCb.methods.onState(1);
+  state.lifecycleCb.methods.onActivityResumed({ isLapis: true, close() {}, [Symbol.dispose]() {} });
 
   // Info 805 fails with HLG refusal when no frame has been shown yet
   state.infoCb.methods.onInfo.call(null, 805, 0);
@@ -284,7 +307,8 @@ test("playback speed, Activity lifecycle, info 805, pending network error, and r
   assert.equal(state.output.pendingError(), "TIMED_OUT:media request timed out");
 
   // Finishing Activity closes the player
-  state.lifecycleCb.methods.onState(-1);
+  state.lifecycleCb.methods.onActivityDestroyed({ isLapis: true, isFinishing: () => true, close() {}, [Symbol.dispose]() {} });
   assert.equal(state.closed, 1);
   await player.close();
+  await assert.rejects(player.presentation()[Symbol.asyncIterator]().next(), { code: "HARDWARE_UNAVAILABLE" });
 });

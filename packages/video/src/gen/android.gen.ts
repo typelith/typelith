@@ -3,10 +3,7 @@
 import { jni } from "lith:ffi";
 
 const $LapisVideo = jni.find("lith.lapis.LapisVideo");
-const $LapisVideo_watchLifecycle = $LapisVideo.staticMethod("watchLifecycle", { arguments: ["android.content.Context?", "lith.lapis.LapisVideo$LifecycleCallback?"], return: "android.app.Application$ActivityLifecycleCallbacks?" });
-const $LapisVideo_unwatchLifecycle = $LapisVideo.staticMethod("unwatchLifecycle", { arguments: ["android.content.Context?", "android.app.Application$ActivityLifecycleCallbacks?"], return: "void" });
-const $LapisVideo_activityState = $LapisVideo.staticMethod("activityState", { arguments: [], return: "int" });
-const $LapisVideo_create = $LapisVideo.constructorMethod({ arguments: ["lith.lapis.LapisVideo$FailCallback?"] });
+const $LapisVideo_$s_create = $LapisVideo.constructorMethod({ arguments: ["lith.lapis.LapisVideo$FailCallback?"] });
 const $LapisVideo_slot = $LapisVideo.method("slot", { arguments: [], return: "int" });
 const $LapisVideo_receivedFrame = $LapisVideo.method("receivedFrame", { arguments: [], return: "boolean" });
 const $LapisVideo_shownFrame = $LapisVideo.method("shownFrame", { arguments: [], return: "boolean" });
@@ -24,10 +21,7 @@ const $LapisVideo_close_ = $LapisVideo.method("close", { arguments: [], return: 
 export class LapisVideo extends jni.JavaObject<"lith.lapis.LapisVideo" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisVideo">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisVideo"> | null): LapisVideo | null { return object && new LapisVideo(object); }
-  static watchLifecycle(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"lith.lapis.LapisVideo$LifecycleCallback"> | null): jni.Instance<"android.app.Application$ActivityLifecycleCallbacks"> | null { return $LapisVideo_watchLifecycle(p0, p1); }
-  static unwatchLifecycle(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.app.Application$ActivityLifecycleCallbacks"> | null): void { $LapisVideo_unwatchLifecycle(p0, p1); }
-  static activityState(): number { return $LapisVideo_activityState(); }
-  static create(p0: jni.JavaObject<"lith.lapis.LapisVideo$FailCallback"> | null): LapisVideo { return new LapisVideo($LapisVideo_create(p0)); }
+  static create(p0: jni.JavaObject<"lith.lapis.LapisVideo$FailCallback"> | null): LapisVideo { return new LapisVideo($LapisVideo_$s_create(p0)); }
   slot(): number { return $LapisVideo_slot(this); }
   receivedFrame(): boolean { return $LapisVideo_receivedFrame(this); }
   shownFrame(): boolean { return $LapisVideo_shownFrame(this); }
@@ -61,24 +55,6 @@ export class LapisVideo_FailCallback extends jni.JavaObject<"lith.lapis.LapisVid
   }
 }
 
-const $LapisVideo_LifecycleCallback = jni.find("lith.lapis.LapisVideo$LifecycleCallback");
-const $LapisVideo_LifecycleCallback_onState = $LapisVideo_LifecycleCallback.method("onState", { arguments: ["int"], return: "void" });
-/** `lith.lapis.LapisVideo$LifecycleCallback` */
-export class LapisVideo_LifecycleCallback extends jni.JavaObject<"lith.lapis.LapisVideo$LifecycleCallback" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"lith.lapis.LapisVideo$LifecycleCallback">) { super(object); }
-  static $of(object: jni.Instance<"lith.lapis.LapisVideo$LifecycleCallback"> | null): LapisVideo_LifecycleCallback | null { return object && new LapisVideo_LifecycleCallback(object); }
-  onState(p0: number): void { $LapisVideo_LifecycleCallback_onState(this, p0); }
-  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
-  static implement(methods: {
-    onState(p0: number): void;
-  }, timeout = 5000): jni.Implementation<"lith.lapis.LapisVideo$LifecycleCallback"> {
-    return $LapisVideo_LifecycleCallback.implement({
-      onState: { arguments: ["int"], return: "void", timeout,
-        call(p0) { methods.onState(p0); } },
-    });
-  }
-}
-
 const $MediaHttp = jni.find("lith.lapis.MediaHttp");
 const $MediaHttp_copy = $MediaHttp.method("copy", { arguments: [], return: "lith.lapis.MediaHttp?" });
 const $MediaHttp_live = $MediaHttp.method("live", { arguments: [], return: "boolean" });
@@ -96,6 +72,74 @@ export class MediaHttp extends jni.JavaObject<"lith.lapis.MediaHttp" | "android.
   failureMessage(): string | null { return $MediaHttp_failureMessage(this); }
   head(): jni.Instance<"android.media.MediaDataSource"> | null { return $MediaHttp_head(this); }
   close_(): void { $MediaHttp_close_(this); }
+}
+
+const $Activity = jni.find("android.app.Activity");
+const $Activity_isFinishing = $Activity.method("isFinishing", { arguments: [], return: "boolean" });
+/** `android.app.Activity` */
+export class Activity extends jni.JavaObject<"android.app.Activity" | "android.view.ContextThemeWrapper" | "android.view.LayoutInflater$Factory2" | "android.view.Window$Callback" | "android.view.KeyEvent$Callback" | "android.view.View$OnCreateContextMenuListener" | "android.content.ComponentCallbacks2" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"android.app.Activity">) { super(object); }
+  static $of(object: jni.Instance<"android.app.Activity"> | null): Activity | null { return object && new Activity(object); }
+  isFinishing(): boolean { return $Activity_isFinishing(this); }
+}
+
+const $Application = jni.find("android.app.Application");
+const $Application_registerActivityLifecycleCallbacks = $Application.method("registerActivityLifecycleCallbacks", { arguments: ["android.app.Application$ActivityLifecycleCallbacks?"], return: "void" });
+const $Application_unregisterActivityLifecycleCallbacks = $Application.method("unregisterActivityLifecycleCallbacks", { arguments: ["android.app.Application$ActivityLifecycleCallbacks?"], return: "void" });
+/** `android.app.Application` */
+export class Application extends jni.JavaObject<"android.app.Application" | "android.content.ContextWrapper" | "android.content.ComponentCallbacks2" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"android.app.Application">) { super(object); }
+  static $of(object: jni.Instance<"android.app.Application"> | null): Application | null { return object && new Application(object); }
+  registerActivityLifecycleCallbacks(p0: jni.JavaObject<"android.app.Application$ActivityLifecycleCallbacks"> | null): void { $Application_registerActivityLifecycleCallbacks(this, p0); }
+  unregisterActivityLifecycleCallbacks(p0: jni.JavaObject<"android.app.Application$ActivityLifecycleCallbacks"> | null): void { $Application_unregisterActivityLifecycleCallbacks(this, p0); }
+}
+
+const $Application_ActivityLifecycleCallbacks = jni.find("android.app.Application$ActivityLifecycleCallbacks");
+const $Application_ActivityLifecycleCallbacks_onActivityCreated = $Application_ActivityLifecycleCallbacks.method("onActivityCreated", { arguments: ["android.app.Activity", "android.os.Bundle?"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityStarted = $Application_ActivityLifecycleCallbacks.method("onActivityStarted", { arguments: ["android.app.Activity"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityResumed = $Application_ActivityLifecycleCallbacks.method("onActivityResumed", { arguments: ["android.app.Activity"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityPaused = $Application_ActivityLifecycleCallbacks.method("onActivityPaused", { arguments: ["android.app.Activity"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityStopped = $Application_ActivityLifecycleCallbacks.method("onActivityStopped", { arguments: ["android.app.Activity"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivitySaveInstanceState = $Application_ActivityLifecycleCallbacks.method("onActivitySaveInstanceState", { arguments: ["android.app.Activity", "android.os.Bundle"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityDestroyed = $Application_ActivityLifecycleCallbacks.method("onActivityDestroyed", { arguments: ["android.app.Activity"], return: "void" });
+/** `android.app.Application$ActivityLifecycleCallbacks` */
+export class Application_ActivityLifecycleCallbacks extends jni.JavaObject<"android.app.Application$ActivityLifecycleCallbacks" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"android.app.Application$ActivityLifecycleCallbacks">) { super(object); }
+  static $of(object: jni.Instance<"android.app.Application$ActivityLifecycleCallbacks"> | null): Application_ActivityLifecycleCallbacks | null { return object && new Application_ActivityLifecycleCallbacks(object); }
+  onActivityCreated(p0: jni.JavaObject<"android.app.Activity">, p1: jni.JavaObject<"android.os.Bundle"> | null): void { $Application_ActivityLifecycleCallbacks_onActivityCreated(this, p0, p1); }
+  onActivityStarted(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityStarted(this, p0); }
+  onActivityResumed(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityResumed(this, p0); }
+  onActivityPaused(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityPaused(this, p0); }
+  onActivityStopped(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityStopped(this, p0); }
+  onActivitySaveInstanceState(p0: jni.JavaObject<"android.app.Activity">, p1: jni.JavaObject<"android.os.Bundle">): void { $Application_ActivityLifecycleCallbacks_onActivitySaveInstanceState(this, p0, p1); }
+  onActivityDestroyed(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityDestroyed(this, p0); }
+  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
+  static implement(methods: {
+    onActivityCreated(p0: Activity, p1: jni.Instance<"android.os.Bundle"> | null): void;
+    onActivityStarted(p0: Activity): void;
+    onActivityResumed(p0: Activity): void;
+    onActivityPaused(p0: Activity): void;
+    onActivityStopped(p0: Activity): void;
+    onActivitySaveInstanceState(p0: Activity, p1: jni.Instance<"android.os.Bundle">): void;
+    onActivityDestroyed(p0: Activity): void;
+  }, timeout = 5000): jni.Implementation<"android.app.Application$ActivityLifecycleCallbacks"> {
+    return $Application_ActivityLifecycleCallbacks.implement({
+      onActivityCreated: { arguments: ["android.app.Activity", "android.os.Bundle?"], return: "void", timeout,
+        call(p0, p1) { methods.onActivityCreated(new Activity(p0), p1); } },
+      onActivityStarted: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityStarted(new Activity(p0)); } },
+      onActivityResumed: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityResumed(new Activity(p0)); } },
+      onActivityPaused: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityPaused(new Activity(p0)); } },
+      onActivityStopped: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityStopped(new Activity(p0)); } },
+      onActivitySaveInstanceState: { arguments: ["android.app.Activity", "android.os.Bundle"], return: "void", timeout,
+        call(p0, p1) { methods.onActivitySaveInstanceState(new Activity(p0), p1); } },
+      onActivityDestroyed: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityDestroyed(new Activity(p0)); } },
+    });
+  }
 }
 
 const $Context = jni.find("android.content.Context");
@@ -130,7 +174,7 @@ export class MediaCodecInfo_CodecProfileLevel extends jni.JavaObject<"android.me
 }
 
 const $MediaExtractor = jni.find("android.media.MediaExtractor");
-const $MediaExtractor_create = $MediaExtractor.constructorMethod({ arguments: [] });
+const $MediaExtractor_$s_create = $MediaExtractor.constructorMethod({ arguments: [] });
 const $MediaExtractor_setDataSource = $MediaExtractor.method("setDataSource", { arguments: ["android.media.MediaDataSource"], return: "void", thread: "pool" });
 const $MediaExtractor_setDataSourceContextUriMap = $MediaExtractor.method("setDataSource", { arguments: ["android.content.Context", "android.net.Uri", "java.util.Map?"], return: "void", thread: "pool" });
 const $MediaExtractor_release = $MediaExtractor.method("release", { arguments: [], return: "void" });
@@ -140,7 +184,7 @@ const $MediaExtractor_getTrackFormat = $MediaExtractor.method("getTrackFormat", 
 export class MediaExtractor extends jni.JavaObject<"android.media.MediaExtractor" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.media.MediaExtractor">) { super(object); }
   static $of(object: jni.Instance<"android.media.MediaExtractor"> | null): MediaExtractor | null { return object && new MediaExtractor(object); }
-  static create(): MediaExtractor { return new MediaExtractor($MediaExtractor_create()); }
+  static create(): MediaExtractor { return new MediaExtractor($MediaExtractor_$s_create()); }
   setDataSource(p0: jni.JavaObject<"android.media.MediaDataSource">): Promise<void> { return $MediaExtractor_setDataSource(this, p0); }
   setDataSourceContextUriMap(p0: jni.JavaObject<"android.content.Context">, p1: jni.JavaObject<"android.net.Uri">, p2: jni.JavaObject<"java.util.Map"> | null): Promise<void> { return $MediaExtractor_setDataSourceContextUriMap(this, p0, p1, p2); }
   release(): void { $MediaExtractor_release(this); }
@@ -239,41 +283,41 @@ export class PlaybackParams extends jni.JavaObject<"android.media.PlaybackParams
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }
 
 const $File = jni.find("java.io.File");
 const $File_getPath = $File.method("getPath", { arguments: [], return: "java.lang.String" });
-const $File_createTempFile = $File.staticMethod("createTempFile", { arguments: ["java.lang.String", "java.lang.String?", "java.io.File?"], return: "java.io.File" });
+const $File_$s_createTempFile = $File.staticMethod("createTempFile", { arguments: ["java.lang.String", "java.lang.String?", "java.io.File?"], return: "java.io.File" });
 /** `java.io.File` */
 export class File extends jni.JavaObject<"java.io.File" | "java.lang.Object" | "java.io.Serializable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"java.io.File">) { super(object); }
   static $of(object: jni.Instance<"java.io.File"> | null): File | null { return object && new File(object); }
   getPath(): string { return $File_getPath(this); }
-  static createTempFile(p0: string, p1: string | null, p2: jni.JavaObject<"java.io.File"> | null): File { return new File($File_createTempFile(p0, p1, p2)); }
+  static createTempFile(p0: string, p1: string | null, p2: jni.JavaObject<"java.io.File"> | null): File { return new File($File_$s_createTempFile(p0, p1, p2)); }
 }
 
 const $HashMap = jni.find("java.util.HashMap");
-const $HashMap_create = $HashMap.constructorMethod({ arguments: [] });
+const $HashMap_$s_create = $HashMap.constructorMethod({ arguments: [] });
 const $HashMap_put = $HashMap.method("put", { arguments: ["java.lang.Object?", "java.lang.Object?"], return: "java.lang.Object?" });
 /** `java.util.HashMap` */
 export class HashMap extends jni.JavaObject<"java.util.HashMap" | "java.util.AbstractMap" | "java.lang.Object" | "java.util.Map" | "java.lang.Cloneable" | "java.io.Serializable"> {
   constructor(object: jni.Instance<"java.util.HashMap">) { super(object); }
   static $of(object: jni.Instance<"java.util.HashMap"> | null): HashMap | null { return object && new HashMap(object); }
-  static create(): HashMap { return new HashMap($HashMap_create()); }
+  static create(): HashMap { return new HashMap($HashMap_$s_create()); }
   put(p0: jni.Input<"java.lang.Object"> | null, p1: jni.Input<"java.lang.Object"> | null): jni.Instance<"java.lang.Object"> | null { return $HashMap_put(this, p0, p1); }
 }

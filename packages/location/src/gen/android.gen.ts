@@ -66,10 +66,10 @@ export class LocationListener extends jni.JavaObject<"android.location.LocationL
 }
 
 const $Looper = jni.find("android.os.Looper");
-const $Looper_getMainLooper = $Looper.staticMethod("getMainLooper", { arguments: [], return: "android.os.Looper?" });
+const $Looper_$s_getMainLooper = $Looper.staticMethod("getMainLooper", { arguments: [], return: "android.os.Looper?" });
 /** `android.os.Looper` */
 export class Looper extends jni.JavaObject<"android.os.Looper" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Looper">) { super(object); }
   static $of(object: jni.Instance<"android.os.Looper"> | null): Looper | null { return object && new Looper(object); }
-  static getMainLooper(): Looper | null { return Looper.$of($Looper_getMainLooper()); }
+  static getMainLooper(): Looper | null { return Looper.$of($Looper_$s_getMainLooper()); }
 }

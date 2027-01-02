@@ -1,12 +1,8 @@
 package lith.lapis;
 
-import android.app.Activity;
-import android.app.Application;
-import android.content.Context;
 import android.graphics.ImageFormat;
 import android.media.Image;
 import android.media.ImageReader;
-import android.os.Bundle;
 import android.os.Handler;
 import android.view.Display;
 import android.view.Surface;
@@ -23,33 +19,6 @@ public final class LapisCamera {
         void frame(ByteBuffer luma, int width, int height, int stride);
         /** No frame comes any more. {@code code}: null when the application closed the session. */
         void ended(String code, String message);
-    }
-
-    /** Forwards LapisActivity resume(1)/pause(0)/finish(-1) without a reflect.Proxy hitting hidden default methods on API 35. */
-    public interface LifecycleCallback { void onState(int state); }
-
-    public static Application.ActivityLifecycleCallbacks watchLifecycle(Context ctx, LifecycleCallback cb) {
-        Application.ActivityLifecycleCallbacks w = new Application.ActivityLifecycleCallbacks() {
-            @Override public void onActivityResumed(Activity a) { if (a instanceof LapisActivity) cb.onState(1); }
-            @Override public void onActivityPaused(Activity a) { if (a instanceof LapisActivity) cb.onState(0); }
-            @Override public void onActivityDestroyed(Activity a) { if (a instanceof LapisActivity && a.isFinishing()) cb.onState(-1); }
-            @Override public void onActivityCreated(Activity a, Bundle b) {}
-            @Override public void onActivityStarted(Activity a) {}
-            @Override public void onActivityStopped(Activity a) {}
-            @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
-        };
-        ((Application) ctx.getApplicationContext()).registerActivityLifecycleCallbacks(w);
-        return w;
-    }
-
-    public static void unwatchLifecycle(Context ctx, Application.ActivityLifecycleCallbacks w) {
-        if (w != null) ((Application) ctx.getApplicationContext()).unregisterActivityLifecycleCallbacks(w);
-    }
-
-    public static int activityState() {
-        LapisActivity a = LapisNative.activity;
-        if (a == null || a.isFinishing()) return -1;
-        return a.resumed ? 1 : 0;
     }
 
     private final int sensorOrientation;

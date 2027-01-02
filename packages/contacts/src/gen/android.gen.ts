@@ -21,14 +21,14 @@ export class ContentResolver extends jni.JavaObject<"android.content.ContentReso
 }
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?", "android.net.Uri?"] });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?", "android.net.Uri?"] });
 const $Intent_getData = $Intent.method("getData", { arguments: [], return: "android.net.Uri?" });
 /** `android.content.Intent` */
 export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Cloneable"> {
   constructor(object: jni.Instance<"android.content.Intent">) { super(object); }
   static $of(object: jni.Instance<"android.content.Intent"> | null): Intent | null { return object && new Intent(object); }
   static readonly ACTION_PICK: string = "android.intent.action.PICK";
-  static create(p0: string | null, p1: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_create(p0, p1)); }
+  static create(p0: string | null, p1: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_$s_create(p0, p1)); }
   getData(): Uri | null { return Uri.$of($Intent_getData(this)); }
 }
 
@@ -71,10 +71,10 @@ export class Cursor extends jni.JavaObject<"android.database.Cursor" | "java.lan
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }

@@ -23,7 +23,7 @@ export class Activity extends jni.JavaObject<"android.app.Activity" | "android.v
 }
 
 const $AlertDialog_Builder = jni.find("android.app.AlertDialog$Builder");
-const $AlertDialog_Builder_create = $AlertDialog_Builder.constructorMethod({ arguments: ["android.content.Context?"], thread: "main" });
+const $AlertDialog_Builder_$s_create = $AlertDialog_Builder.constructorMethod({ arguments: ["android.content.Context?"], thread: "main" });
 const $AlertDialog_Builder_setMessage = $AlertDialog_Builder.method("setMessage", { arguments: ["java.lang.CharSequence?"], return: "android.app.AlertDialog$Builder?", thread: "main" });
 const $AlertDialog_Builder_setPositiveButton = $AlertDialog_Builder.method("setPositiveButton", { arguments: ["int", "android.content.DialogInterface$OnClickListener?"], return: "android.app.AlertDialog$Builder?", thread: "main" });
 const $AlertDialog_Builder_setNegativeButton = $AlertDialog_Builder.method("setNegativeButton", { arguments: ["int", "android.content.DialogInterface$OnClickListener?"], return: "android.app.AlertDialog$Builder?", thread: "main" });
@@ -33,7 +33,7 @@ const $AlertDialog_Builder_show = $AlertDialog_Builder.method("show", { argument
 export class AlertDialog_Builder extends jni.JavaObject<"android.app.AlertDialog$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.app.AlertDialog$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.app.AlertDialog$Builder"> | null): AlertDialog_Builder | null { return object && new AlertDialog_Builder(object); }
-  static async create(p0: jni.JavaObject<"android.content.Context"> | null): Promise<AlertDialog_Builder> { return new AlertDialog_Builder(await $AlertDialog_Builder_create(p0)); }
+  static async create(p0: jni.JavaObject<"android.content.Context"> | null): Promise<AlertDialog_Builder> { return new AlertDialog_Builder(await $AlertDialog_Builder_$s_create(p0)); }
   async setMessage(p0: jni.Input<"java.lang.CharSequence"> | null): Promise<AlertDialog_Builder | null> { return AlertDialog_Builder.$of(await $AlertDialog_Builder_setMessage(this, p0)); }
   async setPositiveButton(p0: number, p1: jni.JavaObject<"android.content.DialogInterface$OnClickListener"> | null): Promise<AlertDialog_Builder | null> { return AlertDialog_Builder.$of(await $AlertDialog_Builder_setPositiveButton(this, p0, p1)); }
   async setNegativeButton(p0: number, p1: jni.JavaObject<"android.content.DialogInterface$OnClickListener"> | null): Promise<AlertDialog_Builder | null> { return AlertDialog_Builder.$of(await $AlertDialog_Builder_setNegativeButton(this, p0, p1)); }

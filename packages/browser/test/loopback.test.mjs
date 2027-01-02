@@ -75,7 +75,7 @@ test("a session aborted while its server starts opens no browser and closes the 
       "lith:http": `export const serve = async () => { await state.started.promise; return { port: 1, async close() { state.log.push("closed"); } }; };`,
       "lith:ffi": nothing, "../gen/linux.gen.js": nothing, "@typelith/bindgen-dbus/bus": nothing, "@typelith/bindgen-dbus/errors": nothing, "@typelith/bindgen-dbus/portal": nothing,
       "@typelith/bindgen-android/context": `export const application = () => ({});`,
-      "@typelith/bindgen-android/errors": `export const javaError = e => e;`,
+      "@typelith/bindgen-android/errors": `export const javaError = e => e, javaCall = f => f(), javaCallAsync = f => f();`,
       "../gen/android.gen.js": `
         const disposable = (extra = {}) => ({ close() {}, [Symbol.dispose]() {}, ...extra });
         const intent = () => disposable({ addFlags: () => disposable(), putExtras: () => disposable(), putExtra: () => disposable() });
@@ -162,7 +162,7 @@ test("an Android loopback sign-in answers a wrong state and keeps waiting", asyn
   const android = await importWithStubs(new URL("../src/host/android.ts?state", import.meta.url), {
     "lith:http": "export const serve = async (options, handler) => { state.handler = handler; return { port: 1, async close() {} }; };",
     "@typelith/bindgen-android/context": "export const application = () => ({});",
-    "@typelith/bindgen-android/errors": "export const javaError = e => e;",
+    "@typelith/bindgen-android/errors": "export const javaError = e => e, javaCall = f => f(), javaCallAsync = f => f();",
     "../gen/android.gen.js": `
       const disposable = (extra = {}) => ({ close() {}, [Symbol.dispose]() {}, ...extra });
       const intent = () => disposable({ addFlags: () => disposable(), putExtras: () => disposable(), putExtra: () => disposable() });

@@ -4,7 +4,7 @@
 //! them the signature has. On x86-64 the fourth of the registers at the latest is the last, and each position is an integer or a float, so
 //! there is one function for each of the eight patterns of the three after `this`. arm64 counts integers and floats apart and needs one.
 //! An entry also has to know its own number, which only the function itself can, so there are as many as a table may have.
-use crate::winrt::call::{Flavor, Leaf};
+use super::call::{Flavor, Leaf};
 
 /// The words that are read of the stack of the caller.
 const STACK: usize = 8;
@@ -191,7 +191,7 @@ fn entry(number: usize, pattern: usize) -> Option<usize> {
 #[cfg(all(test, any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod tests {
     use super::*;
-    use crate::winrt::call::{assign, struct_args, Arg};
+    use crate::com::call::{assign, struct_args, Arg};
     use std::cell::RefCell;
 
     thread_local! {
@@ -206,7 +206,7 @@ mod tests {
         0
     }
 
-    /// Calls an entry as `crate::winrt::call` calls Windows, and gives what arrives.
+    /// Calls an entry as `call` calls Windows, and gives what arrives.
     fn through(number: usize, arguments: &[(Machine, Vec<u8>)]) -> Vec<Vec<u8>> {
         let machine: Vec<_> = arguments.iter().map(|a| a.0.clone()).collect();
         let places = Places::of(&machine, HOST).unwrap();
@@ -228,9 +228,9 @@ mod tests {
         // SAFETY: an entry, its object, and the arguments of its signature.
         let result = unsafe {
             #[cfg(target_arch = "x86_64")]
-            { crate::winrt::call::call_win64(function, this, &args) }
+            { crate::com::call::call_win64(function, this, &args) }
             #[cfg(target_arch = "aarch64")]
-            { crate::winrt::call::call_classed(function, this, &args) }
+            { crate::com::call::call_classed(function, this, &args) }
         };
         assert_eq!(result.unwrap(), 0);
         let (seen, values) = SEEN.take();

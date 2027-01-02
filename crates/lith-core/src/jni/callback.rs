@@ -39,13 +39,17 @@ struct Handled {
     patience: Option<Duration>,
     otherwise: Option<Value>,
 }
+struct Other {
+    member: Member,
+    is_abstract: bool,
+}
 struct Functions {
     caller: Caller<Value, Answer>,
     methods: Vec<Handled>,
     /// The object extends a class: the functions get it.
     extends: bool,
     /// The methods without a function that were called, by id.
-    others: Mutex<HashMap<usize, Arc<Member>>>,
+    others: Mutex<HashMap<usize, Arc<Other>>>,
 }
 type Job = Box<dyn FnOnce() + Send>;
 enum Entry {
@@ -241,6 +245,7 @@ impl Functions {
                 (index as usize, 0)
             } else {
                 let id = env.id_of_reflected(method) as usize;
+                result(env, jvalue { j: 0 })?;
                 (self.methods.iter().position(|m| m.member.id() == id).unwrap_or(usize::MAX), id)
             }
         };
@@ -291,19 +296,19 @@ impl Functions {
     /// As [`Functions::called`], with a `method` that has the id `found`.
     unsafe fn own(&self, env: Env, found: usize, method: jobject, this: jobject, args: jobjectArray) -> Result<jobject> {
         let known = self.others.lock().get(&found).cloned();
-        let member = match known {
-            Some(m) => m,
+        let other = match known {
+            Some(o) => o,
             None => {
                 // SAFETY: by the caller.
-                let m = Arc::new(unsafe { reflected(env, method)? });
-                self.others.lock().insert(found, m.clone());
-                m
+                let o = Arc::new(unsafe { reflected(env, found, method)? });
+                self.others.lock().insert(found, o.clone());
+                o
             }
         };
-        const ABSTRACT: i32 = 1024;
-        if member.modifiers()? & ABSTRACT != 0 {
-            return Err(Fail::Missing(format!("The program has no function for {}", member.label)));
+        if other.is_abstract {
+            return Err(Fail::Missing(format!("The program has no function for {}", other.member.label)));
         }
+        let member = &other.member;
         // SAFETY: by the caller, `this` is the object and the arguments are those of the method.
         unsafe {
             let mut values = Vec::with_capacity(member.parameters.len());
@@ -317,19 +322,22 @@ impl Functions {
     }
 }
 
-/// The member that a `java.lang.reflect.Method` is, to call its own implementation.
+/// The member that a `java.lang.reflect.Method` is, to call its own implementation using its already-resolved `id`.
 /// # Safety
-/// `method` must be a live `java.lang.reflect.Method`.
-unsafe fn reflected(env: Env, method: jobject) -> Result<Member> {
+/// `method` must be a live `java.lang.reflect.Method` whose `FromReflectedMethod` id is `id`.
+unsafe fn reflected(env: Env, id: usize, method: jobject) -> Result<Other> {
     framed(env, 64, || {
         // SAFETY: by the caller; each method belongs to `Method` and has the result that is read.
         unsafe {
             let class = env.object_class(method);
             let get = |name: &str, desc: &str| {
-                let id = env.method_id(class, name, desc, false);
+                let mid = env.method_id(class, name, desc, false);
                 result(env, jvalue { j: 0 })?;
-                Ok(result(env, env.call(b'L', method, id, &[]))?.l)
+                Ok(result(env, env.call(b'L', method, mid, &[]))?.l)
             };
+            let get_mod = env.method_id(class, "getModifiers", "()I", false);
+            result(env, jvalue { j: 0 })?;
+            let modifiers = result(env, env.call(b'I', method, get_mod, &[]))?.i;
             let core = core(env)?;
             let descriptor = |class: jobject| -> Result<String> {
                 let name = name_of(env, core, class)?;
@@ -345,7 +353,9 @@ unsafe fn reflected(env: Env, method: jobject) -> Result<Member> {
                 desc += &descriptor(env.array_get(parameters, i))?;
             }
             desc = desc + ")" + &descriptor(get("getReturnType", "()Ljava/lang/Class;")?)?;
-            Member::find(&owner, &name, &desc, Kind::Super)
+            const ABSTRACT: i32 = 1024;
+            let member = Member::from_id(env, owner, &name, &desc, Kind::Super, id)?;
+            Ok(Other { member, is_abstract: modifiers & ABSTRACT != 0 })
         }
     })
 }

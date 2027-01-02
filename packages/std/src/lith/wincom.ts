@@ -7,9 +7,12 @@
 //   setPath(link, "C:\\Windows\\notepad.exe");
 //
 // An interface is an identifier and a table of entries, and nothing at run time knows what an entry takes: a wrong one cannot be found.
-// `lith bindgen winmd --ffi` writes the declarations from the metadata of Microsoft. Most of this is in windows.ts.
-import { ComObject as NativeObject } from "lith:internal:system";
-import { Variant, WincomError, WincomInterface, WinrtObject, type AnyInterface, type Input, type Nobody, type Returned, type ThreadOption } from "./windows.js";
+// `lith bindgen winmd` writes the declarations from the metadata of Microsoft. Most of this is in windows.ts.
+import { ComObject as NativeObject, ComValues } from "lith:internal:system";
+import {
+  inside, open, receive, thrown, Variant, WincomInterface, WinrtObject,
+  type AnyInterface, type Input, type Nobody, type Returned, type ThreadOption,
+} from "./windows.js";
 
 export { fromPointer, Implementation, Variant, WincomError, WincomInterface, WinrtObject as WincomObject } from "./windows.js";
 export type { AnyType, ArrayType, Cell, EntryDefinition, FunctionOptions, Input, InType, Method, OutType, StructType, Thread, ThreadOption, Value, VariantInput, VariantValue } from "./windows.js";
@@ -36,12 +39,13 @@ export function create<C extends string, const D extends CreateOptions = {}>(cls
 export function create(...args: Nobody): never;
 export function create(clsid: string, as: AnyInterface, options: CreateOptions = {}): unknown {
   const { context = "all", thread } = options, where = context === "inproc" ? 1 : context === "local" ? 4 : 23, of = WincomInterface.nativeOf(as), label = (as as WincomInterface<string>).label;
-  const made = (values: ReturnType<typeof NativeObject.create>): WinrtObject => {
-    if (!values.failed()) return new WinrtObject(values.object(), label);
-    const code = values.number();
-    throw new WincomError(code, values.text());
+  const made = (values: ComValues): WinrtObject => {
+    if (values.failed()) throw thrown(values, true);
+    return new WinrtObject(values.object(), label);
   };
-  return thread === undefined ? made(NativeObject.create(clsid, where, of)) : NativeObject.createElsewhere(clsid, where, of, thread === "main").then(made);
+  if (thread !== undefined) return open(async () => made(await NativeObject.createElsewhere(clsid, where, of, thread === "main")));
+  const values = new ComValues();
+  return inside(() => { NativeObject.create(clsid, where, of, values, receive); }, () => made(values));
 }
 
 /** A value with its type, for a VARIANT or a PROPVARIANT. Strings, booleans, objects and null need none. */

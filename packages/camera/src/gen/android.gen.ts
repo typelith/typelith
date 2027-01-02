@@ -3,46 +3,90 @@
 import { jni } from "lith:ffi";
 
 const $LapisCamera = jni.find("lith.lapis.LapisCamera");
-const $LapisCamera_watchLifecycle = $LapisCamera.staticMethod("watchLifecycle", { arguments: ["android.content.Context?", "lith.lapis.LapisCamera$LifecycleCallback?"], return: "android.app.Application$ActivityLifecycleCallbacks?" });
-const $LapisCamera_unwatchLifecycle = $LapisCamera.staticMethod("unwatchLifecycle", { arguments: ["android.content.Context?", "android.app.Application$ActivityLifecycleCallbacks?"], return: "void" });
-const $LapisCamera_activityState = $LapisCamera.staticMethod("activityState", { arguments: [], return: "int" });
-const $LapisCamera_create = $LapisCamera.constructorMethod({ arguments: ["int", "boolean", "android.view.Display?"] });
+const $LapisCamera_$s_create = $LapisCamera.constructorMethod({ arguments: ["int", "boolean", "android.view.Display?"] });
 const $LapisCamera_turn = $LapisCamera.method("turn", { arguments: [], return: "int" });
 const $LapisCamera_openFrames = $LapisCamera.method("openFrames", { arguments: ["int", "int", "android.os.Handler?"], return: "android.view.Surface?" });
 const $LapisCamera_closeFrames = $LapisCamera.method("closeFrames", { arguments: [], return: "void" });
 const $LapisCamera_setSlot = $LapisCamera.method("setSlot", { arguments: ["int"], return: "void" });
 const $LapisCamera_endSink = $LapisCamera.method("endSink", { arguments: ["java.lang.String?", "java.lang.String?"], return: "void" });
-const $LapisCamera_acquireJpeg = $LapisCamera.staticMethod("acquireJpeg", { arguments: ["android.media.ImageReader?"], return: "byte[]?" });
+const $LapisCamera_$s_acquireJpeg = $LapisCamera.staticMethod("acquireJpeg", { arguments: ["android.media.ImageReader?"], return: "byte[]?" });
 /** `lith.lapis.LapisCamera` */
 export class LapisCamera extends jni.JavaObject<"lith.lapis.LapisCamera" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisCamera">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisCamera"> | null): LapisCamera | null { return object && new LapisCamera(object); }
-  static watchLifecycle(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"lith.lapis.LapisCamera$LifecycleCallback"> | null): jni.Instance<"android.app.Application$ActivityLifecycleCallbacks"> | null { return $LapisCamera_watchLifecycle(p0, p1); }
-  static unwatchLifecycle(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.app.Application$ActivityLifecycleCallbacks"> | null): void { $LapisCamera_unwatchLifecycle(p0, p1); }
-  static activityState(): number { return $LapisCamera_activityState(); }
-  static create(p0: number, p1: boolean, p2: jni.JavaObject<"android.view.Display"> | null): LapisCamera { return new LapisCamera($LapisCamera_create(p0, p1, p2)); }
+  static create(p0: number, p1: boolean, p2: jni.JavaObject<"android.view.Display"> | null): LapisCamera { return new LapisCamera($LapisCamera_$s_create(p0, p1, p2)); }
   turn(): number { return $LapisCamera_turn(this); }
   openFrames(p0: number, p1: number, p2: jni.JavaObject<"android.os.Handler"> | null): jni.Instance<"android.view.Surface"> | null { return $LapisCamera_openFrames(this, p0, p1, p2); }
   closeFrames(): void { $LapisCamera_closeFrames(this); }
   setSlot(p0: number): void { $LapisCamera_setSlot(this, p0); }
   endSink(p0: string | null, p1: string | null): void { $LapisCamera_endSink(this, p0, p1); }
-  static acquireJpeg(p0: jni.JavaObject<"android.media.ImageReader"> | null): Uint8Array | null { return $LapisCamera_acquireJpeg(p0); }
+  static acquireJpeg(p0: jni.JavaObject<"android.media.ImageReader"> | null): Uint8Array | null { return $LapisCamera_$s_acquireJpeg(p0); }
 }
 
-const $LapisCamera_LifecycleCallback = jni.find("lith.lapis.LapisCamera$LifecycleCallback");
-const $LapisCamera_LifecycleCallback_onState = $LapisCamera_LifecycleCallback.method("onState", { arguments: ["int"], return: "void" });
-/** `lith.lapis.LapisCamera$LifecycleCallback` */
-export class LapisCamera_LifecycleCallback extends jni.JavaObject<"lith.lapis.LapisCamera$LifecycleCallback" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"lith.lapis.LapisCamera$LifecycleCallback">) { super(object); }
-  static $of(object: jni.Instance<"lith.lapis.LapisCamera$LifecycleCallback"> | null): LapisCamera_LifecycleCallback | null { return object && new LapisCamera_LifecycleCallback(object); }
-  onState(p0: number): void { $LapisCamera_LifecycleCallback_onState(this, p0); }
+const $Activity = jni.find("android.app.Activity");
+const $Activity_isFinishing = $Activity.method("isFinishing", { arguments: [], return: "boolean" });
+/** `android.app.Activity` */
+export class Activity extends jni.JavaObject<"android.app.Activity" | "android.view.ContextThemeWrapper" | "android.view.LayoutInflater$Factory2" | "android.view.Window$Callback" | "android.view.KeyEvent$Callback" | "android.view.View$OnCreateContextMenuListener" | "android.content.ComponentCallbacks2" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"android.app.Activity">) { super(object); }
+  static $of(object: jni.Instance<"android.app.Activity"> | null): Activity | null { return object && new Activity(object); }
+  isFinishing(): boolean { return $Activity_isFinishing(this); }
+}
+
+const $Application = jni.find("android.app.Application");
+const $Application_registerActivityLifecycleCallbacks = $Application.method("registerActivityLifecycleCallbacks", { arguments: ["android.app.Application$ActivityLifecycleCallbacks?"], return: "void" });
+const $Application_unregisterActivityLifecycleCallbacks = $Application.method("unregisterActivityLifecycleCallbacks", { arguments: ["android.app.Application$ActivityLifecycleCallbacks?"], return: "void" });
+/** `android.app.Application` */
+export class Application extends jni.JavaObject<"android.app.Application" | "android.content.ContextWrapper" | "android.content.ComponentCallbacks2" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"android.app.Application">) { super(object); }
+  static $of(object: jni.Instance<"android.app.Application"> | null): Application | null { return object && new Application(object); }
+  registerActivityLifecycleCallbacks(p0: jni.JavaObject<"android.app.Application$ActivityLifecycleCallbacks"> | null): void { $Application_registerActivityLifecycleCallbacks(this, p0); }
+  unregisterActivityLifecycleCallbacks(p0: jni.JavaObject<"android.app.Application$ActivityLifecycleCallbacks"> | null): void { $Application_unregisterActivityLifecycleCallbacks(this, p0); }
+}
+
+const $Application_ActivityLifecycleCallbacks = jni.find("android.app.Application$ActivityLifecycleCallbacks");
+const $Application_ActivityLifecycleCallbacks_onActivityCreated = $Application_ActivityLifecycleCallbacks.method("onActivityCreated", { arguments: ["android.app.Activity", "android.os.Bundle?"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityStarted = $Application_ActivityLifecycleCallbacks.method("onActivityStarted", { arguments: ["android.app.Activity"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityResumed = $Application_ActivityLifecycleCallbacks.method("onActivityResumed", { arguments: ["android.app.Activity"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityPaused = $Application_ActivityLifecycleCallbacks.method("onActivityPaused", { arguments: ["android.app.Activity"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityStopped = $Application_ActivityLifecycleCallbacks.method("onActivityStopped", { arguments: ["android.app.Activity"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivitySaveInstanceState = $Application_ActivityLifecycleCallbacks.method("onActivitySaveInstanceState", { arguments: ["android.app.Activity", "android.os.Bundle"], return: "void" });
+const $Application_ActivityLifecycleCallbacks_onActivityDestroyed = $Application_ActivityLifecycleCallbacks.method("onActivityDestroyed", { arguments: ["android.app.Activity"], return: "void" });
+/** `android.app.Application$ActivityLifecycleCallbacks` */
+export class Application_ActivityLifecycleCallbacks extends jni.JavaObject<"android.app.Application$ActivityLifecycleCallbacks" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"android.app.Application$ActivityLifecycleCallbacks">) { super(object); }
+  static $of(object: jni.Instance<"android.app.Application$ActivityLifecycleCallbacks"> | null): Application_ActivityLifecycleCallbacks | null { return object && new Application_ActivityLifecycleCallbacks(object); }
+  onActivityCreated(p0: jni.JavaObject<"android.app.Activity">, p1: jni.JavaObject<"android.os.Bundle"> | null): void { $Application_ActivityLifecycleCallbacks_onActivityCreated(this, p0, p1); }
+  onActivityStarted(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityStarted(this, p0); }
+  onActivityResumed(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityResumed(this, p0); }
+  onActivityPaused(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityPaused(this, p0); }
+  onActivityStopped(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityStopped(this, p0); }
+  onActivitySaveInstanceState(p0: jni.JavaObject<"android.app.Activity">, p1: jni.JavaObject<"android.os.Bundle">): void { $Application_ActivityLifecycleCallbacks_onActivitySaveInstanceState(this, p0, p1); }
+  onActivityDestroyed(p0: jni.JavaObject<"android.app.Activity">): void { $Application_ActivityLifecycleCallbacks_onActivityDestroyed(this, p0); }
   /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
   static implement(methods: {
-    onState(p0: number): void;
-  }, timeout = 5000): jni.Implementation<"lith.lapis.LapisCamera$LifecycleCallback"> {
-    return $LapisCamera_LifecycleCallback.implement({
-      onState: { arguments: ["int"], return: "void", timeout,
-        call(p0) { methods.onState(p0); } },
+    onActivityCreated(p0: Activity, p1: jni.Instance<"android.os.Bundle"> | null): void;
+    onActivityStarted(p0: Activity): void;
+    onActivityResumed(p0: Activity): void;
+    onActivityPaused(p0: Activity): void;
+    onActivityStopped(p0: Activity): void;
+    onActivitySaveInstanceState(p0: Activity, p1: jni.Instance<"android.os.Bundle">): void;
+    onActivityDestroyed(p0: Activity): void;
+  }, timeout = 5000): jni.Implementation<"android.app.Application$ActivityLifecycleCallbacks"> {
+    return $Application_ActivityLifecycleCallbacks.implement({
+      onActivityCreated: { arguments: ["android.app.Activity", "android.os.Bundle?"], return: "void", timeout,
+        call(p0, p1) { methods.onActivityCreated(new Activity(p0), p1); } },
+      onActivityStarted: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityStarted(new Activity(p0)); } },
+      onActivityResumed: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityResumed(new Activity(p0)); } },
+      onActivityPaused: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityPaused(new Activity(p0)); } },
+      onActivityStopped: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityStopped(new Activity(p0)); } },
+      onActivitySaveInstanceState: { arguments: ["android.app.Activity", "android.os.Bundle"], return: "void", timeout,
+        call(p0, p1) { methods.onActivitySaveInstanceState(new Activity(p0), p1); } },
+      onActivityDestroyed: { arguments: ["android.app.Activity"], return: "void", timeout,
+        call(p0) { methods.onActivityDestroyed(new Activity(p0)); } },
     });
   }
 }
@@ -80,17 +124,17 @@ export class CameraManager extends jni.JavaObject<"android.hardware.camera2.Came
 }
 
 const $CameraCharacteristics = jni.find("android.hardware.camera2.CameraCharacteristics");
-const $CameraCharacteristics_LENS_FACING = $CameraCharacteristics.staticField("LENS_FACING", "android.hardware.camera2.CameraCharacteristics$Key");
-const $CameraCharacteristics_SCALER_STREAM_CONFIGURATION_MAP = $CameraCharacteristics.staticField("SCALER_STREAM_CONFIGURATION_MAP", "android.hardware.camera2.CameraCharacteristics$Key");
-const $CameraCharacteristics_SENSOR_ORIENTATION = $CameraCharacteristics.staticField("SENSOR_ORIENTATION", "android.hardware.camera2.CameraCharacteristics$Key");
+const $CameraCharacteristics_$s_LENS_FACING = $CameraCharacteristics.staticField("LENS_FACING", "android.hardware.camera2.CameraCharacteristics$Key");
+const $CameraCharacteristics_$s_SCALER_STREAM_CONFIGURATION_MAP = $CameraCharacteristics.staticField("SCALER_STREAM_CONFIGURATION_MAP", "android.hardware.camera2.CameraCharacteristics$Key");
+const $CameraCharacteristics_$s_SENSOR_ORIENTATION = $CameraCharacteristics.staticField("SENSOR_ORIENTATION", "android.hardware.camera2.CameraCharacteristics$Key");
 const $CameraCharacteristics_get = $CameraCharacteristics.method("get", { arguments: ["android.hardware.camera2.CameraCharacteristics$Key?"], return: "java.lang.Object?" });
 /** `android.hardware.camera2.CameraCharacteristics` */
 export class CameraCharacteristics extends jni.JavaObject<"android.hardware.camera2.CameraCharacteristics" | "android.hardware.camera2.CameraMetadata" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.hardware.camera2.CameraCharacteristics">) { super(object); }
   static $of(object: jni.Instance<"android.hardware.camera2.CameraCharacteristics"> | null): CameraCharacteristics | null { return object && new CameraCharacteristics(object); }
-  static get LENS_FACING(): jni.Instance<"android.hardware.camera2.CameraCharacteristics$Key"> { return $CameraCharacteristics_LENS_FACING.get(); }
-  static get SCALER_STREAM_CONFIGURATION_MAP(): jni.Instance<"android.hardware.camera2.CameraCharacteristics$Key"> { return $CameraCharacteristics_SCALER_STREAM_CONFIGURATION_MAP.get(); }
-  static get SENSOR_ORIENTATION(): jni.Instance<"android.hardware.camera2.CameraCharacteristics$Key"> { return $CameraCharacteristics_SENSOR_ORIENTATION.get(); }
+  static get LENS_FACING(): jni.Instance<"android.hardware.camera2.CameraCharacteristics$Key"> { return $CameraCharacteristics_$s_LENS_FACING.get(); }
+  static get SCALER_STREAM_CONFIGURATION_MAP(): jni.Instance<"android.hardware.camera2.CameraCharacteristics$Key"> { return $CameraCharacteristics_$s_SCALER_STREAM_CONFIGURATION_MAP.get(); }
+  static get SENSOR_ORIENTATION(): jni.Instance<"android.hardware.camera2.CameraCharacteristics$Key"> { return $CameraCharacteristics_$s_SENSOR_ORIENTATION.get(); }
   get(p0: jni.JavaObject<"android.hardware.camera2.CameraCharacteristics$Key"> | null): jni.Instance<"java.lang.Object"> | null { return $CameraCharacteristics_get(this, p0); }
 }
 
@@ -143,14 +187,14 @@ export class CaptureFailure extends jni.JavaObject<"android.hardware.camera2.Cap
 }
 
 const $CaptureRequest = jni.find("android.hardware.camera2.CaptureRequest");
-const $CaptureRequest_CONTROL_AF_MODE = $CaptureRequest.staticField("CONTROL_AF_MODE", "android.hardware.camera2.CaptureRequest$Key");
-const $CaptureRequest_JPEG_ORIENTATION = $CaptureRequest.staticField("JPEG_ORIENTATION", "android.hardware.camera2.CaptureRequest$Key");
+const $CaptureRequest_$s_CONTROL_AF_MODE = $CaptureRequest.staticField("CONTROL_AF_MODE", "android.hardware.camera2.CaptureRequest$Key");
+const $CaptureRequest_$s_JPEG_ORIENTATION = $CaptureRequest.staticField("JPEG_ORIENTATION", "android.hardware.camera2.CaptureRequest$Key");
 /** `android.hardware.camera2.CaptureRequest` */
 export class CaptureRequest extends jni.JavaObject<"android.hardware.camera2.CaptureRequest" | "android.hardware.camera2.CameraMetadata" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.hardware.camera2.CaptureRequest">) { super(object); }
   static $of(object: jni.Instance<"android.hardware.camera2.CaptureRequest"> | null): CaptureRequest | null { return object && new CaptureRequest(object); }
-  static get CONTROL_AF_MODE(): jni.Instance<"android.hardware.camera2.CaptureRequest$Key"> { return $CaptureRequest_CONTROL_AF_MODE.get(); }
-  static get JPEG_ORIENTATION(): jni.Instance<"android.hardware.camera2.CaptureRequest$Key"> { return $CaptureRequest_JPEG_ORIENTATION.get(); }
+  static get CONTROL_AF_MODE(): jni.Instance<"android.hardware.camera2.CaptureRequest$Key"> { return $CaptureRequest_$s_CONTROL_AF_MODE.get(); }
+  static get JPEG_ORIENTATION(): jni.Instance<"android.hardware.camera2.CaptureRequest$Key"> { return $CaptureRequest_$s_JPEG_ORIENTATION.get(); }
 }
 
 const $CaptureRequest_Builder = jni.find("android.hardware.camera2.CaptureRequest$Builder");
@@ -176,7 +220,7 @@ export class DisplayManager extends jni.JavaObject<"android.hardware.display.Dis
 }
 
 const $ImageReader = jni.find("android.media.ImageReader");
-const $ImageReader_newInstance = $ImageReader.staticMethod("newInstance", { arguments: ["int", "int", "int", "int"], return: "android.media.ImageReader" });
+const $ImageReader_$s_newInstance = $ImageReader.staticMethod("newInstance", { arguments: ["int", "int", "int", "int"], return: "android.media.ImageReader" });
 const $ImageReader_getSurface = $ImageReader.method("getSurface", { arguments: [], return: "android.view.Surface?" });
 const $ImageReader_setOnImageAvailableListener = $ImageReader.method("setOnImageAvailableListener", { arguments: ["android.media.ImageReader$OnImageAvailableListener?", "android.os.Handler?"], return: "void" });
 const $ImageReader_close_ = $ImageReader.method("close", { arguments: [], return: "void" });
@@ -184,7 +228,7 @@ const $ImageReader_close_ = $ImageReader.method("close", { arguments: [], return
 export class ImageReader extends jni.JavaObject<"android.media.ImageReader" | "java.lang.Object" | "java.lang.AutoCloseable"> {
   constructor(object: jni.Instance<"android.media.ImageReader">) { super(object); }
   static $of(object: jni.Instance<"android.media.ImageReader"> | null): ImageReader | null { return object && new ImageReader(object); }
-  static newInstance(p0: number, p1: number, p2: number, p3: number): ImageReader { return new ImageReader($ImageReader_newInstance(p0, p1, p2, p3)); }
+  static newInstance(p0: number, p1: number, p2: number, p3: number): ImageReader { return new ImageReader($ImageReader_$s_newInstance(p0, p1, p2, p3)); }
   getSurface(): jni.Instance<"android.view.Surface"> | null { return $ImageReader_getSurface(this); }
   setOnImageAvailableListener(p0: jni.JavaObject<"android.media.ImageReader$OnImageAvailableListener"> | null, p1: jni.JavaObject<"android.os.Handler"> | null): void { $ImageReader_setOnImageAvailableListener(this, p0, p1); }
   close_(): void { $ImageReader_close_(this); }
@@ -209,16 +253,16 @@ export class ImageReader_OnImageAvailableListener extends jni.JavaObject<"androi
 }
 
 const $Handler = jni.find("android.os.Handler");
-const $Handler_create = $Handler.constructorMethod({ arguments: ["android.os.Looper"] });
+const $Handler_$s_create = $Handler.constructorMethod({ arguments: ["android.os.Looper"] });
 /** `android.os.Handler` */
 export class Handler extends jni.JavaObject<"android.os.Handler" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Handler">) { super(object); }
   static $of(object: jni.Instance<"android.os.Handler"> | null): Handler | null { return object && new Handler(object); }
-  static create(p0: jni.JavaObject<"android.os.Looper">): Handler { return new Handler($Handler_create(p0)); }
+  static create(p0: jni.JavaObject<"android.os.Looper">): Handler { return new Handler($Handler_$s_create(p0)); }
 }
 
 const $HandlerThread = jni.find("android.os.HandlerThread");
-const $HandlerThread_create = $HandlerThread.constructorMethod({ arguments: ["java.lang.String?"] });
+const $HandlerThread_$s_create = $HandlerThread.constructorMethod({ arguments: ["java.lang.String?"] });
 const $HandlerThread_getLooper = $HandlerThread.method("getLooper", { arguments: [], return: "android.os.Looper?", thread: "pool" });
 const $HandlerThread_quitSafely = $HandlerThread.method("quitSafely", { arguments: [], return: "boolean" });
 const $HandlerThread_start = $HandlerThread.method("start", { arguments: [], return: "void" });
@@ -227,7 +271,7 @@ const $HandlerThread_setDaemon = $HandlerThread.method("setDaemon", { arguments:
 export class HandlerThread extends jni.JavaObject<"android.os.HandlerThread" | "java.lang.Thread" | "java.lang.Object" | "java.lang.Runnable"> {
   constructor(object: jni.Instance<"android.os.HandlerThread">) { super(object); }
   static $of(object: jni.Instance<"android.os.HandlerThread"> | null): HandlerThread | null { return object && new HandlerThread(object); }
-  static create(p0: string | null): HandlerThread { return new HandlerThread($HandlerThread_create(p0)); }
+  static create(p0: string | null): HandlerThread { return new HandlerThread($HandlerThread_$s_create(p0)); }
   getLooper(): Promise<jni.Instance<"android.os.Looper"> | null> { return $HandlerThread_getLooper(this); }
   quitSafely(): boolean { return $HandlerThread_quitSafely(this); }
   start(): void { $HandlerThread_start(this); }
@@ -254,12 +298,12 @@ export class Display extends jni.JavaObject<"android.view.Display" | "java.lang.
 }
 
 const $ArrayList = jni.find("java.util.ArrayList");
-const $ArrayList_create = $ArrayList.constructorMethod({ arguments: [] });
+const $ArrayList_$s_create = $ArrayList.constructorMethod({ arguments: [] });
 const $ArrayList_add = $ArrayList.method("add", { arguments: ["java.lang.Object?"], return: "boolean" });
 /** `java.util.ArrayList` */
 export class ArrayList extends jni.JavaObject<"java.util.ArrayList" | "java.util.AbstractList" | "java.util.AbstractCollection" | "java.lang.Object" | "java.util.Collection" | "java.lang.Iterable" | "java.util.List" | "java.util.RandomAccess" | "java.lang.Cloneable" | "java.io.Serializable"> {
   constructor(object: jni.Instance<"java.util.ArrayList">) { super(object); }
   static $of(object: jni.Instance<"java.util.ArrayList"> | null): ArrayList | null { return object && new ArrayList(object); }
-  static create(): ArrayList { return new ArrayList($ArrayList_create()); }
+  static create(): ArrayList { return new ArrayList($ArrayList_$s_create()); }
   add(p0: jni.Input<"java.lang.Object"> | null): boolean { return $ArrayList_add(this, p0); }
 }

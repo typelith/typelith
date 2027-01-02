@@ -1,4 +1,4 @@
-// The reader of Windows metadata (winmd-read.ts: PE, the streams and tables of ECMA-335, signatures, attributes), and `lith bindgen winmd --ffi`.
+// The reader of Windows metadata (winmd-read.ts: PE, the streams and tables of ECMA-335, signatures, attributes), and `lith bindgen winmd`.
 // The metadata is written by tests/bindgen/winmd/winmd-writer.mjs from the descriptions in fixtures.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -71,14 +71,14 @@ function host(root) {
   return { lith, messages };
 }
 
-test("--ffi writes classes over winrt and wincom of lith:ffi", async () => {
+test("winmd writes classes over winrt and wincom of lith:ffi", async () => {
   using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-winmd-ffi-"));
   const root = tmp.path, { lith, messages } = host(root);
   const write = async (fixtures, ...options) => {
     const files = fixtures.map(f => join(root, f.module));
     fixtures.forEach((f, i) => writeFileSync(files[i], writeWinmd(f)));
     messages.length = 0;
-    const code = await lith(["bindgen", "winmd", ...files, "--ffi", "-o", root, ...options]), said = messages.join("");
+    const code = await lith(["bindgen", "winmd", ...files, "-o", root, ...options]), said = messages.join("");
     assert.equal(code, 0, said);
     return { said, text: readFileSync(join(root, "windows.gen.ts"), "utf8") };
   };
@@ -127,22 +127,26 @@ test("--ffi writes classes over winrt and wincom of lith:ffi", async () => {
   assert.match(shell.said, /not projected: /);
 
   messages.length = 0;
-  assert.equal(await lith(["bindgen", "winmd", join(root, ODD.module), "--ffi", "--roots", "Nope", "-o", root]), 1);
-  assert.match(messages.join(""), /no type Nope in the metadata that was given/);
-  messages.length = 0;
-  assert.equal(await lith(["bindgen", "winmd", join(root, ODD.module), "--roots", "StringBag", "--main", "StringBag", "-o", root]), 2);
-  assert.match(messages.join(""), /--main and --implement need --ffi/);
-
-  // without --ffi there are only functions, structs and constants
-  for (const [fixture, name] of [[ODD, "StringBag"], [WIN32_SHELL, "FileOpenDialog"], [WIN32_SHELL, "IShellItem"]]) {
+  assert.equal(await lith(["bindgen", "winmd", join(root, ODD.module), "--roots", "Nope", "-o", root]), 1);
+  assert.match(messages.join(""), /no type or function Nope in the metadata that was given/);
+  // The roots decide what is written. A struct without fields is a class of COM, and COMDLG_FILTERSPEC has some.
+  for (const [code, said, ...options] of [
+    [0, /src.gen.windows\.gen\.ts/, "COMDLG_FILTERSPEC"],
+    [1, /no function of a DLL, struct or constant: IShellItem, FileOpenDialog \(give classes and interfaces in a call of their own/, "COMDLG_FILTERSPEC,IShellItem,FileOpenDialog"],
+    [2, /--name, --members, --main and --implement are for classes and interfaces/, "COMDLG_FILTERSPEC", "--main", "IShellItem"],
+    [2, /--kind and --module are for functions of DLLs, structs and constants/, "IShellItem", "--module", "shell"],
+  ]) {
     messages.length = 0;
-    assert.equal(await lith(["bindgen", "winmd", join(root, fixture.module), "--roots", name, "-o", root]), 1);
-    assert.match(messages.join(""), new RegExp(`no function of a DLL, struct or constant: ${name} \\(for classes and interfaces give --ffi\\)`));
+    assert.equal(await lith(["bindgen", "winmd", join(root, WIN32_SHELL.module), "-o", root, "--roots", ...options]), code, messages.join(""));
+    assert.match(messages.join(""), said);
   }
+  const windows = readFileSync(join(root, "src/gen/windows.gen.ts"), "utf8");
+  assert.match(windows, /export const COMDLG_FILTERSPEC = \{ size: 16, /);
+  assert.doesNotMatch(windows, /wincom/);
   writeFileSync(join(root, "bad.winmd"), "MZ not really");
   for (const [file, code, said] of [["bad.winmd", 1, /bad\.winmd: /], ["missing.winmd", 2, /does not exist/]]) {
     messages.length = 0;
-    assert.equal(await lith(["bindgen", "winmd", join(root, file), "--ffi", "--roots", "X", "-o", root]), code);
+    assert.equal(await lith(["bindgen", "winmd", join(root, file), "--roots", "X", "-o", root]), code);
     assert.match(messages.join(""), said);
   }
 });

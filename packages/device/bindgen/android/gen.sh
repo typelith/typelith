@@ -5,7 +5,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisWindow android/content/Context android/content/Intent android/content/IntentFilter android/os/PowerManager android/net/ConnectivityManager android/net/Network android/net/NetworkCapabilities' -- \
   --roots LapisWindow,Context,Intent,IntentFilter,PowerManager,ConnectivityManager,Network,NetworkCapabilities \
   --members LapisWindow=keepScreenOn \

@@ -1,7 +1,6 @@
 import type * as Contract from "../contract.d.ts";
-import { PlatformError } from "@lapisui/capability-types";
+import { unsupported } from "@lapisui/capability-types";
 
-function fail(): never { throw new PlatformError("UNSUPPORTED_OS"); }
-async function reject(): Promise<never> { return fail(); }
+async function reject(): Promise<never> { return unsupported(); }
 
-export const openVideoPlayer: typeof Contract.openVideoPlayer = reject;
+export const open: typeof Contract.open = reject;

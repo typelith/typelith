@@ -98,7 +98,7 @@ export class SensorEventListener extends jni.JavaObject<"android.hardware.Sensor
 }
 
 const $HandlerThread = jni.find("android.os.HandlerThread");
-const $HandlerThread_create = $HandlerThread.constructorMethod({ arguments: ["java.lang.String?"] });
+const $HandlerThread_$s_create = $HandlerThread.constructorMethod({ arguments: ["java.lang.String?"] });
 const $HandlerThread_getLooper = $HandlerThread.method("getLooper", { arguments: [], return: "android.os.Looper?", thread: "pool" });
 const $HandlerThread_start = $HandlerThread.method("start", { arguments: [], return: "void" });
 const $HandlerThread_setDaemon = $HandlerThread.method("setDaemon", { arguments: ["boolean"], return: "void" });
@@ -106,17 +106,17 @@ const $HandlerThread_setDaemon = $HandlerThread.method("setDaemon", { arguments:
 export class HandlerThread extends jni.JavaObject<"android.os.HandlerThread" | "java.lang.Thread" | "java.lang.Object" | "java.lang.Runnable"> {
   constructor(object: jni.Instance<"android.os.HandlerThread">) { super(object); }
   static $of(object: jni.Instance<"android.os.HandlerThread"> | null): HandlerThread | null { return object && new HandlerThread(object); }
-  static create(p0: string | null): HandlerThread { return new HandlerThread($HandlerThread_create(p0)); }
+  static create(p0: string | null): HandlerThread { return new HandlerThread($HandlerThread_$s_create(p0)); }
   getLooper(): Promise<jni.Instance<"android.os.Looper"> | null> { return $HandlerThread_getLooper(this); }
   start(): void { $HandlerThread_start(this); }
   setDaemon(p0: boolean): void { $HandlerThread_setDaemon(this, p0); }
 }
 
 const $Handler = jni.find("android.os.Handler");
-const $Handler_create = $Handler.constructorMethod({ arguments: ["android.os.Looper"] });
+const $Handler_$s_create = $Handler.constructorMethod({ arguments: ["android.os.Looper"] });
 /** `android.os.Handler` */
 export class Handler extends jni.JavaObject<"android.os.Handler" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Handler">) { super(object); }
   static $of(object: jni.Instance<"android.os.Handler"> | null): Handler | null { return object && new Handler(object); }
-  static create(p0: jni.JavaObject<"android.os.Looper">): Handler { return new Handler($Handler_create(p0)); }
+  static create(p0: jni.JavaObject<"android.os.Looper">): Handler { return new Handler($Handler_$s_create(p0)); }
 }

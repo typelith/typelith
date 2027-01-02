@@ -1,4 +1,4 @@
-// JVM descriptors and generic signatures (JVMS §4.3, §4.7.9.1), for `lith bindgen android` and for the callbacks that an Android build weaves.
+// JVM descriptors and generic signatures (JVMS §4.3, §4.7.9.1), for `lith bindgen android`.
 
 export class JvmFormatError extends Error {}
 
@@ -92,24 +92,4 @@ export function parseMethodType(s: string): JMethodType {
   while (p.peek() === "^") { p.pos++; p.type(); }
   p.end();
   return { typeParams, params, returns };
-}
-
-/** The class signature's own type parameters (empty for a non-generic class). */
-export function classTypeParams(signature: string | undefined): string[] {
-  return signature === undefined ? [] : new Sig(signature).typeParams();
-}
-
-/** The erased descriptor spelling of a type (`Ljava/util/List;`, `[I`). */
-export function descriptorOf(t: JType): string {
-  switch (t.k) {
-    case "prim": return t.d;
-    case "class": return `L${t.name};`;
-    case "array": return "[" + descriptorOf(t.of);
-    case "tvar": return "Ljava/lang/Object;";
-  }
-}
-
-/** The woven subclass of `owner` (internal name): the single spelling shared with driver/packaging/mobile.ts. */
-export function shimClassName(owner: string): string {
-  return "Lith_" + owner.replaceAll("_", "_1").replaceAll("/", "_").replaceAll("$", "_2");
 }

@@ -4,7 +4,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'android/app/Activity android/content/Context android/content/Intent android/content/pm/PackageManager android/os/BaseBundle android/os/Build$VERSION android/os/Bundle java/util/List java/util/concurrent/Executor' -- \
   --roots 'Activity,Context,Intent,PackageManager,BaseBundle,Build$VERSION,Bundle,List,Executor' \
   --members Activity=isFinishing,isDestroyed \

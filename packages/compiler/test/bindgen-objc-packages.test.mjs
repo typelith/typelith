@@ -1,4 +1,4 @@
-// The Objective-C bindings that packages ship are what `lith bindgen objc --ffi` writes today: bindgen/darwin/gen-objc.sh of
+// The Objective-C bindings that packages ship are what `lith bindgen objc` writes today: bindgen/darwin/gen-objc.sh of
 // each package runs into a temporary directory, and its macos.gen.ts is compared with the committed one. Needs macOS and its SDK.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";

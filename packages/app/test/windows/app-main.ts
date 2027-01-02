@@ -5,6 +5,7 @@ import {
 } from "@lapisui/app";
 import { alert, confirm } from "@lapisui/app/dialog";
 import { requestReview } from "@lapisui/app/review";
+import { dlopen } from "lith:ffi";
 import { argv } from "lith:process";
 
 const [step, value, extra] = argv.slice(2);
@@ -55,8 +56,13 @@ try {
     console.log("secondary " + String(inst !== null));
     if (inst !== null) await inst.close();
   } else if (step === "alert") {
-    await alert(value ?? "Hello TaskDialog");
-    console.log("alert-ok");
+    const shown = alert(value ?? "Hello TaskDialog");
+    // what the dialog needs is not on this thread, on which the program goes on meanwhile
+    const kernel = dlopen("kernel32.dll", { GetCurrentActCtx: { arguments: ["buffer"], return: "int32" } }), context = new Uint8Array(8);
+    await new Promise<void>(resolve => setTimeout(() => resolve(), 100));
+    kernel.functions.GetCurrentActCtx(context);
+    await shown;
+    console.log("alert-ok " + String(new DataView(context.buffer).getBigUint64(0, true)));
   } else if (step === "confirm") {
     const ok = await confirm(value ?? "Confirm TaskDialog");
     console.log("confirm " + String(ok));

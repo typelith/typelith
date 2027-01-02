@@ -3,14 +3,14 @@
 import { jni } from "lith:ffi";
 
 const $LapisHost = jni.find("lith.lapis.LapisHost");
-const $LapisHost_addResumeListener = $LapisHost.staticMethod("addResumeListener", { arguments: ["lith.lapis.LapisHost$ResumeListener?"], return: "int" });
-const $LapisHost_removeResumeListener = $LapisHost.staticMethod("removeResumeListener", { arguments: ["int"], return: "void" });
+const $LapisHost_$s_addResumeListener = $LapisHost.staticMethod("addResumeListener", { arguments: ["lith.lapis.LapisHost$ResumeListener?"], return: "int" });
+const $LapisHost_$s_removeResumeListener = $LapisHost.staticMethod("removeResumeListener", { arguments: ["int"], return: "void" });
 /** `lith.lapis.LapisHost` */
 export class LapisHost extends jni.JavaObject<"lith.lapis.LapisHost" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisHost">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisHost"> | null): LapisHost | null { return object && new LapisHost(object); }
-  static addResumeListener(p0: jni.JavaObject<"lith.lapis.LapisHost$ResumeListener"> | null): number { return $LapisHost_addResumeListener(p0); }
-  static removeResumeListener(p0: number): void { $LapisHost_removeResumeListener(p0); }
+  static addResumeListener(p0: jni.JavaObject<"lith.lapis.LapisHost$ResumeListener"> | null): number { return $LapisHost_$s_addResumeListener(p0); }
+  static removeResumeListener(p0: number): void { $LapisHost_$s_removeResumeListener(p0); }
 }
 
 const $LapisHost_ResumeListener = jni.find("lith.lapis.LapisHost$ResumeListener");
@@ -32,14 +32,14 @@ export class LapisHost_ResumeListener extends jni.JavaObject<"lith.lapis.LapisHo
 }
 
 const $LapisIntents = jni.find("lith.lapis.LapisIntents");
-const $LapisIntents_addRedirectListener = $LapisIntents.staticMethod("addRedirectListener", { arguments: ["java.lang.String?", "java.lang.String?", "lith.lapis.LapisIntents$Listener?"], return: "int" });
-const $LapisIntents_removeListener = $LapisIntents.staticMethod("removeListener", { arguments: ["int"], return: "void" });
+const $LapisIntents_$s_addRedirectListener = $LapisIntents.staticMethod("addRedirectListener", { arguments: ["java.lang.String?", "java.lang.String?", "lith.lapis.LapisIntents$Listener?"], return: "int" });
+const $LapisIntents_$s_removeListener = $LapisIntents.staticMethod("removeListener", { arguments: ["int"], return: "void" });
 /** `lith.lapis.LapisIntents` */
 export class LapisIntents extends jni.JavaObject<"lith.lapis.LapisIntents" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisIntents">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisIntents"> | null): LapisIntents | null { return object && new LapisIntents(object); }
-  static addRedirectListener(p0: string | null, p1: string | null, p2: jni.JavaObject<"lith.lapis.LapisIntents$Listener"> | null): number { return $LapisIntents_addRedirectListener(p0, p1, p2); }
-  static removeListener(p0: number): void { $LapisIntents_removeListener(p0); }
+  static addRedirectListener(p0: string | null, p1: string | null, p2: jni.JavaObject<"lith.lapis.LapisIntents$Listener"> | null): number { return $LapisIntents_$s_addRedirectListener(p0, p1, p2); }
+  static removeListener(p0: number): void { $LapisIntents_$s_removeListener(p0); }
 }
 
 const $LapisIntents_Listener = jni.find("lith.lapis.LapisIntents$Listener");
@@ -74,8 +74,8 @@ export class Context extends jni.JavaObject<"android.content.Context" | "java.la
 }
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
-const $Intent_createStringUri = $Intent.constructorMethod({ arguments: ["java.lang.String?", "android.net.Uri?"] });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
+const $Intent_$s_createStringUri = $Intent.constructorMethod({ arguments: ["java.lang.String?", "android.net.Uri?"] });
 const $Intent_getDataString = $Intent.method("getDataString", { arguments: [], return: "java.lang.String?" });
 const $Intent_putExtra = $Intent.method("putExtra", { arguments: ["java.lang.String?", "int"], return: "android.content.Intent" });
 const $Intent_putExtras = $Intent.method("putExtras", { arguments: ["android.os.Bundle"], return: "android.content.Intent" });
@@ -86,8 +86,8 @@ export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang
   static $of(object: jni.Instance<"android.content.Intent"> | null): Intent | null { return object && new Intent(object); }
   static readonly ACTION_VIEW: string = "android.intent.action.VIEW";
   static readonly FLAG_ACTIVITY_NEW_TASK: number = 268435456;
-  static create(p0: string | null): Intent { return new Intent($Intent_create(p0)); }
-  static createStringUri(p0: string | null, p1: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_createStringUri(p0, p1)); }
+  static create(p0: string | null): Intent { return new Intent($Intent_$s_create(p0)); }
+  static createStringUri(p0: string | null, p1: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_$s_createStringUri(p0, p1)); }
   getDataString(): string | null { return $Intent_getDataString(this); }
   putExtra(p0: string | null, p1: number): Intent { return new Intent($Intent_putExtra(this, p0, p1)); }
   putExtras(p0: jni.JavaObject<"android.os.Bundle">): Intent { return new Intent($Intent_putExtras(this, p0)); }
@@ -104,22 +104,22 @@ export class PackageManager extends jni.JavaObject<"android.content.pm.PackageMa
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $Bundle = jni.find("android.os.Bundle");
-const $Bundle_create = $Bundle.constructorMethod({ arguments: [] });
+const $Bundle_$s_create = $Bundle.constructorMethod({ arguments: [] });
 const $Bundle_putBinder = $Bundle.method("putBinder", { arguments: ["java.lang.String?", "android.os.IBinder?"], return: "void" });
 /** `android.os.Bundle` */
 export class Bundle extends jni.JavaObject<"android.os.Bundle" | "android.os.BaseBundle" | "java.lang.Cloneable" | "android.os.Parcelable" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Bundle">) { super(object); }
   static $of(object: jni.Instance<"android.os.Bundle"> | null): Bundle | null { return object && new Bundle(object); }
-  static create(): Bundle { return new Bundle($Bundle_create()); }
+  static create(): Bundle { return new Bundle($Bundle_$s_create()); }
   putBinder(p0: string | null, p1: jni.JavaObject<"android.os.IBinder"> | null): void { $Bundle_putBinder(this, p0, p1); }
 }
 

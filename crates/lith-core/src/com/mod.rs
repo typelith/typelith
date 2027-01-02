@@ -1,6 +1,7 @@
 //! `winrt` and `wincom` of `lith:ffi`: the objects of Windows. Everything that they are made of is an interface of COM, which is a table
 //! of functions, and a call is one entry of such a table. [`types`] says what a signature can have, [`callee`] where the values of a call
-//! are that Windows makes, and `crate::winrt::call` where those go of a call that we make. The others need Windows:
+//! are that Windows makes, and `call` where those go of a call that we make. `sta` is the thread with a message loop. The others need
+//! Windows:
 //!
 //! - `metadata` knows the Windows Runtime: the files in which Windows describes its own types. A method is found there by its name, and
 //!   what the program declared is compared with it. It also computes the identifiers of generic interfaces.
@@ -9,7 +10,12 @@
 //!   from here, and functions of the program through `callback`.
 //!
 //! An interface of classic COM has no description at run time, so nothing can be compared there: the program says which entry it means.
+pub mod abi;
+pub mod call;
 pub mod callee;
+// where there is no Windows, only its tests use it
+#[cfg(any(windows, test))]
+mod sta;
 pub mod types;
 
 #[cfg(windows)]
@@ -23,6 +29,8 @@ pub mod runtime;
 #[cfg(windows)]
 mod shape;
 #[cfg(windows)]
+mod sys;
+#[cfg(windows)]
 mod value;
 #[cfg(windows)]
 mod variant;
@@ -31,6 +39,7 @@ mod absent;
 #[cfg(not(windows))]
 pub use absent::{callback, runtime};
 
+pub use abi::Guid;
 use crate::called;
 use runtime::Reference;
 use std::sync::Arc;
@@ -86,7 +95,7 @@ pub struct Function {
 }
 /// An interface of classic COM, and all that it extends.
 #[derive(Clone, Debug)]
-pub struct Interface { pub name: Arc<str>, pub ids: Vec<crate::winrt::Guid> }
+pub struct Interface { pub name: Arc<str>, pub ids: Vec<Guid> }
 /// A method of one.
 #[derive(Debug)]
 pub struct Entry {

@@ -3,8 +3,8 @@ use super::runtime::{entry, exact, fixed, Reference};
 use super::shape::{generic, Shape};
 use super::types::{short, Scalar, Type};
 use super::{implement, variant, Fail, Result, Value};
-use crate::winrt::call::Arg;
-use crate::winrt::Guid;
+use super::call::Arg;
+use super::abi::Guid;
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
 use std::sync::Arc;
@@ -105,7 +105,7 @@ impl Frame {
                 return Ok(());
             }
             (Shape::Any | Shape::Object { .. } | Shape::Reference { .. } | Shape::Items { .. } | Shape::Pair { .. } | Shape::Delegate { .. } | Shape::Wide { .. } | Shape::Bstr, Value::Null) => 0,
-            (Shape::Any, Value::Object(o)) => self.query(o, &crate::winrt::own::IID_IINSPECTABLE, "Object of the Windows Runtime", what)?,
+            (Shape::Any, Value::Object(o)) => self.query(o, &super::abi::IID_IINSPECTABLE, "Object of the Windows Runtime", what)?,
             (Shape::Any, Value::Text(_)) => self.boxed(&Type::Text, value)?,
             (Shape::Any, Value::Boolean(_)) => self.boxed(&Type::Scalar(Scalar::Boolean), value)?,
             (Shape::Object { id, name }, Value::Object(o)) => self.query(o, id, name, what)?,
@@ -129,7 +129,7 @@ impl Frame {
     }
     fn boxed(&mut self, t: &Type, value: &Value) -> Result<u64> {
         let object = boxed(t, value)?;
-        self.query(&object, &crate::winrt::own::IID_IINSPECTABLE, "value", &|| "The value".into())
+        self.query(&object, &super::abi::IID_IINSPECTABLE, "value", &|| "The value".into())
     }
 }
 

@@ -155,7 +155,7 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
 test("Linux shared rows of an imported module copy from the target prefix without linking and carry their notices", async t => {
   if (process.platform !== "linux") return t.skip("requires Linux: about that toolchain prefix");
   // Only the package that owns the native module may import it, so the program goes through it.
-  const media = "lith:native:av", dir = program(t, { "main.ts": 'import { openAudioPlayer } from "@lapisui/audio";\nconsole.log(typeof openAudioPlayer);\n' });
+  const media = "lith:native:av", dir = program(t, { "main.ts": 'import { open } from "@lapisui/audio";\nconsole.log(typeof open);\n' });
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "app", type: "module", dependencies: { "@lapisui/audio": "file:" + join(LITH, "packages/audio") } }));
   mkdirSync(join(dir, "node_modules/@lapisui"), { recursive: true });
   symlinkSync(join(LITH, "packages/audio"), join(dir, "node_modules/@lapisui/audio"), "dir");

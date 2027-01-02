@@ -3,18 +3,18 @@
 import { jni } from "lith:ffi";
 
 const $LapisReceiver = jni.find("lith.lapis.LapisReceiver");
-const $LapisReceiver_alarmPendingIntent = $LapisReceiver.staticMethod("alarmPendingIntent", { arguments: ["android.content.Context?", "java.lang.String?", "boolean"], return: "android.app.PendingIntent?" });
-const $LapisReceiver_setNoticeIcon = $LapisReceiver.staticMethod("setNoticeIcon", { arguments: ["android.content.Context?", "java.lang.String?", "byte[]?"], return: "void", thread: "pool" });
-const $LapisReceiver_saveAlarm = $LapisReceiver.staticMethod("saveAlarm", { arguments: ["android.content.Context?", "java.lang.String?", "long", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?[]?"], return: "void", thread: "pool" });
-const $LapisReceiver_removeAlarm = $LapisReceiver.staticMethod("removeAlarm", { arguments: ["android.content.Context?", "java.lang.String?"], return: "void", thread: "pool" });
+const $LapisReceiver_$s_alarmPendingIntent = $LapisReceiver.staticMethod("alarmPendingIntent", { arguments: ["android.content.Context?", "java.lang.String?", "boolean"], return: "android.app.PendingIntent?" });
+const $LapisReceiver_$s_setNoticeIcon = $LapisReceiver.staticMethod("setNoticeIcon", { arguments: ["android.content.Context?", "java.lang.String?", "byte[]?"], return: "void", thread: "pool" });
+const $LapisReceiver_$s_saveAlarm = $LapisReceiver.staticMethod("saveAlarm", { arguments: ["android.content.Context?", "java.lang.String?", "long", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?[]?"], return: "void", thread: "pool" });
+const $LapisReceiver_$s_removeAlarm = $LapisReceiver.staticMethod("removeAlarm", { arguments: ["android.content.Context?", "java.lang.String?"], return: "void", thread: "pool" });
 /** `lith.lapis.LapisReceiver` */
 export class LapisReceiver extends jni.JavaObject<"lith.lapis.LapisReceiver" | "android.content.BroadcastReceiver" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisReceiver">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisReceiver"> | null): LapisReceiver | null { return object && new LapisReceiver(object); }
-  static alarmPendingIntent(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: boolean): PendingIntent | null { return PendingIntent.$of($LapisReceiver_alarmPendingIntent(p0, p1, p2)); }
-  static setNoticeIcon(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: Uint8Array | jni.JavaObject<"byte[]"> | null): Promise<void> { return $LapisReceiver_setNoticeIcon(p0, p1, p2); }
-  static saveAlarm(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: bigint | number, p3: string | null, p4: string | null, p5: string | null, p6: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null): Promise<void> { return $LapisReceiver_saveAlarm(p0, p1, p2, p3, p4, p5, p6); }
-  static removeAlarm(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): Promise<void> { return $LapisReceiver_removeAlarm(p0, p1); }
+  static alarmPendingIntent(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: boolean): PendingIntent | null { return PendingIntent.$of($LapisReceiver_$s_alarmPendingIntent(p0, p1, p2)); }
+  static setNoticeIcon(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: Uint8Array | jni.JavaObject<"byte[]"> | null): Promise<void> { return $LapisReceiver_$s_setNoticeIcon(p0, p1, p2); }
+  static saveAlarm(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: bigint | number, p3: string | null, p4: string | null, p5: string | null, p6: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null): Promise<void> { return $LapisReceiver_$s_saveAlarm(p0, p1, p2, p3, p4, p5, p6); }
+  static removeAlarm(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): Promise<void> { return $LapisReceiver_$s_removeAlarm(p0, p1); }
 }
 
 const $Context = jni.find("android.content.Context");
@@ -61,13 +61,13 @@ export class NotificationManager extends jni.JavaObject<"android.app.Notificatio
 }
 
 const $NotificationChannel = jni.find("android.app.NotificationChannel");
-const $NotificationChannel_create = $NotificationChannel.constructorMethod({ arguments: ["java.lang.String?", "java.lang.CharSequence?", "int"] });
+const $NotificationChannel_$s_create = $NotificationChannel.constructorMethod({ arguments: ["java.lang.String?", "java.lang.CharSequence?", "int"] });
 const $NotificationChannel_getImportance = $NotificationChannel.method("getImportance", { arguments: [], return: "int" });
 /** `android.app.NotificationChannel` */
 export class NotificationChannel extends jni.JavaObject<"android.app.NotificationChannel" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.app.NotificationChannel">) { super(object); }
   static $of(object: jni.Instance<"android.app.NotificationChannel"> | null): NotificationChannel | null { return object && new NotificationChannel(object); }
-  static create(p0: string | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: number): NotificationChannel { return new NotificationChannel($NotificationChannel_create(p0, p1, p2)); }
+  static create(p0: string | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: number): NotificationChannel { return new NotificationChannel($NotificationChannel_$s_create(p0, p1, p2)); }
   getImportance(): number { return $NotificationChannel_getImportance(this); }
 }
 
@@ -81,19 +81,19 @@ export class PendingIntent extends jni.JavaObject<"android.app.PendingIntent" | 
 }
 
 const $Process = jni.find("android.os.Process");
-const $Process_myUid = $Process.staticMethod("myUid", { arguments: [], return: "int" });
+const $Process_$s_myUid = $Process.staticMethod("myUid", { arguments: [], return: "int" });
 /** `android.os.Process` */
 export class Process extends jni.JavaObject<"android.os.Process" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Process">) { super(object); }
   static $of(object: jni.Instance<"android.os.Process"> | null): Process | null { return object && new Process(object); }
-  static myUid(): number { return $Process_myUid(); }
+  static myUid(): number { return $Process_$s_myUid(); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }

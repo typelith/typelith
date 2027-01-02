@@ -86,6 +86,12 @@ async function functions(): Promise<void> {
   console.log("through functions:", through(everything));
   console.log("a default method:", jni.find("org.example.words.Words$Listener").method("name", { arguments: [], return: "java.lang.String" })(
     jni.find("org.example.words.Words$Listener").implement({ more: { arguments: ["java.lang.String", "long"], return: "boolean", call: () => true } })));
+  const Base = jni.find("org.example.words.Cases$Base"), Derived = jni.find("org.example.words.Cases$Derived");
+  using derived = Derived.implement({});
+  const asBase = derived.as("org.example.words.Cases$Base");
+  const greet = Base.method("greet", { arguments: ["java.lang.String", "int"], return: "java.lang.String" });
+  Base.method("noop", { arguments: ["java.lang.Object?"], return: "void" })(asBase, null);
+  console.log("inherited defaults:", greet(asBase, "hi", 2), greet(asBase, "ok", 3), failure(() => Derived.method("value", { arguments: [], return: "int" })(derived)));
   console.log("methods of Object:", everything.isSame(everything), everything.className.includes("Proxy"), everything.toString().includes("@"));
   using partial = jni.find("org.example.words.Cases$Everything").implement({ z: { arguments: ["boolean"], return: "boolean", call: v => v } });
   console.log("no function:", failure(() => through(partial)));
@@ -112,6 +118,28 @@ async function functions(): Promise<void> {
   } catch (e) {
     console.log("the same error:", e === error);
   }
+  const io = new jni.JavaException("java.io.IOException", "no disk");
+  using failingJava = Work.implement({ run: { arguments: ["int"], return: "int", call() { throw io; } } });
+  let sameJava = false;
+  try {
+    await elsewhere(failingJava, 1);
+  } catch (e) {
+    sameJava = e === io;
+  }
+  let fromJava: unknown;
+  try {
+    jni.find("java.lang.Integer").staticMethod("parseInt", { arguments: ["java.lang.String"], return: "int" })("nope");
+  } catch (e) {
+    fromJava = e;
+  }
+  using rethrowingJava = Work.implement({ run: { arguments: ["int"], return: "int", call() { throw fromJava; } } });
+  let sameRethrown = false;
+  try {
+    await elsewhere(rethrowingJava, 1);
+  } catch (e) {
+    sameRethrown = e === fromJava;
+  }
+  console.log("the same JavaException:", sameJava, sameRethrown);
 }
 
 function classes(): void {

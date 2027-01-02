@@ -175,7 +175,7 @@ export class DynamicLibrary {
     ffiClose(this.#handle);
   }
 
-  /** The address of `name`. */
+  /** The address of `name`. It can be called until `close`, also when nothing else has the library. */
   getSymbol(name: string): bigint {
     const out: Uint32Array = new RtUint32Array(2);
     ffiSymbol(this.#handle, name, out);

@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { writeAppBundle } from "../src/driver/commands/mobile.ts";
-import { buildApk, buildFirmwareDex, finishApkBuild, neededLibraries, signingKeystore, weaveBundle, writeStoredZip } from "../src/driver/packaging/apk.ts";
+import { buildApk, buildFirmwareDex, bundleDex, finishApkBuild, neededLibraries, signingKeystore, writeStoredZip } from "../src/driver/packaging/apk.ts";
 import { callbackClass } from "../../std/src/lith/jni-class.ts";
 import { readZip, parseClass } from "../src/bindgen/jvm/jvm-class.ts";
 import { JvmFormatError } from "../src/util/jvm-signature.ts";
@@ -131,8 +131,8 @@ test("aapt2 compiles the media resource and removing the declaration restores th
   };
   async function pack(app) {
     calls.length = 0;
-    await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false, weaveBundle);
-    await buildApk(host, { bundleDir: "o.bundle", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "fw.dex");
+    await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false, bundleDex);
+    await buildApk(host, { bundleDir: "o.bundle", lib: "l", abi: "x86_64", out: "o", debuggable: true }, "fw.dex");
     return written.get("o.bundle/unaligned.apk");
   }
   const original = await pack(app);
@@ -157,7 +157,7 @@ test("aapt2 compiles the media resource and removing the declaration restores th
 
 test("buildApk runs aapt2, packs dex and the library, zipaligns for 16 KiB pages and signs", async () => {
   const { host, calls, written } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]), "b/libapp.so": new Uint8Array([7, 7, 7]), "fw.dex": new Uint8Array([5]) });
-  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [] }, "fw.dex");
+  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true }, "fw.dex");
   assert.deepEqual(calls.map(c => c[0]), ["aapt2", "zipalign", "apksigner"]);
   const [aapt2, zipalign, signer] = calls;
   assert.deepEqual(aapt2.slice(0, 5), ["aapt2", "link", "-o", "b/base.apk", "--manifest"]);
@@ -169,10 +169,10 @@ test("buildApk runs aapt2, packs dex and the library, zipaligns for 16 KiB pages
   const zip = readZip(written.get("b/unaligned.apk"));
   assert.deepEqual(zip.map(e => e.name), ["AndroidManifest.xml", "classes.dex", "lib/x86_64/libapp.so"]);
   assert.deepEqual([...zip[1].data], [5]);
-  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [], licenses: "==== a 1\n" }, "fw.dex");
+  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, licenses: "==== a 1\n" }, "fw.dex");
   assert.equal(new TextDecoder().decode(readZip(written.get("b/unaligned.apk")).find(e => e.name === "assets/licenses.txt").data), "==== a 1\n");
   const release = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]) });
-  await buildApk(release.host, { bundleDir: "b", lib: "b/libapp.so", abi: "arm64-v8a", out: "o.apk", debuggable: false, callbacks: [] }, "fw.dex");
+  await buildApk(release.host, { bundleDir: "b", lib: "b/libapp.so", abi: "arm64-v8a", out: "o.apk", debuggable: false }, "fw.dex");
   assert.ok(!release.calls[0].includes("--debug-mode"), "release builds are not debuggable");
   assert.ok(readZip(release.written.get("b/unaligned.apk")).some(e => e.name === "lib/arm64-v8a/libapp.so"));
 });
@@ -201,24 +201,23 @@ test("a shared library beside the archive goes into the APK if the program needs
   assert.throws(() => neededLibraries(new Uint8Array(100)), /ELF/);
   for (const [needs, there] of [[["libc.so", "libextra.so"], true], [["libc.so"], false]]) {
     const { host, written } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]), "b/libapp.so": elf(needs), "a/libextra.so": new Uint8Array([8]) });
-    await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", shared: ["a/libextra.so"], abi: "arm64-v8a", out: "o.apk", debuggable: false, callbacks: [] }, "fw.dex");
+    await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", shared: ["a/libextra.so"], abi: "arm64-v8a", out: "o.apk", debuggable: false }, "fw.dex");
     assert.deepEqual(readZip(written.get("b/unaligned.apk")).filter(e => e.name.startsWith("lib/")).map(e => e.name),
       ["lib/arm64-v8a/libapp.so", ...(there ? ["lib/arm64-v8a/libextra.so"] : [])]);
   }
 });
 
 test("an APK carries an optional firmware class only when a module of the program requires it", async () => {
-  const sources = async (jvmClasses, referenced = []) => {
+  const sources = async (referenced = []) => {
     const { host, calls } = recorder({ "o.apk.bundle/AndroidManifest.xml": new Uint8Array([1]), "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)) });
     await finishApkBuild({ ...host, assetDirectory: () => ["LapisBroadcast.java", "LapisScanner.java", "LapisCamera.java", "LapisJobService.java", "LapisActivity.java", "LapisVideo.java", "LapisFrames.java"], stderr() {} },
-      "o.apk", "l.so", "/pfx", "aarch64-linux-android", false, new Map([["jvmClasses", jvmClasses]]), undefined, [], undefined, { classes: new Map(), jars: [], receivers: [], referenced, resources: undefined });
+      "o.apk", "l.so", "/pfx", "aarch64-linux-android", false, undefined, [], undefined, { classes: new Map(), jars: [], receivers: [], referenced, resources: undefined });
     return calls.find(c => c[0].endsWith("javac")).filter(a => a.endsWith(".java")).map(f => f.slice(f.lastIndexOf("/") + 1));
   };
   assert.deepEqual(await sources([]), ["LapisActivity.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisBroadcast"]), ["LapisActivity.java", "LapisBroadcast.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisVideo", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisFrames.java", "LapisVideo.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisJobService"]), ["LapisActivity.java", "LapisJobService.java"]);
-  assert.deepEqual(await sources([], ["lith/lapis/LapisJobService"]), ["LapisActivity.java", "LapisJobService.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisCamera", "lith/lapis/LapisHost", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisScanner", "lith/lapis/LapisCamera", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java", "LapisScanner.java"]);
 });
@@ -238,7 +237,7 @@ test("receivers, Java libraries and resources of the application", async () => {
   const files = { "o.apk.bundle/AndroidManifest.xml": new Uint8Array([1]), "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)) };
   const build = async there => {
     const { host, calls, written } = recorder({ ...files, ...Object.fromEntries(there.map(f => [f, new Uint8Array([1])])) });
-    await finishApkBuild({ ...host, assetDirectory: () => ["LapisActivity.java", "LapisBroadcast.java"], stderr() {} }, "o.apk", "l.so", "/pfx", "aarch64-linux-android", false, new Map(), undefined, [], undefined,
+    await finishApkBuild({ ...host, assetDirectory: () => ["LapisActivity.java", "LapisBroadcast.java"], stderr() {} }, "o.apk", "l.so", "/pfx", "aarch64-linux-android", false, undefined, [], undefined,
       { classes: new Map([["lith.ffi.Made_1", new Uint8Array([7])]]), jars: config.android.jars, resources: config.android.resources, receivers: ["clock"] });
     return { calls, written };
   };
@@ -258,24 +257,12 @@ test("a release APK signed with the debug key says so; a debug APK and an explic
     const { host } = recorder({ "o.apk.bundle/AndroidManifest.xml": new Uint8Array([1]), "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)), ks: new Uint8Array([1]) });
     let text = "";
     await finishApkBuild({ ...host, env: k => k === "LITH_ANDROID_KEYSTORE" ? keystore : host.env(k), assetDirectory: () => ["A.java"], stderr: t => { text += t; } },
-      "o.apk", "l.so", "/pfx", "aarch64-linux-android", release, new Map());
+      "o.apk", "l.so", "/pfx", "aarch64-linux-android", release);
     return text;
   };
   assert.match(await warned(true), /debug key/);
   assert.equal(await warned(false), "");
   assert.equal(await warned(true, "ks"), "");
-});
-
-test("--apk with abstract callbacks finds android.jar and d8 in ANDROID_HOME", async () => {
-  const d8 = "/sdk/build-tools/35.0.0/d8";
-  const { host, calls } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]), "b/woven/classes.dex": new Uint8Array([6]), [d8]: new Uint8Array([1]) });
-  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true,
-    callbacks: ["android/net/ConnectivityManager$NetworkCallback#onLost(Landroid/net/Network;)V"] }, "fw.dex");
-  const [javac, dex] = calls;
-  assert.deepEqual([javac[0], dex[0]], ["/jdk/bin/javac", d8]);
-  assert.equal(javac[javac.indexOf("-classpath") + 1], "/sdk/platforms/android-29/android.jar");
-  assert.equal(dex[dex.indexOf("--lib") + 1], "/sdk/platforms/android-29/android.jar");
-  assert.ok(dex.includes("fw.dex"));
 });
 
 test("on Windows the SDK tools are found as .exe and the .bat wrappers (d8, apksigner) run their jars", async () => {
@@ -294,7 +281,7 @@ test("on Windows the SDK tools are found as .exe and the .bat wrappers (d8, apks
       return { status: 0, stdout: "", stderr: "" };
     },
   };
-  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true, callbacks: [] }, "fw.dex");
+  await buildApk(host, { bundleDir: "b", lib: "b/libapp.so", abi: "x86_64", out: "out.apk", debuggable: true }, "fw.dex");
   assert.deepEqual(calls.map(c => c[0]), [`${bt}/aapt2.exe`, `${bt}/zipalign.exe`, "C:/jdk/bin/java.exe"]);
   assert.deepEqual(calls[2].slice(1, 4), ["-jar", `${bt}/lib/apksigner.jar`, "sign"]);
   calls.length = 0;
@@ -309,8 +296,8 @@ test("on Windows the SDK tools are found as .exe and the .bat wrappers (d8, apks
 test("a failing SDK tool fails the build naming the tool and its output", async () => {
   const { host } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]) });
   const failing = { ...host, runTool: (cmd, args) => cmd === "zipalign" ? { status: 1, stdout: "", stderr: "bad alignment" } : host.runTool(cmd, args) };
-  await assert.rejects(() => buildApk(failing, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /zipalign failed.*bad alignment/s);
-  await assert.rejects(() => buildApk(host, { bundleDir: "missing", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /AndroidManifest/);
+  await assert.rejects(() => buildApk(failing, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: true }, "d"), /zipalign failed.*bad alignment/s);
+  await assert.rejects(() => buildApk(host, { bundleDir: "missing", lib: "l", abi: "x86_64", out: "o", debuggable: true }, "d"), /AndroidManifest/);
 });
 
 test("the firmware is compiled against android-35 and dexed from a jar; the debug key is generated once, locally", async () => {
@@ -345,7 +332,7 @@ test("the user's keystore must exist, and its passwords stay out of the command 
     const { host, calls } = recorder(files);
     const { env } = host;
     host.env = name => vars[name] ?? env(name);
-    await buildApk(host, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: false, callbacks: [] }, "fw.dex");
+    await buildApk(host, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: false }, "fw.dex");
     assert.ok(!calls.some(c => c[0].endsWith("keytool")), "no key is made");
     const args = calls.at(-1);
     return args.slice(args.indexOf("--ks"), args.indexOf("--v4-signing-enabled"));
@@ -381,24 +368,24 @@ test("a reused bundle directory keeps nothing an earlier build generated", async
   const removed = [];
   host.removeDir = path => removed.push(path);
   written.set("o.bundle/classes.dex", new Uint8Array(1));
-  await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false, weaveBundle);
+  await writeAppBundle(host, app, "android", new Map(), undefined, "o", undefined, false, bundleDex);
   assert.deepEqual(removed, ["o.bundle/classes.dex"]);
 });
 
-test("a build without --apk weaves its callbacks into the dex of the firmware too", async () => {
-  const { host, calls } = recorder({ "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)), "o.bundle/classes.dex": new Uint8Array([6]) });
+test("a build without --apk writes classes.dex when the program has extra Java classes", async () => {
+  const { host, calls, written } = recorder({ "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)), "o.bundle/host-dex/classes.dex": new Uint8Array([6]) });
   host.assetDirectory = () => ["LapisActivity.java"];
-  const callbacks = ["android/net/ConnectivityManager$NetworkCallback#onLost(Landroid/net/Network;)V"];
-  await writeAppBundle(host, app, "android", new Map([["abstractCallbacks", callbacks]]), "/pfx", "o", undefined, false, weaveBundle);
-  const [firmware, woven] = calls.filter(c => c[0] === "d8");
+  const parts = { classes: new Map([["lith.ffi.Made_1", new Uint8Array([7])]]), jars: [], receivers: [], referenced: [], resources: undefined };
+  await writeAppBundle(host, app, "android", new Map(), "/pfx", "o", undefined, false, bundleDex, parts);
+  const [firmware] = calls.filter(c => c[0] === "d8");
   assert.equal(firmware[firmware.indexOf("--output") + 1], "o.bundle/host-dex");
-  assert.ok(woven.includes("o.bundle/host-dex/classes.dex") && woven[woven.indexOf("--output") + 1] === "o.bundle");
+  assert.deepEqual(written.get("o.bundle/classes.dex"), new Uint8Array([6]));
 });
 
 test("a tool that did not start says where it was looked for", async () => {
   const { host } = recorder({ "b/AndroidManifest.xml": new Uint8Array([1]) });
   const missing = { ...host, runTool: () => ({ status: -1, stdout: "", stderr: "ENOENT" }) };
-  await assert.rejects(() => buildApk(missing, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: true, callbacks: [] }, "d"), /ANDROID_HOME\/build-tools/);
+  await assert.rejects(() => buildApk(missing, { bundleDir: "b", lib: "l", abi: "x86_64", out: "o", debuggable: true }, "d"), /ANDROID_HOME\/build-tools/);
 });
 
 test("a signal to the driver ends a tool of the SDK that is running", { skip: process.platform === "win32" }, async t => {

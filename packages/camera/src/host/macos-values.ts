@@ -1,11 +1,12 @@
 import { PlatformError } from "@lapisui/capability-types";
 
 // AVAuthorizationStatus raw values: 0 notDetermined, 1 restricted, 2 denied, 3 authorized.
-export function permission(status: bigint): "prompt" | "granted" | "denied" {
+export function permission(status: bigint): "prompt" | "granted" | "denied" | "restricted" {
   switch (status) {
     case 0n: return "prompt";
+    case 1n: return "restricted";
+    case 2n: return "denied";
     case 3n: return "granted";
-    case 1n: case 2n: return "denied";
     default: throw new PlatformError("INTERNAL", "unknown camera authorization status");
   }
 }

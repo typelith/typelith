@@ -12,12 +12,8 @@ pub use lith_core_napi;
 pub use lith_db_sqlite;
 pub use lith_image;
 pub use lith_quickjs;
-#[cfg(target_os = "android")]
-pub use lith_jni;
 #[cfg(target_os = "linux")]
 pub use lith_secret_service;
-#[cfg(windows)]
-pub use lith_winrt;
 
 // The single archive also omits optional shards. A provider in the selected runtime takes precedence over this hint.
 lith::manifest!(

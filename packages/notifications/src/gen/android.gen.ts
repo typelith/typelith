@@ -3,22 +3,22 @@
 import { jni } from "lith:ffi";
 
 const $LapisReceiver = jni.find("lith.lapis.LapisReceiver");
-const $LapisReceiver_addInteractionListener = $LapisReceiver.staticMethod("addInteractionListener", { arguments: ["lith.lapis.LapisReceiver$InteractionListener?"], return: "int" });
-const $LapisReceiver_removeInteractionListener = $LapisReceiver.staticMethod("removeInteractionListener", { arguments: ["int"], return: "void" });
-const $LapisReceiver_pendingInteractions = $LapisReceiver.staticMethod("pendingInteractions", { arguments: ["android.content.Context?"], return: "java.lang.String?[]?", thread: "pool" });
-const $LapisReceiver_ackInteraction = $LapisReceiver.staticMethod("ackInteraction", { arguments: ["android.content.Context?", "java.lang.String?"], return: "void", thread: "pool" });
-const $LapisReceiver_notificationPendingIntent = $LapisReceiver.staticMethod("notificationPendingIntent", { arguments: ["android.content.Context?", "java.lang.String?", "java.lang.String?", "boolean"], return: "android.app.PendingIntent?" });
-const $LapisReceiver_requireAuthentication = $LapisReceiver.staticMethod("requireAuthentication", { arguments: ["android.app.Notification$Action$Builder?"], return: "void" });
+const $LapisReceiver_$s_addInteractionListener = $LapisReceiver.staticMethod("addInteractionListener", { arguments: ["lith.lapis.LapisReceiver$InteractionListener?"], return: "int" });
+const $LapisReceiver_$s_removeInteractionListener = $LapisReceiver.staticMethod("removeInteractionListener", { arguments: ["int"], return: "void" });
+const $LapisReceiver_$s_pendingInteractions = $LapisReceiver.staticMethod("pendingInteractions", { arguments: ["android.content.Context?"], return: "java.lang.String?[]?", thread: "pool" });
+const $LapisReceiver_$s_ackInteraction = $LapisReceiver.staticMethod("ackInteraction", { arguments: ["android.content.Context?", "java.lang.String?"], return: "void", thread: "pool" });
+const $LapisReceiver_$s_notificationPendingIntent = $LapisReceiver.staticMethod("notificationPendingIntent", { arguments: ["android.content.Context?", "java.lang.String?", "java.lang.String?", "boolean"], return: "android.app.PendingIntent?" });
+const $LapisReceiver_$s_requireAuthentication = $LapisReceiver.staticMethod("requireAuthentication", { arguments: ["android.app.Notification$Action$Builder?"], return: "void" });
 /** `lith.lapis.LapisReceiver` */
 export class LapisReceiver extends jni.JavaObject<"lith.lapis.LapisReceiver" | "android.content.BroadcastReceiver" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisReceiver">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisReceiver"> | null): LapisReceiver | null { return object && new LapisReceiver(object); }
-  static addInteractionListener(p0: jni.JavaObject<"lith.lapis.LapisReceiver$InteractionListener"> | null): number { return $LapisReceiver_addInteractionListener(p0); }
-  static removeInteractionListener(p0: number): void { $LapisReceiver_removeInteractionListener(p0); }
-  static pendingInteractions(p0: jni.JavaObject<"android.content.Context"> | null): Promise<(string | null)[] | null> { return $LapisReceiver_pendingInteractions(p0); }
-  static ackInteraction(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): Promise<void> { return $LapisReceiver_ackInteraction(p0, p1); }
-  static notificationPendingIntent(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: string | null, p3: boolean): PendingIntent | null { return PendingIntent.$of($LapisReceiver_notificationPendingIntent(p0, p1, p2, p3)); }
-  static requireAuthentication(p0: jni.JavaObject<"android.app.Notification$Action$Builder"> | null): void { $LapisReceiver_requireAuthentication(p0); }
+  static addInteractionListener(p0: jni.JavaObject<"lith.lapis.LapisReceiver$InteractionListener"> | null): number { return $LapisReceiver_$s_addInteractionListener(p0); }
+  static removeInteractionListener(p0: number): void { $LapisReceiver_$s_removeInteractionListener(p0); }
+  static pendingInteractions(p0: jni.JavaObject<"android.content.Context"> | null): Promise<(string | null)[] | null> { return $LapisReceiver_$s_pendingInteractions(p0); }
+  static ackInteraction(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): Promise<void> { return $LapisReceiver_$s_ackInteraction(p0, p1); }
+  static notificationPendingIntent(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: string | null, p3: boolean): PendingIntent | null { return PendingIntent.$of($LapisReceiver_$s_notificationPendingIntent(p0, p1, p2, p3)); }
+  static requireAuthentication(p0: jni.JavaObject<"android.app.Notification$Action$Builder"> | null): void { $LapisReceiver_$s_requireAuthentication(p0); }
 }
 
 const $LapisReceiver_InteractionListener = jni.find("lith.lapis.LapisReceiver$InteractionListener");
@@ -57,13 +57,13 @@ export class NotificationManager extends jni.JavaObject<"android.app.Notificatio
 }
 
 const $NotificationChannel = jni.find("android.app.NotificationChannel");
-const $NotificationChannel_create = $NotificationChannel.constructorMethod({ arguments: ["java.lang.String?", "java.lang.CharSequence?", "int"] });
+const $NotificationChannel_$s_create = $NotificationChannel.constructorMethod({ arguments: ["java.lang.String?", "java.lang.CharSequence?", "int"] });
 const $NotificationChannel_getImportance = $NotificationChannel.method("getImportance", { arguments: [], return: "int" });
 /** `android.app.NotificationChannel` */
 export class NotificationChannel extends jni.JavaObject<"android.app.NotificationChannel" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.app.NotificationChannel">) { super(object); }
   static $of(object: jni.Instance<"android.app.NotificationChannel"> | null): NotificationChannel | null { return object && new NotificationChannel(object); }
-  static create(p0: string | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: number): NotificationChannel { return new NotificationChannel($NotificationChannel_create(p0, p1, p2)); }
+  static create(p0: string | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: number): NotificationChannel { return new NotificationChannel($NotificationChannel_$s_create(p0, p1, p2)); }
   getImportance(): number { return $NotificationChannel_getImportance(this); }
 }
 
@@ -75,7 +75,7 @@ export class Notification extends jni.JavaObject<"android.app.Notification" | "j
 }
 
 const $Notification_Builder = jni.find("android.app.Notification$Builder");
-const $Notification_Builder_create = $Notification_Builder.constructorMethod({ arguments: ["android.content.Context?", "java.lang.String?"] });
+const $Notification_Builder_$s_create = $Notification_Builder.constructorMethod({ arguments: ["android.content.Context?", "java.lang.String?"] });
 const $Notification_Builder_setSmallIcon = $Notification_Builder.method("setSmallIcon", { arguments: ["int"], return: "android.app.Notification$Builder" });
 const $Notification_Builder_setSmallIconIcon = $Notification_Builder.method("setSmallIcon", { arguments: ["android.graphics.drawable.Icon?"], return: "android.app.Notification$Builder" });
 const $Notification_Builder_setContentTitle = $Notification_Builder.method("setContentTitle", { arguments: ["java.lang.CharSequence?"], return: "android.app.Notification$Builder" });
@@ -92,7 +92,7 @@ const $Notification_Builder_build = $Notification_Builder.method("build", { argu
 export class Notification_Builder extends jni.JavaObject<"android.app.Notification$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.app.Notification$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.app.Notification$Builder"> | null): Notification_Builder | null { return object && new Notification_Builder(object); }
-  static create(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): Notification_Builder { return new Notification_Builder($Notification_Builder_create(p0, p1)); }
+  static create(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): Notification_Builder { return new Notification_Builder($Notification_Builder_$s_create(p0, p1)); }
   setSmallIcon(p0: number): Notification_Builder { return new Notification_Builder($Notification_Builder_setSmallIcon(this, p0)); }
   setSmallIconIcon(p0: jni.JavaObject<"android.graphics.drawable.Icon"> | null): Notification_Builder { return new Notification_Builder($Notification_Builder_setSmallIconIcon(this, p0)); }
   setContentTitle(p0: jni.Input<"java.lang.CharSequence"> | null): Notification_Builder { return new Notification_Builder($Notification_Builder_setContentTitle(this, p0)); }
@@ -115,26 +115,26 @@ export class Notification_Action extends jni.JavaObject<"android.app.Notificatio
 }
 
 const $Notification_Action_Builder = jni.find("android.app.Notification$Action$Builder");
-const $Notification_Action_Builder_create = $Notification_Action_Builder.constructorMethod({ arguments: ["int", "java.lang.CharSequence?", "android.app.PendingIntent?"] });
+const $Notification_Action_Builder_$s_create = $Notification_Action_Builder.constructorMethod({ arguments: ["int", "java.lang.CharSequence?", "android.app.PendingIntent?"] });
 const $Notification_Action_Builder_addRemoteInput = $Notification_Action_Builder.method("addRemoteInput", { arguments: ["android.app.RemoteInput?"], return: "android.app.Notification$Action$Builder" });
 const $Notification_Action_Builder_build = $Notification_Action_Builder.method("build", { arguments: [], return: "android.app.Notification$Action" });
 /** `android.app.Notification$Action$Builder` */
 export class Notification_Action_Builder extends jni.JavaObject<"android.app.Notification$Action$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.app.Notification$Action$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.app.Notification$Action$Builder"> | null): Notification_Action_Builder | null { return object && new Notification_Action_Builder(object); }
-  static create(p0: number, p1: jni.Input<"java.lang.CharSequence"> | null, p2: jni.JavaObject<"android.app.PendingIntent"> | null): Notification_Action_Builder { return new Notification_Action_Builder($Notification_Action_Builder_create(p0, p1, p2)); }
+  static create(p0: number, p1: jni.Input<"java.lang.CharSequence"> | null, p2: jni.JavaObject<"android.app.PendingIntent"> | null): Notification_Action_Builder { return new Notification_Action_Builder($Notification_Action_Builder_$s_create(p0, p1, p2)); }
   addRemoteInput(p0: jni.JavaObject<"android.app.RemoteInput"> | null): Notification_Action_Builder { return new Notification_Action_Builder($Notification_Action_Builder_addRemoteInput(this, p0)); }
   build(): Notification_Action { return new Notification_Action($Notification_Action_Builder_build(this)); }
 }
 
 const $Notification_BigTextStyle = jni.find("android.app.Notification$BigTextStyle");
-const $Notification_BigTextStyle_create = $Notification_BigTextStyle.constructorMethod({ arguments: [] });
+const $Notification_BigTextStyle_$s_create = $Notification_BigTextStyle.constructorMethod({ arguments: [] });
 const $Notification_BigTextStyle_bigText = $Notification_BigTextStyle.method("bigText", { arguments: ["java.lang.CharSequence?"], return: "android.app.Notification$BigTextStyle?" });
 /** `android.app.Notification$BigTextStyle` */
 export class Notification_BigTextStyle extends jni.JavaObject<"android.app.Notification$BigTextStyle" | "android.app.Notification$Style" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.app.Notification$BigTextStyle">) { super(object); }
   static $of(object: jni.Instance<"android.app.Notification$BigTextStyle"> | null): Notification_BigTextStyle | null { return object && new Notification_BigTextStyle(object); }
-  static create(): Notification_BigTextStyle { return new Notification_BigTextStyle($Notification_BigTextStyle_create()); }
+  static create(): Notification_BigTextStyle { return new Notification_BigTextStyle($Notification_BigTextStyle_$s_create()); }
   bigText(p0: jni.Input<"java.lang.CharSequence"> | null): Notification_BigTextStyle | null { return Notification_BigTextStyle.$of($Notification_BigTextStyle_bigText(this, p0)); }
 }
 
@@ -153,25 +153,25 @@ export class RemoteInput extends jni.JavaObject<"android.app.RemoteInput" | "jav
 }
 
 const $RemoteInput_Builder = jni.find("android.app.RemoteInput$Builder");
-const $RemoteInput_Builder_create = $RemoteInput_Builder.constructorMethod({ arguments: ["java.lang.String"] });
+const $RemoteInput_Builder_$s_create = $RemoteInput_Builder.constructorMethod({ arguments: ["java.lang.String"] });
 const $RemoteInput_Builder_setLabel = $RemoteInput_Builder.method("setLabel", { arguments: ["java.lang.CharSequence?"], return: "android.app.RemoteInput$Builder" });
 const $RemoteInput_Builder_build = $RemoteInput_Builder.method("build", { arguments: [], return: "android.app.RemoteInput" });
 /** `android.app.RemoteInput$Builder` */
 export class RemoteInput_Builder extends jni.JavaObject<"android.app.RemoteInput$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.app.RemoteInput$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.app.RemoteInput$Builder"> | null): RemoteInput_Builder | null { return object && new RemoteInput_Builder(object); }
-  static create(p0: string): RemoteInput_Builder { return new RemoteInput_Builder($RemoteInput_Builder_create(p0)); }
+  static create(p0: string): RemoteInput_Builder { return new RemoteInput_Builder($RemoteInput_Builder_$s_create(p0)); }
   setLabel(p0: jni.Input<"java.lang.CharSequence"> | null): RemoteInput_Builder { return new RemoteInput_Builder($RemoteInput_Builder_setLabel(this, p0)); }
   build(): RemoteInput { return new RemoteInput($RemoteInput_Builder_build(this)); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }
 
 const $R_drawable = jni.find("android.R$drawable");
@@ -183,10 +183,10 @@ export class R_drawable extends jni.JavaObject<"android.R$drawable" | "java.lang
 }
 
 const $Icon = jni.find("android.graphics.drawable.Icon");
-const $Icon_createWithData = $Icon.staticMethod("createWithData", { arguments: ["byte[]?", "int", "int"], return: "android.graphics.drawable.Icon?" });
+const $Icon_$s_createWithData = $Icon.staticMethod("createWithData", { arguments: ["byte[]?", "int", "int"], return: "android.graphics.drawable.Icon?" });
 /** `android.graphics.drawable.Icon` */
 export class Icon extends jni.JavaObject<"android.graphics.drawable.Icon" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.graphics.drawable.Icon">) { super(object); }
   static $of(object: jni.Instance<"android.graphics.drawable.Icon"> | null): Icon | null { return object && new Icon(object); }
-  static createWithData(p0: Uint8Array | jni.JavaObject<"byte[]"> | null, p1: number, p2: number): Icon | null { return Icon.$of($Icon_createWithData(p0, p1, p2)); }
+  static createWithData(p0: Uint8Array | jni.JavaObject<"byte[]"> | null, p1: number, p2: number): Icon | null { return Icon.$of($Icon_$s_createWithData(p0, p1, p2)); }
 }

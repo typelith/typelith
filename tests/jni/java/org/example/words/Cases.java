@@ -61,6 +61,15 @@ public class Cases {
 
     public interface Work { int run(int n) throws IOException; }
 
+    /** An interface that inherits default methods with arguments and void return. */
+    public interface Base {
+        default String greet(String who, int times) { return who + "x" + times; }
+        default void noop(Object arg) {}
+    }
+    public interface Derived extends Base {
+        int value();
+    }
+
     /** Runs work on a new thread and waits for it, whatever this thread is. */
     public static int elsewhere(Work work, int n) throws Exception {
         FutureTask<Integer> task = new FutureTask<>(() -> work.run(n));

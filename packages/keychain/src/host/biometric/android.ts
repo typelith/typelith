@@ -7,7 +7,7 @@ import { passwordOf, withPassword } from "../password.js";
 import type * as Contract from "../../contract.ts";
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
 import { activity, application } from "@typelith/bindgen-android/context";
-import { javaError, javaErrorName } from "@typelith/bindgen-android/errors";
+import { javaCallAsync, javaErrorName } from "@typelith/bindgen-android/errors";
 import type { Cipher } from "../../gen/android.gen.js";
 import { BiometricPrompt_Builder, BiometricPrompt_CryptoObject, CancellationSignal, Context, DialogInterface_OnClickListener } from "../../gen/android-biometric.gen.js";
 import { KEYCHAIN_ERRORS, checkSize, serviceDir, unlockedOnly } from "../android-map.js";
@@ -28,15 +28,12 @@ const ERROR_NO_BIOMETRICS = 11;
 const ERROR_HW_NOT_PRESENT = 12;
 const ERROR_NEGATIVE_BUTTON = 13;
 
-let appContext: Context | undefined;
-const bioApp = (): Context => appContext ??= new Context(application());
-
 /** Asks for the biometric that lets `cipher` run, once. */
-async function unlock(title: string, cipher: Cipher): Promise<void> {
-  try {
+function unlock(title: string, cipher: Cipher): Promise<void> {
+  return javaCallAsync(async () => {
     using act = activity();
     using actCtx = act === null ? null : act.as("android.content.Context");
-    using executor = bioApp().getMainExecutor();
+    using executor = new Context(application()).getMainExecutor();
     if (executor === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
     using builder = BiometricPrompt_Builder.create(actCtx ?? application());
     const done = Promise.withResolvers<void>();
@@ -95,9 +92,7 @@ async function unlock(title: string, cipher: Cipher): Promise<void> {
     using cb = cbExt.create();
     prompt.authenticate(crypto, cancel, executor, cb);
     return await done.promise;
-  } catch (error) {
-    throw javaError(error, KEYCHAIN_ERRORS);
-  }
+  }, KEYCHAIN_ERRORS);
 }
 
 function refuseSilence(opts: Contract.KeychainOptions | undefined): void {

@@ -8,8 +8,9 @@ import { jni } from "lith:ffi";
 import * as fs from "lith:fs";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
+import { withCloseableAsync } from "@typelith/bindgen-android/closeable";
 import { application, systemService } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
 import {
   BitmapFactory, Bitmap_CompressFormat, Build_VERSION, ByteArrayOutputStream, ClipData,
   type ClipData_Item, ClipboardManager, Context, PersistableBundle, Uri,
@@ -23,8 +24,7 @@ const CHUNK_BYTES = 65536;
 const STAGED_PREFIX = "clip-";
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+const app = (): Context => new Context(application());
 
 const isPng = (bytes: Uint8Array): boolean =>
   bytes.byteLength >= PNG_MAGIC.length && PNG_MAGIC.every((b, i) => bytes[i] === b);
@@ -42,10 +42,6 @@ function manager(): ClipboardManager {
   return new ClipboardManager(raw.as("android.content.ClipboardManager"));
 }
 
-async function run<T>(fn: () => Promise<T>): Promise<T> {
-  try { return await fn(); } catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
-}
-
 /** The first item's text, html, image or null for an empty / foreign clipboard, with every handle closed. */
 async function firstItem<T>(read: (item: ClipData_Item) => T | Promise<T>): Promise<T | null> {
   using cm = manager();
@@ -55,7 +51,7 @@ async function firstItem<T>(read: (item: ClipData_Item) => T | Promise<T>): Prom
   return item === null ? null : await read(item);
 }
 
-export const has: typeof Contract.has = kind => run(async () => {
+export const has: typeof Contract.has = kind => javaCallAsync(async () => {
   using cm = manager();
   using description = await cm.getPrimaryClipDescription();
   if (description === null) return false;
@@ -63,7 +59,7 @@ export const has: typeof Contract.has = kind => run(async () => {
   return description.hasMimeType(MIME[kind]) || (kind === "text" && description.hasMimeType(MIME.html));
 });
 
-export const readText: typeof Contract.readText = () => run(async () => {
+export const readText: typeof Contract.readText = () => javaCallAsync(async () => {
   const ctx = application();
   return (await firstItem(async item => {
     using text = item.getText();
@@ -73,9 +69,9 @@ export const readText: typeof Contract.readText = () => run(async () => {
   })) ?? "";
 });
 
-export const readHtml: typeof Contract.readHtml = () => run(() => firstItem(item => item.getHtmlText()));
+export const readHtml: typeof Contract.readHtml = () => javaCallAsync(() => firstItem(item => item.getHtmlText()));
 
-export const readImagePng: typeof Contract.readImagePng = () => run(async () => {
+export const readImagePng: typeof Contract.readImagePng = () => javaCallAsync(async () => {
   if (!(await has("image"))) return null;
   const ctx = app();
   return await firstItem(async item => {
@@ -83,23 +79,22 @@ export const readImagePng: typeof Contract.readImagePng = () => run(async () => 
     if (uri === null) return null;
     using cr = ctx.getContentResolver();
     if (cr === null) return null;
-    using stream = await cr.openInputStream(uri);
+    const stream = await cr.openInputStream(uri);
     if (stream === null) return null;
     const chunks: Uint8Array[] = [];
-    let total = 0, failed = false;
-    try {
+    const total = await withCloseableAsync(stream, async s => {
+      let bytesRead = 0;
       using buf = jni.box("byte[]", new Uint8Array(CHUNK_BYTES));
       for (;;) {
-        const n = await stream.read(buf);
+        const n = await s.read(buf);
         if (n < 0) break;
         if (n === 0) continue;
         const bytes = buf.as("byte[]");
         chunks.push(n === bytes.byteLength ? bytes : bytes.slice(0, n));
-        total += n;
+        bytesRead += n;
       }
-    } catch (e) { failed = true; throw e; } finally {
-      if (failed) { try { await stream.close_(); } catch {} } else await stream.close_();
-    }
+      return bytesRead;
+    });
     if (total === 0) return null;
     const raw = concat(chunks, total);
     if (isPng(raw)) return raw;
@@ -160,7 +155,7 @@ async function stagePng(bytes: Uint8Array): Promise<Uri> {
   return uri;
 }
 
-export const writeText: typeof Contract.writeText = (text, opts) => run(async () => {
+export const writeText: typeof Contract.writeText = (text, opts) => javaCallAsync(async () => {
   const applied = receipt(opts);
   const clip = ClipData.newPlainText(LABEL, text);
   if (clip === null) throw new PlatformError("INTERNAL");
@@ -168,7 +163,7 @@ export const writeText: typeof Contract.writeText = (text, opts) => run(async ()
   return applied;
 });
 
-export const write: typeof Contract.write = (content, opts) => run(async () => {
+export const write: typeof Contract.write = (content, opts) => javaCallAsync(async () => {
   const applied = receipt(opts);
   const parts = [content.text, content.html, content.url, content.imagePng].filter(p => p !== undefined).length;
   if (parts === 0) throw new PlatformError("UNSUPPORTED_OPTION");
@@ -212,7 +207,7 @@ function plainText(html: string): string {
     .trim();
 }
 
-export const clear: typeof Contract.clear = () => run(async () => {
+export const clear: typeof Contract.clear = () => javaCallAsync(async () => {
   using cm = manager();
   await cm.clearPrimaryClip();
 });

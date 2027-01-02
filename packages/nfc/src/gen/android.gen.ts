@@ -3,20 +3,20 @@
 import { jni } from "lith:ffi";
 
 const $LapisHost = jni.find("lith.lapis.LapisHost");
-const $LapisHost_acquireLock = $LapisHost.staticMethod("acquireLock", { arguments: ["java.lang.String?", "java.lang.Object?", "int"], return: "int", thread: "pool" });
-const $LapisHost_releaseLock = $LapisHost.staticMethod("releaseLock", { arguments: ["java.lang.String?", "int"], return: "void" });
-const $LapisHost_claimSlot = $LapisHost.staticMethod("claimSlot", { arguments: ["java.lang.String?", "java.lang.Object?"], return: "int" });
-const $LapisHost_yieldSlot = $LapisHost.staticMethod("yieldSlot", { arguments: ["java.lang.String?", "int"], return: "void" });
-const $LapisHost_releaseSlot = $LapisHost.staticMethod("releaseSlot", { arguments: ["java.lang.String?", "int"], return: "boolean" });
+const $LapisHost_$s_acquireLock = $LapisHost.staticMethod("acquireLock", { arguments: ["java.lang.String?", "java.lang.Object?", "int"], return: "int", thread: "pool" });
+const $LapisHost_$s_releaseLock = $LapisHost.staticMethod("releaseLock", { arguments: ["java.lang.String?", "int"], return: "void" });
+const $LapisHost_$s_claimSlot = $LapisHost.staticMethod("claimSlot", { arguments: ["java.lang.String?", "java.lang.Object?"], return: "int" });
+const $LapisHost_$s_yieldSlot = $LapisHost.staticMethod("yieldSlot", { arguments: ["java.lang.String?", "int"], return: "void" });
+const $LapisHost_$s_releaseSlot = $LapisHost.staticMethod("releaseSlot", { arguments: ["java.lang.String?", "int"], return: "boolean" });
 /** `lith.lapis.LapisHost` */
 export class LapisHost extends jni.JavaObject<"lith.lapis.LapisHost" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisHost">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisHost"> | null): LapisHost | null { return object && new LapisHost(object); }
-  static acquireLock(p0: string | null, p1: jni.Input<"java.lang.Object"> | null, p2: number): Promise<number> { return $LapisHost_acquireLock(p0, p1, p2); }
-  static releaseLock(p0: string | null, p1: number): void { $LapisHost_releaseLock(p0, p1); }
-  static claimSlot(p0: string | null, p1: jni.Input<"java.lang.Object"> | null): number { return $LapisHost_claimSlot(p0, p1); }
-  static yieldSlot(p0: string | null, p1: number): void { $LapisHost_yieldSlot(p0, p1); }
-  static releaseSlot(p0: string | null, p1: number): boolean { return $LapisHost_releaseSlot(p0, p1); }
+  static acquireLock(p0: string | null, p1: jni.Input<"java.lang.Object"> | null, p2: number): Promise<number> { return $LapisHost_$s_acquireLock(p0, p1, p2); }
+  static releaseLock(p0: string | null, p1: number): void { $LapisHost_$s_releaseLock(p0, p1); }
+  static claimSlot(p0: string | null, p1: jni.Input<"java.lang.Object"> | null): number { return $LapisHost_$s_claimSlot(p0, p1); }
+  static yieldSlot(p0: string | null, p1: number): void { $LapisHost_$s_yieldSlot(p0, p1); }
+  static releaseSlot(p0: string | null, p1: number): boolean { return $LapisHost_$s_releaseSlot(p0, p1); }
 }
 
 const $Activity = jni.find("android.app.Activity");
@@ -88,7 +88,7 @@ export class Application_ActivityLifecycleCallbacks extends jni.JavaObject<"andr
 }
 
 const $NfcAdapter = jni.find("android.nfc.NfcAdapter");
-const $NfcAdapter_getDefaultAdapter = $NfcAdapter.staticMethod("getDefaultAdapter", { arguments: ["android.content.Context?"], return: "android.nfc.NfcAdapter?" });
+const $NfcAdapter_$s_getDefaultAdapter = $NfcAdapter.staticMethod("getDefaultAdapter", { arguments: ["android.content.Context?"], return: "android.nfc.NfcAdapter?" });
 const $NfcAdapter_isEnabled = $NfcAdapter.method("isEnabled", { arguments: [], return: "boolean" });
 const $NfcAdapter_enableReaderMode = $NfcAdapter.method("enableReaderMode", { arguments: ["android.app.Activity?", "android.nfc.NfcAdapter$ReaderCallback?", "int", "android.os.Bundle?"], return: "void", thread: "main" });
 const $NfcAdapter_disableReaderMode = $NfcAdapter.method("disableReaderMode", { arguments: ["android.app.Activity?"], return: "void", thread: "main" });
@@ -101,7 +101,7 @@ export class NfcAdapter extends jni.JavaObject<"android.nfc.NfcAdapter" | "java.
   static readonly FLAG_READER_NFC_F: number = 4;
   static readonly FLAG_READER_NFC_V: number = 8;
   static readonly FLAG_READER_SKIP_NDEF_CHECK: number = 128;
-  static getDefaultAdapter(p0: jni.JavaObject<"android.content.Context"> | null): NfcAdapter | null { return NfcAdapter.$of($NfcAdapter_getDefaultAdapter(p0)); }
+  static getDefaultAdapter(p0: jni.JavaObject<"android.content.Context"> | null): NfcAdapter | null { return NfcAdapter.$of($NfcAdapter_$s_getDefaultAdapter(p0)); }
   isEnabled(): boolean { return $NfcAdapter_isEnabled(this); }
   enableReaderMode(p0: jni.JavaObject<"android.app.Activity"> | null, p1: jni.JavaObject<"android.nfc.NfcAdapter$ReaderCallback"> | null, p2: number, p3: jni.JavaObject<"android.os.Bundle"> | null): Promise<void> { return $NfcAdapter_enableReaderMode(this, p0, p1, p2, p3); }
   disableReaderMode(p0: jni.JavaObject<"android.app.Activity"> | null): Promise<void> { return $NfcAdapter_disableReaderMode(this, p0); }
@@ -135,13 +135,13 @@ export class Tag extends jni.JavaObject<"android.nfc.Tag" | "java.lang.Object" |
 }
 
 const $NdefMessage = jni.find("android.nfc.NdefMessage");
-const $NdefMessage_create = $NdefMessage.constructorMethod({ arguments: ["byte[]?"] });
+const $NdefMessage_$s_create = $NdefMessage.constructorMethod({ arguments: ["byte[]?"] });
 const $NdefMessage_getRecords = $NdefMessage.method("getRecords", { arguments: [], return: "android.nfc.NdefRecord?[]?" });
 /** `android.nfc.NdefMessage` */
 export class NdefMessage extends jni.JavaObject<"android.nfc.NdefMessage" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.nfc.NdefMessage">) { super(object); }
   static $of(object: jni.Instance<"android.nfc.NdefMessage"> | null): NdefMessage | null { return object && new NdefMessage(object); }
-  static create(p0: Uint8Array | jni.JavaObject<"byte[]"> | null): NdefMessage { return new NdefMessage($NdefMessage_create(p0)); }
+  static create(p0: Uint8Array | jni.JavaObject<"byte[]"> | null): NdefMessage { return new NdefMessage($NdefMessage_$s_create(p0)); }
   getRecords(): (NdefRecord | null)[] | null { return $NdefMessage_getRecords(this)?.map(v => NdefRecord.$of(v)) ?? null; }
 }
 
@@ -161,7 +161,7 @@ export class NdefRecord extends jni.JavaObject<"android.nfc.NdefRecord" | "java.
 }
 
 const $Ndef = jni.find("android.nfc.tech.Ndef");
-const $Ndef_get = $Ndef.staticMethod("get", { arguments: ["android.nfc.Tag?"], return: "android.nfc.tech.Ndef?" });
+const $Ndef_$s_get = $Ndef.staticMethod("get", { arguments: ["android.nfc.Tag?"], return: "android.nfc.tech.Ndef?" });
 const $Ndef_getNdefMessage = $Ndef.method("getNdefMessage", { arguments: [], return: "android.nfc.NdefMessage?", thread: "pool" });
 const $Ndef_writeNdefMessage = $Ndef.method("writeNdefMessage", { arguments: ["android.nfc.NdefMessage?"], return: "void", thread: "pool" });
 const $Ndef_connect = $Ndef.method("connect", { arguments: [], return: "void", thread: "pool" });
@@ -171,7 +171,7 @@ const $Ndef_isConnected = $Ndef.method("isConnected", { arguments: [], return: "
 export class Ndef extends jni.JavaObject<"android.nfc.tech.Ndef" | "java.lang.Object" | "android.nfc.tech.TagTechnology" | "java.io.Closeable"> {
   constructor(object: jni.Instance<"android.nfc.tech.Ndef">) { super(object); }
   static $of(object: jni.Instance<"android.nfc.tech.Ndef"> | null): Ndef | null { return object && new Ndef(object); }
-  static get(p0: jni.JavaObject<"android.nfc.Tag"> | null): Ndef | null { return Ndef.$of($Ndef_get(p0)); }
+  static get(p0: jni.JavaObject<"android.nfc.Tag"> | null): Ndef | null { return Ndef.$of($Ndef_$s_get(p0)); }
   async getNdefMessage(): Promise<NdefMessage | null> { return NdefMessage.$of(await $Ndef_getNdefMessage(this)); }
   writeNdefMessage(p0: jni.JavaObject<"android.nfc.NdefMessage"> | null): Promise<void> { return $Ndef_writeNdefMessage(this, p0); }
   connect(): Promise<void> { return $Ndef_connect(this); }
@@ -180,7 +180,7 @@ export class Ndef extends jni.JavaObject<"android.nfc.tech.Ndef" | "java.lang.Ob
 }
 
 const $NdefFormatable = jni.find("android.nfc.tech.NdefFormatable");
-const $NdefFormatable_get = $NdefFormatable.staticMethod("get", { arguments: ["android.nfc.Tag?"], return: "android.nfc.tech.NdefFormatable?" });
+const $NdefFormatable_$s_get = $NdefFormatable.staticMethod("get", { arguments: ["android.nfc.Tag?"], return: "android.nfc.tech.NdefFormatable?" });
 const $NdefFormatable_format = $NdefFormatable.method("format", { arguments: ["android.nfc.NdefMessage?"], return: "void", thread: "pool" });
 const $NdefFormatable_connect = $NdefFormatable.method("connect", { arguments: [], return: "void", thread: "pool" });
 const $NdefFormatable_close_ = $NdefFormatable.method("close", { arguments: [], return: "void", thread: "pool" });
@@ -189,7 +189,7 @@ const $NdefFormatable_isConnected = $NdefFormatable.method("isConnected", { argu
 export class NdefFormatable extends jni.JavaObject<"android.nfc.tech.NdefFormatable" | "java.lang.Object" | "android.nfc.tech.TagTechnology" | "java.io.Closeable"> {
   constructor(object: jni.Instance<"android.nfc.tech.NdefFormatable">) { super(object); }
   static $of(object: jni.Instance<"android.nfc.tech.NdefFormatable"> | null): NdefFormatable | null { return object && new NdefFormatable(object); }
-  static get(p0: jni.JavaObject<"android.nfc.Tag"> | null): NdefFormatable | null { return NdefFormatable.$of($NdefFormatable_get(p0)); }
+  static get(p0: jni.JavaObject<"android.nfc.Tag"> | null): NdefFormatable | null { return NdefFormatable.$of($NdefFormatable_$s_get(p0)); }
   format(p0: jni.JavaObject<"android.nfc.NdefMessage"> | null): Promise<void> { return $NdefFormatable_format(this, p0); }
   connect(): Promise<void> { return $NdefFormatable_connect(this); }
   close_(): Promise<void> { return $NdefFormatable_close_(this); }
@@ -197,7 +197,7 @@ export class NdefFormatable extends jni.JavaObject<"android.nfc.tech.NdefFormata
 }
 
 const $IsoDep = jni.find("android.nfc.tech.IsoDep");
-const $IsoDep_get = $IsoDep.staticMethod("get", { arguments: ["android.nfc.Tag?"], return: "android.nfc.tech.IsoDep?" });
+const $IsoDep_$s_get = $IsoDep.staticMethod("get", { arguments: ["android.nfc.Tag?"], return: "android.nfc.tech.IsoDep?" });
 const $IsoDep_transceive = $IsoDep.method("transceive", { arguments: ["byte[]?"], return: "byte[]?", thread: "pool" });
 const $IsoDep_connect = $IsoDep.method("connect", { arguments: [], return: "void", thread: "pool" });
 const $IsoDep_close_ = $IsoDep.method("close", { arguments: [], return: "void", thread: "pool" });
@@ -206,7 +206,7 @@ const $IsoDep_isConnected = $IsoDep.method("isConnected", { arguments: [], retur
 export class IsoDep extends jni.JavaObject<"android.nfc.tech.IsoDep" | "java.lang.Object" | "android.nfc.tech.TagTechnology" | "java.io.Closeable"> {
   constructor(object: jni.Instance<"android.nfc.tech.IsoDep">) { super(object); }
   static $of(object: jni.Instance<"android.nfc.tech.IsoDep"> | null): IsoDep | null { return object && new IsoDep(object); }
-  static get(p0: jni.JavaObject<"android.nfc.Tag"> | null): IsoDep | null { return IsoDep.$of($IsoDep_get(p0)); }
+  static get(p0: jni.JavaObject<"android.nfc.Tag"> | null): IsoDep | null { return IsoDep.$of($IsoDep_$s_get(p0)); }
   transceive(p0: Uint8Array | jni.JavaObject<"byte[]"> | null): Promise<Uint8Array | null> { return $IsoDep_transceive(this, p0); }
   connect(): Promise<void> { return $IsoDep_connect(this); }
   close_(): Promise<void> { return $IsoDep_close_(this); }

@@ -1,12 +1,8 @@
 {
-  "android/android/android.gen.jni.json": "0f4f2d567176ad17e5ff773c57566fae13a4f11284f6652e4bca05b99ce40166",
-  "android/android/android.gen.ts": "f3d2d5eba7df6d6c69d9f3922ac93d19b83adb1b1fe6d006ce22dc941c238000",
-  "android/sensors/android.gen.ts": "92d522980ba1211e08353fb102598e2444c6d1601340b8fff857626623bf796d",
-  "android/sensors/sensors.gen.jni.json": "3a4adad1a6176ff5fa0d9cdcbfb3ecb3e41257f69630d6dbe3835d0fbefabeb9",
   "apple/LocalAuthentication/LocalAuthentication.gen.swift": "3d1a8faa7ae702cb79028e622ab1be0674161dde1411ec262013b5cc8328d0d1",
   "apple/LocalAuthentication/ios.gen.ts": "6224798525baeb3650a13038b1206392df80daa6580432f908a83ceb1717177d",
   "apple/StoreKit/StoreKit.gen.swift": "b03eb1bbd1e44e22a9e14e87c25b9be53f7a934bd1abb1cb56a2d97203568246",
-  "apple/StoreKit/ios.gen.ts": "06b95f343293298dd0c69596824258153ac18f46df62da3d10e6fbe32c4f927a",
+  "apple/StoreKit/ios.gen.ts": "b18a10a0041af594be30f2c7195524891dce38e6e90b0319c91d2675a2ca28ce",
   "apple/UIKit/UIKit.gen.swift": "2a495c076fe305c39b33b78f4d8c3cf9273d14d9cc6f2d3b22e15ba074e49562",
   "apple/UIKit/ios.gen.ts": "ba70ad933a97a64db58831ea82a02fc7554000a999574a1021c11ed3ba45a46f",
   "dbus/notifications/linux.gen.ts": "8afb828bb125b9f78157150e59ad022d479274d1e9425d0815ecf907bd70e5ee",

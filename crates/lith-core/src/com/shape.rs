@@ -3,8 +3,8 @@ use super::callee::Machine;
 use super::metadata::{self, Found, Pass};
 use super::types::{Scalar, Signature, Type};
 use super::{Entry, Fail, Result};
-use crate::winrt::call::Leaf;
-use crate::winrt::Guid;
+use super::call::Leaf;
+use super::abi::Guid;
 use std::sync::Arc;
 
 pub(super) enum Shape {
@@ -225,5 +225,32 @@ impl Method {
         };
         let id = *e.interface.ids.first().ok_or_else(|| Fail::Type(format!("{label} has no interface")))?;
         Ok(Method { label, id, slot: e.slot, arguments, result })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::call::tests::{aggregates, Field};
+
+    fn declared(of: &Field) -> Type {
+        match of {
+            Field::Single => Type::Scalar(Scalar::Single),
+            Field::Double => Type::Scalar(Scalar::Double),
+            Field::Int32 => Type::Scalar(Scalar::Int32),
+            Field::Struct(of) => Type::Struct("Probe".into(), of.iter().map(|f| ("field".into(), declared(f).into())).collect()),
+        }
+    }
+
+    /// The tests of `winrt::call` go on from these places.
+    #[test]
+    fn a_struct_has_its_fields_where_c_has_them() {
+        for (row, of) in aggregates() {
+            let mut want = Vec::new();
+            let size = of.leaves(0, &mut want);
+            let Machine::Struct(found, leaves) = shape(&declared(&of)).unwrap().machine() else { panic!("{row:?}") };
+            let places = |all: &[Leaf]| all.iter().map(|l| (l.offset, l.width, l.float)).collect::<Vec<_>>();
+            assert_eq!((found, places(&leaves)), (size, places(&want)), "{row:?}");
+        }
     }
 }

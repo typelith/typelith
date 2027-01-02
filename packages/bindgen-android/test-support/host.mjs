@@ -6,7 +6,7 @@ import { registerHooks } from "node:module";
 export async function androidHost(url, definitions) {
   const fixture = "data:text/javascript," + encodeURIComponent(definitions) + "#" + encodeURIComponent(url.href);
   const hook = registerHooks({ resolve(specifier, context, next) {
-    if (context.parentURL === url.href && (specifier.includes("/gen/") || specifier.endsWith("/android-bridge.js") || specifier === "@typelith/bindgen-android/context"))
+    if (context.parentURL === url.href && (specifier.includes("/gen/") || specifier === "@typelith/bindgen-android/context"))
       return { url: fixture, shortCircuit: true };
     return next(specifier, context);
   } });

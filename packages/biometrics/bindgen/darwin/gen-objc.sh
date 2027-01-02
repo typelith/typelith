@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc LocalAuthentication --ffi --platform macos \
+"$lith" bindgen objc LocalAuthentication --platform macos \
   --roots LAContext \
   --members LAContext=init,canEvaluatePolicyError,evaluatePolicyLocalizedReasonReply,localizedCancelTitle \
   --package -o "${1:-$pkg}" --name macos.gen.ts

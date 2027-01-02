@@ -3,12 +3,12 @@
 import { jni } from "lith:ffi";
 
 const $LapisActivity = jni.find("lith.lapis.LapisActivity");
-const $LapisActivity_setShortcuts = $LapisActivity.staticMethod("setShortcuts", { arguments: ["int", "int[]?", "lith.lapis.LapisActivity$ShortcutListener?", "lith.lapis.LapisActivity$ShortcutProvider?"], return: "int", thread: "main" });
+const $LapisActivity_$s_setShortcuts = $LapisActivity.staticMethod("setShortcuts", { arguments: ["int", "int[]?", "lith.lapis.LapisActivity$ShortcutListener?", "lith.lapis.LapisActivity$ShortcutProvider?"], return: "int", thread: "main" });
 /** `lith.lapis.LapisActivity` */
 export class LapisActivity extends jni.JavaObject<"lith.lapis.LapisActivity" | "android.app.Activity" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisActivity">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisActivity"> | null): LapisActivity | null { return object && new LapisActivity(object); }
-  static setShortcuts(p0: number, p1: Int32Array | jni.JavaObject<"int[]"> | null, p2: jni.JavaObject<"lith.lapis.LapisActivity$ShortcutListener"> | null, p3: jni.JavaObject<"lith.lapis.LapisActivity$ShortcutProvider"> | null): Promise<number> { return $LapisActivity_setShortcuts(p0, p1, p2, p3); }
+  static setShortcuts(p0: number, p1: Int32Array | jni.JavaObject<"int[]"> | null, p2: jni.JavaObject<"lith.lapis.LapisActivity$ShortcutListener"> | null, p3: jni.JavaObject<"lith.lapis.LapisActivity$ShortcutProvider"> | null): Promise<number> { return $LapisActivity_$s_setShortcuts(p0, p1, p2, p3); }
 }
 
 const $LapisActivity_ShortcutListener = jni.find("lith.lapis.LapisActivity$ShortcutListener");
@@ -48,31 +48,31 @@ export class LapisActivity_ShortcutProvider extends jni.JavaObject<"lith.lapis.L
 }
 
 const $KeyboardShortcutInfo = jni.find("android.view.KeyboardShortcutInfo");
-const $KeyboardShortcutInfo_create = $KeyboardShortcutInfo.constructorMethod({ arguments: ["java.lang.CharSequence?", "int", "int"] });
+const $KeyboardShortcutInfo_$s_create = $KeyboardShortcutInfo.constructorMethod({ arguments: ["java.lang.CharSequence?", "int", "int"] });
 /** `android.view.KeyboardShortcutInfo` */
 export class KeyboardShortcutInfo extends jni.JavaObject<"android.view.KeyboardShortcutInfo" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.view.KeyboardShortcutInfo">) { super(object); }
   static $of(object: jni.Instance<"android.view.KeyboardShortcutInfo"> | null): KeyboardShortcutInfo | null { return object && new KeyboardShortcutInfo(object); }
-  static create(p0: jni.Input<"java.lang.CharSequence"> | null, p1: number, p2: number): KeyboardShortcutInfo { return new KeyboardShortcutInfo($KeyboardShortcutInfo_create(p0, p1, p2)); }
+  static create(p0: jni.Input<"java.lang.CharSequence"> | null, p1: number, p2: number): KeyboardShortcutInfo { return new KeyboardShortcutInfo($KeyboardShortcutInfo_$s_create(p0, p1, p2)); }
 }
 
 const $KeyboardShortcutGroup = jni.find("android.view.KeyboardShortcutGroup");
-const $KeyboardShortcutGroup_create = $KeyboardShortcutGroup.constructorMethod({ arguments: ["java.lang.CharSequence?", "java.util.List"] });
+const $KeyboardShortcutGroup_$s_create = $KeyboardShortcutGroup.constructorMethod({ arguments: ["java.lang.CharSequence?", "java.util.List"] });
 /** `android.view.KeyboardShortcutGroup` */
 export class KeyboardShortcutGroup extends jni.JavaObject<"android.view.KeyboardShortcutGroup" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.view.KeyboardShortcutGroup">) { super(object); }
   static $of(object: jni.Instance<"android.view.KeyboardShortcutGroup"> | null): KeyboardShortcutGroup | null { return object && new KeyboardShortcutGroup(object); }
-  static create(p0: jni.Input<"java.lang.CharSequence"> | null, p1: jni.JavaObject<"java.util.List">): KeyboardShortcutGroup { return new KeyboardShortcutGroup($KeyboardShortcutGroup_create(p0, p1)); }
+  static create(p0: jni.Input<"java.lang.CharSequence"> | null, p1: jni.JavaObject<"java.util.List">): KeyboardShortcutGroup { return new KeyboardShortcutGroup($KeyboardShortcutGroup_$s_create(p0, p1)); }
 }
 
 const $ArrayList = jni.find("java.util.ArrayList");
-const $ArrayList_create = $ArrayList.constructorMethod({ arguments: [] });
+const $ArrayList_$s_create = $ArrayList.constructorMethod({ arguments: [] });
 const $ArrayList_add = $ArrayList.method("add", { arguments: ["java.lang.Object?"], return: "boolean" });
 /** `java.util.ArrayList` */
 export class ArrayList extends jni.JavaObject<"java.util.ArrayList" | "java.util.AbstractList" | "java.util.List" | "java.lang.Object" | "java.util.Collection" | "java.util.RandomAccess" | "java.lang.Cloneable" | "java.io.Serializable"> {
   constructor(object: jni.Instance<"java.util.ArrayList">) { super(object); }
   static $of(object: jni.Instance<"java.util.ArrayList"> | null): ArrayList | null { return object && new ArrayList(object); }
-  static create(): ArrayList { return new ArrayList($ArrayList_create()); }
+  static create(): ArrayList { return new ArrayList($ArrayList_$s_create()); }
   add(p0: jni.Input<"java.lang.Object"> | null): boolean { return $ArrayList_add(this, p0); }
 }
 

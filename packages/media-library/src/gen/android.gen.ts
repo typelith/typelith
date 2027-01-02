@@ -27,25 +27,25 @@ export class ContentResolver extends jni.JavaObject<"android.content.ContentReso
 }
 
 const $ContentValues = jni.find("android.content.ContentValues");
-const $ContentValues_create = $ContentValues.constructorMethod({ arguments: [] });
+const $ContentValues_$s_create = $ContentValues.constructorMethod({ arguments: [] });
 const $ContentValues_put = $ContentValues.method("put", { arguments: ["java.lang.String?", "java.lang.String?"], return: "void" });
 const $ContentValues_putStringInteger = $ContentValues.method("put", { arguments: ["java.lang.String?", "java.lang.Integer?"], return: "void" });
 /** `android.content.ContentValues` */
 export class ContentValues extends jni.JavaObject<"android.content.ContentValues" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.content.ContentValues">) { super(object); }
   static $of(object: jni.Instance<"android.content.ContentValues"> | null): ContentValues | null { return object && new ContentValues(object); }
-  static create(): ContentValues { return new ContentValues($ContentValues_create()); }
+  static create(): ContentValues { return new ContentValues($ContentValues_$s_create()); }
   put(p0: string | null, p1: string | null): void { $ContentValues_put(this, p0, p1); }
   putStringInteger(p0: string | null, p1: number | null): void { $ContentValues_putStringInteger(this, p0, p1); }
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $OutputStream = jni.find("java.io.OutputStream");

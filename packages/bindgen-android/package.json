@@ -8,17 +8,16 @@
   "lith": {
     "ffi": true
   },
-  "description": "Shared Android JNI helpers over `jni` of `lith:ffi` (and legacy Transport for modules not yet migrated)",
+  "description": "Shared Android JNI helpers over `jni` of `lith:ffi`",
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*"
   },
   "exports": {
-    ".": "./src/index.ts",
+    "./closeable": "./src/closeable.ts",
     "./context": "./src/context.ts",
     "./document": "./src/document.ts",
     "./errors": "./src/errors.ts",
-    "./resources": "./src/resources.ts",
-    "./transport": "./src/transport.ts"
+    "./resources": "./src/resources.ts"
   },
   "scripts": {
     "test": "node --test --test-concurrency=1 test/*.test.mjs"

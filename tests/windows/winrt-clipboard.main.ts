@@ -1,4 +1,4 @@
-// The clipboard of Windows through classes that `lith bindgen winmd --ffi` writes: `set <text>` puts the text on it, `get` prints it.
+// The clipboard of Windows through classes that `lith bindgen winmd` writes: `set <text>` puts the text on it, `get` prints it.
 import { argv } from "lith:process";
 import { Clipboard, DataPackage } from "./clipboard.gen.js";
 

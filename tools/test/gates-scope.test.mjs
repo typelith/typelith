@@ -134,8 +134,8 @@ describe("what a changed file reaches", () => {
   it("the Android bindings are compared when one, its script, its class or the generator changes", () => {
     const speech = "packages/speech/";
     for (const path of [speech + "src/gen/android.gen.ts", speech + "bindgen/android/gen.sh", "crates/lapis-host/android/lith/lapis/LapisSpeech.java",
-      "packages/bindgen-android/bindgen/gen-module.sh", src + "bindgen/jvm/jvm-lower.ts"]) does(path, test("bindgen-android-packages"));
-    doesNot(src + "bindgen/jvm/jvm-lower.ts", "compiler/corpus-dev", "rust/default");
+      "packages/bindgen-android/bindgen/gen-module.sh", src + "bindgen/jvm/jvm-emit.ts"]) does(path, test("bindgen-android-packages"));
+    doesNot(src + "bindgen/jvm/jvm-emit.ts", "compiler/corpus-dev", "rust/default");
   });
 
   it("a source of a command runs what starts the command, with what it imports of another; what the host of every lith loads, everything", () => {

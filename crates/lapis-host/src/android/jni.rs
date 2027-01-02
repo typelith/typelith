@@ -4,14 +4,95 @@
 //! (`onExit` and `onWindow`); `JNI_OnLoad` also registers the accessibility
 //! provider's natives (`android::a11y`) and the InputConnection's (`android::ime`).
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
-use lith_core::jni::sys::{jfloatArray, jstring, Env};
+use lith_core::jni::sys::{jclass, jfloatArray, jmethodID, jstring, jvalue, Env, JNIEnv, Vm};
 #[cfg(target_os = "android")]
 use lith_core::jni::sys::{
-    jboolean, jclass, jni_sys, jobject, jvalue, native_method, JNIEnv, JNINativeMethod, JavaVM, Vm,
-    JNI_VERSION_1_6,
+    jboolean, jni_sys, jobject, native_method, JNINativeMethod, JavaVM, JNI_VERSION_1_6,
 };
 #[cfg(target_os = "android")]
 use std::ffi::c_void;
+use parking_lot::Mutex;
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+struct MainHop {
+    vm: Vm,
+    /// GlobalRef of `lith.lapis.LapisNative`.
+    class: usize,
+    /// Static method ID of `LapisNative.post(long)boolean`.
+    post: usize,
+}
+static MAIN_HOP: Mutex<Option<MainHop>> = Mutex::new(None);
+static MAIN_JOBS: Mutex<BTreeMap<u64, Box<dyn FnOnce(Env) + Send>>> = Mutex::new(BTreeMap::new());
+static MAIN_CLOSED: AtomicBool = AtomicBool::new(false);
+static NEXT_JOB: AtomicU64 = AtomicU64::new(1);
+
+/// Installs the main-Looper hop on `lith.lapis.LapisNative.post(long)boolean`.
+///
+/// # Safety
+/// `vm` is the process `JavaVM`, `env` is a live `JNIEnv` of the calling thread, and `class` is a live reference to `LapisNative`.
+unsafe fn install_main(vm: Vm, env: Env, class: jclass) -> bool {
+    // SAFETY: caller guarantees `class` is `LapisNative`.
+    let post = unsafe { env.method_id(class, "post", "(J)Z", true) };
+    if post.is_null() {
+        env.clear_exception();
+        return false;
+    }
+    // SAFETY: `class` is live on `env`.
+    let global = unsafe { env.new_global(class) };
+    if global.is_null() {
+        env.clear_exception();
+        return false;
+    }
+    MAIN_CLOSED.store(false, Ordering::Release);
+    *MAIN_HOP.lock() = Some(MainHop { vm, class: global as usize, post: post as usize });
+    true
+}
+
+/// Closes the main-Looper hop and drops all jobs still queued; later `on_main` calls return false.
+fn stop_main() {
+    let jobs = {
+        let mut jobs = MAIN_JOBS.lock();
+        MAIN_CLOSED.store(true, Ordering::Release);
+        std::mem::take(&mut *jobs)
+    };
+    drop(jobs);
+}
+
+/// Registered native `LapisNative.nativeRun(long)` — invokes the queued closure on Android's main thread.
+extern "system" fn native_run(env: *mut JNIEnv, _: jclass, token: i64) {
+    let job = MAIN_JOBS.lock().remove(&(token as u64));
+    if let Some(f) = job {
+        // SAFETY: JNI passes every registered native the live `JNIEnv*` of the calling Java thread.
+        f(unsafe { Env::from_raw(env) });
+    }
+}
+
+/// Runs `f` on Android's main (UI) thread via `LapisNative.post(token)` -> `nativeRun(token)`.
+/// False when no `LapisNative` hop is installed, the program is exiting, or posting fails (`f` is dropped).
+pub(crate) fn on_main(f: Box<dyn FnOnce(Env) + Send>) -> bool {
+    let Some((vm, class, post)) = MAIN_HOP.lock().as_ref().map(|h| (h.vm, h.class as jclass, h.post as jmethodID)) else {
+        return false;
+    };
+    let token = NEXT_JOB.fetch_add(1, Ordering::Relaxed);
+    {
+        let mut jobs = MAIN_JOBS.lock();
+        if MAIN_CLOSED.load(Ordering::Acquire) {
+            return false;
+        }
+        jobs.insert(token, f);
+    }
+    // SAFETY: `install_main` retained `LapisNative` and resolved `static boolean post(long)`.
+    let posted = unsafe {
+        vm.with_env(|env| env.call_static(b'Z', class, post, &[jvalue { j: token as i64 }]).z && !env.clear_exception())
+    }
+    .unwrap_or(false);
+    if !posted {
+        let dropped = MAIN_JOBS.lock().remove(&token);
+        drop(dropped);
+    }
+    posted
+}
 
 /// A `float[]` argument copied out (at most `max` elements).
 pub(crate) fn floats(env: Env, array: jfloatArray, max: usize) -> Vec<f32> {
@@ -118,10 +199,11 @@ mod natives {
     }
 
     /// `lith.lapis.LapisNative`'s natives (firmware LapisNative.java).
-    pub(super) fn table() -> [JNINativeMethod; 14] {
+    pub(super) fn table() -> [JNINativeMethod; 15] {
         [
             native_method(c"nativeTask", c"(Ljava/lang/String;)I", task as *mut c_void),
             native_method(c"nativeMenuResult", c"(JII)V", menu_result as *mut c_void),
+            native_method(c"nativeRun", c"(J)V", super::native_run as *mut c_void),
             native_method(c"nativeStart", c"()I", start as *mut c_void),
             native_method(c"nativeSurfaceCreated", c"(Landroid/view/Surface;Landroid/view/View;)J", surface_created as *mut c_void),
             native_method(c"nativeSurfaceChanged", c"(Landroid/view/Surface;III)V", surface_changed as *mut c_void),
@@ -141,7 +223,7 @@ mod natives {
 #[cfg(target_os = "android")]
 mod vm {
     use super::*;
-    use std::sync::atomic::{AtomicPtr, Ordering};
+    use std::sync::atomic::AtomicPtr;
 
     static VM: AtomicPtr<JavaVM> = AtomicPtr::new(std::ptr::null_mut());
     /// GlobalRef of lith.lapis.LapisNative (a native thread's FindClass would
@@ -206,9 +288,7 @@ mod vm {
                 WINDOW_CLASS.store(window_global, Ordering::Release);
             }
             VM.store(vm, Ordering::Release);
-            // lith-core's generic JNI bridge (lith bindgen android) on this app-class-loader thread; an app
-            // without the firmware's LithProxy simply has no bridge (its calls answer UNSUPPORTED_OS).
-            let _ = lith_core::jni::install(vm, jni.raw());
+            let _ = super::install_main(jvm, jni, global);
             // the AccessibilityNodeProvider's natives (an app without LapisAccessibility has no TalkBack tree).
             crate::android::a11y::install(jni);
             // the InputConnection's natives (an app without LapisInput keeps the View's default IME).
@@ -220,7 +300,7 @@ mod vm {
     pub(crate) fn haptic(sid: u64, kind: u32) {
         use crate::android::host::HOST;
         let epoch = HOST.epoch();
-        let _ = lith_core::jni::on_main(Box::new(move |env| {
+        let _ = super::on_main(Box::new(move |env| {
             if HOST.epoch() != epoch || !HOST.visible() || HOST.session().is_none_or(|s| s.id != sid) { return; }
             let class = CLASS.load(Ordering::Acquire);
             if class.is_null() { return; }
@@ -236,7 +316,7 @@ mod vm {
 
     /// The application's color scheme, for the system bars over it (`LapisWindow.colorScheme`). One window per process.
     pub(crate) fn color_scheme(dark: bool) {
-        let _ = lith_core::jni::on_main(Box::new(move |env| {
+        let _ = super::on_main(Box::new(move |env| {
             let class = CLASS.load(Ordering::Acquire);
             if class.is_null() { return; }
             // SAFETY: JNI_OnLoad retains LapisNative. Its static method takes one int.
@@ -252,7 +332,7 @@ mod vm {
     pub(crate) fn popup_menu(sid: u64, menu: crate::menu::Menu) -> bool {
         use crate::android::host::HOST;
         let epoch = HOST.epoch();
-        lith_core::jni::on_main(Box::new(move |env| {
+        super::on_main(Box::new(move |env| {
             if HOST.epoch() != epoch || !HOST.visible() || HOST.session().is_none_or(|s| s.id != sid) { return; }
             let class = CLASS.load(Ordering::Acquire);
             if class.is_null() { return; }
@@ -298,6 +378,7 @@ mod vm {
     /// `LapisNative.onExit(code)` from the exiting UI worker (T1): attaches
     /// for the call and detaches again.
     pub(crate) fn notify_exit(code: i32) {
+        super::stop_main();
         notify(&ON_EXIT, code);
     }
     // Resolve the bound window on the publishing worker. The Activity
@@ -370,9 +451,75 @@ pub use vm::java_vm;
 pub(crate) use vm::{color_scheme, haptic, notify_exit, notify_window, popup_menu, set_capture_protection, set_title};
 
 #[cfg(test)]
+pub(crate) mod test_main {
+    use super::*;
+    use lith_core::jni::fake;
+    use lith_core::jni::sys::{jobject, native_method};
+    use std::ffi::c_void;
+
+    const CLASS: &str = "lith/lapis/LapisNative";
+    static QUEUE: Mutex<Vec<i64>> = Mutex::new(Vec::new());
+
+    /// Registers `LapisNative` and `post(long)boolean` on `f` (called inside `fake::start`).
+    pub(crate) fn setup(f: &mut fake::Fake) {
+        MAIN_HOP.lock().take();
+        MAIN_JOBS.lock().clear();
+        QUEUE.lock().clear();
+        f.class(CLASS, &[]);
+        f.method(CLASS, "post", "(J)Z", |_, _, a| {
+            // SAFETY: `post(J)Z` takes one `jlong`.
+            QUEUE.lock().push(unsafe { a[0].j });
+            Ok(jvalue { z: true })
+        });
+    }
+
+    /// Registers `nativeRun(J)V` and installs the `LapisNative` main-thread hop on the fake VM.
+    pub(crate) fn install() {
+        fake::as_java_thread(|| unsafe {
+            let env = Env::from_raw(fake::env_ptr());
+            let class = env.find_class(CLASS);
+            assert!(!class.is_null());
+            let methods = [native_method(c"nativeRun", c"(J)V", native_run as *mut c_void)];
+            assert!(env.register_natives(class, &methods));
+            assert!(install_main(Vm::from_raw(fake::vm_ptr()), env, class));
+        });
+    }
+
+    /// Releases the fake `LapisNative` global ref and clears queued jobs.
+    pub(crate) fn uninstall() {
+        if let Some(hop) = MAIN_HOP.lock().take() {
+            fake::as_java_thread(|| unsafe {
+                Env::from_raw(fake::env_ptr()).delete_global(hop.class as jobject);
+            });
+        }
+        MAIN_JOBS.lock().clear();
+        QUEUE.lock().clear();
+    }
+
+    /// Runs every queued `LapisNative.post` token through the registered `nativeRun(J)V`.
+    pub(crate) fn pump() -> usize {
+        let mut ran = 0;
+        loop {
+            let token = {
+                let mut q = QUEUE.lock();
+                if q.is_empty() { return ran; }
+                q.remove(0)
+            };
+            let fp = fake::native_fn("lith/lapis/LapisNative.nativeRun(J)V");
+            let cls = fake::with(|f| f.class_obj(CLASS)) as jclass;
+            // SAFETY: `LapisNative.nativeRun` was registered with signature `(J)V`.
+            let func: extern "system" fn(*mut JNIEnv, jclass, i64) = unsafe { std::mem::transmute(fp) };
+            fake::as_java_thread(|| func(fake::env_ptr(), cls, token));
+            ran += 1;
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use lith_core::jni::fake;
+    use std::sync::{atomic::AtomicUsize, Arc};
 
     #[test]
     fn bounded_floats_and_strings_read_from_env() {
@@ -395,5 +542,47 @@ mod tests {
             assert_eq!(string(env, s, 5), "en-US");
             assert_eq!(string(env, s, 64), "en-US,zh-Hans");
         });
+    }
+
+    #[test]
+    fn on_main_hops_through_lapis_native_and_drops_when_post_fails() {
+        let _g = fake::lock();
+        fake::start(test_main::setup);
+        assert!(!on_main(Box::new(|_| {})), "not installed yet");
+        test_main::install();
+        let ran = Arc::new(AtomicUsize::new(0));
+        let hit = ran.clone();
+        assert!(on_main(Box::new(move |_| { hit.fetch_add(1, Ordering::Relaxed); })));
+        assert_eq!(ran.load(Ordering::Relaxed), 0);
+        assert_eq!(test_main::pump(), 1);
+        assert_eq!(ran.load(Ordering::Relaxed), 1);
+
+        // When LapisNative.post returns false, on_main drops the closure immediately.
+        fake::with(|f| f.method("lith/lapis/LapisNative", "post", "(J)Z", |_, _, _| Ok(jvalue { z: false })));
+        let dropped = Arc::new(AtomicUsize::new(0));
+        struct DropFlag(Arc<AtomicUsize>);
+        impl Drop for DropFlag {
+            fn drop(&mut self) { self.0.fetch_add(1, Ordering::Relaxed); }
+        }
+        let flag = DropFlag(dropped.clone());
+        assert!(!on_main(Box::new(move |_| { let _keep = flag; })));
+        assert_eq!(dropped.load(Ordering::Relaxed), 1);
+        assert!(MAIN_JOBS.lock().is_empty());
+
+        // On program exit, stop_main drops queued jobs, rejects later posts, and stale tokens are no-ops.
+        fake::with(|f| f.method("lith/lapis/LapisNative", "post", "(J)Z", |_, _, _| Ok(jvalue { z: true })));
+        let queued_drop = Arc::new(AtomicUsize::new(0));
+        let flag = DropFlag(queued_drop.clone());
+        assert!(on_main(Box::new(move |_| { let _keep = flag; })));
+        assert_eq!(queued_drop.load(Ordering::Relaxed), 0);
+        stop_main();
+        assert_eq!(queued_drop.load(Ordering::Relaxed), 1);
+        assert!(MAIN_JOBS.lock().is_empty());
+        assert!(!on_main(Box::new(|_| {})));
+        test_main::uninstall();
+
+        let java = include_str!("../../android/lith/lapis/LapisNative.java");
+        assert!(java.contains("private static native void nativeRun(long token);"));
+        assert!(java.contains("static boolean post(long token)"));
     }
 }

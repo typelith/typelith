@@ -3,7 +3,7 @@ import { jni } from "lith:ffi";
 import type * as Contract from "../contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { activity, application, systemService } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCallAsync, javaError } from "@typelith/bindgen-android/errors";
 import { Activity, Build_VERSION, Bundle, Context, Intent } from "../gen/android.gen.js";
 import { decodeAuthenticationResponse, decodeRegistrationResponse, encodeCreationOptions, encodeRequestOptions, mapCredentialException } from "./android-map.js";
 
@@ -14,8 +14,7 @@ const KEY_REG_RESPONSE = "androidx.credentials.BUNDLE_KEY_REGISTRATION_RESPONSE_
 const KEY_AUTH_RESPONSE = "androidx.credentials.BUNDLE_KEY_AUTHENTICATION_RESPONSE_JSON";
 const ACTION_CREDENTIAL_PROVIDER = "android.service.credentials.CredentialProviderService";
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+const app = (): Context => new Context(application());
 
 // API 34+ CredentialManager bindings are resolved lazily so minSdk 29 devices never look up API 34 classes.
 function makeCreds34() {
@@ -93,19 +92,22 @@ function ensureReady(): jni.Instance<"android.app.Activity"> {
   return act;
 }
 
-export const available: typeof Contract.available = async () => {
-  try {
-    app();
-    return hasProvider();
-  } catch (e) {
-    throw javaError(e);
-  }
-};
-
-export const create: typeof Contract.create = async request => {
+export const available: typeof Contract.available = () => javaCallAsync(async () => {
   app();
-  const requestJson = encodeCreationOptions(request);
-  try {
+  return hasProvider();
+});
+
+type Creds34 = ReturnType<typeof makeCreds34>;
+
+interface CredentialFlow {
+  readonly kind: string;
+  readonly extractErrType: (c: Creds34, raw: jni.Instance<"java.lang.Throwable">) => string | null;
+  readonly extractJson: (c: Creds34, raw: jni.Instance<"java.lang.Object">) => string | null;
+  readonly invoke: (c: Creds34, cm: jni.Instance<"android.credentials.CredentialManager">, actCtx: jni.Instance<"android.content.Context">, data: Bundle, candidate: Bundle, executor: jni.JavaObject<"java.util.concurrent.Executor">, receiver: jni.Implementation<"android.os.OutcomeReceiver">) => void;
+}
+
+function runCredential(requestJson: string, flow: CredentialFlow): Promise<string | null> {
+  return javaCallAsync(async () => {
     using act = ensureReady();
     using actCtx = act.as("android.content.Context");
     using rawCm = systemService(CREDENTIAL_SERVICE);
@@ -117,8 +119,6 @@ export const create: typeof Contract.create = async request => {
     const { data, candidate } = requestBundles(requestJson);
     using _data = data;
     using _candidate = candidate;
-    using builder = c.newCreateBuilder(TYPE_PUBLIC_KEY, data, candidate);
-    using req = c.buildCreate(builder);
     const done = Promise.withResolvers<string | null>();
     // OutcomeReceiver runs on the main executor (UI thread): timeout: 0 ensures UI never blocks on TS.
     using receiver = c.OutcomeReceiver.implement({
@@ -126,13 +126,10 @@ export const create: typeof Contract.create = async request => {
         arguments: ["java.lang.Object?"], return: "void", timeout: 0,
         call(raw) {
           using _raw = raw;
-          if (raw === null) { done.reject(new PlatformError("CORRUPT", "empty passkey registration response")); return; }
+          if (raw === null) { done.reject(new PlatformError("CORRUPT", `empty passkey ${flow.kind} response`)); return; }
           try {
-            using resp = raw.as("android.credentials.CreateCredentialResponse");
-            using rawData = c.createResponseData(resp);
-            using respData = Bundle.$of(rawData);
-            const json = respData?.getString(KEY_REG_RESPONSE) ?? null;
-            if (json === null) done.reject(new PlatformError("INTERNAL", "missing registration response JSON"));
+            const json = flow.extractJson(c, raw);
+            if (json === null) done.reject(new PlatformError("INTERNAL", `missing ${flow.kind} response JSON`));
             else done.resolve(json);
           } catch (e) { done.reject(javaError(e)); }
         },
@@ -143,83 +140,66 @@ export const create: typeof Contract.create = async request => {
           using _raw = raw;
           if (raw === null) { done.reject(new PlatformError("INTERNAL", "CredentialManager error")); return; }
           try {
-            using err = raw.as("android.credentials.CreateCredentialException");
-            const type = c.createErrType(err);
-            const msg = c.errMessage(raw);
+            const type = flow.extractErrType(c, raw);
             const code = mapCredentialException(type);
             if (code === "USER_CANCELLED") done.resolve(null);
-            else done.reject(new PlatformError(code, msg ?? type ?? "CredentialManager error"));
+            else done.reject(new PlatformError(code, c.errMessage(raw) ?? type ?? "CredentialManager error"));
           } catch (e) { done.reject(javaError(e)); }
         },
       },
     }).ref();
-    c.createCredential(cm, actCtx, req, null, executor, receiver);
-    const json = await done.promise;
-    return json === null ? null : decodeRegistrationResponse(json);
-  } catch (e) {
-    throw javaError(e);
-  }
+    flow.invoke(c, cm, actCtx, data, candidate, executor, receiver);
+    return await done.promise;
+  });
+}
+
+export const create: typeof Contract.create = async request => {
+  app();
+  const json = await runCredential(encodeCreationOptions(request), {
+    kind: "registration",
+    extractErrType(c, raw) {
+      using err = raw.as("android.credentials.CreateCredentialException");
+      return c.createErrType(err);
+    },
+    extractJson(c, raw) {
+      using resp = raw.as("android.credentials.CreateCredentialResponse");
+      using rawData = c.createResponseData(resp);
+      using respData = Bundle.$of(rawData);
+      return respData?.getString(KEY_REG_RESPONSE) ?? null;
+    },
+    invoke(c, cm, actCtx, data, candidate, executor, receiver) {
+      using builder = c.newCreateBuilder(TYPE_PUBLIC_KEY, data, candidate);
+      using req = c.buildCreate(builder);
+      c.createCredential(cm, actCtx, req, null, executor, receiver);
+    },
+  });
+  return json === null ? null : decodeRegistrationResponse(json);
 };
 
 export const authenticate: typeof Contract.authenticate = async request => {
   app();
-  const requestJson = encodeRequestOptions(request);
-  try {
-    using act = ensureReady();
-    using actCtx = act.as("android.content.Context");
-    using rawCm = systemService(CREDENTIAL_SERVICE);
-    if (rawCm === null) throw new PlatformError("HARDWARE_UNAVAILABLE", "CredentialManager service unavailable");
-    using cm = rawCm.as("android.credentials.CredentialManager");
-    using executor = app().getMainExecutor();
-    if (executor === null) throw new PlatformError("HARDWARE_UNAVAILABLE", "main executor unavailable");
-    const c = creds34();
-    const { data, candidate } = requestBundles(requestJson);
-    using _data = data;
-    using _candidate = candidate;
-    using optBuilder = c.newOptionBuilder(TYPE_PUBLIC_KEY, data, candidate);
-    using opt = c.buildOption(optBuilder);
-    using empty = Bundle.create();
-    using getBuilder = c.newGetBuilder(empty);
-    using getBuilder2 = c.addOption(getBuilder, opt);
-    using req = c.buildGet(getBuilder2);
-    const done = Promise.withResolvers<string | null>();
-    using receiver = c.OutcomeReceiver.implement({
-      onResult: {
-        arguments: ["java.lang.Object?"], return: "void", timeout: 0,
-        call(raw) {
-          using _raw = raw;
-          if (raw === null) { done.reject(new PlatformError("CORRUPT", "empty passkey authentication response")); return; }
-          try {
-            using resp = raw.as("android.credentials.GetCredentialResponse");
-            using cred = c.getResponseCredential(resp);
-            using rawData = cred === null ? null : c.credentialData(cred);
-            using credData = Bundle.$of(rawData);
-            const json = credData?.getString(KEY_AUTH_RESPONSE) ?? null;
-            if (json === null) done.reject(new PlatformError("INTERNAL", "missing authentication response JSON"));
-            else done.resolve(json);
-          } catch (e) { done.reject(javaError(e)); }
-        },
-      },
-      onError: {
-        arguments: ["java.lang.Throwable?"], return: "void", timeout: 0,
-        call(raw) {
-          using _raw = raw;
-          if (raw === null) { done.reject(new PlatformError("INTERNAL", "CredentialManager error")); return; }
-          try {
-            using err = raw.as("android.credentials.GetCredentialException");
-            const type = c.getErrType(err);
-            const msg = c.errMessage(raw);
-            const code = mapCredentialException(type);
-            if (code === "USER_CANCELLED") done.resolve(null);
-            else done.reject(new PlatformError(code, msg ?? type ?? "CredentialManager error"));
-          } catch (e) { done.reject(javaError(e)); }
-        },
-      },
-    }).ref();
-    c.getCredential(cm, actCtx, req, null, executor, receiver);
-    const json = await done.promise;
-    return json === null ? null : decodeAuthenticationResponse(json);
-  } catch (e) {
-    throw javaError(e);
-  }
+  const json = await runCredential(encodeRequestOptions(request), {
+    kind: "authentication",
+    extractErrType(c, raw) {
+      using err = raw.as("android.credentials.GetCredentialException");
+      return c.getErrType(err);
+    },
+    extractJson(c, raw) {
+      using resp = raw.as("android.credentials.GetCredentialResponse");
+      using cred = c.getResponseCredential(resp);
+      using rawData = cred === null ? null : c.credentialData(cred);
+      using credData = Bundle.$of(rawData);
+      return credData?.getString(KEY_AUTH_RESPONSE) ?? null;
+    },
+    invoke(c, cm, actCtx, data, candidate, executor, receiver) {
+      using optBuilder = c.newOptionBuilder(TYPE_PUBLIC_KEY, data, candidate);
+      using opt = c.buildOption(optBuilder);
+      using empty = Bundle.create();
+      using getBuilder = c.newGetBuilder(empty);
+      using getBuilder2 = c.addOption(getBuilder, opt);
+      using req = c.buildGet(getBuilder2);
+      c.getCredential(cm, actCtx, req, null, executor, receiver);
+    },
+  });
+  return json === null ? null : decodeAuthenticationResponse(json);
 };

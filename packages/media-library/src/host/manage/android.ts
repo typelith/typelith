@@ -1,11 +1,12 @@
 // Android @lapisui/media-library/manage over `jni` of `lith:ffi` (no LapisMedia Java helper):
 // Handles Android 14+ limited visual media selection (READ_MEDIA_VISUAL_USER_SELECTED), MediaStore list/open/delete.
 import { jni } from "lith:ffi";
-import * as fs from "lith:fs";
 import type * as Contract from "../../contract.d.ts";
-import { ownBytes, PlatformError, type Bytes } from "@lapisui/capability-types";
+import { PlatformError } from "@lapisui/capability-types";
+import { withCloseable } from "@typelith/bindgen-android/closeable";
 import { activity, application, hasPermission, launchSenderForResult, permissionAsked, requestPermissions } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { ContentUriSource, ffiDocument, type DocumentReader } from "@typelith/bindgen-android/document";
+import { javaCallAsync, javaError } from "@typelith/bindgen-android/errors";
 import {
   Build_VERSION, Bundle, Collections, ContentResolver, ContentUris, Context, type IntentSender,
   LapisDocument, LapisDocument_Callback, MediaStore, MediaStore_Files, PendingIntent,
@@ -29,8 +30,7 @@ const createDeleteRequest = jni.find("android.provider.MediaStore").staticMethod
   arguments: ["android.content.ContentResolver", "java.util.Collection"], return: "android.app.PendingIntent",
 });
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+const app = (): Context => new Context(application());
 
 function requiredPermissions(): string[] {
   const sdk = Build_VERSION.SDK_INT;
@@ -90,9 +90,9 @@ interface MediaRow {
   readonly item: Contract.AssetInfo;
 }
 
-async function queryRows(row: bigint, added: bigint, limit: number): Promise<MediaRow[]> {
+function queryRows(row: bigint, added: bigint, limit: number): Promise<MediaRow[]> {
   requireReadable();
-  try {
+  return javaCallAsync(async () => {
     using args = Bundle.create();
     let where = "is_pending = 0 AND media_type IN (1, 3)";
     if (added >= 0n) {
@@ -111,22 +111,21 @@ async function queryRows(row: bigint, added: bigint, limit: number): Promise<Med
     if (filesUri === null) throw new PlatformError("INTERNAL", "MediaStore files URI is null");
     using cr = app().getContentResolver();
     if (cr === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
-    using cursor = await cr.query(filesUri, columns, args, null);
+    const cursor = await cr.query(filesUri, columns, args, null);
     if (cursor === null) throw new PlatformError("INTERNAL", "MediaStore query failed");
-    const out: MediaRow[] = [];
-    let failed = false;
-    try {
-      while (out.length < limit && cursor.moveToNext()) {
-        const key = cursor.getString(0) ?? "";
-        const dateAdded = cursor.getString(1) ?? "0";
-        const kind = cursor.getInt(2) === 1 ? "image" : "video";
+    return withCloseable(cursor, c => {
+      const out: MediaRow[] = [];
+      while (out.length < limit && c.moveToNext()) {
+        const key = c.getString(0) ?? "";
+        const dateAdded = c.getString(1) ?? "0";
+        const kind = c.getInt(2) === 1 ? "image" : "video";
         const id = kind + ":" + key;
-        const name = cursor.getString(3) ?? id;
-        const mimeType = cursor.getString(4) ?? "application/octet-stream";
-        const size = Number(cursor.getLong(5));
-        const modified = Number(cursor.getLong(6));
-        const takenMs = cursor.isNull(7) ? null : Number(cursor.getLong(7));
-        const generation = columns.length === 9 ? cursor.getString(8) : null;
+        const name = c.getString(3) ?? id;
+        const mimeType = c.getString(4) ?? "application/octet-stream";
+        const size = Number(c.getLong(5));
+        const modified = Number(c.getLong(6));
+        const takenMs = c.isNull(7) ? null : Number(c.getLong(7));
+        const generation = columns.length === 9 ? c.getString(8) : null;
         out.push({
           added: dateAdded,
           rowId: key,
@@ -137,13 +136,9 @@ async function queryRows(row: bigint, added: bigint, limit: number): Promise<Med
           },
         });
       }
-    } catch (e) { failed = true; throw e; } finally {
-      if (failed) { try { cursor.close_(); } catch {} } else cursor.close_();
-    }
-    return out;
-  } catch (e) {
-    throw javaError(e);
-  }
+      return out;
+    });
+  });
 }
 
 function boundary(after: string): [bigint, bigint] {
@@ -177,131 +172,23 @@ export const info: typeof Contract.info = async id => {
   return row.item.kind === kind ? row.item : null;
 };
 
-async function documentCall(start: (cb: jni.Implementation<"lith.lapis.LapisDocument$Callback">) => void): Promise<Uint8Array | null> {
-  const done = Promise.withResolvers<Uint8Array | null>();
-  using cb = LapisDocument_Callback.implement({
-    onResult(chunk, code, message) {
-      if (code === null) done.resolve(chunk);
-      else done.reject(new PlatformError(code === "PERMISSION_DENIED" || code === "USER_CANCELLED" ? code : "INTERNAL", message ?? undefined));
-    },
-  }).ref();
-  try {
-    start(cb);
-  } catch (e) {
-    throw javaError(e);
-  }
-  return await done.promise;
+const makeDocumentCallback = (onResult: (chunk: Uint8Array | null, code: string | null, message: string | null) => void) =>
+  LapisDocument_Callback.implement({ onResult }, 0);
+
+function openDocument(uri: Uri): DocumentReader | undefined {
+  const doc = LapisDocument.at(application(), uri);
+  return doc === null ? undefined : ffiDocument(doc, makeDocumentCallback);
 }
 
-async function openContentStream(document: LapisDocument, caller?: AbortSignal): Promise<ReadableStream<Bytes>> {
-  const signal = caller === undefined ? undefined : AbortSignal.any([caller]);
-  let open = true;
-  let controller: ReadableStreamDefaultController<Bytes> | undefined;
-  const aborted = Promise.withResolvers<never>();
-  aborted.promise.catch(() => {});
-  const abort = (): void => {
-    controller?.error(signal?.reason);
-    aborted.reject(signal?.reason);
-    finish();
-  };
-  const finish = (): void => {
-    if (!open) return;
-    open = false;
-    signal?.removeEventListener("abort", abort);
-    try { document.release(); } finally { document.close(); }
-  };
-  try {
-    signal?.addEventListener("abort", abort, { once: true });
-    const opening = documentCall(cb => document.open(cb));
-    opening.catch(() => {});
-    await Promise.race([opening, aborted.promise]);
-    signal?.throwIfAborted();
-  } catch (error) {
-    finish();
-    throw error;
-  }
-  return new ReadableStream<Bytes>({
-    start(c) { controller = c; },
-    async pull(controller) {
-      try {
-        const chunk = await documentCall(cb => document.read(65536, cb));
-        if (!open) return;
-        if (chunk === null || chunk.byteLength === 0) {
-          finish();
-          controller.close();
-        } else controller.enqueue(ownBytes(chunk));
-      } catch (error) {
-        if (!open) return;
-        finish();
-        throw error;
-      }
-    },
-    cancel() { finish(); },
-  });
-}
-
-class AndroidMediaAsset implements Contract.MediaAsset {
+class AndroidMediaAsset extends ContentUriSource<Uri> implements Contract.MediaAsset {
   readonly id: string;
-  readonly name: string;
-  readonly mimeType: string;
-  readonly size: number | null;
-  readonly replay = "reopen" as const;
   readonly original: boolean;
-  #uri: Uri | undefined;
-  #file: LapisDocument | undefined;
 
   constructor(item: Contract.AssetInfo, uri: Uri, original: boolean) {
+    super(openDocument, uri, item.name, item.mimeType, item.size, "asset lease is closed");
     this.id = item.id;
-    this.name = item.name;
-    this.mimeType = item.mimeType;
-    this.size = item.size;
     this.original = original;
-    this.#uri = uri;
   }
-
-  #requireUri(): Uri {
-    if (this.#uri === undefined) throw new PlatformError("INTERNAL", "asset lease is closed");
-    return this.#uri;
-  }
-
-  async asFile(): Promise<File | null> {
-    const uri = this.#requireUri();
-    const doc = this.#file ??= LapisDocument.at(application(), uri) ?? undefined;
-    if (doc === undefined) throw new PlatformError("HARDWARE_UNAVAILABLE");
-    const bytes = await documentCall(cb => doc.stat(cb));
-    if (this.#uri === undefined) throw new PlatformError("INTERNAL", "asset lease is closed");
-    if (bytes?.byteLength !== 16) throw new PlatformError("INTERNAL", "invalid document stat");
-    const stat = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const size = Number(stat.getBigInt64(0));
-    if (size < 0) return null;
-    return fs.fileFrom({
-      name: this.name, type: this.mimeType, size, lastModified: Number(stat.getBigInt64(8)),
-      read: async (offset, length) => {
-        if (this.#uri === undefined) throw new PlatformError("INTERNAL", "asset lease is closed");
-        return (await documentCall(cb => doc.readAt(BigInt(offset), length, cb))) ?? new Uint8Array(0);
-      },
-    });
-  }
-
-  async openStream(opts?: { signal?: AbortSignal }): Promise<ReadableStream<Bytes>> {
-    opts?.signal?.throwIfAborted();
-    const doc = LapisDocument.at(application(), this.#requireUri());
-    if (doc === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
-    return openContentStream(doc, opts?.signal);
-  }
-
-  close(): Promise<void> {
-    const uri = this.#uri;
-    this.#uri = undefined;
-    uri?.close();
-    const doc = this.#file;
-    this.#file = undefined;
-    if (doc !== undefined) {
-      try { doc.release(); } finally { doc.close(); }
-    }
-    return Promise.resolve();
-  }
-  [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
 
 export const open: typeof Contract.open = async id => {

@@ -8,8 +8,7 @@
 //! - [`winproc`] (feature `process`, Windows; decision logic unit tested on every host): lith-io's child process handle table, `TerminateProcess` / console control events.
 //! - [`embed`] (feature `embed`): embedding entries lith_post / lith_request_exit / lith_reference_* for native hosts (enabled through `lith`'s feature `embed`).
 //! - `lith-core-napi` (feature `napi`, Unix / Windows): the Node-API runtime, versions 1 to 10 (156 symbols: 145 `napi_*` + 11 `node_api_*`; `.node` addons run in the native isolate).
-//! - [`winrt`] (Windows; unit tests built on every host): the WinRT / COM seam of `lith bindgen winmd`: the one static 4-slot
-//!   `GenericWinRtDelegate` vtable and a dedicated STA thread queue, a dispatcher (`lith:native:winrt` calls vtable slots through it by the `.winrt.gen.ts` dispatch table), which also calls classic COM (`CoCreateInstance`, `PWSTR` / `CoTaskMemFree`).
+//! - [`com`] (feature `ffi`): `winrt` and `wincom` of `lith:ffi`, the objects of Windows.
 //! LLVM is used through FFI, so there is no libLLVM wrapper here. The hot reload execution side is in lith-runtime (`isolate/hot_reload.rs`).
 
 #[cfg(feature = "embed")]
@@ -29,8 +28,7 @@ pub mod pty;
 #[cfg(all(feature = "process", windows))]
 #[path = "process_win.rs"]
 pub mod process;
-#[cfg(any(windows, test, feature = "ffi"))]
-pub mod winrt;
+
 // Windows process control for lith-io (kill / alive / onSignal); the decisions are tested on every host.
 #[cfg(any(all(feature = "process", windows), test))]
 pub mod winproc;
@@ -50,8 +48,9 @@ pub mod platform;
 pub mod json;
 pub mod cbor;
 pub mod dev_link;
-// the Bincode-LE reader / writer and reply envelope the JNI and WinRT dispatchers share.
+// the Bincode-LE reader / writer and reply envelope of the WinRT dispatcher.
 pub mod bincode;
+#[cfg(any(windows, test, feature = "ffi"))]
 mod wire_meta;
 // the callback sinks of the bindgen bridges, one for each thread that listens
 #[cfg(any(feature = "rt", feature = "tokio"))]
@@ -59,7 +58,7 @@ pub mod reply;
 pub mod event_source;
 #[cfg(any(test, feature = "jni-fake"))]
 pub mod fake_support;
-// the Android JNI bridge of `lith bindgen android` (compiled everywhere; tested against a fake env).
+// `jni` of `lith:ffi` and the JNI function-table wrappers (`sys`, `vm`, `member`, `value`, `callback`).
 pub mod jni;
 #[cfg(feature = "ffi")]
 pub mod com;

@@ -3,18 +3,18 @@
 import { jni } from "lith:ffi";
 
 const $LapisFileProvider = jni.find("lith.lapis.LapisFileProvider");
-const $LapisFileProvider_prepareStage = $LapisFileProvider.staticMethod("prepareStage", { arguments: ["android.content.Context?", "java.lang.String?", "java.lang.String?", "java.lang.String?"], return: "java.io.File?" });
-const $LapisFileProvider_uriForStage = $LapisFileProvider.staticMethod("uriForStage", { arguments: ["android.content.Context?", "java.lang.String?", "java.lang.String?"], return: "android.net.Uri?" });
-const $LapisFileProvider_expireShared = $LapisFileProvider.staticMethod("expireShared", { arguments: ["android.content.Context?"], return: "void" });
-const $LapisFileProvider_revoke = $LapisFileProvider.staticMethod("revoke", { arguments: ["android.content.Context?", "java.lang.String?"], return: "void" });
+const $LapisFileProvider_$s_prepareStage = $LapisFileProvider.staticMethod("prepareStage", { arguments: ["android.content.Context?", "java.lang.String?", "java.lang.String?", "java.lang.String?"], return: "java.io.File?" });
+const $LapisFileProvider_$s_uriForStage = $LapisFileProvider.staticMethod("uriForStage", { arguments: ["android.content.Context?", "java.lang.String?", "java.lang.String?"], return: "android.net.Uri?" });
+const $LapisFileProvider_$s_expireShared = $LapisFileProvider.staticMethod("expireShared", { arguments: ["android.content.Context?"], return: "void" });
+const $LapisFileProvider_$s_revoke = $LapisFileProvider.staticMethod("revoke", { arguments: ["android.content.Context?", "java.lang.String?"], return: "void" });
 /** `lith.lapis.LapisFileProvider` */
 export class LapisFileProvider extends jni.JavaObject<"lith.lapis.LapisFileProvider" | "android.content.ContentProvider" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisFileProvider">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisFileProvider"> | null): LapisFileProvider | null { return object && new LapisFileProvider(object); }
-  static prepareStage(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: string | null, p3: string | null): File | null { return File.$of($LapisFileProvider_prepareStage(p0, p1, p2, p3)); }
-  static uriForStage(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: string | null): Uri | null { return Uri.$of($LapisFileProvider_uriForStage(p0, p1, p2)); }
-  static expireShared(p0: jni.JavaObject<"android.content.Context"> | null): void { $LapisFileProvider_expireShared(p0); }
-  static revoke(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): void { $LapisFileProvider_revoke(p0, p1); }
+  static prepareStage(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: string | null, p3: string | null): File | null { return File.$of($LapisFileProvider_$s_prepareStage(p0, p1, p2, p3)); }
+  static uriForStage(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: string | null): Uri | null { return Uri.$of($LapisFileProvider_$s_uriForStage(p0, p1, p2)); }
+  static expireShared(p0: jni.JavaObject<"android.content.Context"> | null): void { $LapisFileProvider_$s_expireShared(p0); }
+  static revoke(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): void { $LapisFileProvider_$s_revoke(p0, p1); }
 }
 
 const $Context = jni.find("android.content.Context");
@@ -29,8 +29,8 @@ export class Context extends jni.JavaObject<"android.content.Context" | "java.la
 }
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
-const $Intent_createChooser = $Intent.staticMethod("createChooser", { arguments: ["android.content.Intent?", "java.lang.CharSequence?"], return: "android.content.Intent?" });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
+const $Intent_$s_createChooser = $Intent.staticMethod("createChooser", { arguments: ["android.content.Intent?", "java.lang.CharSequence?"], return: "android.content.Intent?" });
 const $Intent_setData = $Intent.method("setData", { arguments: ["android.net.Uri?"], return: "android.content.Intent" });
 const $Intent_setType = $Intent.method("setType", { arguments: ["java.lang.String?"], return: "android.content.Intent" });
 const $Intent_setClipData = $Intent.method("setClipData", { arguments: ["android.content.ClipData?"], return: "void" });
@@ -51,8 +51,8 @@ export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang
   static readonly EXTRA_TITLE: string = "android.intent.extra.TITLE";
   static readonly FLAG_ACTIVITY_NEW_TASK: number = 268435456;
   static readonly FLAG_GRANT_READ_URI_PERMISSION: number = 1;
-  static create(p0: string | null): Intent { return new Intent($Intent_create(p0)); }
-  static createChooser(p0: jni.JavaObject<"android.content.Intent"> | null, p1: jni.Input<"java.lang.CharSequence"> | null): Intent | null { return Intent.$of($Intent_createChooser(p0, p1)); }
+  static create(p0: string | null): Intent { return new Intent($Intent_$s_create(p0)); }
+  static createChooser(p0: jni.JavaObject<"android.content.Intent"> | null, p1: jni.Input<"java.lang.CharSequence"> | null): Intent | null { return Intent.$of($Intent_$s_createChooser(p0, p1)); }
   setData(p0: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_setData(this, p0)); }
   setType(p0: string | null): Intent { return new Intent($Intent_setType(this, p0)); }
   setClipData(p0: jni.JavaObject<"android.content.ClipData"> | null): void { $Intent_setClipData(this, p0); }
@@ -63,34 +63,34 @@ export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang
 }
 
 const $ClipData = jni.find("android.content.ClipData");
-const $ClipData_newUri = $ClipData.staticMethod("newUri", { arguments: ["android.content.ContentResolver?", "java.lang.CharSequence?", "android.net.Uri?"], return: "android.content.ClipData?" });
+const $ClipData_$s_newUri = $ClipData.staticMethod("newUri", { arguments: ["android.content.ContentResolver?", "java.lang.CharSequence?", "android.net.Uri?"], return: "android.content.ClipData?" });
 const $ClipData_addItem = $ClipData.method("addItem", { arguments: ["android.content.ClipData$Item?"], return: "void" });
 const $ClipData_addItemContentResolverItem = $ClipData.method("addItem", { arguments: ["android.content.ContentResolver?", "android.content.ClipData$Item?"], return: "void" });
 /** `android.content.ClipData` */
 export class ClipData extends jni.JavaObject<"android.content.ClipData" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.content.ClipData">) { super(object); }
   static $of(object: jni.Instance<"android.content.ClipData"> | null): ClipData | null { return object && new ClipData(object); }
-  static newUri(p0: jni.JavaObject<"android.content.ContentResolver"> | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: jni.JavaObject<"android.net.Uri"> | null): ClipData | null { return ClipData.$of($ClipData_newUri(p0, p1, p2)); }
+  static newUri(p0: jni.JavaObject<"android.content.ContentResolver"> | null, p1: jni.Input<"java.lang.CharSequence"> | null, p2: jni.JavaObject<"android.net.Uri"> | null): ClipData | null { return ClipData.$of($ClipData_$s_newUri(p0, p1, p2)); }
   addItem(p0: jni.JavaObject<"android.content.ClipData$Item"> | null): void { $ClipData_addItem(this, p0); }
   addItemContentResolverItem(p0: jni.JavaObject<"android.content.ContentResolver"> | null, p1: jni.JavaObject<"android.content.ClipData$Item"> | null): void { $ClipData_addItemContentResolverItem(this, p0, p1); }
 }
 
 const $ClipData_Item = jni.find("android.content.ClipData$Item");
-const $ClipData_Item_create = $ClipData_Item.constructorMethod({ arguments: ["android.net.Uri?"] });
+const $ClipData_Item_$s_create = $ClipData_Item.constructorMethod({ arguments: ["android.net.Uri?"] });
 /** `android.content.ClipData$Item` */
 export class ClipData_Item extends jni.JavaObject<"android.content.ClipData$Item" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.content.ClipData$Item">) { super(object); }
   static $of(object: jni.Instance<"android.content.ClipData$Item"> | null): ClipData_Item | null { return object && new ClipData_Item(object); }
-  static create(p0: jni.JavaObject<"android.net.Uri"> | null): ClipData_Item { return new ClipData_Item($ClipData_Item_create(p0)); }
+  static create(p0: jni.JavaObject<"android.net.Uri"> | null): ClipData_Item { return new ClipData_Item($ClipData_Item_$s_create(p0)); }
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $File = jni.find("java.io.File");
@@ -103,25 +103,25 @@ export class File extends jni.JavaObject<"java.io.File" | "java.lang.Object" | "
 }
 
 const $FileOutputStream = jni.find("java.io.FileOutputStream");
-const $FileOutputStream_create = $FileOutputStream.constructorMethod({ arguments: ["java.io.File?"] });
+const $FileOutputStream_$s_create = $FileOutputStream.constructorMethod({ arguments: ["java.io.File?"] });
 const $FileOutputStream_write = $FileOutputStream.method("write", { arguments: ["byte[]?"], return: "void", thread: "pool" });
 const $FileOutputStream_close_ = $FileOutputStream.method("close", { arguments: [], return: "void" });
 /** `java.io.FileOutputStream` */
 export class FileOutputStream extends jni.JavaObject<"java.io.FileOutputStream" | "java.io.OutputStream" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.io.FileOutputStream">) { super(object); }
   static $of(object: jni.Instance<"java.io.FileOutputStream"> | null): FileOutputStream | null { return object && new FileOutputStream(object); }
-  static create(p0: jni.JavaObject<"java.io.File"> | null): FileOutputStream { return new FileOutputStream($FileOutputStream_create(p0)); }
+  static create(p0: jni.JavaObject<"java.io.File"> | null): FileOutputStream { return new FileOutputStream($FileOutputStream_$s_create(p0)); }
   write(p0: Uint8Array | jni.JavaObject<"byte[]"> | null): Promise<void> { return $FileOutputStream_write(this, p0); }
   close_(): void { $FileOutputStream_close_(this); }
 }
 
 const $ArrayList = jni.find("java.util.ArrayList");
-const $ArrayList_create = $ArrayList.constructorMethod({ arguments: [] });
+const $ArrayList_$s_create = $ArrayList.constructorMethod({ arguments: [] });
 const $ArrayList_add = $ArrayList.method("add", { arguments: ["java.lang.Object?"], return: "boolean" });
 /** `java.util.ArrayList` */
 export class ArrayList extends jni.JavaObject<"java.util.ArrayList" | "java.util.AbstractList" | "java.util.List" | "java.util.RandomAccess" | "java.lang.Cloneable" | "java.io.Serializable" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.util.ArrayList">) { super(object); }
   static $of(object: jni.Instance<"java.util.ArrayList"> | null): ArrayList | null { return object && new ArrayList(object); }
-  static create(): ArrayList { return new ArrayList($ArrayList_create()); }
+  static create(): ArrayList { return new ArrayList($ArrayList_$s_create()); }
   add(p0: jni.Input<"java.lang.Object"> | null): boolean { return $ArrayList_add(this, p0); }
 }

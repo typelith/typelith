@@ -30,8 +30,8 @@ import * as video from "../../video/src/index.ts";
 video satisfies typeof import("../../video/src/contract.d.ts");
 
 async function playback(request: video.MediaRequest) {
-  await using player = await video.openVideoPlayer(request);
-  const progress: video.VideoPlaybackProgress = await player.progress();
+  await using player = await video.open(request);
+  const progress: video.VideoProgress = await player.progress();
   const seconds: [number, number | null, number] = [progress.position, progress.duration, progress.buffered];
   // @ts-expect-error video has no track queue
   progress.track;

@@ -1,4 +1,4 @@
-// The classes that `lith bindgen objc --ffi` wrote for NSXMLParser and its delegate (xml.gen.ts), as a program uses them.
+// The classes that `lith bindgen objc` wrote for NSXMLParser and its delegate (xml.gen.ts), as a program uses them.
 import { objc } from "lith:ffi";
 import { NSXMLParser, NSXMLParserResolveExternalEntitiesNever, implementNSXMLParserDelegate } from "./xml.gen.js";
 

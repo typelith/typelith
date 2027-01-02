@@ -4,13 +4,15 @@
 // Uses wincom ShellLink -> IPersistFile -> IPropertyStore from ../gen/windows-com.gen.ts.
 import { existsSync } from "lith:fs";
 import { PlatformError } from "@lapisui/capability-types";
+import { windowsError } from "@typelith/bindgen-windows/errors";
 import { executableName, fromWide, lastError, readPointer, readWide, wide } from "@typelith/bindgen-windows/win32";
 import {
-  CoTaskMemFree, FOLDERID_Programs, GetCurrentPackageFamilyName,
-  GetModuleFileNameW, SHGetKnownFolderPath, SetCurrentProcessExplicitAppUserModelID,
+  CloseHandle, CoTaskMemFree, CreateMutexW, FOLDERID_Programs, GetCurrentPackageFamilyName,
+  GetModuleFileNameW, ReleaseMutex, SHGetKnownFolderPath, SetCurrentProcessExplicitAppUserModelID, WaitForSingleObject,
 } from "../gen/windows.gen.js";
 import { IPersistFile, IPropertyStore, STGM, ShellLink } from "../gen/windows-com.gen.js";
 
+const WAIT_OBJECT_0 = 0, WAIT_ABANDONED = 0x80;
 const ERROR_SUCCESS = 0;
 const ERROR_INSUFFICIENT_BUFFER = 122;
 const APPMODEL_ERROR_NO_PACKAGE = 15700;
@@ -54,11 +56,27 @@ let cached: RegisteredAumid | null = null;
 
 /** Ensures the process has an AUMID and (when unpackaged) a Start Menu shortcut carrying PKEY_AppUserModel_ID. */
 export function ensureAumid(): RegisteredAumid {
-  if (cached !== null) return cached;
+  return cached ??= alone(register);
+}
+
+/** Runs `action` while no other thread and no other process of this session does. Windows keeps the AUMID of the process where two threads
+ *  that set it at once corrupt the heap, and two that write the shortcut get in the way of each other. */
+function alone<T>(action: () => T): T {
+  const mutex = CreateMutexW(0n, 0, wide("Local\\Typelith.notifications.aumid"));
+  if (mutex === 0n) throw new PlatformError("INTERNAL", new Error("CreateMutexW failed: error " + String(lastError())));
+  try {
+    const state = WaitForSingleObject(mutex, 30_000);
+    if (state !== WAIT_OBJECT_0 && state !== WAIT_ABANDONED) throw new PlatformError("INTERNAL", new Error("the shortcut of the program is being written by another one: " + String(state)));
+    try { return action(); } finally { ReleaseMutex(mutex); }
+  } finally {
+    CloseHandle(mutex);
+  }
+}
+
+function register(): RegisteredAumid {
   const pkg = packageFamily();
   if (pkg !== null) {
-    cached = { aumid: pkg, packaged: true, shortcutPath: null };
-    return cached;
+    return { aumid: pkg, packaged: true, shortcutPath: null };
   }
   const app = executableName();
   const aumid = "Typelith." + app.replace(/[^A-Za-z0-9._-]/g, "_");
@@ -93,9 +111,8 @@ export function ensureAumid(): RegisteredAumid {
     propStore.commit();
     persistFile.save(lnkPath, true);
   } catch (err) {
-    throw err instanceof PlatformError ? err : new PlatformError("INTERNAL", err);
+    throw windowsError(err);
   }
 
-  cached = { aumid, packaged: false, shortcutPath: lnkPath };
-  return cached;
+  return { aumid, packaged: false, shortcutPath: lnkPath };
 }

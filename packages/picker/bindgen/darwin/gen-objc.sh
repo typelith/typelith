@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc AppKit --ffi --platform macos \
+"$lith" bindgen objc AppKit --platform macos \
   --roots NSApplication,NSWindow,NSSavePanel,NSOpenPanel,NSURL,UTType \
   --main NSApplication --main NSWindow --main NSSavePanel --main NSOpenPanel \
   --members NSApplication=sharedApplication,mainWindow,keyWindow,windows \

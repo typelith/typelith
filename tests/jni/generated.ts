@@ -1,4 +1,4 @@
-// The classes that `lith bindgen android --ffi` writes (java.gen.ts from the class files of the JDK, words.gen.ts from the jar of the small
+// The classes that `lith bindgen android` writes (java.gen.ts from the class files of the JDK, words.gen.ts from the jar of the small
 // library), used as a program does.
 import { jni } from "lith:ffi";
 import { argv } from "lith:process";

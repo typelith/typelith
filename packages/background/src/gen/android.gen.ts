@@ -3,16 +3,16 @@
 import { jni } from "lith:ffi";
 
 const $LapisJobService = jni.find("lith.lapis.LapisJobService");
-const $LapisJobService_schedule = $LapisJobService.staticMethod("schedule", { arguments: ["java.lang.String?", "long", "long", "int", "boolean", "boolean"], return: "int", thread: "pool" });
-const $LapisJobService_cancel = $LapisJobService.staticMethod("cancel", { arguments: ["java.lang.String?"], return: "int", thread: "pool" });
-const $LapisJobService_begin = $LapisJobService.staticMethod("begin", { arguments: ["lith.lapis.LapisJobService$StopListener?"], return: "java.lang.String?" });
+const $LapisJobService_$s_schedule = $LapisJobService.staticMethod("schedule", { arguments: ["java.lang.String?", "long", "long", "int", "boolean", "boolean"], return: "int", thread: "pool" });
+const $LapisJobService_$s_cancel = $LapisJobService.staticMethod("cancel", { arguments: ["java.lang.String?"], return: "int", thread: "pool" });
+const $LapisJobService_$s_begin = $LapisJobService.staticMethod("begin", { arguments: ["lith.lapis.LapisJobService$StopListener?"], return: "java.lang.String?" });
 /** `lith.lapis.LapisJobService` */
 export class LapisJobService extends jni.JavaObject<"lith.lapis.LapisJobService" | "android.app.job.JobService" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisJobService">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisJobService"> | null): LapisJobService | null { return object && new LapisJobService(object); }
-  static schedule(p0: string | null, p1: bigint | number, p2: bigint | number, p3: number, p4: boolean, p5: boolean): Promise<number> { return $LapisJobService_schedule(p0, p1, p2, p3, p4, p5); }
-  static cancel(p0: string | null): Promise<number> { return $LapisJobService_cancel(p0); }
-  static begin(p0: jni.JavaObject<"lith.lapis.LapisJobService$StopListener"> | null): string | null { return $LapisJobService_begin(p0); }
+  static schedule(p0: string | null, p1: bigint | number, p2: bigint | number, p3: number, p4: boolean, p5: boolean): Promise<number> { return $LapisJobService_$s_schedule(p0, p1, p2, p3, p4, p5); }
+  static cancel(p0: string | null): Promise<number> { return $LapisJobService_$s_cancel(p0); }
+  static begin(p0: jni.JavaObject<"lith.lapis.LapisJobService$StopListener"> | null): string | null { return $LapisJobService_$s_begin(p0); }
 }
 
 const $LapisJobService_StopListener = jni.find("lith.lapis.LapisJobService$StopListener");

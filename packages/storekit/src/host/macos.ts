@@ -31,19 +31,26 @@ function groupOf(p: SK.Product): string | null {
 export async function products(identifiers: readonly string[]): Promise<readonly Contract.StoreProduct[]> {
   inBundle();
   const out: Contract.StoreProduct[] = [];
-  for (const product of await SK.Product.products(identifiers).catch((e: unknown) => { throw refused(e); })) {
-    using p = product;
-    const { rawValue } = p.type_, type = TYPES[rawValue];
-    if (type === undefined) throw new PlatformError("INTERNAL", `a product of the unknown type ${rawValue}`);
-    out.push({ id: p.id, displayName: p.displayName, description: p.description, displayPrice: p.displayPrice, type, subscriptionGroupId: groupOf(p) });
+  const found = await SK.Product.products(identifiers).catch((e: unknown) => { throw refused(e); });
+  try {
+    for (const p of found) {
+      const { rawValue } = p.type_, type = TYPES[rawValue];
+      if (type === undefined) throw new PlatformError("INTERNAL", `a product of the unknown type ${rawValue}`);
+      out.push({ id: p.id, displayName: p.displayName, description: p.description, displayPrice: p.displayPrice, type, subscriptionGroupId: groupOf(p) });
+    }
+    return out;
+  } finally {
+    for (const p of found) p.close();
   }
-  return out;
 }
 products satisfies typeof Contract.products;
 
 function verification(value: SK.VerificationResult_Transaction): Contract.VerificationResult {
+  if (value.kind === "unverified") {
+    using _t = value._0;
+    return { verified: false, signedTransaction: SK.VerificationResult_Transaction_jwsRepresentation(value), reason: value._1.kind };
+  }
   const signedTransaction = SK.VerificationResult_Transaction_jwsRepresentation(value);
-  if (value.kind === "unverified") return { verified: false, signedTransaction, reason: value._1.kind };
   const t = value._0, expires = t.expirationDate, revoked = t.revocationDate;
   return { verified: true, transaction: {
     id: t.id, originalId: t.originalID, productId: t.productID, signedTransaction,
@@ -58,11 +65,13 @@ export async function purchase(productId: string, options?: Contract.PurchaseOpt
   inBundle();
   if (options?.confirmIn !== undefined || options?.promotionalOffer !== undefined) throw new PlatformError("NOT_IMPLEMENTED", "confirmIn and promotional offers");
   try {
-    const [product] = await SK.Product.products([productId]);
-    if (product === undefined) throw new PlatformError("UNSUPPORTED_OPTION", `no product ${productId}`);
-    const chosen: SK.Product_PurchaseOption[] = [];
-    if (options?.appAccountToken !== undefined) chosen.push(SK.Product_PurchaseOption.appAccountToken(options.appAccountToken));
-    if (options?.quantity !== undefined) chosen.push(SK.Product_PurchaseOption.quantity(options.quantity));
+    const [found, ...extra] = await SK.Product.products([productId]);
+    for (const p of extra) p.close();
+    if (found === undefined) throw new PlatformError("UNSUPPORTED_OPTION", `no product ${productId}`);
+    using product = found;
+    using token = options?.appAccountToken !== undefined ? SK.Product_PurchaseOption.appAccountToken(options.appAccountToken) : undefined;
+    using quantity = options?.quantity !== undefined ? SK.Product_PurchaseOption.quantity(options.quantity) : undefined;
+    const chosen = [token, quantity].filter((o): o is SK.Product_PurchaseOption => o !== undefined);
     const done = await product.purchase(chosen);
     if (done.kind === "success") return verification(done._0);
     return done.kind === "pending" ? "pending" : null;

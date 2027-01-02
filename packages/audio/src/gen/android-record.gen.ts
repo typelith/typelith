@@ -3,7 +3,7 @@
 import { jni } from "lith:ffi";
 
 const $MediaRecorder = jni.find("android.media.MediaRecorder");
-const $MediaRecorder_create = $MediaRecorder.constructorMethod({ arguments: [] });
+const $MediaRecorder_$s_create = $MediaRecorder.constructorMethod({ arguments: [] });
 const $MediaRecorder_setAudioSource = $MediaRecorder.method("setAudioSource", { arguments: ["int"], return: "void" });
 const $MediaRecorder_setOutputFormat = $MediaRecorder.method("setOutputFormat", { arguments: ["int"], return: "void" });
 const $MediaRecorder_setAudioEncoder = $MediaRecorder.method("setAudioEncoder", { arguments: ["int"], return: "void" });
@@ -18,7 +18,7 @@ const $MediaRecorder_release = $MediaRecorder.method("release", { arguments: [],
 export class MediaRecorder extends jni.JavaObject<"android.media.MediaRecorder" | "java.lang.Object" | "android.media.AudioRouting" | "android.media.AudioRecordingMonitor" | "android.media.MicrophoneDirection"> {
   constructor(object: jni.Instance<"android.media.MediaRecorder">) { super(object); }
   static $of(object: jni.Instance<"android.media.MediaRecorder"> | null): MediaRecorder | null { return object && new MediaRecorder(object); }
-  static create(): MediaRecorder { return new MediaRecorder($MediaRecorder_create()); }
+  static create(): MediaRecorder { return new MediaRecorder($MediaRecorder_$s_create()); }
   setAudioSource(p0: number): void { $MediaRecorder_setAudioSource(this, p0); }
   setOutputFormat(p0: number): void { $MediaRecorder_setOutputFormat(this, p0); }
   setAudioEncoder(p0: number): void { $MediaRecorder_setAudioEncoder(this, p0); }

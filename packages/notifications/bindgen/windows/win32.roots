@@ -7,3 +7,7 @@ SHGetKnownFolderPath
 FOLDERID_Programs
 GetModuleFileNameW
 GetCurrentPackageFamilyName
+CreateMutexW
+WaitForSingleObject
+Windows.Win32.System.Threading.Apis.ReleaseMutex
+Windows.Win32.Foundation.Apis.CloseHandle

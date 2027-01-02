@@ -3,10 +3,10 @@
 import { jni } from "lith:ffi";
 
 const $StringBuilder = jni.find("java.lang.StringBuilder");
-const $StringBuilder_create = $StringBuilder.constructorMethod({ arguments: [] });
-const $StringBuilder_createString = $StringBuilder.constructorMethod({ arguments: ["java.lang.String?"] });
-const $StringBuilder_createInt = $StringBuilder.constructorMethod({ arguments: ["int"] });
-const $StringBuilder_createCharSequence = $StringBuilder.constructorMethod({ arguments: ["java.lang.CharSequence?"] });
+const $StringBuilder_$s_create = $StringBuilder.constructorMethod({ arguments: [] });
+const $StringBuilder_$s_createString = $StringBuilder.constructorMethod({ arguments: ["java.lang.String?"] });
+const $StringBuilder_$s_createInt = $StringBuilder.constructorMethod({ arguments: ["int"] });
+const $StringBuilder_$s_createCharSequence = $StringBuilder.constructorMethod({ arguments: ["java.lang.CharSequence?"] });
 const $StringBuilder_append = $StringBuilder.method("append", { arguments: ["java.lang.String?"], return: "java.lang.StringBuilder?" });
 const $StringBuilder_appendChar = $StringBuilder.method("append", { arguments: ["char"], return: "java.lang.StringBuilder?" });
 const $StringBuilder_appendDouble = $StringBuilder.method("append", { arguments: ["double"], return: "java.lang.StringBuilder?" });
@@ -26,10 +26,10 @@ const $StringBuilder_length = $StringBuilder.method("length", { arguments: [], r
 export class StringBuilder extends jni.JavaObject<"java.lang.StringBuilder" | "java.lang.AbstractStringBuilder" | "java.lang.Appendable" | "java.io.Serializable" | "java.lang.Comparable" | "java.lang.CharSequence" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.lang.StringBuilder">) { super(object); }
   static $of(object: jni.Instance<"java.lang.StringBuilder"> | null): StringBuilder | null { return object && new StringBuilder(object); }
-  static create(): StringBuilder { return new StringBuilder($StringBuilder_create()); }
-  static createString(p0: string | null): StringBuilder { return new StringBuilder($StringBuilder_createString(p0)); }
-  static createInt(p0: number): StringBuilder { return new StringBuilder($StringBuilder_createInt(p0)); }
-  static createCharSequence(p0: jni.Input<"java.lang.CharSequence"> | null): StringBuilder { return new StringBuilder($StringBuilder_createCharSequence(p0)); }
+  static create(): StringBuilder { return new StringBuilder($StringBuilder_$s_create()); }
+  static createString(p0: string | null): StringBuilder { return new StringBuilder($StringBuilder_$s_createString(p0)); }
+  static createInt(p0: number): StringBuilder { return new StringBuilder($StringBuilder_$s_createInt(p0)); }
+  static createCharSequence(p0: jni.Input<"java.lang.CharSequence"> | null): StringBuilder { return new StringBuilder($StringBuilder_$s_createCharSequence(p0)); }
   append(p0: string | null): StringBuilder | null { return StringBuilder.$of($StringBuilder_append(this, p0)); }
   appendChar(p0: string): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendChar(this, p0)); }
   appendDouble(p0: number): StringBuilder | null { return StringBuilder.$of($StringBuilder_appendDouble(this, p0)); }
@@ -48,9 +48,9 @@ export class StringBuilder extends jni.JavaObject<"java.lang.StringBuilder" | "j
 }
 
 const $ArrayList = jni.find("java.util.ArrayList");
-const $ArrayList_create = $ArrayList.constructorMethod({ arguments: [] });
-const $ArrayList_createInt = $ArrayList.constructorMethod({ arguments: ["int"] });
-const $ArrayList_createCollection = $ArrayList.constructorMethod({ arguments: ["java.util.Collection?"] });
+const $ArrayList_$s_create = $ArrayList.constructorMethod({ arguments: [] });
+const $ArrayList_$s_createInt = $ArrayList.constructorMethod({ arguments: ["int"] });
+const $ArrayList_$s_createCollection = $ArrayList.constructorMethod({ arguments: ["java.util.Collection?"] });
 const $ArrayList_size = $ArrayList.method("size", { arguments: [], return: "int" });
 const $ArrayList_get = $ArrayList.method("get", { arguments: ["int"], return: "java.lang.Object?" });
 const $ArrayList_add = $ArrayList.method("add", { arguments: ["java.lang.Object?"], return: "boolean" });
@@ -60,9 +60,9 @@ const $ArrayList_sort = $ArrayList.method("sort", { arguments: ["java.util.Compa
 export class ArrayList extends jni.JavaObject<"java.util.ArrayList" | "java.util.AbstractList" | "java.util.AbstractCollection" | "java.lang.Object" | "java.util.Collection" | "java.lang.Iterable" | "java.util.List" | "java.util.SequencedCollection" | "java.util.RandomAccess" | "java.lang.Cloneable" | "java.io.Serializable"> {
   constructor(object: jni.Instance<"java.util.ArrayList">) { super(object); }
   static $of(object: jni.Instance<"java.util.ArrayList"> | null): ArrayList | null { return object && new ArrayList(object); }
-  static create(): ArrayList { return new ArrayList($ArrayList_create()); }
-  static createInt(p0: number): ArrayList { return new ArrayList($ArrayList_createInt(p0)); }
-  static createCollection(p0: jni.JavaObject<"java.util.Collection"> | null): ArrayList { return new ArrayList($ArrayList_createCollection(p0)); }
+  static create(): ArrayList { return new ArrayList($ArrayList_$s_create()); }
+  static createInt(p0: number): ArrayList { return new ArrayList($ArrayList_$s_createInt(p0)); }
+  static createCollection(p0: jni.JavaObject<"java.util.Collection"> | null): ArrayList { return new ArrayList($ArrayList_$s_createCollection(p0)); }
   size(): number { return $ArrayList_size(this); }
   get(p0: number): jni.Instance<"java.lang.Object"> | null { return $ArrayList_get(this, p0); }
   add(p0: jni.Input<"java.lang.Object"> | null): boolean { return $ArrayList_add(this, p0); }

@@ -7,7 +7,7 @@
 //! Threads: Android calls a provider on the UI thread (OS Main). Queries answer from the mirror at once — never
 //! calling TS; only the very first one waits, bounded, for the UI worker's (T1) first full tree
 //! — and actions only enter the Lapis host's queue (kind 22). The
-//! UI worker's `wake()` reaches the main thread through lith-core's main-Looper hop (`jni::on_main`), where the
+//! UI worker's `wake()` reaches the main thread through `LapisNative.post` (`jni::on_main`), where the
 //! host's mailbox is applied to the mirror and the events go out.
 //!
 //! Safety of the JNI calls below: install retains the firmware class as a global reference with its static
@@ -90,7 +90,7 @@ impl Adapter {
         let mut e = Event { kind: model::event::WINDOW_CONTENT_CHANGED, id: HOST_VIEW_ID, i: [0; 4], text: None, before: None, class_name: "android.view.View" };
         e.i[0] = model::event::CHANGE_SUBTREE;
         let old = a.clone();
-        lith_core::jni::on_main(Box::new(move |env| {
+        super::jni::on_main(Box::new(move |env| {
             if Self::of(&session).is_none() { emit(&old, env, &[e]); }
         }));
     }
@@ -147,10 +147,10 @@ impl Adapter {
     }
 }
 
-/// UI worker (any thread): run the drain on the main thread. False without lith-core's bridge (no JavaVM).
+/// UI worker (any thread): run the drain on the main thread. False without `LapisNative`'s main hop.
 pub fn wake(a: &Arc<Adapter>) -> bool {
     let weak = Arc::downgrade(a);
-    lith_core::jni::on_main(Box::new(move |env| {
+    super::jni::on_main(Box::new(move |env| {
         let Some(a) = weak.upgrade() else { return };
         let Some(session) = a.session.upgrade() else { return };
         if Adapter::of(&session).is_some_and(|live| Arc::ptr_eq(&a, &live)) {

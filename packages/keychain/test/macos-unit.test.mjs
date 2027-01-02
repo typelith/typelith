@@ -27,39 +27,59 @@ test("Security status codes and Touch ID outcomes", () => {
   assert.throws(() => application("", ""), { code: "INTERNAL" });
 });
 
-test("only deny suppresses item approval and a lock during lookup still gives LOCKED", async () => {
-  const state = { allowed: 1, reads: [], unlocked: 1 };
+test("only deny suppresses item approval, a lock during lookup still gives LOCKED, and access holds objc_sync", async () => {
+  const state = { allowed: 1, reads: [], unlocked: 1, syncLog: [], depth: 0, lockClass: null };
   const { readSecret } = await importWithStubs(new URL("../src/host/macos-store.ts", import.meta.url), {
     "lith:process": 'export const execPath = "/program";',
     "@lapisui/capability-types/cf": `
       export const constant = x => x, dictionary = () => 1n, set = () => {}, setString = () => {}, setList = () => {}, release = () => {};`,
     "lith:ffi": `
-      export const dlopen = () => ({ lib: { getSymbol: () => 1n }, functions: {
-        SecKeychainGetUserInteractionAllowed(out) { out[0] = state.allowed; return 0; },
-        SecKeychainSetUserInteractionAllowed(value) { state.allowed = value; return 0; },
-        SecKeychainGetStatus(ref, out) { out[0] = state.unlocked; return 0; },
-        SecItemCopyMatching() {
-          state.reads.push(state.allowed);
-          if (state.lock) state.unlocked = 0;
-          return state.status;
-        },
-      } });`,
+      export const dlopen = (path) => {
+        if (path.includes("libobjc")) return { lib: {}, functions: {
+          objc_getClass(name) { state.lockClass = name; return 0x1234n; },
+          objc_sync_enter(obj) { state.syncLog.push(["enter", obj]); state.depth++; return 0; },
+          objc_sync_exit(obj) { state.syncLog.push(["exit", obj]); state.depth--; return 0; },
+        } };
+        return { lib: { getSymbol: () => 1n }, functions: {
+          SecKeychainGetUserInteractionAllowed(out) { state.syncLog.push(["getAllowed", state.depth]); out[0] = state.allowed; return 0; },
+          SecKeychainSetUserInteractionAllowed(value) { state.syncLog.push(["setAllowed", value, state.depth]); state.allowed = value; return 0; },
+          SecKeychainGetStatus(ref, out) { state.syncLog.push(["getStatus", state.depth]); out[0] = state.unlocked; return 0; },
+          SecItemCopyMatching() {
+            state.syncLog.push(["copy", state.depth]);
+            state.reads.push(state.allowed);
+            if (state.lock) state.unlocked = 0;
+            return state.status;
+          },
+        } };
+      };`,
   }, state);
   const read = interaction => readSecret({ service: "s", account: "a", keychain: 1n, interaction });
   state.status = -128;
   assert.throws(() => read("requireUnlocked"), { code: "USER_CANCELLED" });
+  assert.equal(state.depth, 0);
+  state.syncLog.length = 0;
   state.status = -25308;
   assert.throws(() => read("deny"), { code: "PERMISSION_DENIED" });
   assert.equal(state.allowed, 1);
+  assert.equal(state.depth, 0);
+  assert.ok(state.lockClass, "must lock on a shared Objective-C class");
+  assert.deepEqual(state.syncLog[0], ["enter", 0x1234n]);
+  assert.deepEqual(state.syncLog.at(-1), ["exit", 0x1234n]);
+  assert.ok(state.syncLog.slice(1, -1).every(e => e.at(-1) === 1), "every Security call must run inside objc_sync");
   state.lock = true;
   assert.throws(() => read("deny"), { code: "LOCKED" });
   assert.equal(state.allowed, 1);
+  assert.equal(state.depth, 0);
   assert.throws(() => read("requireUnlocked"), { code: "LOCKED" });
+  assert.equal(state.depth, 0);
   assert.deepEqual(state.reads, [1, 0, 0]);
   state.unlocked = 1;
   state.status = missing;
   assert.throws(() => read("requireUnlocked"), { code: "LOCKED" });
+  assert.equal(state.depth, 0);
+  state.syncLog.length = 0;
   assert.equal(read("allow"), null);
+  assert.deepEqual(state.syncLog, [["enter", 0x1234n], ["copy", 1], ["exit", 0x1234n]]);
   assert.deepEqual(state.reads, [1, 0, 0, 1, 1]);
 });
 

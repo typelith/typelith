@@ -30,7 +30,7 @@ test("authorization, including permission for quiet delivery", () => {
 
 // The framework boundary only. Each request copies its content and trigger before the original handles close.
 async function application() {
-  const state = { status: 0n, added: [], removed: [], delivered: [], refs: 0, created: 0, calls: [] };
+  const state = { status: 0n, delegate: null, added: [], removed: [], delivered: [], refs: 0, created: 0, calls: [] };
   const host = await importWithStubs(new URL("../src/host/macos.ts", import.meta.url), {
     "lith:process": 'export const execPath = "/Test.app/Contents/MacOS/Test";',
     "@lapisui/capability-types/objc": 'export const objcError = e => e, objcResult = f => new Promise((ok, no) => f((v, e) => e !== null ? no(e) : ok(v))), objcVoid = f => new Promise((ok, no) => f(e => e !== null ? no(e) : ok()));',
@@ -45,7 +45,10 @@ async function application() {
               constructorMethod: () => () => {
                 state.created++;
                 return {
-                  as: () => ({ close() {}, [Symbol.dispose]() {} }),
+                  as: () => {
+                    const obj = { close() {}, [Symbol.dispose]() {}, isSame(other) { return this === other; } };
+                    return obj;
+                  },
                   close() {},
                   [Symbol.dispose]() {},
                 };
@@ -202,5 +205,26 @@ test("a feed opened while the last one closes re-attaches the delegate, and sign
   assert.equal((await second[Symbol.asyncIterator]().next()).done, true);
   await new Promise(r => setTimeout(r, 0));
   assert.equal(state.delegate, null);
+  assert.equal(state.refs, 0);
+});
+
+test("an isolate that finds another delegate refuses at first read and only the owner clears it", { timeout: 5000 }, async () => {
+  const { host, state } = await application();
+  const foreign = { close() {}, [Symbol.dispose]() {}, isSame(other) { return this === other; } };
+  state.delegate = foreign;
+  const refused = host.interactions();
+  await assert.rejects(refused[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OPTION" });
+  assert.equal(state.delegate, foreign);
+  assert.equal(state.created, 0);
+  assert.equal(state.refs, 0);
+
+  state.delegate = null;
+  const owner = host.interactions();
+  assert.notEqual(state.delegate, null);
+  assert.equal(state.refs, 1);
+  // If another party took over the delegate, closing this feed must not clear theirs.
+  state.delegate = foreign;
+  await owner.close();
+  assert.equal(state.delegate, foreign);
   assert.equal(state.refs, 0);
 });

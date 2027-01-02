@@ -10,12 +10,9 @@ import { Context } from "../gen/android.gen.js";
 const PLAY_STORE_PACKAGE = "com.android.vending";
 const BILLING_CLIENT_CLASS = "com.android.billingclient.api.BillingClient";
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
-
 function isPlayStoreInstalled(): boolean {
   try {
-    using pm = app().getPackageManager();
+    using pm = new Context(application()).getPackageManager();
     if (pm === null) return false;
     using info = pm.getPackageInfo(PLAY_STORE_PACKAGE, 0);
     return info !== null;
@@ -34,7 +31,7 @@ function hasBillingClientLibrary(): boolean {
 }
 
 export const open: typeof Contract.open = async () => {
-  app();
+  application();
   if (!isPlayStoreInstalled()) {
     throw new PlatformError("UNSUPPORTED_OS", "Google Play Billing requires Google Play Store (com.android.vending)");
   }

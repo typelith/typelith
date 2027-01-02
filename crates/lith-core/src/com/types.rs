@@ -1,5 +1,5 @@
 //! What a signature can say, as TypeScript declares it: the types of the Windows Runtime and those of classic COM.
-use crate::winrt::Guid;
+use super::abi::Guid;
 use std::fmt;
 use std::sync::Arc;
 

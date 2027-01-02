@@ -5,9 +5,22 @@ import { cancel, createChannel, interactions, permission, show, PlatformError } 
 import { register as registerPush } from "@lapisui/notifications/push";
 import { available as alarmAvailable } from "@lapisui/notifications/alarm";
 import { icon } from "../icon-source.js";
-import { argv } from "lith:process";
+import { argv, exit } from "lith:process";
+import { Worker } from "lith:worker";
 
 const [title, body, waitMs] = argv.slice(2);
+if (title === "threads") {
+  const answers = Array.from({ length: 8 }, () => {
+    const worker = new Worker(new URL("../windows/aumid-thread.ts", import.meta.url)), said = [Promise.withResolvers<unknown>(), Promise.withResolvers<unknown>()];
+    let n = 0;
+    worker.on("message", m => { said[n++]!.resolve(m); }).on("error", e => { said[0]!.reject(e); });
+    return { worker, ready: said[0]!.promise, end: said[1]!.promise };
+  });
+  await Promise.all(answers.map(a => a.ready));
+  for (const a of answers) a.worker.postMessage(0);
+  console.log([...new Set(await Promise.all(answers.map(a => a.end)))].join(" | "));
+  exit(0);
+}
 try {
   const perm = await permission.get();
   const req = await permission.request();

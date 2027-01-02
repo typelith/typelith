@@ -2,8 +2,9 @@
 // An opaque AndroidKeyStore EC P-256 reference: private keys never leave AndroidKeyStore; only the public point and signatures cross JNI.
 import { jni } from "lith:ffi";
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
+import { withCloseable, withCloseableAsync } from "@typelith/bindgen-android/closeable";
 import { application, systemService } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCall, javaCallAsync, javaError } from "@typelith/bindgen-android/errors";
 import {
   Build, Build_VERSION, Context, ECGenParameterSpec, File, KeyFactory, KeyGenParameterSpec_Builder,
   KeyInfo, KeyPairGenerator, KeyStore, KeyguardManager, LapisHost, PrivateKey, RandomAccessFile, Runnable, Signature,
@@ -26,22 +27,11 @@ const STRONGBOX_FALLBACK = {
   "java.security.InvalidAlgorithmParameterException": "UNSUPPORTED_OS",
 } as const;
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
-
 // KeyInfo.getSecurityLevel() was added in API 31 (android.jar baseline is API 29).
 let cachedSecurityLevel: ((info: jni.JavaObject<"android.security.keystore.KeyInfo">) => number) | undefined;
 const getSecurityLevel = (info: KeyInfo): number => (cachedSecurityLevel ??= jni.find("android.security.keystore.KeyInfo").method("getSecurityLevel", {
   arguments: [], return: "int",
 }))(info);
-
-function call<T>(run: () => T): T {
-  try { return run(); } catch (error) { throw javaError(error, SIGNING_ERRORS); }
-}
-
-async function callAsync<T>(run: () => Promise<T>): Promise<T> {
-  try { return await run(); } catch (error) { throw javaError(error, SIGNING_ERRORS); }
-}
 
 /**
  * Serializes key creation and deletion across isolates in this JVM (holder-tracked lock on a pool thread, so waiting
@@ -56,11 +46,10 @@ async function withLock<T>(run: () => T): Promise<T> {
     throw new PlatformError("INTERNAL", "timed out waiting for signing key lock");
   }
   try {
-    using base = app().getNoBackupFilesDir();
+    using base = new Context(application()).getNoBackupFilesDir();
     if (base === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
     using lockFile = File.create(base, "lapis-signing.lock");
-    using raf = RandomAccessFile.create(lockFile, "rw");
-    try {
+    return await withCloseableAsync(RandomAccessFile.create(lockFile, "rw"), async raf => {
       using ch = raf.getChannel();
       if (ch === null) throw new PlatformError("INTERNAL");
       let lock = ch.tryLock();
@@ -72,15 +61,8 @@ async function withLock<T>(run: () => T): Promise<T> {
         delay = Math.min(delay * 2, 50);
         lock = ch.tryLock();
       }
-      using _lock = lock;
-      try {
-        return run();
-      } finally {
-        lock.close_();
-      }
-    } finally {
-      raf.close_();
-    }
+      return withCloseable(lock, () => run());
+    });
   } finally {
     LapisHost.releaseLock(SIGNING_LOCK, token);
   }
@@ -215,7 +197,7 @@ function loadHandle(ks: KeyStore, alias: string): SigningHandle {
 
 /** Opens an opaque AndroidKeyStore signing handle, creating the key under cross-isolate + cross-process locks if requested. */
 export function openSigningHandle(id: string, create: boolean): Promise<SigningHandle | null> {
-  return callAsync(() => withLock(() => {
+  return javaCallAsync(() => withLock(() => {
     const alias = "lith.keychain.signing." + accountFile(id);
     using ks = store();
     if (ks.containsAlias(alias)) return loadHandle(ks, alias);
@@ -227,15 +209,15 @@ export function openSigningHandle(id: string, create: boolean): Promise<SigningH
       if (!ks.containsAlias(alias)) generate(alias, false);
     }
     return loadHandle(ks, alias);
-  }));
+  }), SIGNING_ERRORS);
 }
 
 async function describe(id: string, create: boolean): Promise<SigningKey | null> {
-  return callAsync(async () => {
+  return javaCallAsync(async () => {
     using handle = await openSigningHandle(id, create);
     if (handle === null) return null;
     return { publicKey: handle.publicPoint(), protection: handle.hardware() ? "hardware" : "system" };
-  });
+  }, SIGNING_ERRORS);
 }
 
 export async function createKey(id: string): Promise<SigningKey> {
@@ -245,15 +227,15 @@ export async function createKey(id: string): Promise<SigningKey> {
 }
 export async function getKey(id: string): Promise<SigningKey | null> { return describe(id, false); }
 export async function removeKey(id: string): Promise<void> {
-  await callAsync(() => withLock(() => {
+  await javaCallAsync(() => withLock(() => {
     using ks = store();
     ks.deleteEntry("lith.keychain.signing." + accountFile(id));
-  }));
+  }), SIGNING_ERRORS);
 }
 export async function sign(id: string, data: Uint8Array): Promise<Bytes> {
-  return callAsync(async () => {
+  return javaCallAsync(async () => {
     using handle = await openSigningHandle(id, false);
     if (handle === null) throw new PlatformError("KEY_INVALIDATED");
-    return call(() => rawSignature(handle.signature(data)));
-  });
+    return javaCall(() => rawSignature(handle.signature(data)), SIGNING_ERRORS);
+  }, SIGNING_ERRORS);
 }

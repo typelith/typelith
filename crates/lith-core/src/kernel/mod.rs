@@ -187,6 +187,7 @@ impl Drop for Scope<'_> {
     }
 }
 impl<'h> Scope<'h> {
+    #[cfg(not(test))]
     pub(crate) fn raw_isolate(&self) -> *mut abi::Isolate {
         self.state.iso
     }

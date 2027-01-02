@@ -10,7 +10,7 @@ use super::shape::{Given, Method};
 use super::types::{Signature, Type};
 use super::{Answer, Entry, Fail, Function, Interface, Program, Result, Value};
 use crate::called::{Caller, Registry, Silence};
-use crate::winrt::E_FAIL;
+use super::abi::E_FAIL;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -39,7 +39,7 @@ impl Drop for Ours {
 }
 impl Answers for Ours {
     fn answer(&self, table: usize, method: usize, values: Vec<Value>) -> Answer {
-        let number = self.of[table][method].ok_or((crate::winrt::own::E_NOTIMPL, String::new()))?;
+        let number = self.of[table][method].ok_or((super::abi::E_NOTIMPL, String::new()))?;
         let m = &self.methods[number];
         let Some(caller) = REGISTRY.get(self.id) else { return Err((DISCONNECTED, format!("The program closed {}", m.label))) };
         // what the caller hears, and what is printed where that is another text

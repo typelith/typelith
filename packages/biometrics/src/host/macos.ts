@@ -1,4 +1,4 @@
-// macOS: LAContext through `lith bindgen objc --ffi` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
+// macOS: LAContext through `lith bindgen objc` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
 // status() only asks whether the policy could be evaluated and never shows anything; authenticate() shows the system's dialog.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";

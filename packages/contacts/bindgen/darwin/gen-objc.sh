@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc Contacts --ffi --platform macos \
+"$lith" bindgen objc Contacts --platform macos \
   --roots CNContactStore,CNContact,CNMutableContact,CNSaveRequest,CNContainer,CNPhoneNumber,CNLabeledValue \
   --members CNContactStore=init,authorizationStatusForEntityType,requestAccessForEntityTypeCompletionHandler,unifiedContactsMatchingPredicateKeysToFetchError,unifiedContactWithIdentifierKeysToFetchError,containersMatchingPredicateError,executeSaveRequestError \
   --members CNContact=identifier,givenName,middleName,familyName,organizationName,phoneNumbers,emailAddresses,predicateForContactsInContainerWithIdentifier \

@@ -12,12 +12,12 @@ export class Context extends jni.JavaObject<"android.content.Context" | "java.la
 }
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
 /** `android.content.Intent` */
 export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Cloneable"> {
   constructor(object: jni.Instance<"android.content.Intent">) { super(object); }
   static $of(object: jni.Instance<"android.content.Intent"> | null): Intent | null { return object && new Intent(object); }
-  static create(p0: string | null): Intent { return new Intent($Intent_create(p0)); }
+  static create(p0: string | null): Intent { return new Intent($Intent_$s_create(p0)); }
 }
 
 const $PackageManager = jni.find("android.content.pm.PackageManager");
@@ -30,7 +30,7 @@ export class PackageManager extends jni.JavaObject<"android.content.pm.PackageMa
 }
 
 const $TextToSpeech = jni.find("android.speech.tts.TextToSpeech");
-const $TextToSpeech_create = $TextToSpeech.constructorMethod({ arguments: ["android.content.Context?", "android.speech.tts.TextToSpeech$OnInitListener?"] });
+const $TextToSpeech_$s_create = $TextToSpeech.constructorMethod({ arguments: ["android.content.Context?", "android.speech.tts.TextToSpeech$OnInitListener?"] });
 const $TextToSpeech_shutdown = $TextToSpeech.method("shutdown", { arguments: [], return: "void", thread: "pool" });
 const $TextToSpeech_speak = $TextToSpeech.method("speak", { arguments: ["java.lang.CharSequence?", "int", "android.os.Bundle?", "java.lang.String?"], return: "int", thread: "pool" });
 const $TextToSpeech_stop = $TextToSpeech.method("stop", { arguments: [], return: "int", thread: "pool" });
@@ -45,7 +45,7 @@ export class TextToSpeech extends jni.JavaObject<"android.speech.tts.TextToSpeec
   static readonly LANG_AVAILABLE: number = 0;
   static readonly QUEUE_ADD: number = 1;
   static readonly SUCCESS: number = 0;
-  static create(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.speech.tts.TextToSpeech$OnInitListener"> | null): TextToSpeech { return new TextToSpeech($TextToSpeech_create(p0, p1)); }
+  static create(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.speech.tts.TextToSpeech$OnInitListener"> | null): TextToSpeech { return new TextToSpeech($TextToSpeech_$s_create(p0, p1)); }
   shutdown(): Promise<void> { return $TextToSpeech_shutdown(this); }
   speak(p0: jni.Input<"java.lang.CharSequence"> | null, p1: number, p2: jni.JavaObject<"android.os.Bundle"> | null, p3: string | null): Promise<number> { return $TextToSpeech_speak(this, p0, p1, p2, p3); }
   stop(): Promise<number> { return $TextToSpeech_stop(this); }
@@ -94,13 +94,13 @@ export class Voice extends jni.JavaObject<"android.speech.tts.Voice" | "java.lan
 
 const $Locale = jni.find("java.util.Locale");
 const $Locale_toLanguageTag = $Locale.method("toLanguageTag", { arguments: [], return: "java.lang.String" });
-const $Locale_forLanguageTag = $Locale.staticMethod("forLanguageTag", { arguments: ["java.lang.String"], return: "java.util.Locale" });
+const $Locale_$s_forLanguageTag = $Locale.staticMethod("forLanguageTag", { arguments: ["java.lang.String"], return: "java.util.Locale" });
 /** `java.util.Locale` */
 export class Locale extends jni.JavaObject<"java.util.Locale" | "java.lang.Object" | "java.lang.Cloneable" | "java.io.Serializable"> {
   constructor(object: jni.Instance<"java.util.Locale">) { super(object); }
   static $of(object: jni.Instance<"java.util.Locale"> | null): Locale | null { return object && new Locale(object); }
   toLanguageTag(): string { return $Locale_toLanguageTag(this); }
-  static forLanguageTag(p0: string): Locale { return new Locale($Locale_forLanguageTag(p0)); }
+  static forLanguageTag(p0: string): Locale { return new Locale($Locale_$s_forLanguageTag(p0)); }
 }
 
 const $List = jni.find("java.util.List");

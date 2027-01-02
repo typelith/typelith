@@ -101,6 +101,12 @@ impl Member {
             }
             return Err(fail);
         }
+        Member::from_id(env, class.clone(), name, descriptor, kind, id)
+    }
+
+    /// Builds a member whose id is already known (e.g. from `FromReflectedMethod`), avoiding a second `GetMethodID`
+    /// lookup that Android rejects on hidden default interface methods.
+    pub(super) fn from_id(env: Env, class: Class, name: &str, descriptor: &str, kind: Kind, id: usize) -> Result<Member> {
         let void = || Type::parse(env, "V");
         let (parameters, result) = match kind {
             Kind::Get | Kind::StaticGet => (Vec::new(), Type::parse(env, descriptor)?),
@@ -109,7 +115,7 @@ impl Member {
         };
         let label = if kind == Kind::Constructor { format!("new {}", class.name) } else { format!("{}.{name}", class.name) };
         let plain = kind != Kind::Constructor && parameters.iter().chain([&result]).all(Type::is_plain);
-        Ok(Member { class: class.clone(), kind, id, parameters, result, plain, label: label.into() })
+        Ok(Member { class, kind, id, parameters, result, plain, label: label.into() })
     }
 
     /// Calls it. The first value is the object, for what belongs to one.

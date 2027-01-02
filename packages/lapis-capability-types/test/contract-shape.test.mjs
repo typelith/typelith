@@ -9,7 +9,7 @@ import * as ts from "../../../tools/lib/typescript.mjs";
 const PACKAGES = resolve(import.meta.dirname, "../..");
 const STD_LIB = resolve(PACKAGES, "std/lib");
 // Not in the common form yet; the test turns red as soon as a package here no longer violates the rules.
-const IN_PROGRESS = new Set(["audio", "video", "camera"]);
+const IN_PROGRESS = new Set();
 // Deliberate exceptions (two-way ratcheted too): play-billing follows Google Play Billing's BillingClient shape.
 const EXCEPTIONS = new Set(["play-billing"]);
 const PROBE = join(PACKAGES, "lapis-capability-types/__shape_probe__.d.ts");

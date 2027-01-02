@@ -161,3 +161,70 @@ export function queued<T>(
 ): Feed<T> {
   return subscribe(false, start, outer, options?.discardOnClose);
 }
+
+export type PullResult<T> = { readonly done: true } | { readonly done: false; readonly value: T };
+
+/** A pull-driven feed: `read` runs only while a reader waits in `next()`. `cleanup` stops any in-flight read when closed or aborted. */
+export function pulled<T>(
+  read: (signal: AbortSignal) => Promise<PullResult<T>>,
+  cleanup: () => void | Promise<void>,
+  outer?: AbortSignal,
+): Feed<T> {
+  const controller = new AbortController();
+  let pending: Promise<PullResult<T>> | undefined;
+  let closed = false;
+  let closing: Promise<void> | undefined;
+  let onAbort: (() => void) | undefined;
+  const finish = () => {
+    closed = true;
+    if (onAbort !== undefined) outer?.removeEventListener("abort", onAbort);
+  };
+  const close = (): Promise<void> => {
+    if (closing !== undefined) return closing;
+    finish();
+    controller.abort();
+    closing = (async () => {
+      try { await cleanup(); } finally { await pending?.catch(() => {}); }
+    })();
+    return closing;
+  };
+  if (outer !== undefined) {
+    if (outer.aborted) {
+      closed = true;
+      controller.abort();
+      closing = Promise.resolve();
+    } else {
+      onAbort = () => { void close().catch(() => {}); };
+      outer.addEventListener("abort", onAbort, { once: true });
+    }
+  }
+  const iterator: Feed<T> & AsyncIterableIterator<T> = {
+    async next(): Promise<IteratorResult<T>> {
+      if (closed) return { done: true, value: undefined };
+      const attempt = read(controller.signal);
+      const isPrimary = pending === undefined;
+      if (isPrimary) pending = attempt;
+      try {
+        const res = await attempt;
+        if (res.done || closed) {
+          if (isPrimary) { pending = undefined; await close(); }
+          return { done: true, value: undefined };
+        }
+        return { done: false, value: res.value };
+      } catch (error) {
+        if (isPrimary) { pending = undefined; await close(); }
+        throw error;
+      } finally {
+        if (isPrimary && pending === attempt) pending = undefined;
+      }
+    },
+    close,
+    async return(): Promise<IteratorResult<T>> {
+      await close();
+      return { done: true, value: undefined };
+    },
+    [Symbol.asyncDispose]: close,
+    [Symbol.asyncIterator]() { return iterator; },
+  };
+  return iterator;
+}

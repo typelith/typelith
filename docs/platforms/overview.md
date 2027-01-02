@@ -126,7 +126,7 @@ The `capability-platforms` check compares the platform maps and hosts with the t
 | audio/record | Android, Web | `NOT_IMPLEMENTED`: `openPcmStream` |
 | browser | Linux, Windows | There is no in-app browser: `open` opens the system browser only with `fallback: "external"`; sign-in uses a loopback redirect |
 | browser | Web | `open` needs `fallback: "external"`; sign-in takes a same-origin fixed redirect |
-| camera | Linux | `NOT_IMPLEMENTED`: `open`. `getPermission` answers but nothing can ask for the permission |
+| camera | Linux | `NOT_IMPLEMENTED`: `open`. `permission` queries and requests the portal grant |
 | location/background | Android | `NOT_IMPLEMENTED`: `watch` |
 | notifications | Web | `UNSUPPORTED_OS`: channels, interactions (a service worker handles clicks itself) |
 | sensors | Linux | `NOT_IMPLEMENTED`: raw motion samples and steps; only orientations work |
@@ -192,8 +192,8 @@ Also:
 
 | Package | Purpose |
 | --- | --- |
-| `@typelith/bindgen-android` | JNI transport for Android bindings |
-| `@typelith/bindgen-windows` | WinRT and Win32 transport |
+| `@typelith/bindgen-android` | Shared Android context, error mapping, document, resource and host helpers over `jni` of `lith:ffi` |
+| `@typelith/bindgen-windows` | Text, memory and errors for the Win32 functions of `lith bindgen winmd` |
 | `@typelith/bindgen-dbus` | Shared D-Bus connections, signal loops, error mapping and XDG portal helpers over `dbus` of `lith:ffi` |
 
 How bindings are generated is in [FFI and bindgen](../toolchain/ffi-and-bindgen.md).

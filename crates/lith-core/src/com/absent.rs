@@ -33,9 +33,9 @@ pub mod runtime {
     pub fn create(_: &str, _: u32, _: &Interface) -> Result<Reference> { none() }
     pub fn on_main(_: impl FnOnce() + Send + 'static) -> Result<()> { none() }
     pub type Done = Box<dyn FnOnce(Result<Vec<Value>>) + Send>;
-    pub fn finish(_: &Reference, _: &Operation, _: Done) -> Result<()> { none() }
-    pub fn progress(_: &Reference, _: &Operation, _: Reference) -> Result<()> { none() }
-    pub fn cancel(_: &Reference) -> Result<()> { none() }
+    pub fn finish(_: &Reference, _: &Operation, _: bool, done: Done) { done(none()) }
+    pub fn progress(_: &Reference, _: &Operation, _: Reference, _: bool, done: Done) { done(none()) }
+    pub fn cancel(_: &Reference, _: bool, done: Done) { done(none()) }
 }
 
 pub mod callback {

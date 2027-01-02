@@ -2,12 +2,11 @@
 import { androidPermission, androidQuery, androidComponents } from "../project/android.ts";
 import { parseFirmware, type AppConfig } from "../project/lith-config.ts";
 import { encodeRequirements, type NativeRequirements } from "../project/app-modules.ts";
-import { parseMethodType, shimClassName, type JType } from "../../util/jvm-signature.ts";
 import { clangOf, linuxGnu, linuxMusl, targetDescription } from "../toolchain/toolchain.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { DriverHost } from "../host.ts";
 import { hashParts } from "../cache/keys.ts";
-import { compareLex, type Sha256Hex } from "../../hir/ids.ts";
+import type { Sha256Hex } from "../../hir/ids.ts";
 import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
 import { IOS_MINIMUM, MACOS_MINIMUM, type TargetOs } from "../../util/target.ts";
 
@@ -74,7 +73,7 @@ export function entryFormFor(flag: string | undefined, apk: boolean): EntryForm 
 /**
  * The Android firmware shipped in the toolchain prefix (`lib/lith/android/firmware`): its `.java` sources and
  * `firmware.json` { application, components (manifest XML, `@LABEL@` = the app's name), sources (directories of `.java`),
- * optional? (classes that an APK carries only when a module of the program requires them: `requires.jvmClasses`) }.
+ * optional? (classes that an APK carries only when a module of the program uses them via `jni.find` or `android.receivers`) }.
  */
 export interface AndroidFirmware {
   readonly dir: string;
@@ -325,60 +324,6 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
   return files;
 }
 
-function javaType(t: JType): string {
-  if (t.k === "array") return javaType(t.of) + "[]";
-  if (t.k === "class" && /^[\w$]+(\/[\w$]+)*$/.test(t.name)) return t.name.replaceAll("/", ".").replaceAll("$", ".");
-  if (t.k === "prim" && t.d !== "V") return { Z: "boolean", B: "byte", C: "char", S: "short", I: "int", J: "long", F: "float", D: "double" }[t.d];
-  throw new Error("invalid callback argument");
-}
-
-// requires.abstractCallbacks contains JVM owner#method(descriptor)V (class override),
-// owner@method(descriptor)V (interface forwarded method), or owner~method(descriptor)V (interface no-op stub).
-// The host supplies a listener via the same Proxy used for interface callbacks.
-export function callbackSources(callbacks: readonly string[]): Map<string, string> {
-  const groups = new Map<string, { iface: boolean; methods: { signature: string; call: string; spec: string }[]; stubs: string[] }>();
-  for (const spec of callbacks) {
-    const match = /^([\w$/]+)([#@~])([A-Za-z_]\w*)(\(.*\)V)$/.exec(spec);
-    if (!match || !/^[\w$]+(\/[\w$]+)*$/.test(match[1]!)) throw new Error("invalid abstract callback " + spec);
-    const owner = match[1]!;
-    const sep = match[2]!;
-    const method = match[3]!;
-    const args = parseMethodType(match[4]!).params.map((t, i) => javaType(t) + " a" + i);
-    const signature = "void " + method + "(" + args.join(", ") + ")";
-    const group = groups.get(owner) ?? { iface: sep !== "#", methods: [], stubs: [] };
-    if (sep !== "#") group.iface = true;
-    if (sep === "~") group.stubs.push(signature);
-    else group.methods.push({ signature, call: method + "(" + args.map((_, i) => "a" + i).join(", ") + ")", spec });
-    groups.set(owner, group);
-  }
-  const sources = new Map<string, string>();
-  for (const [owner, group] of groups) {
-    const methods = [...group.methods].sort((a, b) => compareLex(a.spec, b.spec)); // the order jvm-weave.ts numbers the listeners in
-    const name = shimClassName(owner);
-    const clause = group.iface ? " implements " : " extends ";
-    const lines = ["package lith.callbacks;", "public final class " + name + clause + owner.replaceAll("/", ".").replaceAll("$", ".") + " {",
-      "  public interface Listener {", ...methods.map(m => "    " + m.signature + ";"), "  }",
-      "  private final Listener listener;", "  public " + name + "(Listener value) { listener = value; }"];
-    if (methods.length > 1) {
-      // one single-method interface per method: a constructor of functions (bindgen projects each as a TS callback)
-      methods.forEach((m, i) => lines.push("  public interface Listener" + i + " {", "    " + m.signature + ";", "  }"));
-      lines.push("  private static final class Fan implements Listener {",
-        ...methods.map((_, i) => "    private final Listener" + i + " f" + i + ";"),
-        "    Fan(" + methods.map((_, i) => "Listener" + i + " f" + i).join(", ") + ") { " + methods.map((_, i) => "this.f" + i + " = f" + i + ";").join(" ") + " }",
-        ...methods.map((m, i) => "    public " + m.signature + " { f" + i + "." + m.call + "; }"), "  }",
-        "  public " + name + "(" + methods.map((_, i) => "Listener" + i + " f" + i).join(", ") + ") { listener = new Fan(" + methods.map((_, i) => "f" + i).join(", ") + "); }");
-    }
-    for (const { signature, call } of methods) {
-      lines.push("  @Override public " + signature + " { listener." + call + "; }");
-    }
-    for (const signature of group.stubs.sort()) {
-      lines.push("  @Override public " + signature + " {}");
-    }
-    sources.set(name, [...lines, "}", ""].join("\n"));
-  }
-  return sources;
-}
-
 /**
  * On Windows, build-tools ships d8 / apksigner as `.bat` wrappers, which a process spawn without a shell cannot start;
  * there the driver runs the jar each wrapper runs.
@@ -415,26 +360,4 @@ export function androidJar(host: DriverHost, api: number): string {
   const jar = host.join(host.env("ANDROID_HOME") ?? "", "platforms", `android-${api}`, "android.jar");
   if (!host.exists(jar)) throw new Error(`needs android.jar of android-${api} (ANDROID_HOME): ${jar}`);
   return jar;
-}
-
-/** Compiled against API 29, the baseline the callbacks were bound against. */
-export async function weaveCallbacks(host: DriverHost, dir: string, callbacks: readonly string[], hostDex: string): Promise<void> {
-  if (!callbacks.length) return;
-  const jar = androidJar(host, ANDROID_API);
-  const sources = callbackSources(callbacks);
-  const java: string[] = [];
-  const classes: string[] = [];
-  host.mkdirp(dir);
-  for (const [name, source] of sources) {
-    const file = host.join(dir, name + ".java");
-    host.writeFile(file, source);
-    java.push(file);
-    const extra = (source.match(/public interface Listener\d+ /g) ?? []).map((_, i) => `$Listener${i}.class`);
-    for (const suffix of [".class", "$Listener.class", ...extra, ...(extra.length > 0 ? ["$Fan.class"] : [])]) classes.push(host.join(dir, "lith", "callbacks", name + suffix));
-  }
-  const compile = await host.runTool(jdkTool(host, "javac"), ["--release", "8", "-proc:none", "-classpath", jar, "-d", dir, ...java]);
-  if (compile.status !== 0) throw new Error("javac: " + compile.stderr);
-  const [d8, ...pre] = sdkTool(host, "D8", "d8");
-  const merged = await host.runTool(d8!, [...pre, "--min-api", String(ANDROID_API), "--lib", jar, "--output", dir, hostDex, ...classes]);
-  if (merged.status !== 0 || !host.exists(host.join(dir, "classes.dex"))) throw new Error("d8: " + merged.stderr);
 }

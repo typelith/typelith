@@ -5,7 +5,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisActivity lith/lapis/LapisActivity$ShortcutListener lith/lapis/LapisActivity$ShortcutProvider android/view/KeyboardShortcutInfo android/view/KeyboardShortcutGroup java/util/ArrayList java/util/List' -- \
   --roots 'LapisActivity,LapisActivity$ShortcutListener,LapisActivity$ShortcutProvider,KeyboardShortcutInfo,KeyboardShortcutGroup,ArrayList,List' \
   --members LapisActivity=setShortcuts \

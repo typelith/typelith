@@ -228,9 +228,9 @@ const stubs = new Map([
     }
   `)],
   ["lith:ffi", js(`
-    class WincomError extends Error { constructor(hresult, message = "") { super(message); this.hresult = hresult >>> 0; } }
-    globalThis.__pickerWindows.WincomError = WincomError;
-    export const wincom = { WincomError };
+    class WinrtError extends Error { constructor(hresult, message = "") { super(message); this.hresult = hresult >>> 0; } }
+    globalThis.__pickerWindows.WinrtError = WinrtError;
+    export const winrt = { WinrtError };
   `)],
   ["@lapisui/core/window-runtime", js("export const nativeWindow = () => 0n, windowClosing = () => undefined;")],
   ["../gen/win32/windows.gen.js", js("export const GetWindow = () => 0n, PostMessageW = () => 0;")],
@@ -241,7 +241,7 @@ const stubs = new Map([
     const dialog = {
       async getOptions() { return 0; }, async setOptions() {}, async setFileName(name) { fake.suggested = name; },
       async setFileTypes(_count, types) { fake.types = types; },
-      async show() { if (fake.cancel) throw new fake.WincomError(0x800704c7, "cancelled"); },
+      async show() { if (fake.cancel) throw new fake.WinrtError(0x800704c7, "cancelled"); },
       close() {}, [Symbol.dispose]() { this.close(); },
     };
     export const FILEOPENDIALOGOPTIONS = { FOS_OVERWRITEPROMPT: 2, FOS_NOCHANGEDIR: 8, FOS_PICKFOLDERS: 32, FOS_FORCEFILESYSTEM: 64, FOS_ALLOWMULTISELECT: 512, FOS_PATHMUSTEXIST: 2048, FOS_FILEMUSTEXIST: 4096 };
@@ -256,7 +256,7 @@ const stubs = new Map([
 async function windowsHost() {
   const hook = registerHooks({
     resolve(specifier, context, next) {
-      if (context.parentURL?.includes("/picker/src/host/")) {
+      if (/\/(?:picker\/src\/host\/|bindgen-windows\/src\/errors\.ts)/.test(context.parentURL)) {
         const target = stubs.get(specifier);
         if (target !== undefined) return { url: target, shortCircuit: true };
         if (/^\.\/.*\.js$/.test(specifier)) return next(specifier.slice(0, -3) + ".ts", context);
@@ -438,7 +438,7 @@ test("on Windows too, what leads out of a chosen directory is not in it", async 
   const { openDirectory } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:fs": `export const readdirSync = () => ["a.txt", "in", "out", "self", "beside"], statSync = () => ({ size: 1, isDirectory: () => false });
       export const realpathSync = path => state.real[path];`,
-    "lith:ffi": `class WincomError extends Error { constructor(hresult, message = "") { super(message); this.hresult = hresult >>> 0; } } export const wincom = { WincomError };`,
+    "@typelith/bindgen-windows/errors": `export const windowsError = error => error;`,
     "@lapisui/core/window-runtime": `export const nativeWindow = () => 0n, windowClosing = () => undefined;`,
     "./desktop-file.js": `export const desktopFile = (path, name) => ({ path, name }), selection = () => {};`,
     "./saved-file.js": `export const exportTo = 0, savedFile = 0;`,

@@ -5,7 +5,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen-background.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --name android-background ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --name android-background ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisReceiver lith/lapis/LapisReceiver$CrossingListener' -- \
   --roots 'LapisReceiver,LapisReceiver$CrossingListener' \
   --members LapisReceiver=addCrossingListener,removeCrossingListener,pendingCrossings,ackCrossing,addGeofence,removeGeofence \

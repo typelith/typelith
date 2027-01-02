@@ -1,4 +1,4 @@
-// `lith bindgen objc --ffi`: classes and protocols of Objective-C, and C functions of frameworks, over `objc` of lith:ffi. What is written here
+// `lith bindgen objc`: classes and protocols of Objective-C, and C functions of frameworks, over `objc` of lith:ffi. What is written here
 // uses public names only, so it is what a person would write by hand.
 //
 // Clang parses the headers. The tree of a framework with everything that it includes is 200 MB of JSON, so each declaration is asked for by

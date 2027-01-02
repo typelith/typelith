@@ -1,4 +1,4 @@
-// What `lith bindgen dbus --ffi` writes for the description of a real service (upower.gen.ts), against a battery that this program exports itself.
+// What `lith bindgen dbus` writes for the description of a real service (upower.gen.ts), against a battery that this program exports itself.
 import { dbus } from "lith:ffi";
 import { Device, Properties } from "./upower.gen.js";
 

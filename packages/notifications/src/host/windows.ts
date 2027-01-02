@@ -1,7 +1,8 @@
 // Windows (@lapisui/notifications): WinRT ToastNotificationManager + Start Menu AUMID shortcut registration,
-// projected from Windows.UI.winmd + Windows.Data.winmd into ../gen/windows-winrt.gen.ts via `lith bindgen winmd --ffi`.
+// projected from Windows.UI.winmd + Windows.Data.winmd into ../gen/windows-winrt.gen.ts via `lith bindgen winmd`.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { windowsError } from "@typelith/bindgen-windows/errors";
 import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
 import { winrt } from "lith:ffi";
 import {
@@ -74,13 +75,7 @@ function createNotifier(): ToastNotifier {
   return notifier;
 }
 
-function wrapError(err: unknown): PlatformError {
-  if (err instanceof PlatformError) return err;
-  return new PlatformError("INTERNAL", err);
-}
-
 let deliverySeq = 1;
-const pendingInteractions: Contract.Interaction[] = [];
 const activeFeeds = new Set<EventFeed<Contract.Interaction>>();
 // Keep active ToastNotification handles + event subscriptions alive only while an interactions() feed or a window is open
 // so short-lived CLI processes exit cleanly once feeds are closed.
@@ -95,19 +90,15 @@ function detachUnneeded(): void {
 }
 
 function publishInteraction(notificationId: string, actionId: string | null, reply: string | null): void {
-  const deliveryId = "win-toast-" + String(deliverySeq++);
+  if (activeFeeds.size === 0) return;
   const item: Contract.Interaction = {
-    deliveryId,
+    deliveryId: "win-toast-" + String(deliverySeq++),
     notificationId,
     actionId,
     reply,
     userAction: {},
-    async finish(): Promise<void> {
-      const idx = pendingInteractions.indexOf(item);
-      if (idx >= 0) pendingInteractions.splice(idx, 1);
-    },
+    async finish(): Promise<void> {},
   };
-  pendingInteractions.push(item);
   for (const f of activeFeeds) f.push(item);
 }
 
@@ -123,7 +114,7 @@ async function getPermission(): Promise<Contract.NotificationPermission> {
       throw inner;
     }
   } catch (err) {
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 async function requestPermission(): Promise<Contract.NotificationPermission> {
@@ -226,7 +217,7 @@ export async function show(notice: Contract.Notice): Promise<void> {
       }
     }
   } catch (err) {
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 show satisfies typeof Contract.show;
@@ -243,7 +234,7 @@ export async function cancel(id: string): Promise<void> {
     else history.removeGroupedTagWithId(tag, group, aumid);
   } catch (err) {
     if (isNotFound(err)) return; // it is not shown
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 cancel satisfies typeof Contract.cancel;
@@ -253,9 +244,8 @@ export function interactions(options: Contract.InteractionOptions = {}): Feed<Co
     manual.delete(feed);
     activeFeeds.delete(feed);
     detachUnneeded();
-  }, { signal: options.signal });
+  }, { signal: options.signal, discardOnClose: true });
   if (!feed.closed) {
-    for (const item of pendingInteractions) feed.push(item);
     activeFeeds.add(feed);
     if (options.activateWindow === false) manual.add(feed);
   }

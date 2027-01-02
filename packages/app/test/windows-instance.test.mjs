@@ -72,28 +72,28 @@ test("close() ends within its time when the pipe refuses it, and lets the progra
   assert.deepEqual([state.released, state.terminated, state.unref], [true, true, true]);
 });
 
-test("two dialogs take turns, so their activation contexts leave in the order they came", async () => {
-  const state = { stack: [], next: 0n, early: 0, workers: [] };
-  const dialog = await importWithStubs(new URL("../src/host/dialog/windows.ts", import.meta.url), {
-    "lith:fs": "export const writeFileSync = () => {}, unlinkSync = () => {};",
-    "lith:worker": `export class Worker { #on = {}; constructor() { state.workers.push(() => this.#on.message({ ok: true, accepted: true })); } on(e, f) { this.#on[e] = f; } }`,
-    "@typelith/bindgen-windows/win32": `
-      export const wide = text => text, fromWide = () => "C:\\\\t", executableName = () => "app.exe";
-      export const NativeBlock = { of: () => ({ free() {} }) }, writePointer = () => {}, writeU32 = () => {};
-      export const readPointer = b => new DataView(b.buffer).getBigUint64(0, true);`,
-    "../../gen/windows.gen.js": `
-      export const GetTempPathW = () => 0;
-      export const ACTCTXW = { size: 64, fields: { cbSize: { offset: 0 }, lpSource: { offset: 8 } } }, CreateActCtxW = () => 1n, ReleaseActCtx = () => {};
-      export const ActivateActCtx = (ctx, out) => { const cookie = ++state.next; state.stack.push(cookie); new DataView(out.buffer).setBigUint64(0, cookie, true); return 1; };
-      export const DeactivateActCtx = (flags, cookie) => { if (state.stack.at(-1) !== cookie) state.early++; state.stack.splice(state.stack.indexOf(cookie), 1); };`,
-  }, state);
-  const both = [dialog.alert("a"), dialog.confirm("b")];
-  for (let shown = 0; shown < 2; shown++) {
-    while (state.workers.length === 0) await new Promise(resolve => setImmediate(resolve));
-    state.workers.shift()();
+test("the context for a dialog is on its own thread, from before the library is loaded until the dialog is closed", async () => {
+  const state = { log: [], replies: [] };
+  for (const hr of [0, -1]) {
+    await importWithStubs(new URL("../src/host/windows-dialog-thread.ts", import.meta.url), {
+      "lith:worker": `export const workerData = { kind: "confirm", title: "app", message: "b" }, parentPort = { postMessage: m => state.replies.push(m), close() {} };`,
+      "@typelith/bindgen-windows/win32": `
+        export const wide = text => text, readI32 = () => 1, writePointer = () => {}, writeU32 = () => {}, NativeBlock = { of: () => ({ address: 1n, free() {} }) };
+        export const fromWide = () => "C:\\\\t", lastError = () => 0, readPointer = () => 7n;`,
+      "./windows-common-controls.js": true,
+      "lith:fs": "export const writeFileSync = () => {}, unlinkSync = () => {};",
+      "../gen/windows.gen.js": `
+        export const GetTempPathW = () => 3, ACTCTXW = { size: 56, fields: { cbSize: { offset: 0 }, lpSource: { offset: 8 } } };
+        export const CreateActCtxW = () => 5n, ActivateActCtx = () => { state.log.push("enter"); return 1; };
+        export const DeactivateActCtx = (flags, cookie) => { state.log.push("leave " + cookie); }, ReleaseActCtx = context => { state.log.push("release " + context); };`,
+      "../gen/dialog/windows.gen.js": `
+        state.log.push("load");
+        export const TASKDIALOGCONFIG = { size: 160, fields: new Proxy({}, { get: () => ({ offset: 0 }) }) }, TASKDIALOG_COMMON_BUTTON_FLAGS = {};
+        export const TaskDialogIndirect = () => { state.log.push("show"); return ${hr}; };`,
+    }, state);
   }
-  assert.deepEqual(await Promise.all(both), [undefined, true]);
-  assert.equal(state.early, 0);
+  assert.deepEqual(state.log, Array(2).fill(["enter", "load", "show", "leave 7", "release 5"]).flat());
+  assert.deepEqual(state.replies.map(r => r.ok), [true, false]);
   const extra = await load({ mutexes: new Set(), gaps: 0 });
   await assert.rejects(extra.revealFile("no\\such\\file"), { code: "UNSUPPORTED_OPTION" });
 });

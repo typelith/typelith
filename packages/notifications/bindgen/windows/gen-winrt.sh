@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 meta=${1:-C:/Windows/System32/WinMetadata}
 win32=${2:-${LITH_WIN32_WINMD:-C:/lith-tools/win32metadata/Windows.Win32.winmd}}
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen winmd "$meta/Windows.UI.winmd" "$meta/Windows.Data.winmd" "$meta/Windows.Foundation.winmd" --ffi \
+"$lith" bindgen winmd "$meta/Windows.UI.winmd" "$meta/Windows.Data.winmd" "$meta/Windows.Foundation.winmd" \
   --roots ToastNotificationManager,ToastNotifier,ToastNotification,ToastActivatedEventArgs,ToastDismissedEventArgs,XmlDocument,ToastNotificationHistory \
   --members ToastNotificationManager=createToastNotifier,createToastNotifierWithId,history \
   --members ToastNotifier=show,setting \
@@ -16,7 +16,7 @@ lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
   --members XmlDocument=create,loadXml \
   --members ToastNotificationHistory=removeGroupedTag,removeGroupedTagWithId \
   --name windows-winrt.gen.ts -o "$pkg/src/gen"
-"$lith" bindgen winmd "$win32" --ffi \
+"$lith" bindgen winmd "$win32" \
   --roots ShellLink=IShellLinkW,IPersistFile,IPropertyStore \
   --members ShellLink=getPath,setPath \
   --members IPersistFile=load,save \

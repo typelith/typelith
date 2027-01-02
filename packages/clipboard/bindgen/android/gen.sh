@@ -6,7 +6,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'android/content/Context java/io/File android/content/ContentResolver android/content/ClipboardManager android/content/ClipData android/content/ClipData$Item android/content/ClipDescription android/net/Uri android/os/PersistableBundle android/os/BaseBundle android/os/Build$VERSION java/io/InputStream java/io/OutputStream java/io/ByteArrayOutputStream android/graphics/Bitmap android/graphics/Bitmap$CompressFormat android/graphics/BitmapFactory' -- \
   --roots 'Context,File,ContentResolver,ClipboardManager,ClipData,ClipData$Item,ClipDescription,Uri,PersistableBundle,Build$VERSION,InputStream,ByteArrayOutputStream,Bitmap,Bitmap$CompressFormat,BitmapFactory' \
   --members Context=getContentResolver,getCacheDir,getPackageName \

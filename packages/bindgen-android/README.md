@@ -1,6 +1,6 @@
 # @typelith/bindgen-android
 
-Install this only with modules that `lith bindgen android` generates: it performs their calls.
+Shared Android JNI helpers over `jni` of `lith:ffi` (`context`, `document`, `errors`, `resources`).
 
 ## Install
 
@@ -12,7 +12,7 @@ npm install @typelith/bindgen-android@latest @typelith/bindgen-runtime@latest
 
 ## Example
 
-Generate modules from a jar, aar or class file; they import this package:
+Generate typed Java classes over `jni` of `lith:ffi` from a jar, aar or class file:
 
 ```sh
 lith bindgen android <library.jar> --roots <names> -o <directory>

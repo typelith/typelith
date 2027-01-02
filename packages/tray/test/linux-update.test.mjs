@@ -19,7 +19,8 @@ async function bus() {
         closed: closed.promise,
         set(name, value) { step(); state.shown.set(`${short}.${name}`, value); },
         emit(name) { step(); state.signals.push(name); },
-        [Symbol.dispose]() { closed.resolve(); },
+        close() { closed.resolve(); },
+        [Symbol.dispose]() { this.close(); },
       };
     },
     async requestName(name) { return { name, async release() {} }; },
@@ -99,4 +100,51 @@ test("a refused update changes neither what the item shows nor what a later upda
   assert.equal((await waiting).done, true);
   assert.equal((await tray.events({ signal: AbortSignal.abort() })[Symbol.asyncIterator]().next()).done, true);
   await tray.close();
+});
+
+test("a second isolate claiming the process tray name gets UNSUPPORTED_OPTION, including after reopen", async () => {
+  const { dbus } = await import("lith:ffi");
+  const claimed = new Set();
+  const makeIsolate = async tag => {
+    const state = {
+      bus: {
+        closed: false,
+        export() {
+          const closed = Promise.withResolvers();
+          return { closed: closed.promise, set() {}, emit() {}, close() { closed.resolve(); } };
+        },
+        async requestName(name) {
+          if (claimed.has(name)) throw new dbus.DBusError("dev.typelith.Error.NameTaken", `Another program has the name ${name}`);
+          claimed.add(name);
+          return { name, async release() { claimed.delete(name); } };
+        },
+      },
+    };
+    return importWithStubs(new URL(`../src/host/linux.ts?${tag}`, import.meta.url), {
+      "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => state.bus;`,
+      "@typelith/bindgen-dbus/service": `export const programName = () => "app", republish = async () => {};`,
+      "../gen/linux.gen.js": `
+        export class DBus {
+          nameHasOwner = async () => false;
+          onNameOwnerChanged = opts => {
+            const done = Promise.withResolvers();
+            const stop = () => done.resolve({ done: true, value: undefined });
+            opts?.signal?.addEventListener("abort", stop);
+            return { next: () => done.promise, return: async () => (stop(), { done: true, value: undefined }), [Symbol.dispose]: stop, [Symbol.asyncIterator]() { return this; } };
+          };
+        }
+        export class StatusNotifierWatcher {}`,
+    }, state);
+  };
+  const first = await makeIsolate("iso1");
+  const second = await makeIsolate("iso2");
+  const tray1 = await first.open({ icon: icon("a") });
+  await assert.rejects(second.open({ icon: icon("b") }), { code: "UNSUPPORTED_OPTION" });
+  await tray1.close();
+  // After closing and reopening in isolate 1, isolate 2 must still collide and get UNSUPPORTED_OPTION.
+  const tray2 = await first.open({ icon: icon("c") });
+  await assert.rejects(second.open({ icon: icon("d") }), { code: "UNSUPPORTED_OPTION" });
+  await tray2.close();
+  const tray3 = await second.open({ icon: icon("e") });
+  await tray3.close();
 });

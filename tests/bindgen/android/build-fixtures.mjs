@@ -1,19 +1,16 @@
 // Rebuilds the android bindgen fixtures (needs a JDK; the outputs are checked in, the tests do not need one):
 //   node tests/bindgen/android/build-fixtures.mjs
-// writes the Kotlin-shaped sources from km.mjs into src/, compiles src/ with `javac --release 8` (com.example.* with
-// -parameters) and packs
-//   sdk.jar        android.os.* + the annotation / Kotlin stand-ins (deflate entries)
+// compiles src/ with `javac --release 8` (com.example.* with -parameters) and packs
+//   sdk.jar        android.os.* + androidx.annotation.* (deflate entries)
 //   sensors.aar    an AAR (stored entries) whose classes.jar (deflate) holds com.example.sensors.*
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { kotlinSources } from "./km.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "src");
-for (const [path, text] of Object.entries(kotlinSources())) writeFileSync(join(SRC, path), text);
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 const tmp = mkdtempSync(join(tmpdir(), "lith-bindgen-android-"));
 const classes = join(tmp, "classes");
@@ -25,10 +22,10 @@ execFileSync("javac", ["--release", "8", "-nowarn", "-d", classes, ...sources.fi
 execFileSync("javac", ["--release", "8", "-nowarn", "-parameters", "-cp", classes, "-d", classes, ...sources.filter(app)], { stdio: "inherit" });
 const zip = (out, cwd, files, stored) => {
   rmSync(out, { force: true });
-  execFileSync("zip", ["-q", "-X", "-D", stored ? "-0" : "-9", out, ...files], { cwd });
+  execFileSync("jar", [stored ? "c0Mf" : "cMf", out, ...files], { cwd });
 };
 const rel = (prefix) => walk(classes).map((f) => relative(classes, f)).filter((f) => prefix.some((p) => f.startsWith(p))).sort();
-zip(join(HERE, "sdk.jar"), classes, rel(["android/", "androidx/", "kotlin/"]), false);
+zip(join(HERE, "sdk.jar"), classes, rel(["android/", "androidx/"]), false);
 const aar = join(tmp, "aar");
 mkdirSync(aar);
 zip(join(aar, "classes.jar"), classes, rel(["com/"]), false);

@@ -169,7 +169,7 @@ test("a fence is ended by the lease that has it, all of them are tried, and one 
   const worker = () => importWithStubs(new URL("../src/host/background/android.ts", import.meta.url), {
     "lith:ffi": "export const jni = { JavaException: class JavaException extends Error {} };",
     "@typelith/bindgen-android/context": "export const application = () => ({}), hasPermission = () => true, permissionAsked = () => false, requestPermissions = async () => {};",
-    "@typelith/bindgen-android/errors": "export const javaError = e => e;",
+    "@typelith/bindgen-android/errors": "export const javaError = e => e, javaCall = f => f(), javaCallAsync = f => f();",
     "../../gen/android-background.gen.js": `
       export const LapisReceiver = state;
       export const LapisReceiver_CrossingListener = { implement: m => ({ ...m, ref() { return this; }, close() {}, [Symbol.dispose]() {} }) };`,

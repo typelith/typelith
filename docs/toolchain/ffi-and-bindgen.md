@@ -53,7 +53,7 @@ Rules for callbacks:
 - Each callback signature has 16 slots per process. A closed slot is not reused.
 - An exception thrown by a callback is rethrown after the C function returns. It does not unwind through C frames.
 - A callback belongs to the thread that created it. Calling a closed one, or one of another thread, outside a `lith:ffi` call aborts the process.
-- Closing a library during one of its own calls unloads it after the outermost call returns.
+- Closing a library during one of its own calls unloads it after the outermost call returns. A library that nothing in the program has any more is unloaded as well, unless `getSymbol` gave an address of it.
 
 `toString(pointer)` reads a NUL-terminated string. `toBuffer(pointer, length)` copies; `toBuffer(pointer, length, false)` is a live view of foreign memory.
 
@@ -106,10 +106,10 @@ Signatures are those of D-Bus, as string literals. The types of arguments and re
 - **Results with tuples in them.** An exported method that returns a list of tuples needs its type: `call(): [number, string][] { … }`. TypeScript infers arrays there.
 - **Errors.** An error of the other side is a `dbus.DBusError`. Its `name` is the name on the bus, such as `org.freedesktop.DBus.Error.ServiceUnknown`. An exported method answers with the `DBusError` it throws, and with `org.freedesktop.DBus.Error.Failed` for any other exception. Without a bus, connecting fails with `org.freedesktop.DBus.Error.NoServer`. That is also what happens on systems that have none, where the types are the same.
 - **Order.** Calls are sent in the order in which they are made and do not wait for each other. Nothing that a call causes is missed by a `signal` that was asked for before it on the same connection.
-- **Signals** of a service are heard only from the program that has its name at that time. Those that nobody has taken are kept. The loop ends with `break`, when an `AbortSignal` in `{ signal }` is aborted, or when the bus is closed. It throws when the bus ends the connection.
+- **Signals** of a service are heard only from the program that has its name at that time. Those that nobody has taken are kept. The loop ends with `break`, with `close`, when an `AbortSignal` in `{ signal }` is aborted, or when the bus is closed. It throws when the bus ends the connection.
 - **Waiting.** A call waits as long as the service takes, because that may be for a person. `dbus.session({ timeout: 5000 })` sets a limit for the calls of a connection; `timeout` in a `method(name, definition)` overrides it for that method alone. A call to a service that goes away fails at once.
 - **Files.** A descriptor that is sent stays open here; one that came belongs to the program. `FileDescriptor.duplicate(handle.fd)` makes one from a file of `lith:fs`, and `FileDescriptor.pipe()` makes two.
-- **Release.** Everything is released with `using`, and when it is collected. An exported object is the exception: it stays, and keeps the program running, until it is disposed of or the connection ends.
+- **Release.** Everything is released with `using`, with `close`, and when it is collected. An exported object is the exception: it stays, and keeps the program running, until it is closed or disposed of, or the connection ends.
 
 `lith bindgen dbus <xml> --roots <names>` writes a class for each interface, over the same functions. A program that does not use `dbus` contains none of it. `tests/dbus/tour.ts` is a longer example.
 
@@ -231,7 +231,7 @@ The class is `lith.receivers.<entry>`, in a process of its own that later broadc
 
 ### Classes for a jar
 
-`lith bindgen android <jar> --ffi --roots <names>` writes a class for each Java class, over the same functions, for a jar of any kind. It does not read Kotlin metadata. A program that does not use `jni` contains none of it. `tests/jni/tour.ts` is a longer example.
+`lith bindgen android <jar> --roots <names>` writes a class for each Java class, over the same functions, for a jar of any kind. It does not read Kotlin metadata. A program that does not use `jni` contains none of it. `tests/jni/tour.ts` is a longer example.
 
 ## `lith:ffi`: Objective-C
 
@@ -358,7 +358,7 @@ NSXMLParser.method("parse", { arguments: [], return: "BOOL" })(parser);
 - **After `close`** a caller gets zero, and a warning is printed.
 - **A class stays** until the program ends, so make it once and not for each object. `name` in `extend` gives it a name by which the system can find it, and `protocols` what it conforms to.
 
-`lith bindgen objc <framework> --ffi --roots <names>` writes a class for each class, functions for each protocol, and a function for each C function that is named, over the same functions; it needs the SDK. A program that does not use `objc` contains none of it. `tests/objc/tour.ts` is a longer example. For Swift APIs that are not visible to Objective-C there is [`lith bindgen swift`](#swift-interfaces). What cannot be called are methods with vectors, unions or a variable number of arguments.
+`lith bindgen objc <framework> --roots <names>` writes a class for each class, functions for each protocol, and a function for each C function that is named, over the same functions; it needs the SDK. A program that does not use `objc` contains none of it. `tests/objc/tour.ts` is a longer example. For Swift APIs that are not visible to Objective-C there is [`lith bindgen swift`](#swift-interfaces). What cannot be called are methods with vectors, unions or a variable number of arguments.
 
 ## `lith:ffi`: Windows Runtime
 
@@ -429,7 +429,7 @@ Types have the names of Microsoft's documentation, as string literals. Those of 
 - **Checks.** Windows describes its types in files that come with it. Before a method is called for the first time, the declaration is compared with them, and so are structs, delegates and the functions of `implement`. A wrong one is a `TypeError`, and nothing is called. The comparison also finds the interface of a method, its entry and the identifiers of generic interfaces, so none of them is written down. Classes of other libraries than Windows itself are not found.
 - **Null.** The metadata does not say what can be null. A null where the type has no `?` is a `TypeError`.
 - **Objects.** An object has the class that it was declared with. `as("Windows.Foundation.IClosable")` gives it another class or interface that it has, or a `TypeError`. `as("Int32")` gives the value of an object that stands for one, and `winrt.box("Int32", 5)` makes such an object. For an `Object`, a string or boolean is boxed.
-- **Operations.** The function takes `{ signal, progress }` as one more argument. When the signal is aborted, the operation is cancelled and the promise rejects with the reason.
+- **Operations.** The function takes `{ signal, progress }` as one more argument. When the signal is aborted, the operation is cancelled and the promise rejects with the reason, or with the error of an operation that refuses.
 - **Events.** `event` and `staticEvent` give a function that adds a handler and returns a subscription, which ends with `using` or `close`. The program keeps running while it has one, unless its `unref()` is called.
 - **Errors.** A failed call throws a `winrt.WinrtError` with `hresult` and the message that Windows has for it.
 - **Threads.** A call runs on the thread of the program, which is in the multithreaded apartment, and waits. With `thread: "pool"` it runs on another thread and returns a promise: use that for everything that can block. With `thread: "main"` it runs on a thread with a message loop, in a single-threaded apartment, which pickers and other parts of the user interface need. An object that belongs to one apartment is refused in the other, and `object.as(type, { thread: "main" })` asks it there; most belong to none.
@@ -445,7 +445,7 @@ A function can be given for every delegate. `winrt.find("IIterable<String>").imp
 - **How long they live.** A function that is given for a delegate lives as long as Windows holds it, and the program runs until then. The functions of `implement` live until `close` or `using`, or until nobody uses the object any more. They do not keep the program running; `ref()` does, until `unref()` or `close`.
 - **After `close`** a caller that Windows still has gets the error `RPC_E_DISCONNECTED`.
 
-`lith bindgen winmd <files> --ffi --roots <names>` writes a class for each class, over the same functions; `--main <name>` is for one that belongs to the thread with a message loop. The metadata of Windows is in `System32\WinMetadata`. `tests/winrt/tour.ts` is a longer example. A program that does not use `winrt` or `wincom` contains none of it. Not possible are classes that extend one of Windows, as XAML needs, and methods with more than eight words of arguments on the stack.
+`lith bindgen winmd <files> --roots <names>` writes a class for each class, over the same functions; `--main <name>` is for one that belongs to the thread with a message loop. The metadata of Windows is in `System32\WinMetadata`. `tests/winrt/tour.ts` is a longer example. A program that does not use `winrt` or `wincom` contains none of it. Not possible are classes that extend one of Windows, as XAML needs, and methods with more than eight words of arguments on the stack.
 
 ## `lith:ffi`: COM
 
@@ -474,7 +474,7 @@ try {
 }
 ```
 
-**Nothing here can be checked.** The numbers and types are yours: a wrong entry calls another method, and a wrong type reads or writes memory that is not meant, which can end the program or corrupt it. Take them from the headers of the SDK, where the order of the methods counts and not that of the documentation, or better, let `lith bindgen winmd Windows.Win32.winmd --ffi` write them from Microsoft's metadata.
+**Nothing here can be checked.** The numbers and types are yours: a wrong entry calls another method, and a wrong type reads or writes memory that is not meant, which can end the program or corrupt it. Take them from the headers of the SDK, where the order of the methods counts and not that of the documentation, or better, let `lith bindgen winmd Windows.Win32.winmd` write them from Microsoft's metadata.
 
 - **Entries** count from `IUnknown`, which has 0 to 2, through every interface that is extended. So the first method of `IPersistFile` is 4, after the one of `IPersist`. `extends` lets a method of `IPersist` take an `IPersistFile`.
 - **Results.** Nearly every method returns an `HRESULT`. A failure is thrown, and `return` is the value that the last argument of C, an `[out, retval]` pointer, leads to, or `"void"`. With `hresult: false` the method itself returns `return`, such as `"ULONG"`, `"BOOL"` or `"void"`, or an `"HRESULT"` whose different successes matter.
@@ -485,7 +485,7 @@ try {
 - **For Windows.** `implement` takes the entry of each function beside its types, and an entry without one answers `E_NOTIMPL`. The object answers for its interface, for those that it extends and for `IUnknown`, and is free of apartments.
 - **With C.** `object.pointer` is the address for a function of `dlopen`, and `object.as(IStream).pointer` that of one interface. `wincom.fromPointer(IStream, address, { owned: true })` is the object that such a function gave.
 
-`lith bindgen winmd Windows.Win32.winmd --ffi` takes interfaces, and classes as `--roots ShellLink=IShellLinkW`. `--implement IStream` writes a function that makes an object with an interface. The file is in the NuGet package Microsoft.Windows.SDK.Win32Metadata.
+`lith bindgen winmd Windows.Win32.winmd` takes interfaces, and classes as `--roots ShellLink=IShellLinkW`. `--implement IStream` writes a function that makes an object with an interface. The file is in the NuGet package Microsoft.Windows.SDK.Win32Metadata.
 
 `tests/winrt/wincom.ts` makes and reads a shortcut, gives the shell a stream in TypeScript and sets up a dialog.
 
@@ -650,15 +650,15 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | --- | --- |
 | C headers (through Clang's JSON AST) | `lith bindgen c <header> --library <lib> --platform <os>` |
 | Swift interfaces | `lith bindgen swift <interface> --platform ios\|macos` (Swift with classes of Objective-C, and classes over `objc`; see [below](#swift-interfaces)) |
-| Objective-C headers of a framework | `lith bindgen objc <framework\|header> --ffi` |
+| Objective-C headers of a framework | `lith bindgen objc <framework\|header>` (classes and protocols over `objc` of `lith:ffi`) |
 | D-Bus introspection XML | `lith bindgen dbus <xml>` (classes over `dbus` of `lith:ffi`) |
-| JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>`; with `--ffi` for any jar, over `jni` |
-| Windows metadata | `lith bindgen winmd <winmd> --ffi` for classes and interfaces, over `winrt` and `wincom`; without `--ffi` for functions of DLLs and structs |
+| JVM class files | `lith bindgen android <jar\|aar\|class>` (classes over `jni` of `lith:ffi`) |
+| Windows metadata | `lith bindgen winmd <winmd>`: functions of DLLs and structs, or, in a call of their own, classes and interfaces over `winrt` and `wincom` |
 | A prepared declaration IR | `lith bindgen ir <json>` |
 
-All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes, `--weave` for abstract Android classes, `--listener` for a pair of Android methods where one takes back the callback object the other was given, and `--package` for a package layout.
+All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes and `--package` for a package layout.
 
-The generated binding uses a typed constant for facts from the declarations, such as JVM classes and frameworks, and the compiler reads library names from calls to `new DynamicLibrary(...)`. Put Android permissions, components and queries in `package.json` under `lith.android` for each entry of `exports` that needs them (use `.` for the program entry of an application without `exports`). The text Apple shows when asking for a permission belongs in the application’s own `lapis.app.json`, under `permissions`.
+The generated binding uses a typed constant for facts from the declarations, such as frameworks, and the compiler reads library names from calls to `new DynamicLibrary(...)`. Put Android permissions, components and queries in `package.json` under `lith.android` for each entry of `exports` that needs them (use `.` for the program entry of an application without `exports`). The text Apple shows when asking for a permission belongs in the application’s own `lapis.app.json`, under `permissions`.
 
 ```json
 {
@@ -671,7 +671,7 @@ The generated binding uses a typed constant for facts from the declarations, suc
 }
 ```
 
-`lith build --requirements <file>` combines the needs of the modules the program reaches, including the entries selected for the target. The constant is for generated code only and does not appear in the program. Use `--kind foreground`, `--kind ui` or `--kind gpu` to keep a background task from calling the binding. Use `--jvm-class` for a class the Java implementation needs outside its projected API.
+`lith build --requirements <file>` combines the needs of the modules the program reaches, including the entries selected for the target. The constant is for generated code only and does not appear in the program. Use `--kind foreground`, `--kind ui` or `--kind gpu` to keep a background task from calling the binding.
 
 For a package with several Swift modules, `--package --name power.gen.ts` writes `src/gen/power.gen.ts`. Give each module its own file name. Paths to the generated glue and any `--swift-source` files in a binding are relative to that TypeScript file.
 
@@ -680,11 +680,11 @@ Output:
 ```text
 <out>/<platform>.gen.ts      typed API and build requirements
 <out>/runtime/               codec and transport, when not using @typelith/bindgen-runtime
-<native dir>/                Swift classes, JNI tables or WinRT tables, as the source needs
+<native dir>/                Swift classes, as the source needs
 ```
 
 - The output is for checking in. Regenerate it when the SDK or the roots change.
-- What is written for Android without `--ffi`, for WinRT and from IR encodes calls with a little-endian binary codec, and they go through a `Transport`. Large bytes travel beside the message without copying.
+- What is written from IR encodes calls with a little-endian binary codec, and they go through a `Transport`. Large bytes travel beside the message without copying.
 - Generated code and the runtime files are MIT licensed. See [licences](licenses.md).
 - An output directory uses `@typelith/bindgen-runtime` when its package depends on it, else it gets its own copy; `--shared-runtime` and `--vendor-runtime` force either.
 

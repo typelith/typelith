@@ -4,24 +4,37 @@
 import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { owned } from "./lifetime.js";
-import { mediaRequest, PlatformError, type MediaRequest, type Source } from "@lapisui/capability-types";
+import { mediaRequest, PlatformError, type Feed, type MediaRequest, type Source } from "@lapisui/capability-types";
+import { latest } from "@lapisui/capability-types/feed";
 import { openPlayerWithOutput, parseError, type VideoOutput, type VideoOutputContext } from "@lapisui/audio/android-runtime";
 import { installFrames } from "@lapisui/camera/android-frames";
-import { application } from "@typelith/bindgen-android/context";
+import { activity, application } from "@typelith/bindgen-android/context";
 import { readdirSync, unlink, unlinkSync, writeStream } from "lith:fs";
 import {
-  Build_VERSION, Context, File, HashMap, ImageFormat, LapisVideo, LapisVideo_FailCallback,
-  LapisVideo_LifecycleCallback, MediaCodecInfo_CodecProfileLevel, MediaExtractor, MediaFormat,
-  MediaHttp, MediaPlayer, MediaPlayer_OnVideoSizeChangedListener, MediaPlayer_TrackInfo, Uri,
+  Activity, Application, Application_ActivityLifecycleCallbacks, Build_VERSION, Context, File,
+  HashMap, ImageFormat, LapisVideo, LapisVideo_FailCallback, MediaCodecInfo_CodecProfileLevel,
+  MediaExtractor, MediaFormat, MediaHttp, MediaPlayer, MediaPlayer_OnVideoSizeChangedListener,
+  MediaPlayer_TrackInfo, Uri,
 } from "../gen/android.gen.js";
 
 const YCBCR_P010 = 54; // ImageFormat.YCBCR_P010 (API 31; android.jar baseline is API 29)
 const MEDIA_INFO_VIDEO_NOT_PLAYING = 805;
 
 const OnInfoListenerClass = jni.find("android.media.MediaPlayer$OnInfoListener");
+const LapisActivityClass = jni.find("lith.lapis.LapisActivity");
+const lapisActivityResumed = LapisActivityClass.field("resumed", "boolean");
+const classIsInstance = jni.find("java.lang.Class").method("isInstance", { arguments: ["java.lang.Object?"], return: "boolean" });
+
+function isLapisActivity(obj: jni.JavaObject | null): boolean {
+  if (obj === null) return false;
+  using cls = LapisActivityClass.toObject();
+  return classIsInstance(cls, obj);
+}
 
 let appContext: Context | undefined;
 const app = (): Context => appContext ??= new Context(application());
+let appInstance: Application | undefined;
+const androidApp = (): Application => appInstance ??= new Application(application().as("android.app.Application"));
 let swept = false;
 
 function temporary(): string {
@@ -125,8 +138,7 @@ export class AndroidVideoOutput implements VideoOutput {
   #ctx: VideoOutputContext | null = null;
   #sink: LapisVideo | null = null;
   #failCb: jni.Implementation<"lith.lapis.LapisVideo$FailCallback"> | null = null;
-  #lifecycleCb: jni.Implementation<"lith.lapis.LapisVideo$LifecycleCallback"> | null = null;
-  #lifecycleWatcher: jni.Instance<"android.app.Application$ActivityLifecycleCallbacks"> | null = null;
+  #lifecycleCb: jni.Implementation<"android.app.Application$ActivityLifecycleCallbacks"> | null = null;
   #mpListeners: { close(): void }[] = [];
   #initial: TrackMeta | null = null;
   #displayWidth = 0;
@@ -214,22 +226,34 @@ export class AndroidVideoOutput implements VideoOutput {
     const vmp = new MediaPlayer(mp);
     if (this.#ctx === null) {
       this.#ctx = ctx;
-      const state = LapisVideo.activityState();
-      if (state < 0) throw new Error("window is closed");
-      this.#foreground = state === 1;
-      // Lifecycle callback runs on MAIN: void + timeout: 0.
-      this.#lifecycleCb = LapisVideo_LifecycleCallback.implement({
-        onState: s => {
-          if (s === 1) this.#foreground = true;
-          else if (s === 0) {
+      const rawAct = activity();
+      if (rawAct === null) throw new Error("window is closed");
+      using act = new Activity(rawAct);
+      if (act.isFinishing()) throw new Error("window is closed");
+      this.#foreground = isLapisActivity(rawAct) ? lapisActivityResumed.get(rawAct.as("lith.lapis.LapisActivity")) : true;
+      // ActivityLifecycleCallbacks runs on MAIN: all void + timeout: 0.
+      this.#lifecycleCb = Application_ActivityLifecycleCallbacks.implement({
+        onActivityCreated: (a, b) => { a?.close(); b?.close(); },
+        onActivityStarted: a => { a?.close(); },
+        onActivityResumed: a => {
+          using actRef = a;
+          if (isLapisActivity(actRef)) this.#foreground = true;
+        },
+        onActivityPaused: a => {
+          using actRef = a;
+          if (isLapisActivity(actRef)) {
             this.#foreground = false;
             if (ctx.isReady()) ctx.pause();
-          } else {
-            ctx.close();
           }
         },
+        onActivityStopped: a => { a?.close(); },
+        onActivitySaveInstanceState: (a, b) => { a?.close(); b?.close(); },
+        onActivityDestroyed: a => {
+          using actRef = a;
+          if (actRef !== null && isLapisActivity(actRef) && new Activity(actRef).isFinishing()) ctx.close();
+        },
       }, 0);
-      this.#lifecycleWatcher = LapisVideo.watchLifecycle(application(), this.#lifecycleCb);
+      androidApp().registerActivityLifecycleCallbacks(this.#lifecycleCb);
       this.#failCb = LapisVideo_FailCallback.implement({
         onFailure: msg => {
           if (this.#closed || ctx.isClosed() || ctx.hasError()) return;
@@ -413,12 +437,8 @@ export class AndroidVideoOutput implements VideoOutput {
     if (this.#closed) return;
     this.#closed = true;
     this.#clearCheckTimer();
-    if (this.#lifecycleWatcher !== null) {
-      try { LapisVideo.unwatchLifecycle(application(), this.#lifecycleWatcher); } catch {}
-      this.#lifecycleWatcher.close();
-      this.#lifecycleWatcher = null;
-    }
     if (this.#lifecycleCb !== null) {
+      try { androidApp().unregisterActivityLifecycleCallbacks(this.#lifecycleCb); } catch {}
       const cb = this.#lifecycleCb;
       this.#lifecycleCb = null;
       queueMicrotask(() => cb.close());
@@ -444,16 +464,16 @@ export class AndroidVideoOutput implements VideoOutput {
   }
 }
 
-export const openVideoPlayer: typeof Contract.openVideoPlayer = async (source, options = {}) => {
+export const open: typeof Contract.open = async (source, options = {}) => {
   application();
   if (!installFrames()) throw new PlatformError("INTERNAL", "missing video frame sink");
   let path: string | undefined;
-  let closed = false;
+  const openSignal = new AbortController();
   const listeners = new Set<(value: Contract.VideoPresentation) => void>();
   let player: Awaited<ReturnType<typeof openPlayerWithOutput>>;
   const output = new AndroidVideoOutput(options.muted ?? false, () => {
-    if (!closed && listeners.size > 0) {
-      const value = presentation();
+    if (!openSignal.signal.aborted && listeners.size > 0) {
+      const value = currentPresentation();
       for (const listener of listeners) listener(value);
     }
   });
@@ -470,17 +490,17 @@ export const openVideoPlayer: typeof Contract.openVideoPlayer = async (source, o
     throw e;
   }
   function check(): void {
-    if (closed) throw new PlatformError("HARDWARE_UNAVAILABLE", "video player is closed");
+    if (openSignal.signal.aborted) throw new PlatformError("HARDWARE_UNAVAILABLE", "video player is closed");
   }
   async function close(): Promise<void> {
-    if (closed) return;
-    closed = true;
+    if (openSignal.signal.aborted) return;
+    openSignal.abort();
     listeners.clear();
     try { await player.close(); } finally {
       if (path) await unlink(path);
     }
   }
-  function presentation(): Contract.VideoPresentation {
+  function currentPresentation(): Contract.VideoPresentation {
     check();
     const slot = output.slot;
     if (slot <= 0) throw new PlatformError("HARDWARE_UNAVAILABLE");
@@ -500,10 +520,9 @@ export const openVideoPlayer: typeof Contract.openVideoPlayer = async (source, o
     close, [Symbol.asyncDispose]: close,
     play: () => player.play(),
     pause: () => player.pause(),
-    seek: ms => player.seek(ms / 1000),
-    status: () => player.status(),
+    seek: seconds => player.seek(seconds),
+    status: opts => player.status(opts),
     connection: () => player.connection(),
-    changes: () => player.changes(),
     async progress() {
       const { position, duration, buffered } = await player.progress();
       return { position, duration, buffered };
@@ -513,14 +532,17 @@ export const openVideoPlayer: typeof Contract.openVideoPlayer = async (source, o
       if (!Number.isFinite(rate) || rate <= 0) throw new PlatformError("UNSUPPORTED_OPTION");
       output.setRate(rate);
     },
-    presentation,
-    onPresentationChange(listener) {
-      check();
-      listeners.add(listener);
-      const unsubscribe = async () => { listeners.delete(listener); };
-      return { close: unsubscribe, [Symbol.asyncDispose]: unsubscribe };
+    presentation(opts): Feed<Contract.VideoPresentation> {
+      return latest<Contract.VideoPresentation>(async (emit, signal, end) => {
+        const now = currentPresentation();
+        const cb = (value: Contract.VideoPresentation) => { if (!signal.aborted) emit(value); };
+        listeners.add(cb);
+        openSignal.signal.addEventListener("abort", end, { once: true, signal });
+        signal.addEventListener("abort", () => { listeners.delete(cb); }, { once: true });
+        emit(now);
+      }, opts?.signal);
     },
     async enterPictureInPicture() { check(); throw new PlatformError("NOT_IMPLEMENTED", "picture in picture"); },
     async exitPictureInPicture() { check(); throw new PlatformError("NOT_IMPLEMENTED", "picture in picture"); },
-  }, close);
+  }, close, currentPresentation);
 };

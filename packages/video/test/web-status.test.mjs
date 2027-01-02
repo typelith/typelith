@@ -5,38 +5,39 @@ import { inBrowser, skip } from "../../lapis-capability-types/test/support/brows
 
 const watched = `
   const seen = [];
-  const read = (async () => { for await (const now of player.changes()) seen.push(now.state); })();
+  const read = (async () => { for await (const now of player.status()) seen.push(now.state); })();
+  const currentStatus = async () => { await using f = player.status(); return (await f.next()).value; };
   const until = async state => { for (let i = 0; i < 400 && seen.at(-1) !== state; i++) await new Promise(r => setTimeout(r, 20)); if (seen.at(-1) !== state) throw new Error(state + " never came: " + seen); };`;
 
 test("a play() that the browser refuses rejects and changes nothing", { skip, timeout: 60_000 }, async t => {
   assert.deepEqual(await inBrowser(t, ["--autoplay-policy=document-user-activation-required"], `
-    const player = await openVideoPlayer(tone(1)); ${watched}
+    const player = await openVideo(tone(1)); ${watched}
     const refused = await player.play().then(() => "played", e => e.code);
     await new Promise(r => setTimeout(r, 200));
-    return { refused, seen, status: await player.status() };`),
+    return { refused, seen, status: await currentStatus() };`),
   { refused: "PERMISSION_DENIED", seen: ["paused"], status: { state: "paused" } });
 });
 
 test("the statuses from the start to the end of the player", { skip, timeout: 60_000 }, async t => {
   assert.deepEqual(await inBrowser(t, ["--autoplay-policy=no-user-gesture-required"], `
-    const player = await openVideoPlayer(tone(1)); ${watched}
-    const video = player.presentation().element;
+    const player = await openVideo(tone(1)); ${watched}
+    await using pFeed = player.presentation();
+    const video = (await pFeed.next()).value.element;
     await player.play();
     await until("playing");
-    await player.seek(300);
+    await player.seek(0.3);
     await new Promise(r => video.addEventListener("seeked", r, { once: true }));
     const afterSeek = [...seen];
     video.pause(); // as the browser does for its media buttons
     await until("paused");
     await player.play();
     await until("ended");
-    await player.seek(200);
+    await player.seek(0.2);
     await until("paused");
     const all = [...seen];
     await player.close();
     await read;
-    const closed = [await player.status().catch(e => e.code)];
-    try { player.changes(); } catch (e) { closed.push(e.code); }
+    const closed = [await player.status().next().catch(e => e.code)];
     return { afterSeek, all, closed };`),
-  { afterSeek: ["paused", "playing"], all: ["paused", "playing", "paused", "playing", "ended", "paused"], closed: ["HARDWARE_UNAVAILABLE", "HARDWARE_UNAVAILABLE"] });
+  { afterSeek: ["paused", "playing"], all: ["paused", "playing", "paused", "playing", "ended", "paused"], closed: ["HARDWARE_UNAVAILABLE"] });
 });

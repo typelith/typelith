@@ -3,10 +3,6 @@
 pub use lapis;
 pub use lapis_camera;
 pub use lapis_host;
-#[cfg(target_os = "android")]
-pub use lith_jni;
-#[cfg(windows)]
-pub use lith_winrt;
 
 // Library builds must extract these provider objects from the static archive even when
 // only the embedding native app calls them.

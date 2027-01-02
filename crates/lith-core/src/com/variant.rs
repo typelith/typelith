@@ -47,7 +47,7 @@ pub(super) fn write(frame: &mut Frame, property: bool, of: &[Value], to: &mut [u
         (is::BSTR, Some(Value::Text(t))) => frame.string(t),
         (is::LPWSTR, Some(Value::Text(t))) if property => frame.wide(t, what)?,
         (is::CLSID, Some(Value::Text(t))) if property => frame.block(&bytes(&guid(t).ok_or_else(wrong)?))?,
-        (is::UNKNOWN, Some(Value::Object(o))) => frame.query(o, &crate::winrt::IID_IUNKNOWN, "IUnknown", what)?,
+        (is::UNKNOWN, Some(Value::Object(o))) => frame.query(o, &super::abi::IID_IUNKNOWN, "IUnknown", what)?,
         _ => return Err(wrong()),
     };
     to.fill(0);

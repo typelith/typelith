@@ -12,7 +12,7 @@ export class Context extends jni.JavaObject<"android.content.Context" | "java.la
 }
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?", "android.net.Uri?"] });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?", "android.net.Uri?"] });
 const $Intent_putExtra = $Intent.method("putExtra", { arguments: ["java.lang.String?", "java.lang.String?"], return: "android.content.Intent" });
 const $Intent_putExtraStringLong = $Intent.method("putExtra", { arguments: ["java.lang.String?", "long"], return: "android.content.Intent" });
 const $Intent_addFlags = $Intent.method("addFlags", { arguments: ["int"], return: "android.content.Intent" });
@@ -22,17 +22,17 @@ export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang
   static $of(object: jni.Instance<"android.content.Intent"> | null): Intent | null { return object && new Intent(object); }
   static readonly ACTION_INSERT: string = "android.intent.action.INSERT";
   static readonly FLAG_ACTIVITY_NEW_TASK: number = 268435456;
-  static create(p0: string | null, p1: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_create(p0, p1)); }
+  static create(p0: string | null, p1: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_$s_create(p0, p1)); }
   putExtra(p0: string | null, p1: string | null): Intent { return new Intent($Intent_putExtra(this, p0, p1)); }
   putExtraStringLong(p0: string | null, p1: bigint | number): Intent { return new Intent($Intent_putExtraStringLong(this, p0, p1)); }
   addFlags(p0: number): Intent { return new Intent($Intent_addFlags(this, p0)); }
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }

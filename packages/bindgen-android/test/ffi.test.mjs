@@ -16,7 +16,11 @@ async function withMock(mock, run) {
 }
 
 test("javaError maps Java exceptions strictly by class (and subclass via object), never by text", async () => {
-  const { javaError, javaErrorName } = await import("../src/errors.ts?errors=1");
+  const { javaCall, javaCallAsync, javaError, javaErrorName } = await import("../src/errors.ts?errors=1");
+  assert.equal(javaCall(() => 42), 42);
+  assert.throws(() => javaCall(() => { throw new jni.JavaException("java.lang.SecurityException", "no"); }), { code: "PERMISSION_DENIED" });
+  assert.equal(await javaCallAsync(async () => "ok"), "ok");
+  await assert.rejects(javaCallAsync(async () => { throw new jni.JavaException("java.lang.SecurityException", "no"); }), { code: "PERMISSION_DENIED" });
   const sec = new jni.JavaException("java.lang.SecurityException", "denied");
   assert.equal(javaErrorName(sec), "java.lang.SecurityException");
   assert.equal(javaErrorName(new Error("java.lang.SecurityException")), null);
@@ -185,6 +189,50 @@ test("context helpers: application caching, systemService release, permissions a
     await assert.rejects(ctx.launchActivityForResult({ action: "X" }, "pick"), { code: "INTERNAL", message: /no foreground Activity/ });
     await assert.rejects(ctx.launchSenderForResult({ sender: "X" }, "delete"), { code: "INTERNAL", message: /no foreground Activity/ });
   });
+});
+
+test("closeable and cursor helpers close Java resources before releasing JNI handles without masking body errors", async () => {
+  const { withCloseable, withCloseableAsync, withCursor, cursorRows, cursorString, cursorLong } = await import("../src/closeable.ts");
+  const make = (closeErr = null) => {
+    const order = [];
+    return {
+      order,
+      close_() { order.push("close_"); if (closeErr) throw closeErr; },
+      close() { order.push("close"); },
+      [Symbol.dispose]() { this.close(); },
+    };
+  };
+  const ok = make();
+  assert.equal(withCloseable(ok, () => 7), 7);
+  assert.deepEqual(ok.order, ["close_", "close"]);
+
+  const masked = make(new Error("close"));
+  assert.throws(() => withCloseable(masked, () => { throw new Error("body"); }), /body/);
+  assert.deepEqual(masked.order, ["close_", "close"]);
+
+  const closeFail = make(new Error("close"));
+  assert.throws(() => withCloseable(closeFail, () => 1), /close/);
+  assert.deepEqual(closeFail.order, ["close_", "close"]);
+
+  const asyncOk = make();
+  assert.equal(await withCloseableAsync(asyncOk, async () => 9), 9);
+  assert.deepEqual(asyncOk.order, ["close_", "close"]);
+
+  assert.equal(withCursor(null, () => 1), undefined);
+  assert.throws(() => cursorRows(null, () => 1, "no rows"), { code: "INTERNAL", message: /no rows/ });
+  let idx = -1;
+  const rows = [["a", 10n], [null, null]];
+  const cur = {
+    ...make(),
+    moveToFirst() { idx = 0; return rows.length > 0; },
+    moveToNext() { return ++idx < rows.length; },
+    getColumnIndex: n => n === "s" ? 0 : n === "n" ? 1 : -1,
+    isNull: i => rows[idx][i] === null,
+    getString: i => rows[idx][i],
+    getLong: i => rows[idx][i],
+  };
+  assert.deepEqual(cursorRows(cur, c => [cursorString(c, "s"), cursorLong(c, "n"), cursorString(c, "x")], "none"), [["a", 10n, null], [null, null, null]]);
+  assert.deepEqual(cur.order, ["close_", "close"]);
 });
 
 // Firmware LapisHost + LapisActivity concurrency tests on a plain JVM (no Android SDK or emulator needed).

@@ -3,20 +3,20 @@
 import { jni } from "lith:ffi";
 
 const $LapisService = jni.find("lith.lapis.LapisService");
-const $LapisService_reserve = $LapisService.staticMethod("reserve", { arguments: ["lith.lapis.LapisService$Listener?"], return: "int" });
-const $LapisService_cancelReservation = $LapisService.staticMethod("cancelReservation", { arguments: ["int"], return: "void" });
-const $LapisService_start = $LapisService.staticMethod("start", { arguments: ["android.content.Context?", "int", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?", "int", "java.lang.String?[]?", "byte[]?", "int"], return: "void", thread: "pool" });
-const $LapisService_update = $LapisService.staticMethod("update", { arguments: ["android.content.Context?", "int", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?", "int", "java.lang.String?[]?", "byte[]?"], return: "void", thread: "pool" });
-const $LapisService_stop = $LapisService.staticMethod("stop", { arguments: ["int"], return: "void" });
+const $LapisService_$s_reserve = $LapisService.staticMethod("reserve", { arguments: ["lith.lapis.LapisService$Listener?"], return: "int" });
+const $LapisService_$s_cancelReservation = $LapisService.staticMethod("cancelReservation", { arguments: ["int"], return: "void" });
+const $LapisService_$s_start = $LapisService.staticMethod("start", { arguments: ["android.content.Context?", "int", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?", "int", "java.lang.String?[]?", "byte[]?", "int"], return: "void", thread: "pool" });
+const $LapisService_$s_update = $LapisService.staticMethod("update", { arguments: ["android.content.Context?", "int", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?", "java.lang.String?", "int", "java.lang.String?[]?", "byte[]?"], return: "void", thread: "pool" });
+const $LapisService_$s_stop = $LapisService.staticMethod("stop", { arguments: ["int"], return: "void" });
 /** `lith.lapis.LapisService` */
 export class LapisService extends jni.JavaObject<"lith.lapis.LapisService" | "android.app.Service" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisService">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisService"> | null): LapisService | null { return object && new LapisService(object); }
-  static reserve(p0: jni.JavaObject<"lith.lapis.LapisService$Listener"> | null): number { return $LapisService_reserve(p0); }
-  static cancelReservation(p0: number): void { $LapisService_cancelReservation(p0); }
-  static start(p0: jni.JavaObject<"android.content.Context"> | null, p1: number, p2: string | null, p3: string | null, p4: string | null, p5: string | null, p6: string | null, p7: number, p8: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null, p9: Uint8Array | jni.JavaObject<"byte[]"> | null, p10: number): Promise<void> { return $LapisService_start(p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10); }
-  static update(p0: jni.JavaObject<"android.content.Context"> | null, p1: number, p2: string | null, p3: string | null, p4: string | null, p5: string | null, p6: string | null, p7: number, p8: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null, p9: Uint8Array | jni.JavaObject<"byte[]"> | null): Promise<void> { return $LapisService_update(p0, p1, p2, p3, p4, p5, p6, p7, p8, p9); }
-  static stop(p0: number): void { $LapisService_stop(p0); }
+  static reserve(p0: jni.JavaObject<"lith.lapis.LapisService$Listener"> | null): number { return $LapisService_$s_reserve(p0); }
+  static cancelReservation(p0: number): void { $LapisService_$s_cancelReservation(p0); }
+  static start(p0: jni.JavaObject<"android.content.Context"> | null, p1: number, p2: string | null, p3: string | null, p4: string | null, p5: string | null, p6: string | null, p7: number, p8: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null, p9: Uint8Array | jni.JavaObject<"byte[]"> | null, p10: number): Promise<void> { return $LapisService_$s_start(p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10); }
+  static update(p0: jni.JavaObject<"android.content.Context"> | null, p1: number, p2: string | null, p3: string | null, p4: string | null, p5: string | null, p6: string | null, p7: number, p8: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null, p9: Uint8Array | jni.JavaObject<"byte[]"> | null): Promise<void> { return $LapisService_$s_update(p0, p1, p2, p3, p4, p5, p6, p7, p8, p9); }
+  static stop(p0: number): void { $LapisService_$s_stop(p0); }
 }
 
 const $LapisService_Listener = jni.find("lith.lapis.LapisService$Listener");

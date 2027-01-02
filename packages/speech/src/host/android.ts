@@ -3,13 +3,11 @@ import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { application } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
 import {
   Context, Intent, Locale, TextToSpeech, TextToSpeech_Engine, TextToSpeech_OnInitListener, Voice,
 } from "../gen/android.gen.js";
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
 let nextUtteranceId = 1;
 
 async function shutdownTts(tts: TextToSpeech): Promise<void> {
@@ -31,39 +29,35 @@ async function eachVoice(tts: TextToSpeech, visit: (voice: Voice) => boolean | v
   }
 }
 
-export const voices: typeof Contract.voices = async () => {
-  try {
-    // Without an engine there is no voice. An engine that is there and does not start is an error.
-    using pm = app().getPackageManager();
-    if (pm === null) return [];
-    using queryIntent = Intent.create(TextToSpeech_Engine.INTENT_ACTION_TTS_SERVICE);
-    using services = pm.queryIntentServices(queryIntent, 0);
-    if (services === null || services.isEmpty()) return [];
+export const voices: typeof Contract.voices = () => javaCallAsync(async () => {
+  // Without an engine there is no voice. An engine that is there and does not start is an error.
+  using pm = new Context(application()).getPackageManager();
+  if (pm === null) return [];
+  using queryIntent = Intent.create(TextToSpeech_Engine.INTENT_ACTION_TTS_SERVICE);
+  using services = pm.queryIntentServices(queryIntent, 0);
+  if (services === null || services.isEmpty()) return [];
 
-    const ready = Promise.withResolvers<number>();
-    using onInit = TextToSpeech_OnInitListener.implement({
-      onInit(status) { ready.resolve(status); },
-    }, 0).ref();
-    const tts = TextToSpeech.create(application(), onInit);
-    try {
-      const status = await ready.promise;
-      if (status !== TextToSpeech.SUCCESS) throw new PlatformError("HARDWARE_UNAVAILABLE", "the TTS engine does not start");
-      const out: Contract.Voice[] = [];
-      await eachVoice(tts, v => {
-        const name = v.getName();
-        if (name === null) return;
-        using loc = v.getLocale();
-        const tag = loc?.toLanguageTag() ?? "und";
-        out.push({ id: name, name, language: tag });
-      });
-      return out;
-    } finally {
-      await shutdownTts(tts);
-    }
-  } catch (e) {
-    throw e instanceof PlatformError ? e : javaError(e);
+  const ready = Promise.withResolvers<number>();
+  using onInit = TextToSpeech_OnInitListener.implement({
+    onInit(status) { ready.resolve(status); },
+  }, 0).ref();
+  const tts = TextToSpeech.create(application(), onInit);
+  try {
+    const status = await ready.promise;
+    if (status !== TextToSpeech.SUCCESS) throw new PlatformError("HARDWARE_UNAVAILABLE", "the TTS engine does not start");
+    const out: Contract.Voice[] = [];
+    await eachVoice(tts, v => {
+      const name = v.getName();
+      if (name === null) return;
+      using loc = v.getLocale();
+      const tag = loc?.toLanguageTag() ?? "und";
+      out.push({ id: name, name, language: tag });
+    });
+    return out;
+  } finally {
+    await shutdownTts(tts);
   }
-};
+});
 
 /** Takes the voice, or the language, asked for; returns the refusal reason when this device has none such. */
 async function chooseVoice(tts: TextToSpeech, voiceId: string | undefined, language: string | undefined): Promise<string | null> {

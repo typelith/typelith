@@ -6,7 +6,7 @@ import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { serve } from "lith:http";
 import { application } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCall, javaCallAsync } from "@typelith/bindgen-android/errors";
 import {
   Bundle,
   Context,
@@ -24,8 +24,7 @@ const EXTRA_SESSION = "android.support.customtabs.extra.SESSION";
 const EXTRA_TOOLBAR_COLOR = "android.support.customtabs.extra.TOOLBAR_COLOR";
 const RESUME_CANCEL_GRACE_MS = 400;
 
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
+const app = (): Context => new Context(application());
 
 function hasCustomTabs(): boolean {
   using pm = app().getPackageManager();
@@ -55,14 +54,14 @@ export const open: typeof Contract.open = async (url, opts) => {
     throw new PlatformError("UNSUPPORTED_OPTION", "only http(s) URLs open in a browser");
   }
   const toolbar = opts?.toolbarColor === undefined ? undefined : colorOf(opts.toolbarColor);
-  try {
+  return javaCall(() => {
     const customTabs = hasCustomTabs();
     if (!customTabs && opts?.fallback !== "external") {
       throw new PlatformError("UNSUPPORTED_OS", "no Custom Tabs provider; pass fallback: \"external\" to open the system browser");
     }
     launchBrowser(parsed.href, customTabs, toolbar);
     return customTabs ? "in-app" : "external";
-  } catch (e) { throw javaError(e); }
+  });
 };
 
 function checkAuthUrl(raw: string | URL): string {
@@ -74,140 +73,114 @@ function checkAuthUrl(raw: string | URL): string {
   return parsed.href;
 }
 
+/** Runs a browser sign-in flow with shared AbortSignal and Activity-resume cancellation grace handling. */
+async function runSignIn(
+  signal: AbortSignal | undefined,
+  customTabs: boolean,
+  start: (finish: (url: string | null) => void, fail: (err: unknown) => void) => Promise<{ authUrl: string | null; cleanup: () => Promise<void> | void }>,
+): Promise<string | null> {
+  const done = Promise.withResolvers<string | null>();
+  let settled = false;
+  let resumeTimer: ReturnType<typeof setTimeout> | undefined;
+  let resumeToken = 0;
+  let resumeListener: ReturnType<typeof LapisHost_ResumeListener.implement> | undefined;
+  let cleanup: (() => Promise<void> | void) | undefined;
+  const finish = (url: string | null): void => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(resumeTimer);
+    done.resolve(url);
+  };
+  const fail = (err: unknown): void => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(resumeTimer);
+    done.reject(err);
+  };
+  const onAbort = (): void => finish(null);
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await javaCallAsync(async () => {
+      const started = await start(finish, fail);
+      cleanup = started.cleanup;
+      if (started.authUrl === null || signal?.aborted) return null;
+      // onResumed runs on Android's UI thread: timeout: 0 ensures Activity.onResume never stalls.
+      resumeListener = LapisHost_ResumeListener.implement({
+        onResumed() {
+          if (settled) return;
+          clearTimeout(resumeTimer);
+          resumeTimer = setTimeout(() => finish(null), RESUME_CANCEL_GRACE_MS);
+        },
+      }, 0).ref();
+      resumeToken = LapisHost.addResumeListener(resumeListener);
+      launchBrowser(started.authUrl, customTabs, undefined);
+      return await done.promise;
+    });
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+    if (resumeToken !== 0) LapisHost.removeResumeListener(resumeToken);
+    resumeListener?.close();
+    clearTimeout(resumeTimer);
+    await cleanup?.();
+  }
+}
+
 export const signIn: typeof Contract.signIn = async opts => {
   if (opts.signal?.aborted) return null;
   if (!opts.state) throw new PlatformError("UNSUPPORTED_OPTION", "state is required");
   if (opts.ephemeral === "require") {
     throw new PlatformError("UNSUPPORTED_OPTION", "ephemeral auth sessions are not supported by the installed browser provider");
   }
-
-  let customTabs: boolean;
-  try {
-    customTabs = hasCustomTabs();
-  } catch (e) { throw javaError(e); }
+  const customTabs = javaCall(hasCustomTabs);
 
   if (opts.redirect.kind === "loopback") {
     const path = opts.redirect.path.startsWith("/") ? opts.redirect.path : `/${opts.redirect.path}`;
-    let settled = false;
-    let resumeTimer: ReturnType<typeof setTimeout> | undefined;
-    let resumeToken = 0;
-    let resumeListener: ReturnType<typeof LapisHost_ResumeListener.implement> | undefined;
-    let resolveResult: ((r: string | null) => void) | undefined;
-    const resultPromise = new Promise<string | null>(res => {
-      resolveResult = res;
-    });
-    const server = await serve({ host: "127.0.0.1", port: 0 }, req => {
-      const reqUrl = new URL(req.url);
-      if (reqUrl.pathname !== path) return new Response("Not Found", { status: 404 });
-      // any program on the device can reach the port: only the right state ends the wait
-      if (!validateState(req.url, opts.state)) return new Response("state mismatch", { status: 400 });
-      if (!settled) {
-        settled = true;
-        if (resumeTimer !== undefined) clearTimeout(resumeTimer);
-        resolveResult?.(req.url);
-      }
-      return new Response("<!doctype html><html><body>Authentication complete. You may close this tab.</body></html>", {
-        status: 200,
-        headers: { "content-type": "text/html; charset=utf-8" },
+    return runSignIn(opts.signal, customTabs, async finish => {
+      const server = await serve({ host: "127.0.0.1", port: 0 }, req => {
+        const reqUrl = new URL(req.url);
+        if (reqUrl.pathname !== path) return new Response("Not Found", { status: 404 });
+        // any program on the device can reach the port: only the right state ends the wait
+        if (!validateState(req.url, opts.state)) return new Response("state mismatch", { status: 400 });
+        finish(req.url);
+        return new Response("<!doctype html><html><body>Authentication complete. You may close this tab.</body></html>", {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
       });
+      const cleanup = () => server.close({ force: true });
+      if (opts.signal?.aborted) return { authUrl: null, cleanup }; // while the server started
+      try {
+        return { authUrl: checkAuthUrl(opts.authorizationUrl(`http://127.0.0.1:${server.port}${path}`)), cleanup };
+      } catch (e) {
+        await cleanup();
+        throw e;
+      }
     });
-    const finishCancel = (): void => {
-      if (settled) return;
-      settled = true;
-      if (resumeTimer !== undefined) clearTimeout(resumeTimer);
-      resolveResult?.(null);
-    };
-    const onAbort = (): void => finishCancel();
-    opts.signal?.addEventListener("abort", onAbort, { once: true });
-    try {
-      if (opts.signal?.aborted) return null; // while the server started
-      const resolvedRedirectUri = `http://127.0.0.1:${server.port}${path}`;
-      const authUrl = checkAuthUrl(opts.authorizationUrl(resolvedRedirectUri));
-      // onResumed runs on Android's UI thread: timeout: 0 ensures Activity.onResume never stalls.
-      resumeListener = LapisHost_ResumeListener.implement({
-        onResumed() {
-          if (settled) return;
-          if (resumeTimer !== undefined) clearTimeout(resumeTimer);
-          resumeTimer = setTimeout(finishCancel, RESUME_CANCEL_GRACE_MS);
-        },
-      }, 0).ref();
-      resumeToken = LapisHost.addResumeListener(resumeListener);
-      launchBrowser(authUrl, customTabs, undefined);
-      return await resultPromise;
-    } catch (e) {
-      throw javaError(e);
-    } finally {
-      opts.signal?.removeEventListener("abort", onAbort);
-      if (resumeToken !== 0) LapisHost.removeResumeListener(resumeToken);
-      resumeListener?.close();
-      if (resumeTimer !== undefined) clearTimeout(resumeTimer);
-      await server.close({ force: true });
-    }
   }
 
   const expectedRedirect = opts.redirect.uri;
   if (!URL.canParse(expectedRedirect)) throw new PlatformError("UNSUPPORTED_OPTION", "invalid redirect uri");
   const authUrl = checkAuthUrl(opts.authorizationUrl(expectedRedirect));
-  return new Promise<string | null>((resolve, reject) => {
-    let settled = false;
-    let resumeTimer: ReturnType<typeof setTimeout> | undefined;
-    let intentToken = 0;
-    let resumeToken = 0;
-    let intentListener: ReturnType<typeof LapisIntents_Listener.implement> | undefined;
-    let resumeListener: ReturnType<typeof LapisHost_ResumeListener.implement> | undefined;
-    const cleanup = (): void => {
-      opts.signal?.removeEventListener("abort", onAbort);
-      if (intentToken !== 0) { LapisIntents.removeListener(intentToken); intentToken = 0; }
-      intentListener?.close();
-      intentListener = undefined;
-      if (resumeToken !== 0) { LapisHost.removeResumeListener(resumeToken); resumeToken = 0; }
-      resumeListener?.close();
-      resumeListener = undefined;
-      if (resumeTimer !== undefined) { clearTimeout(resumeTimer); resumeTimer = undefined; }
-    };
-    const finish = (result: string | null): void => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(result);
-    };
-    const fail = (err: unknown): void => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(err);
-    };
-    const onAbort = (): void => finish(null);
-    try {
-      // onIntent runs on Android's UI thread: timeout: 0 ensures Activity.onNewIntent never stalls.
-      intentListener = LapisIntents_Listener.implement({
-        onIntent(_id, intent) {
-          if (intent === null) return;
-          using _i = intent;
-          if (settled) return;
-          const url = intent.getDataString();
-          if (url === null) return;
-          if (!validateState(url, opts.state)) fail(new PlatformError("SYSTEM_POLICY", "OAuth state mismatch"));
-          else finish(url);
-        },
-      }, 0).ref();
-      intentToken = LapisIntents.addRedirectListener(expectedRedirect, opts.state, intentListener);
-      if (intentToken === 0) {
-        fail(new PlatformError("UNSUPPORTED_OPTION", "another sign-in is waiting for this redirect"));
-        return;
-      }
-      opts.signal?.addEventListener("abort", onAbort, { once: true });
-      resumeListener = LapisHost_ResumeListener.implement({
-        onResumed() {
-          if (settled) return;
-          if (resumeTimer !== undefined) clearTimeout(resumeTimer);
-          resumeTimer = setTimeout(() => finish(null), RESUME_CANCEL_GRACE_MS);
-        },
-      }, 0).ref();
-      resumeToken = LapisHost.addResumeListener(resumeListener);
-      launchBrowser(authUrl, customTabs, undefined);
-    } catch (e) {
-      fail(javaError(e));
+  return runSignIn(opts.signal, customTabs, async (finish, fail) => {
+    // onIntent runs on Android's UI thread: timeout: 0 ensures Activity.onNewIntent never stalls.
+    const intentListener = LapisIntents_Listener.implement({
+      onIntent(_id, intent) {
+        if (intent === null) return;
+        using _i = intent;
+        const url = intent.getDataString();
+        if (url === null) return;
+        if (!validateState(url, opts.state)) fail(new PlatformError("SYSTEM_POLICY", "OAuth state mismatch"));
+        else finish(url);
+      },
+    }, 0).ref();
+    const intentToken = LapisIntents.addRedirectListener(expectedRedirect, opts.state, intentListener);
+    if (intentToken === 0) {
+      intentListener.close();
+      throw new PlatformError("UNSUPPORTED_OPTION", "another sign-in is waiting for this redirect");
     }
+    return {
+      authUrl,
+      cleanup() { LapisIntents.removeListener(intentToken); intentListener.close(); },
+    };
   });
 };

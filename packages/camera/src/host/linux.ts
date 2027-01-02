@@ -4,7 +4,7 @@ import { windowClosing } from "@lapisui/core/window-runtime";
 import { sessionBus } from "@typelith/bindgen-dbus/bus";
 import { busError, dbusErrorName } from "@typelith/bindgen-dbus/errors";
 import { PORTAL, PORTAL_PATH, portalRequest } from "@typelith/bindgen-dbus/portal";
-import type { CameraSession } from "../contract.d.ts";
+import type * as Contract from "../contract.d.ts";
 import { Camera } from "../gen/linux.gen.js";
 
 const ERRORS = {
@@ -26,7 +26,7 @@ async function present(proxy: Camera): Promise<void> {
 }
 
 // There is no permission query on Camera. A remote can only be opened with an existing grant.
-export async function getPermission(): Promise<"prompt" | "granted" | "denied"> {
+async function getPermission(): Promise<"prompt" | "granted" | "denied"> {
   try {
     const proxy = new Camera(await sessionBus(), PORTAL, PORTAL_PATH);
     await present(proxy);
@@ -38,6 +38,22 @@ export async function getPermission(): Promise<"prompt" | "granted" | "denied"> 
     throw e;
   }
 }
+
+export const permission: typeof Contract.permission = {
+  get: getPermission,
+  async request() {
+    if (await getPermission() === "granted") return "granted";
+    try {
+      (await openRemote()).close();
+      return "granted";
+    } catch (error) {
+      const e = failure(error);
+      if (e.code === "PERMISSION_DENIED") return "denied";
+      if (e.code === "USER_CANCELLED") return "prompt";
+      throw e;
+    }
+  },
+};
 
 // The caller owns the returned FileDescriptor. It is not an external texture slot.
 export async function openRemote(): Promise<dbus.FileDescriptor> {
@@ -63,7 +79,7 @@ export async function openRemote(): Promise<dbus.FileDescriptor> {
   } catch (error) { throw failure(error); }
 }
 
-export async function open(options: { facing?: "user" | "environment" } = {}): Promise<CameraSession> {
+export async function open(options: { facing?: "user" | "environment" } = {}): Promise<Contract.CameraSession> {
   if (options.facing !== undefined) throw new PlatformError("UNSUPPORTED_OPTION");
   throw new PlatformError("NOT_IMPLEMENTED", "The Linux renderer cannot import a PipeWire remote into an external texture yet");
 }

@@ -31,6 +31,8 @@ interface Crossing {
   readonly write: (v: string) => string;
   /** The result when there is an error instead; an object has none. */
   readonly zero: string | undefined;
+  /** True when `write` creates a fresh Objective-C box that lives only for one call. */
+  readonly temp?: true;
 }
 const same = (v: string): string => v;
 const SCALARS: Readonly<Record<Scalar, readonly [objc: string, swift: string, number: string]>> = {
@@ -134,14 +136,15 @@ const $$done = <T>(start: (done: (value: T, error: objc.ObjcError | null) => voi
   ["$$opt", "const $$opt = <A, B>(value: A | null, as: (value: A) => B): B | null => value === null ? null : as(value);"],
   ["$$null", 'const $$null = objc.find("NSNull").staticMethod("null", { arguments: [], return: "id" });'],
   ["$$some", `/** An element that can be missing, for which a collection has NSNull. */
-const $$some = <B>(value: objc.ObjcObject, as: (value: objc.ObjcObject) => B): B | null => value.className === "NSNull" ? null : as(value);`],
+const $$some = <B>(value: objc.ObjcObject, as: (value: objc.ObjcObject) => B): B | null => { using box = value; return box.className === "NSNull" ? null : as(box); };`],
   ["$$unknown", "function $$unknown(what: string): never { throw new TypeError(`a case of ${what} that its interface did not have`); }"],
   ["$$since", `const $$version = { struct: { majorVersion: "NSInteger", minorVersion: "NSInteger", patchVersion: "NSInteger" } } as const;
 const $$system = objc.find("NSProcessInfo").staticProperty("processInfo", "NSProcessInfo");
 const $$isAtLeast = objc.find("NSProcessInfo").method("isOperatingSystemAtLeastVersion:", { arguments: [$$version], return: "BOOL" });
 /** Swift would not survive a call that the system does not have. */
 function $$since(what: string, system: string, majorVersion: number, minorVersion: number): void {
-  if (!$$isAtLeast($$system.get(), { majorVersion, minorVersion, patchVersion: 0 })) throw new objc.ObjcError("lith.bindgen", 2, \`\${what} needs \${system} \${majorVersion}.\${minorVersion}\`);
+  using info = $$system.get();
+  if (!$$isAtLeast(info, { majorVersion, minorVersion, patchVersion: 0 })) throw new objc.ObjcError("lith.bindgen", 2, \`\${what} needs \${system} \${majorVersion}.\${minorVersion}\`);
 }`],
 ];
 function helpers(all: readonly (readonly [name: string, source: string])[], code: string): string[] {
@@ -244,7 +247,8 @@ class SwiftEmitter {
         const of = this.boxed(t.of, this.inner(sw)), plain = of.read("v") === "v";
         return { ...of, objc: of.objc.slice(0, -1) + '?"', swift: of.swift + "?", ts: `${of.ts} | null`, raw: `${of.raw} | null`, out: v => this.each(v, of.outFails, of.out),
           into: () => { const { of: into, fails } = of.into(); return { fails, of: v => this.each(v, fails, into) }; },
-          read: v => plain ? v : `$$opt(${v}, v => ${of.read("v")})`, write: v => of.write(v) === v ? v : `$$opt(${v}, v => ${of.write("v")})` };
+          read: v => plain ? v : `$$opt(${v}, v => ${of.read("v")})`, write: v => of.write(v) === v ? v : `$$opt(${v}, v => ${of.write("v")})`,
+          ...(of.temp ? { temp: true as const } : {}) };
       }
       case "array": {
         const of = this.boxed(t.of, this.inner(sw)), set = sw.k === "named", each = (v: string, f: (v: string) => string): string => f("v") === "v" ? v : `${v}.map(v => ${f("v")})`;
@@ -280,7 +284,7 @@ class SwiftEmitter {
         return { of: v => `${v}.value`, fails: false };
       } };
     }
-    return { ...common, outFails: false, out: v => { want("out"); return `${box}(${v})`; }, read: v => `$$read_${d.name}(${v})`, write: v => `$$write_${d.name}(${v})`, into: () => {
+    return { ...common, outFails: false, temp: true, out: v => { want("out"); return `${box}(${v})`; }, read: v => `$$read_${d.name}(${v})`, write: v => `$$write_${d.name}(${v})`, into: () => {
       if (d.kind === "struct" && d.native.memberwise !== true)
         throw new IrError(`bindgen swift: ${this.swiftOf(d)} has no public memberwise init, so it cannot come from TypeScript (a parameter or a field of one)`);
       want("into");
@@ -315,10 +319,10 @@ class SwiftEmitter {
   }
 
   /** One argument: how it crosses, and what the Swift call gets. */
-  argument(p: Param, i: number, at: string): { readonly objc: string; readonly swift: string; readonly ts: string; readonly write: string; readonly pass: string; readonly fails: boolean; readonly before?: string } {
+  argument(p: Param, i: number, at: string): { readonly objc: string; readonly swift: string; readonly ts: string; readonly write: string; readonly pass: string; readonly fails: boolean; readonly temp?: true; readonly before?: string } {
     const sw = this.swiftType(p, `${at}(${p.name})`), a = `a${i}`;
     if (p.type.kind !== "callback") {
-      const c = this.crossing(p.type, sw), { of, fails } = c.into(), given = { objc: c.objc, swift: c.swift, ts: p.type.kind === "scalar" && c.ts === "bigint" ? "bigint | number" : c.ts, write: c.write(p.name), fails };
+      const c = this.crossing(p.type, sw), { of, fails } = c.into(), given = { objc: c.objc, swift: c.swift, ts: p.type.kind === "scalar" && c.ts === "bigint" ? "bigint | number" : c.ts, write: c.write(p.name), fails, ...(c.temp ? { temp: true as const } : {}) };
       if (typeof p.native.answer !== "string") return { ...given, pass: of(a) };
       // the closure only hands out what was said when it was given
       const f = parseSwiftType(p.native.answer);
@@ -359,16 +363,18 @@ class SwiftEmitter {
     }
     this.entry(box, "s_" + fn.name, isStatic, args, returns, body, call, { fails: fails || typeof errorOut === "string", later, main, since });
 
-    const given = [...isStatic ? [] : ["this"], ...args.map(a => a.write)], constant = this.constant(box, "s_" + fn.name), params = all.map((p, i) => `${p.name}: ${args[i]!.ts}`).join(", ");
+    const hold = args.flatMap((a, i) => a.temp ? [`using $${i} = ${a.write};`] : []);
+    const given = [...isStatic ? [] : ["this"], ...args.map((a, i) => a.temp ? `$${i}` : a.write)], constant = this.constant(box, "s_" + fn.name), params = all.map((p, i) => `${p.name}: ${args[i]!.ts}`).join(", ");
+    const prefix = checked(at, since) + (hold.length > 0 ? hold.join(" ") + " " : "");
     const answer = `await $$done<${isVoid ? "unknown" : nullableTs(returns.raw)}>(done => { ${constant}(${[...given, "done"].join(", ")}); })`, awaited = isVoid ? answer : fn.returns.kind === "opt" ? `(${answer})` : `(${answer})!`;
     const got = later ? awaited : `${constant}(${given.join(", ")})`;
-    const result = `${later ? `Promise<${plain.ts}>` : plain.ts} { ${checked(at, since)}${isVoid ? "" : "return "}${isVoid ? got : returns.read(got)}; }`, side = fixed ? "static " : "", before = later ? "async " : "";
+    const result = `${later ? `Promise<${plain.ts}>` : plain.ts} { ${prefix}${isVoid ? "" : "return "}${isVoid ? got : returns.read(got)}; }`, side = fixed ? "static " : "", before = later ? "async " : "";
     const { ts } = this.boxes.get(box)!;
     if (owner === undefined || isValue) ts.push(`export ${before}function ${owner === undefined ? "" : box + "_"}${fn.name}(${params}): ${result}`);
     else if (kind === "get" && !later) ts.push(`  ${side}get ${fn.name}(): ${result}`);
     else if (kind === "set" && !later) {
       const read = owner.methods.find(m => m.native.member === "get" && m.native.swift === name && m.static === fixed)?.name ?? name;
-      ts.push(`  ${side}set ${read}(${params}) { ${checked(at, since)}${got}; }`);
+      ts.push(`  ${side}set ${read}(${params}) { ${prefix}${got}; }`);
     } else ts.push(`  ${side}${before}${fn.name}(${params}): ${result}`);
   }
 
@@ -383,12 +389,15 @@ class SwiftEmitter {
     const make = (name: string, fields: readonly Param[], value: (args: string) => string, since?: string): string => {
       const args = fields.map((f, i) => this.argument(f, i, d.name));
       this.entry(d.name, name, true, args, this.reference(d), [], value(fields.map((f, i) => labelled(f, args[i]!.pass)).join(", ")), { fails: args.some(a => a.fails), since });
-      return `${this.constant(d.name, name)}(${fields.map(f => this.crossing(f.type, this.swiftType(f)).write("v." + f.name)).join(", ")})`;
+      const vals = fields.map(f => { const c = this.crossing(f.type, this.swiftType(f)); return { expr: c.write("v." + f.name), temp: c.temp === true }; });
+      const hold = vals.flatMap((x, i) => x.temp ? [`using $${i} = ${x.expr};`] : []);
+      const pass = vals.map((x, i) => x.temp ? `$${i}` : x.expr).join(", ");
+      return `${hold.join(" ")}${hold.length > 0 ? " " : ""}return ${this.constant(d.name, name)}(${pass});`;
     };
     const reads = (...lines: readonly string[]): void => { box.ts.push(`function $$read_${d.name}(object: ${this.object(d.name)}): ${d.name} {`, "  using box = object;", ...lines, "}"); };
     if (d.kind === "struct") {
       if (side === "out") reads(`  return { ${d.fields.map(f => field("s_" + f.name, f, [], `value.${str(f.native, "label", f.name)}`)).join(", ")} };`);
-      else box.ts.push(`function $$write_${d.name}(v: ${d.name}): ${this.object(d.name)} { return ${make("make", d.fields, args => `${sw}(${args})`)}; }`);
+      else box.ts.push(`function $$write_${d.name}(v: ${d.name}): ${this.object(d.name)} { ${make("make", d.fields, args => `${sw}(${args})`)} }`);
       return;
     }
     const swiftName = (c: Case): string => str(c.native, "swift", c.name), since = annotated(newer(d.native));
@@ -408,8 +417,9 @@ class SwiftEmitter {
         return `  case ${i}: ${needs === undefined ? value : `if #available(${needs}, *) { ${value} } else { throw refusal("${sw}.${swiftName(c)} needs ${needs}") }`}`;
       }), `  default: throw refusal("no case of ${sw}")`, "  }", "}");
     } else box.ts.push(`function $$write_${d.name}(v: ${d.name}): ${this.object(d.name)} {`, "  switch (v.kind) {", ...d.cases.map((c, i) => {
-      const needs = newer(c.native);
-      return `    case ${quoted(c.name)}: ${checked(`${d.name}.${c.name}`, needs)}return ${make(`make_${i}`, c.fields, args => `${sw}.${swiftName(c)}${args === "" ? "" : `(${args})`}`, needs)};`;
+      const needs = newer(c.native), body = make(`make_${i}`, c.fields, args => `${sw}.${swiftName(c)}${args === "" ? "" : `(${args})`}`, needs);
+      const stmt = body.startsWith("using ") ? `{ ${checked(`${d.name}.${c.name}`, needs)}${body} }` : `${checked(`${d.name}.${c.name}`, needs)}${body}`;
+      return `    case ${quoted(c.name)}: ${stmt}`;
     }), "  }", "}");
   }
   /** The value inside an error that Swift threw. */

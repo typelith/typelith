@@ -13,7 +13,7 @@ import {
   type ArgumentTypes, type Arguments, type DelegateType, type Functions, type Input, type Instance, type Method, type MethodDefinition, type Nobody,
   type Result, type ResultTypes, type Returned, type StaticMethod, type Thread, type ThreadOption, type Type,
 } from "./windows.js";
-import type { Registration } from "./calls.js";
+import { patienceOf, type Registration } from "./calls.js";
 
 export { box, fromPointer, Implementation, WinrtError, WinrtObject } from "./windows.js";
 export type {
@@ -125,7 +125,9 @@ export class WinrtClass<C extends string> {
   #event(name: string, type: AnyType, kind: number, options: EventOptions | undefined): (...args: unknown[]) => unknown {
     const plain = valueType(type), token = typeOf("EventRegistrationToken"), thread = options?.thread;
     if (plain.call === undefined) throw new TypeError(`"${plain.name}" is not the type of the handlers of an event: "TypedEventHandler<Windows.Foundation.Uri, Object>"`);
-    const timeout = options?.timeout, handler = timeout === undefined ? plain : { ...plain, call: { ...plain.call, patience: timeout === 0 ? -1 : timeout } };
+    const timeout = options?.timeout, handler = timeout === undefined ? plain : {
+      ...plain, call: { ...plain.call, patience: patienceOf(`${this.name}.${name}`, timeout, plain.call.returned.code === "v" ? undefined : plain.call.returned.name) },
+    };
     const add = this.#member("add_" + name, [plain], token, kind).function(thread), remove = this.#member("remove_" + name, [token], VOID, kind).function(thread);
     return (...args) => {
       const call = args.pop();

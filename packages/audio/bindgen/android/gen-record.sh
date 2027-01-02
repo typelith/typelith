@@ -4,7 +4,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen-record.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --name android-record ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --name android-record ${1:+--dest "$1"} \
   --classes 'android/media/MediaRecorder android/media/MediaRecorder$AudioSource android/media/MediaRecorder$OutputFormat android/media/MediaRecorder$AudioEncoder android/content/Context java/io/File' -- \
   --roots 'MediaRecorder,MediaRecorder$AudioSource,MediaRecorder$OutputFormat,MediaRecorder$AudioEncoder,Context,File' \
   --members 'MediaRecorder=<init>()V,setAudioSource,setOutputFormat,setAudioEncoder,setAudioSamplingRate,setAudioEncodingBitRate,setOutputFile(Ljava/lang/String;)V,prepare,start,stop,release' \

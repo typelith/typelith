@@ -4,7 +4,7 @@
 # (java.io.File / java.nio.file.Files). See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'android/content/Context java/io/File java/io/FileOutputStream java/io/FileDescriptor java/nio/file/Files java/nio/file/Path java/security/KeyStore java/security/KeyStore$LoadStoreParameter java/security/Key java/security/spec/AlgorithmParameterSpec javax/crypto/KeyGenerator javax/crypto/SecretKey android/security/keystore/KeyGenParameterSpec android/security/keystore/KeyGenParameterSpec$Builder javax/crypto/Cipher javax/crypto/spec/GCMParameterSpec' -- \
   --roots 'Context,File,FileOutputStream,FileDescriptor,Files,Path,KeyStore,KeyStore$LoadStoreParameter,Key,AlgorithmParameterSpec,KeyGenerator,SecretKey,KeyGenParameterSpec,KeyGenParameterSpec$Builder,Cipher,GCMParameterSpec' \
   --members Context=getNoBackupFilesDir,getPackageName \

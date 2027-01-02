@@ -24,7 +24,7 @@ export function mediaRequest(source: string | MediaRequest): { url: string; head
  * `playing` also while it waits for data. `paused`: not started yet, stopped by the application, or by the system (its media buttons, another
  * application's sound, unplugged headphones; it does not go on by itself afterwards). `ended`: played to the end; a seek makes it `paused`.
  * `failed`: it cannot play any more. On UNSUPPORTED_OPTION, `unsupportedMedia` gives the same
- * facts as PlatformError.unsupportedMedia from openAudioPlayer, openVideoPlayer, setNext or play.
+ * facts as PlatformError.unsupportedMedia from open, setNext or play.
  * Linux uses FFmpeg codec names (av1, hevc, h264, aac, ...) and demuxer names (including
  * alias lists like "mov,mp4,m4a,3gp,3g2,mj2"). Android and web omit anything the platform
  * doesn't identify, including the whole object when it gives no specific reason. */
@@ -34,12 +34,6 @@ export type PlaybackStatus =
 
 export function unsupported(): never {
   throw new PlatformError("UNSUPPORTED_OS");
-}
-
-/** Java Closeable.close and releasing a JNI reference are distinct operations.
- * Synchronous host queries must close the resource before returning. */
-export function closeOwned(resource: { close_(): void; close(): Promise<void> }): void {
-  try { resource.close_(); } finally { resource.close().catch(error => console.error(error)); }
 }
 
 /** Gives every chunk of `stream` that is not empty to `write`, in order. When reading or `write` fails, the source is cancelled, for it

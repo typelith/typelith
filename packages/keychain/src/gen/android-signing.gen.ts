@@ -3,14 +3,14 @@
 import { jni } from "lith:ffi";
 
 const $LapisHost = jni.find("lith.lapis.LapisHost");
-const $LapisHost_acquireLock = $LapisHost.staticMethod("acquireLock", { arguments: ["java.lang.String?", "java.lang.Object?", "int"], return: "int", thread: "pool" });
-const $LapisHost_releaseLock = $LapisHost.staticMethod("releaseLock", { arguments: ["java.lang.String?", "int"], return: "void" });
+const $LapisHost_$s_acquireLock = $LapisHost.staticMethod("acquireLock", { arguments: ["java.lang.String?", "java.lang.Object?", "int"], return: "int", thread: "pool" });
+const $LapisHost_$s_releaseLock = $LapisHost.staticMethod("releaseLock", { arguments: ["java.lang.String?", "int"], return: "void" });
 /** `lith.lapis.LapisHost` */
 export class LapisHost extends jni.JavaObject<"lith.lapis.LapisHost" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisHost">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisHost"> | null): LapisHost | null { return object && new LapisHost(object); }
-  static acquireLock(p0: string | null, p1: jni.Input<"java.lang.Object"> | null, p2: number): Promise<number> { return $LapisHost_acquireLock(p0, p1, p2); }
-  static releaseLock(p0: string | null, p1: number): void { $LapisHost_releaseLock(p0, p1); }
+  static acquireLock(p0: string | null, p1: jni.Input<"java.lang.Object"> | null, p2: number): Promise<number> { return $LapisHost_$s_acquireLock(p0, p1, p2); }
+  static releaseLock(p0: string | null, p1: number): void { $LapisHost_$s_releaseLock(p0, p1); }
 }
 
 const $KeyguardManager = jni.find("android.app.KeyguardManager");
@@ -32,21 +32,21 @@ export class Context extends jni.JavaObject<"android.content.Context" | "java.la
 }
 
 const $Build = jni.find("android.os.Build");
-const $Build_HARDWARE = $Build.staticField("HARDWARE", "java.lang.String?");
+const $Build_$s_HARDWARE = $Build.staticField("HARDWARE", "java.lang.String?");
 /** `android.os.Build` */
 export class Build extends jni.JavaObject<"android.os.Build" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build"> | null): Build | null { return object && new Build(object); }
-  static get HARDWARE(): string | null { return $Build_HARDWARE.get(); }
+  static get HARDWARE(): string | null { return $Build_$s_HARDWARE.get(); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }
 
 const $KeyGenParameterSpec = jni.find("android.security.keystore.KeyGenParameterSpec");
@@ -57,7 +57,7 @@ export class KeyGenParameterSpec extends jni.JavaObject<"android.security.keysto
 }
 
 const $KeyGenParameterSpec_Builder = jni.find("android.security.keystore.KeyGenParameterSpec$Builder");
-const $KeyGenParameterSpec_Builder_create = $KeyGenParameterSpec_Builder.constructorMethod({ arguments: ["java.lang.String", "int"] });
+const $KeyGenParameterSpec_Builder_$s_create = $KeyGenParameterSpec_Builder.constructorMethod({ arguments: ["java.lang.String", "int"] });
 const $KeyGenParameterSpec_Builder_setAlgorithmParameterSpec = $KeyGenParameterSpec_Builder.method("setAlgorithmParameterSpec", { arguments: ["java.security.spec.AlgorithmParameterSpec"], return: "android.security.keystore.KeyGenParameterSpec$Builder?" });
 const $KeyGenParameterSpec_Builder_setDigests = $KeyGenParameterSpec_Builder.method("setDigests", { arguments: ["java.lang.String?[]?"], return: "android.security.keystore.KeyGenParameterSpec$Builder" });
 const $KeyGenParameterSpec_Builder_setUserAuthenticationRequired = $KeyGenParameterSpec_Builder.method("setUserAuthenticationRequired", { arguments: ["boolean"], return: "android.security.keystore.KeyGenParameterSpec$Builder" });
@@ -68,7 +68,7 @@ const $KeyGenParameterSpec_Builder_build = $KeyGenParameterSpec_Builder.method("
 export class KeyGenParameterSpec_Builder extends jni.JavaObject<"android.security.keystore.KeyGenParameterSpec$Builder" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.security.keystore.KeyGenParameterSpec$Builder">) { super(object); }
   static $of(object: jni.Instance<"android.security.keystore.KeyGenParameterSpec$Builder"> | null): KeyGenParameterSpec_Builder | null { return object && new KeyGenParameterSpec_Builder(object); }
-  static create(p0: string, p1: number): KeyGenParameterSpec_Builder { return new KeyGenParameterSpec_Builder($KeyGenParameterSpec_Builder_create(p0, p1)); }
+  static create(p0: string, p1: number): KeyGenParameterSpec_Builder { return new KeyGenParameterSpec_Builder($KeyGenParameterSpec_Builder_$s_create(p0, p1)); }
   setAlgorithmParameterSpec(p0: jni.JavaObject<"java.security.spec.AlgorithmParameterSpec">): KeyGenParameterSpec_Builder | null { return KeyGenParameterSpec_Builder.$of($KeyGenParameterSpec_Builder_setAlgorithmParameterSpec(this, p0)); }
   setDigests(p0: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null): KeyGenParameterSpec_Builder { return new KeyGenParameterSpec_Builder($KeyGenParameterSpec_Builder_setDigests(this, p0)); }
   setUserAuthenticationRequired(p0: boolean): KeyGenParameterSpec_Builder { return new KeyGenParameterSpec_Builder($KeyGenParameterSpec_Builder_setUserAuthenticationRequired(this, p0)); }
@@ -87,23 +87,23 @@ export class KeyInfo extends jni.JavaObject<"android.security.keystore.KeyInfo" 
 }
 
 const $File = jni.find("java.io.File");
-const $File_create = $File.constructorMethod({ arguments: ["java.io.File?", "java.lang.String"] });
+const $File_$s_create = $File.constructorMethod({ arguments: ["java.io.File?", "java.lang.String"] });
 /** `java.io.File` */
 export class File extends jni.JavaObject<"java.io.File" | "java.lang.Object" | "java.io.Serializable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"java.io.File">) { super(object); }
   static $of(object: jni.Instance<"java.io.File"> | null): File | null { return object && new File(object); }
-  static create(p0: jni.JavaObject<"java.io.File"> | null, p1: string): File { return new File($File_create(p0, p1)); }
+  static create(p0: jni.JavaObject<"java.io.File"> | null, p1: string): File { return new File($File_$s_create(p0, p1)); }
 }
 
 const $RandomAccessFile = jni.find("java.io.RandomAccessFile");
-const $RandomAccessFile_create = $RandomAccessFile.constructorMethod({ arguments: ["java.io.File?", "java.lang.String?"] });
+const $RandomAccessFile_$s_create = $RandomAccessFile.constructorMethod({ arguments: ["java.io.File?", "java.lang.String?"] });
 const $RandomAccessFile_getChannel = $RandomAccessFile.method("getChannel", { arguments: [], return: "java.nio.channels.FileChannel?" });
 const $RandomAccessFile_close_ = $RandomAccessFile.method("close", { arguments: [], return: "void" });
 /** `java.io.RandomAccessFile` */
 export class RandomAccessFile extends jni.JavaObject<"java.io.RandomAccessFile" | "java.lang.Object" | "java.io.DataOutput" | "java.io.DataInput" | "java.io.Closeable"> {
   constructor(object: jni.Instance<"java.io.RandomAccessFile">) { super(object); }
   static $of(object: jni.Instance<"java.io.RandomAccessFile"> | null): RandomAccessFile | null { return object && new RandomAccessFile(object); }
-  static create(p0: jni.JavaObject<"java.io.File"> | null, p1: string | null): RandomAccessFile { return new RandomAccessFile($RandomAccessFile_create(p0, p1)); }
+  static create(p0: jni.JavaObject<"java.io.File"> | null, p1: string | null): RandomAccessFile { return new RandomAccessFile($RandomAccessFile_$s_create(p0, p1)); }
   getChannel(): FileChannel | null { return FileChannel.$of($RandomAccessFile_getChannel(this)); }
   close_(): void { $RandomAccessFile_close_(this); }
 }
@@ -170,13 +170,13 @@ export class Key extends jni.JavaObject<"java.security.Key" | "java.lang.Object"
 }
 
 const $KeyFactory = jni.find("java.security.KeyFactory");
-const $KeyFactory_getInstance = $KeyFactory.staticMethod("getInstance", { arguments: ["java.lang.String?", "java.lang.String?"], return: "java.security.KeyFactory?" });
+const $KeyFactory_$s_getInstance = $KeyFactory.staticMethod("getInstance", { arguments: ["java.lang.String?", "java.lang.String?"], return: "java.security.KeyFactory?" });
 const $KeyFactory_getKeySpec = $KeyFactory.method("getKeySpec", { arguments: ["java.security.Key?", "java.lang.Class?"], return: "java.security.spec.KeySpec?" });
 /** `java.security.KeyFactory` */
 export class KeyFactory extends jni.JavaObject<"java.security.KeyFactory" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.security.KeyFactory">) { super(object); }
   static $of(object: jni.Instance<"java.security.KeyFactory"> | null): KeyFactory | null { return object && new KeyFactory(object); }
-  static getInstance(p0: string | null, p1: string | null): KeyFactory | null { return KeyFactory.$of($KeyFactory_getInstance(p0, p1)); }
+  static getInstance(p0: string | null, p1: string | null): KeyFactory | null { return KeyFactory.$of($KeyFactory_$s_getInstance(p0, p1)); }
   getKeySpec(p0: jni.JavaObject<"java.security.Key"> | null, p1: jni.JavaObject<"java.lang.Class"> | null): KeySpec | null { return KeySpec.$of($KeyFactory_getKeySpec(this, p0, p1)); }
 }
 
@@ -188,20 +188,20 @@ export class KeyPair extends jni.JavaObject<"java.security.KeyPair" | "java.lang
 }
 
 const $KeyPairGenerator = jni.find("java.security.KeyPairGenerator");
-const $KeyPairGenerator_getInstance = $KeyPairGenerator.staticMethod("getInstance", { arguments: ["java.lang.String?", "java.lang.String?"], return: "java.security.KeyPairGenerator?" });
+const $KeyPairGenerator_$s_getInstance = $KeyPairGenerator.staticMethod("getInstance", { arguments: ["java.lang.String?", "java.lang.String?"], return: "java.security.KeyPairGenerator?" });
 const $KeyPairGenerator_initialize = $KeyPairGenerator.method("initialize", { arguments: ["java.security.spec.AlgorithmParameterSpec?"], return: "void" });
 const $KeyPairGenerator_generateKeyPair = $KeyPairGenerator.method("generateKeyPair", { arguments: [], return: "java.security.KeyPair?" });
 /** `java.security.KeyPairGenerator` */
 export class KeyPairGenerator extends jni.JavaObject<"java.security.KeyPairGenerator" | "java.security.KeyPairGeneratorSpi" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.security.KeyPairGenerator">) { super(object); }
   static $of(object: jni.Instance<"java.security.KeyPairGenerator"> | null): KeyPairGenerator | null { return object && new KeyPairGenerator(object); }
-  static getInstance(p0: string | null, p1: string | null): KeyPairGenerator | null { return KeyPairGenerator.$of($KeyPairGenerator_getInstance(p0, p1)); }
+  static getInstance(p0: string | null, p1: string | null): KeyPairGenerator | null { return KeyPairGenerator.$of($KeyPairGenerator_$s_getInstance(p0, p1)); }
   initialize(p0: jni.JavaObject<"java.security.spec.AlgorithmParameterSpec"> | null): void { $KeyPairGenerator_initialize(this, p0); }
   generateKeyPair(): KeyPair | null { return KeyPair.$of($KeyPairGenerator_generateKeyPair(this)); }
 }
 
 const $KeyStore = jni.find("java.security.KeyStore");
-const $KeyStore_getInstance = $KeyStore.staticMethod("getInstance", { arguments: ["java.lang.String?"], return: "java.security.KeyStore?" });
+const $KeyStore_$s_getInstance = $KeyStore.staticMethod("getInstance", { arguments: ["java.lang.String?"], return: "java.security.KeyStore?" });
 const $KeyStore_getKey = $KeyStore.method("getKey", { arguments: ["java.lang.String?", "char[]?"], return: "java.security.Key?" });
 const $KeyStore_getCertificate = $KeyStore.method("getCertificate", { arguments: ["java.lang.String?"], return: "java.security.cert.Certificate?" });
 const $KeyStore_deleteEntry = $KeyStore.method("deleteEntry", { arguments: ["java.lang.String?"], return: "void" });
@@ -211,7 +211,7 @@ const $KeyStore_load = $KeyStore.method("load", { arguments: ["java.security.Key
 export class KeyStore extends jni.JavaObject<"java.security.KeyStore" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.security.KeyStore">) { super(object); }
   static $of(object: jni.Instance<"java.security.KeyStore"> | null): KeyStore | null { return object && new KeyStore(object); }
-  static getInstance(p0: string | null): KeyStore | null { return KeyStore.$of($KeyStore_getInstance(p0)); }
+  static getInstance(p0: string | null): KeyStore | null { return KeyStore.$of($KeyStore_$s_getInstance(p0)); }
   getKey(p0: string | null, p1: string | jni.JavaObject<"char[]"> | null): Key | null { return Key.$of($KeyStore_getKey(this, p0, p1)); }
   getCertificate(p0: string | null): Certificate | null { return Certificate.$of($KeyStore_getCertificate(this, p0)); }
   deleteEntry(p0: string | null): void { $KeyStore_deleteEntry(this, p0); }
@@ -263,7 +263,7 @@ export class PublicKey extends jni.JavaObject<"java.security.PublicKey" | "java.
 }
 
 const $Signature = jni.find("java.security.Signature");
-const $Signature_getInstance = $Signature.staticMethod("getInstance", { arguments: ["java.lang.String?"], return: "java.security.Signature?" });
+const $Signature_$s_getInstance = $Signature.staticMethod("getInstance", { arguments: ["java.lang.String?"], return: "java.security.Signature?" });
 const $Signature_initSign = $Signature.method("initSign", { arguments: ["java.security.PrivateKey?"], return: "void" });
 const $Signature_sign = $Signature.method("sign", { arguments: [], return: "byte[]?" });
 const $Signature_update = $Signature.method("update", { arguments: ["byte[]?"], return: "void" });
@@ -271,7 +271,7 @@ const $Signature_update = $Signature.method("update", { arguments: ["byte[]?"], 
 export class Signature extends jni.JavaObject<"java.security.Signature" | "java.security.SignatureSpi" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.security.Signature">) { super(object); }
   static $of(object: jni.Instance<"java.security.Signature"> | null): Signature | null { return object && new Signature(object); }
-  static getInstance(p0: string | null): Signature | null { return Signature.$of($Signature_getInstance(p0)); }
+  static getInstance(p0: string | null): Signature | null { return Signature.$of($Signature_$s_getInstance(p0)); }
   initSign(p0: jni.JavaObject<"java.security.PrivateKey"> | null): void { $Signature_initSign(this, p0); }
   sign(): Uint8Array | null { return $Signature_sign(this); }
   update(p0: Uint8Array | jni.JavaObject<"byte[]"> | null): void { $Signature_update(this, p0); }
@@ -294,12 +294,12 @@ export class AlgorithmParameterSpec extends jni.JavaObject<"java.security.spec.A
 }
 
 const $ECGenParameterSpec = jni.find("java.security.spec.ECGenParameterSpec");
-const $ECGenParameterSpec_create = $ECGenParameterSpec.constructorMethod({ arguments: ["java.lang.String?"] });
+const $ECGenParameterSpec_$s_create = $ECGenParameterSpec.constructorMethod({ arguments: ["java.lang.String?"] });
 /** `java.security.spec.ECGenParameterSpec` */
 export class ECGenParameterSpec extends jni.JavaObject<"java.security.spec.ECGenParameterSpec" | "java.lang.Object" | "java.security.spec.AlgorithmParameterSpec"> {
   constructor(object: jni.Instance<"java.security.spec.ECGenParameterSpec">) { super(object); }
   static $of(object: jni.Instance<"java.security.spec.ECGenParameterSpec"> | null): ECGenParameterSpec | null { return object && new ECGenParameterSpec(object); }
-  static create(p0: string | null): ECGenParameterSpec { return new ECGenParameterSpec($ECGenParameterSpec_create(p0)); }
+  static create(p0: string | null): ECGenParameterSpec { return new ECGenParameterSpec($ECGenParameterSpec_$s_create(p0)); }
 }
 
 const $KeySpec = jni.find("java.security.spec.KeySpec");

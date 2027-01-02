@@ -1,9 +1,8 @@
 // Android (@lapisui/app/dialog): framework AlertDialog.Builder directly on the UI thread (--main).
-import { jni } from "lith:ffi";
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { activity, application } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
 import {
   Activity,
   AlertDialog_Builder,
@@ -42,7 +41,7 @@ async function runDialog(message: string, isConfirm: boolean): Promise<boolean> 
     },
   }, 0).ref();
 
-  try {
+  return await javaCallAsync(async () => {
     using actCtx = act.as("android.content.Context");
     using builder = await AlertDialog_Builder.create(actCtx);
     using _m = await builder.setMessage(message);
@@ -51,9 +50,7 @@ async function runDialog(message: string, isConfirm: boolean): Promise<boolean> 
     if (onNegative !== undefined) { using _n = await builder.setNegativeButton(R_string.cancel, onNegative); }
     using _dialog = await builder.show();
     return await result.promise;
-  } catch (e) {
-    throw e instanceof jni.JavaException ? javaError(e) : e;
-  }
+  });
 }
 
 export const alert: typeof Contract.alert = async message => {

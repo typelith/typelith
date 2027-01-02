@@ -91,6 +91,31 @@ test('Window.open requires an initial view and forbids direct construction', () 
   assert.throws(() => Window.open(/** @type {any} */ ('invalid')), TypeError);
 });
 
+test('a failing view is not retained and releases the page claim, and closing main releases the page claim for a new view', async t => {
+  installBrowserPage(t);
+  const failed = Window.open(() => { throw new Error('render failed'); });
+  await assert.rejects(failed.opened, { code: 'INTERNAL' });
+  await failed.closed;
+  assert.equal(Window.main, null);
+  assert.throws(() => Window.open(), TypeError, 'failed view must not be retained');
+
+  const first = Window.open(() => Text({ children: 'First' }));
+  const next = Window.open(); // at once, before the first says that it is open
+  next.close();
+  await first.opened;
+  assert.equal(Window.main, first);
+  first.close();
+  await first.closed;
+  assert.equal(Window.main, null);
+
+  // Closing the page window releases the page so a new Window.open(view) can mount again.
+  const second = Window.open(() => Text({ children: 'Second' }));
+  await second.opened;
+  assert.equal(Window.main, second);
+  second.close();
+  await second.closed;
+});
+
 test('first Window.open on Web mounts into document.body without disturbing existing nodes, tracks state and releases cleanly', async t => {
   const { doc, page } = installBrowserPage(t);
   const existing = doc.createElement('header');
@@ -261,6 +286,7 @@ test('popup close during navigation cancels opened, user close resolves closed, 
   };
   const watched = Window.open();
   await watched.opened;
+  assert.equal(livePopup.location.href, 'https://app.example/start', 'popup without url navigates to the app page instead of staying on about:blank');
   livePopup.close();
   await watched.closed;
 

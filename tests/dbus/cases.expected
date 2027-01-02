@@ -37,3 +37,4 @@ no transport throws true org.freedesktop.DBus.Error.NoServer: There is no bus to
 a timeout throws true org.freedesktop.DBus.Error.NoReply: no reply within 50 ms
 the loop ends: {"done":true} closed: true
 a signal after close throws true org.freedesktop.DBus.Error.Disconnected: The bus ended the connection
+signal close: {"done":true}

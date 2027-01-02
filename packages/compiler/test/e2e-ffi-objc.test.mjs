@@ -73,7 +73,7 @@ add(queue.constructorMethod("init", { arguments: [] })(), () => { throw new Rang
 
   it("the classes that bindgen writes", { skip: skip || (spawnSync("xcrun", ["--show-sdk-path"]).status === 0 ? false : "requires the SDK of macOS") }, async () => {
     const members = "NSXMLParserDelegate=parserDidStartDocument,parserDidStartElementNamespaceURIQualifiedNameAttributes,parserFoundCharacters,parserParseErrorOccurred";
-    const { code, output } = await runLith(["bindgen", "objc", "Foundation", "--ffi", "--roots", "NSXMLParser,NSXMLParserDelegate", "--members", members, "-o", dir.path, "--name", "again.gen.ts"]);
+    const { code, output } = await runLith(["bindgen", "objc", "Foundation", "--roots", "NSXMLParser,NSXMLParserDelegate", "--members", members, "-o", dir.path, "--name", "again.gen.ts"]);
     assert.equal(code, 0, output);
     assert.equal(readFileSync(join(dir.path, "again.gen.ts"), "utf8"), readFileSync(join(OBJC, "xml.gen.ts"), "utf8"), "tests/objc/xml.gen.ts is not what the generator writes");
     assert.equal(run(build("generated")).stdout, expected("generated"));
@@ -107,7 +107,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 NS_ASSUME_NONNULL_END
 `);
-    const { code, output } = await runLith(["bindgen", "objc", join(dir.path, "own.h"), "--ffi", "--roots", "OwnView", "--main", "OwnView", "-o", dir.path, "--name", "own.gen.ts"]);
+    const { code, output } = await runLith(["bindgen", "objc", join(dir.path, "own.h"), "--roots", "OwnView", "--main", "OwnView", "-o", dir.path, "--name", "own.gen.ts"]);
     assert.equal(code, 0, output);
     assert.match(output, /not projected: -\[OwnView print:\]: any number of arguments/);
     const text = readFileSync(join(dir.path, "own.gen.ts"), "utf8");
@@ -137,7 +137,7 @@ NS_ASSUME_NONNULL_END
 
   it("bindgen writes C functions, and says who owns their results", { skip: skip || (spawnSync("xcrun", ["--show-sdk-path"]).status === 0 ? false : "requires the SDK of macOS") }, async () => {
     const generate = async (input, roots, name) => {
-      const { code, output } = await runLith(["bindgen", "objc", input, "--ffi", "--roots", roots, "-o", dir.path, "--name", name]);
+      const { code, output } = await runLith(["bindgen", "objc", input, "--roots", roots, "-o", dir.path, "--name", name]);
       return { code, output, text: code === 0 ? readFileSync(join(dir.path, name), "utf8") : "" };
     };
     const contains = ({ code, output, text }, lines) => {
@@ -277,5 +277,11 @@ export async function f(url: objc.ObjcObject<"NSURL">, any: objc.ObjcObject): Pr
     console.log(`# dlopen only: ${without.size} bytes; with objc: ${used.size} bytes`);
     assert.equal(without.has, false);
     assert.equal(used.has, true);
+  });
+
+  it("bindgen objc rejects the removed --ffi option", async () => {
+    const { code, output } = await runLith(["bindgen", "objc", "Foundation", "--ffi", "--roots", "NSObject", "-o", dir.path]);
+    assert.equal(code, 2);
+    assert.match(output, /unknown option --ffi/);
   });
 });

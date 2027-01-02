@@ -3,22 +3,22 @@
 import { jni } from "lith:ffi";
 
 const $LapisReceiver = jni.find("lith.lapis.LapisReceiver");
-const $LapisReceiver_addCrossingListener = $LapisReceiver.staticMethod("addCrossingListener", { arguments: ["lith.lapis.LapisReceiver$CrossingListener?"], return: "int" });
-const $LapisReceiver_removeCrossingListener = $LapisReceiver.staticMethod("removeCrossingListener", { arguments: ["int"], return: "void" });
-const $LapisReceiver_pendingCrossings = $LapisReceiver.staticMethod("pendingCrossings", { arguments: ["android.content.Context?"], return: "java.lang.String?[]?" });
-const $LapisReceiver_ackCrossing = $LapisReceiver.staticMethod("ackCrossing", { arguments: ["android.content.Context?", "java.lang.String?"], return: "void" });
-const $LapisReceiver_addGeofence = $LapisReceiver.staticMethod("addGeofence", { arguments: ["android.content.Context?", "java.lang.String?", "double", "double", "float"], return: "int" });
-const $LapisReceiver_removeGeofence = $LapisReceiver.staticMethod("removeGeofence", { arguments: ["android.content.Context?", "java.lang.String?", "int"], return: "void" });
+const $LapisReceiver_$s_addCrossingListener = $LapisReceiver.staticMethod("addCrossingListener", { arguments: ["lith.lapis.LapisReceiver$CrossingListener?"], return: "int" });
+const $LapisReceiver_$s_removeCrossingListener = $LapisReceiver.staticMethod("removeCrossingListener", { arguments: ["int"], return: "void" });
+const $LapisReceiver_$s_pendingCrossings = $LapisReceiver.staticMethod("pendingCrossings", { arguments: ["android.content.Context?"], return: "java.lang.String?[]?" });
+const $LapisReceiver_$s_ackCrossing = $LapisReceiver.staticMethod("ackCrossing", { arguments: ["android.content.Context?", "java.lang.String?"], return: "void" });
+const $LapisReceiver_$s_addGeofence = $LapisReceiver.staticMethod("addGeofence", { arguments: ["android.content.Context?", "java.lang.String?", "double", "double", "float"], return: "int" });
+const $LapisReceiver_$s_removeGeofence = $LapisReceiver.staticMethod("removeGeofence", { arguments: ["android.content.Context?", "java.lang.String?", "int"], return: "void" });
 /** `lith.lapis.LapisReceiver` */
 export class LapisReceiver extends jni.JavaObject<"lith.lapis.LapisReceiver" | "android.content.BroadcastReceiver" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisReceiver">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisReceiver"> | null): LapisReceiver | null { return object && new LapisReceiver(object); }
-  static addCrossingListener(p0: jni.JavaObject<"lith.lapis.LapisReceiver$CrossingListener"> | null): number { return $LapisReceiver_addCrossingListener(p0); }
-  static removeCrossingListener(p0: number): void { $LapisReceiver_removeCrossingListener(p0); }
-  static pendingCrossings(p0: jni.JavaObject<"android.content.Context"> | null): (string | null)[] | null { return $LapisReceiver_pendingCrossings(p0); }
-  static ackCrossing(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): void { $LapisReceiver_ackCrossing(p0, p1); }
-  static addGeofence(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: number, p3: number, p4: number): number { return $LapisReceiver_addGeofence(p0, p1, p2, p3, p4); }
-  static removeGeofence(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: number): void { $LapisReceiver_removeGeofence(p0, p1, p2); }
+  static addCrossingListener(p0: jni.JavaObject<"lith.lapis.LapisReceiver$CrossingListener"> | null): number { return $LapisReceiver_$s_addCrossingListener(p0); }
+  static removeCrossingListener(p0: number): void { $LapisReceiver_$s_removeCrossingListener(p0); }
+  static pendingCrossings(p0: jni.JavaObject<"android.content.Context"> | null): (string | null)[] | null { return $LapisReceiver_$s_pendingCrossings(p0); }
+  static ackCrossing(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null): void { $LapisReceiver_$s_ackCrossing(p0, p1); }
+  static addGeofence(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: number, p3: number, p4: number): number { return $LapisReceiver_$s_addGeofence(p0, p1, p2, p3, p4); }
+  static removeGeofence(p0: jni.JavaObject<"android.content.Context"> | null, p1: string | null, p2: number): void { $LapisReceiver_$s_removeGeofence(p0, p1, p2); }
 }
 
 const $LapisReceiver_CrossingListener = jni.find("lith.lapis.LapisReceiver$CrossingListener");

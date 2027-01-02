@@ -6,7 +6,7 @@ import type * as Contract from "../../network/contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { aborted, latest } from "@lapisui/capability-types/feed";
 import { systemService } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
 import { ConnectivityManager, Network, NetworkCapabilities } from "../../gen/android.gen.js";
 import { NET_CAPABILITY, statusOf } from "./android-map.js";
 import { others } from "./others.js";
@@ -29,19 +29,17 @@ function capabilitiesOf(caps: NetworkCapabilities | null): Contract.NetworkStatu
   });
 }
 
-export const status: typeof Contract.status = async () => {
-  try {
-    using cm = connectivity();
-    using net = cm.getActiveNetwork();
-    if (net === null) return statusOf(null);
-    using caps = cm.getNetworkCapabilities(net);
-    return capabilitiesOf(caps);
-  } catch (e) { throw javaError(e); }
-};
+export const status: typeof Contract.status = () => javaCallAsync(async () => {
+  using cm = connectivity();
+  using net = cm.getActiveNetwork();
+  if (net === null) return statusOf(null);
+  using caps = cm.getNetworkCapabilities(net);
+  return capabilitiesOf(caps);
+});
 
 /** Calls `now` with the default network whenever something of it changes, and with null when it is lost. */
-async function follow(now: (network: Network | null, capabilities: NetworkCapabilities | null) => void, signal: AbortSignal): Promise<void> {
-  try {
+function follow(now: (network: Network | null, capabilities: NetworkCapabilities | null) => void, signal: AbortSignal): Promise<void> {
+  return javaCallAsync(async () => {
     using cm = connectivity();
     using Callback = jni.find("android.net.ConnectivityManager$NetworkCallback").extend({
       arguments: [],
@@ -72,7 +70,7 @@ async function follow(now: (network: Network | null, capabilities: NetworkCapabi
     } finally {
       await cm.unregisterNetworkCallback(callback);
     }
-  } catch (e) { throw javaError(e); }
+  });
 }
 
 export const watch: typeof Contract.watch = opts => latest<Contract.NetworkStatus>((emit, signal) => follow((_, capabilities) => {

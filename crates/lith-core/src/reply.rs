@@ -1,5 +1,5 @@
 //! A reply envelope delivered later (on a platform thread or the calling one) as a future: what every `lith bindgen`
-//! export crate (`lith-jni`, `lith-winrt`) awaits.
+//! export crate (`lith-winrt`) awaits.
 use crate::bincode::{envelope_err, Fail};
 use std::future::Future;
 

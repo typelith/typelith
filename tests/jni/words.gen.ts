@@ -3,10 +3,10 @@
 import { jni } from "lith:ffi";
 
 const $Words = jni.find("org.example.words.Words");
-const $Words_read = $Words.staticField("read", "int");
+const $Words_$s_read = $Words.staticField("read", "int");
 const $Words_separator = $Words.field("separator", "java.lang.String?");
 const $Words_found = $Words.field("found", "int");
-const $Words_create = $Words.constructorMethod({ arguments: ["java.lang.String?"] });
+const $Words_$s_create = $Words.constructorMethod({ arguments: ["java.lang.String?"] });
 const $Words_join = $Words.method("join", { arguments: ["java.lang.String?"], return: "java.lang.String?" });
 const $Words_joinStringListener = $Words.method("join", { arguments: ["java.lang.String?", "org.example.words.Words$Listener?"], return: "java.lang.String?" });
 /** `org.example.words.Words` */
@@ -14,12 +14,12 @@ export class Words extends jni.JavaObject<"org.example.words.Words" | "java.lang
   constructor(object: jni.Instance<"org.example.words.Words">) { super(object); }
   static $of(object: jni.Instance<"org.example.words.Words"> | null): Words | null { return object && new Words(object); }
   static readonly LIMIT: number = 100;
-  static get read(): number { return $Words_read.get(); }
-  static set read(value: number) { $Words_read.set(value); }
+  static get read(): number { return $Words_$s_read.get(); }
+  static set read(value: number) { $Words_$s_read.set(value); }
   get separator(): string | null { return $Words_separator.get(this); }
   get found(): number { return $Words_found.get(this); }
   set found(value: number) { $Words_found.set(this, value); }
-  static create(separator: string | null): Words { return new Words($Words_create(separator)); }
+  static create(separator: string | null): Words { return new Words($Words_$s_create(separator)); }
   join(text: string | null): string | null { return $Words_join(this, text); }
   joinStringListener(text: string | null, listener: jni.JavaObject<"org.example.words.Words$Listener"> | null): string | null { return $Words_joinStringListener(this, text, listener); }
 }

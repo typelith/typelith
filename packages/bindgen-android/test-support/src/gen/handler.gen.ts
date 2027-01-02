@@ -3,23 +3,23 @@
 import { jni } from "lith:ffi";
 
 const $Handler = jni.find("android.os.Handler");
-const $Handler_create = $Handler.constructorMethod({ arguments: ["android.os.Looper"] });
+const $Handler_$s_create = $Handler.constructorMethod({ arguments: ["android.os.Looper"] });
 const $Handler_postDelayed = $Handler.method("postDelayed", { arguments: ["java.lang.Runnable", "long"], return: "boolean" });
 /** `android.os.Handler` */
 export class Handler extends jni.JavaObject<"android.os.Handler" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Handler">) { super(object); }
   static $of(object: jni.Instance<"android.os.Handler"> | null): Handler | null { return object && new Handler(object); }
-  static create(p0: jni.JavaObject<"android.os.Looper">): Handler { return new Handler($Handler_create(p0)); }
+  static create(p0: jni.JavaObject<"android.os.Looper">): Handler { return new Handler($Handler_$s_create(p0)); }
   postDelayed(p0: jni.JavaObject<"java.lang.Runnable">, p1: bigint | number): boolean { return $Handler_postDelayed(this, p0, p1); }
 }
 
 const $Looper = jni.find("android.os.Looper");
-const $Looper_getMainLooper = $Looper.staticMethod("getMainLooper", { arguments: [], return: "android.os.Looper?" });
+const $Looper_$s_getMainLooper = $Looper.staticMethod("getMainLooper", { arguments: [], return: "android.os.Looper?" });
 /** `android.os.Looper` */
 export class Looper extends jni.JavaObject<"android.os.Looper" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Looper">) { super(object); }
   static $of(object: jni.Instance<"android.os.Looper"> | null): Looper | null { return object && new Looper(object); }
-  static getMainLooper(): Looper | null { return Looper.$of($Looper_getMainLooper()); }
+  static getMainLooper(): Looper | null { return Looper.$of($Looper_$s_getMainLooper()); }
 }
 
 const $Runnable = jni.find("java.lang.Runnable");

@@ -1,8 +1,8 @@
 // Windows (@lapisui/picker): classic COM IFileOpenDialog / IFileSaveDialog, projected from
-// Windows.Win32.winmd into ../gen/windows.gen.ts via `lith bindgen winmd --ffi` with `thread: "main"`.
+// Windows.Win32.winmd into ../gen/windows.gen.ts via `lith bindgen winmd` with `thread: "main"`.
 import type * as Contract from "../contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { wincom } from "lith:ffi";
+import { windowsError } from "@typelith/bindgen-windows/errors";
 import { readdirSync, realpathSync, statSync } from "lith:fs";
 import { desktopFile, selection } from "./desktop-file.js";
 import { nativeWindow, windowClosing } from "@lapisui/core/window-runtime";
@@ -12,7 +12,6 @@ import {
   FILEOPENDIALOGOPTIONS, FileOpenDialog, FileSaveDialog, SIGDN,
 } from "../gen/windows.gen.js";
 
-const ERROR_CANCELLED = 0x800704c7;
 const GW_ENABLEDPOPUP = 6, WM_CLOSE = 0x0010;
 
 interface FilterSpec {
@@ -73,16 +72,6 @@ function toFilterSpecs(types?: Contract.FileType[]): FilterSpec[] {
     }
   }
   return specs;
-}
-
-function isCancelled(err: unknown): boolean {
-  return (err instanceof PlatformError && err.code === "USER_CANCELLED")
-    || (err instanceof wincom.WincomError && err.hresult === ERROR_CANCELLED);
-}
-
-function wrapError(err: unknown): PlatformError {
-  if (err instanceof PlatformError) return err;
-  return new PlatformError("INTERNAL", err);
 }
 
 /** `writable`: the user allowed writing it, not only reading. */
@@ -174,8 +163,9 @@ async function openDialog(multiple: boolean, types?: Contract.FileType[]): Promi
     try {
       await show(dialog);
     } catch (err) {
-      if (isCancelled(err)) return null;
-      throw wrapError(err);
+      const error = windowsError(err);
+      if (error.code === "USER_CANCELLED") return null;
+      throw error;
     }
     using results = await dialog.getResults();
     if (results === null) return null;
@@ -189,7 +179,7 @@ async function openDialog(multiple: boolean, types?: Contract.FileType[]): Promi
     }
     return paths.length === 0 ? null : paths.map(path => pickedFile(path));
   } catch (err) {
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 
@@ -217,15 +207,16 @@ export async function openDirectory(opts?: { mode?: "read" | "readwrite" }): Pro
     try {
       await show(dialog);
     } catch (err) {
-      if (isCancelled(err)) return null;
-      throw wrapError(err);
+      const error = windowsError(err);
+      if (error.code === "USER_CANCELLED") return null;
+      throw error;
     }
     using item = await dialog.getResult();
     const path = item === null ? null : await item.getDisplayName(SIGDN.SIGDN_FILESYSPATH);
     if (path === null) throw new PlatformError("INTERNAL", new Error("FileOpenDialog returned no directory path"));
     return pickedDirectory(path, opts?.mode === "readwrite");
   } catch (err) {
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 openDirectory satisfies typeof Contract.openDirectory;
@@ -243,15 +234,16 @@ export async function saveFile(opts: Contract.SaveOptions = {}): Promise<Contrac
     try {
       await show(dialog);
     } catch (err) {
-      if (isCancelled(err)) return null;
-      throw wrapError(err);
+      const error = windowsError(err);
+      if (error.code === "USER_CANCELLED") return null;
+      throw error;
     }
     using item = await dialog.getResult();
     const targetPath = item === null ? null : await item.getDisplayName(SIGDN.SIGDN_FILESYSPATH);
     if (targetPath === null) throw new PlatformError("INTERNAL", new Error("FileSaveDialog returned no file path"));
     return await savedFile(targetPath, baseName(targetPath));
   } catch (err) {
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 saveFile satisfies typeof Contract.saveFile;

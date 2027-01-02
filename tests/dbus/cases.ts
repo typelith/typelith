@@ -55,7 +55,7 @@ async function values(client: dbus.Bus, server: dbus.Bus): Promise<void> {
   await attempt("a second export", () => server.export(PATH, NAME, {}));
   await attempt("the wrong variant", () => dbus.variant("u", 1).get("s"));
   const gone = echo.closed.then(() => "closed");
-  echo[Symbol.dispose]();
+  echo.close();
   await attempt("the object is gone", () => remote.method("Nothing", { arguments: [], return: "" })());
   await attempt("a signal of it", () => { echo.emit("Pong"); });
   console.log(await gone);
@@ -127,6 +127,11 @@ async function endings(): Promise<void> {
   console.log("the loop ends:", text(await next), "closed:", bus.closed);
   await slow.closed;
   await attempt("a signal after close", () => bus.object(NAME, PATH).interface(NAME).signal("Ping", "s"));
+  using bus2 = await dbus.session();
+  const closing = bus2.object("org.freedesktop.DBus", "/").interface(NAME).signal("Never", "");
+  const waiting = closing.next();
+  closing.close();
+  console.log("signal close:", text(await waiting));
 }
 
 /** The bus itself goes away: the test ends it when it reads "ready". */

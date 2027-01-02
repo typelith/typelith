@@ -4,13 +4,13 @@
 import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type OwnedSource, type PlatformErrorCode } from "@lapisui/capability-types";
-import { application, ensurePermissions, hasPermission, permissionAsked, systemService } from "@typelith/bindgen-android/context";
+import { activity, application, ensurePermissions, hasPermission, permissionAsked, requestPermissions, systemService } from "@typelith/bindgen-android/context";
 import { javaError } from "@typelith/bindgen-android/errors";
 import {
-  ArrayList, CameraCaptureSession, CameraCharacteristics, CameraDevice, CameraManager, CameraMetadata,
-  CaptureFailure, CaptureRequest, Display, DisplayManager, Handler, HandlerThread, ImageFormat,
-  ImageReader, ImageReader_OnImageAvailableListener, LapisCamera, LapisCamera_LifecycleCallback,
-  StreamConfigurationMap,
+  Activity, Application, Application_ActivityLifecycleCallbacks, ArrayList, CameraCaptureSession,
+  CameraCharacteristics, CameraDevice, CameraManager, CameraMetadata, CaptureFailure,
+  CaptureRequest, Display, DisplayManager, Handler, HandlerThread, ImageFormat, ImageReader,
+  ImageReader_OnImageAvailableListener, LapisCamera, StreamConfigurationMap,
 } from "../gen/android.gen.js";
 import { createSlot, installFrames, releaseSlot } from "../android-frames.js";
 import { JpegSource } from "./jpeg.js";
@@ -64,34 +64,55 @@ function largest(cc: CameraCharacteristics, format: number, limit: number): Dim 
 }
 
 // ---- Activity lifecycle watcher shared across active camera sessions ----
+const LapisActivityClass = jni.find("lith.lapis.LapisActivity");
+const lapisActivityResumed = LapisActivityClass.field("resumed", "boolean");
+const classIsInstance = jni.find("java.lang.Class").method("isInstance", { arguments: ["java.lang.Object?"], return: "boolean" });
+
+function isLapisActivity(obj: jni.JavaObject | null): boolean {
+  if (obj === null) return false;
+  using cls = LapisActivityClass.toObject();
+  return classIsInstance(cls, obj);
+}
+
+let appInstance: Application | undefined;
+const androidApp = (): Application => appInstance ??= new Application(application().as("android.app.Application"));
+
 let nextSessionId = 1;
 const activeSessions = new Set<AndroidCameraSession>();
-let lifecycleCb: jni.Implementation<"lith.lapis.LapisCamera$LifecycleCallback"> | null = null;
-let lifecycleWatcher: jni.Instance<"android.app.Application$ActivityLifecycleCallbacks"> | null = null;
+let lifecycleCb: jni.Implementation<"android.app.Application$ActivityLifecycleCallbacks"> | null = null;
 
 function registerSession(session: AndroidCameraSession): void {
   activeSessions.add(session);
   if (lifecycleCb === null) {
-    // Lifecycle callback runs on MAIN: void + timeout: 0. Ref'd while sessions exist so headless open() waits for onResume.
-    lifecycleCb = LapisCamera_LifecycleCallback.implement({
-      onState(state) {
-        if (state === 1) for (const s of [...activeSessions]) s.setResumed(true);
-        else if (state === 0) for (const s of [...activeSessions]) s.setResumed(false);
-        else for (const s of [...activeSessions]) s.end(null, "the window is closed");
+    // ActivityLifecycleCallbacks runs on MAIN: all void + timeout: 0. Ref'd while sessions exist so headless open() waits for onResume.
+    lifecycleCb = Application_ActivityLifecycleCallbacks.implement({
+      onActivityCreated(a, b) { a?.close(); b?.close(); },
+      onActivityStarted(a) { a?.close(); },
+      onActivityResumed(a) {
+        using actRef = a;
+        if (isLapisActivity(actRef)) for (const s of [...activeSessions]) s.setResumed(true);
+      },
+      onActivityPaused(a) {
+        using actRef = a;
+        if (isLapisActivity(actRef)) for (const s of [...activeSessions]) s.setResumed(false);
+      },
+      onActivityStopped(a) { a?.close(); },
+      onActivitySaveInstanceState(a, b) { a?.close(); b?.close(); },
+      onActivityDestroyed(a) {
+        using actRef = a;
+        if (actRef !== null && isLapisActivity(actRef) && new Activity(actRef).isFinishing()) {
+          for (const s of [...activeSessions]) s.end(null, "the window is closed");
+        }
       },
     }, 0).ref();
-    lifecycleWatcher = LapisCamera.watchLifecycle(application(), lifecycleCb);
+    androidApp().registerActivityLifecycleCallbacks(lifecycleCb);
   }
 }
 
 function unregisterSession(session: AndroidCameraSession): void {
   activeSessions.delete(session);
   if (activeSessions.size === 0 && lifecycleCb !== null) {
-    if (lifecycleWatcher !== null) {
-      try { LapisCamera.unwatchLifecycle(application(), lifecycleWatcher); } catch {}
-      lifecycleWatcher.close();
-      lifecycleWatcher = null;
-    }
+    try { androidApp().unregisterActivityLifecycleCallbacks(lifecycleCb); } catch {}
     const cb = lifecycleCb;
     lifecycleCb = null;
     queueMicrotask(() => cb.close());
@@ -448,9 +469,19 @@ class AndroidCameraSession implements Contract.CameraSession {
   [Symbol.asyncDispose](): Promise<void> { return this.close(); }
 }
 
-export const getPermission: typeof Contract.getPermission = async () => {
+function cameraPermState(): "prompt" | "granted" | "denied" {
   if (hasPermission(CAMERA_PERM)) return "granted";
   return permissionAsked(CAMERA_PERM) ? "denied" : "prompt";
+}
+
+export const permission: typeof Contract.permission = {
+  async get() { return cameraPermState(); },
+  async request() {
+    if (cameraPermState() !== "granted") {
+      await requestPermissions([CAMERA_PERM], "request camera permission");
+    }
+    return cameraPermState();
+  },
 };
 
 export const open: typeof Contract.open = async (options = {}) => {
@@ -517,7 +548,14 @@ export const open: typeof Contract.open = async (options = {}) => {
     reject: ready.reject,
   });
   registerSession(session);
-  session.setResumed(LapisCamera.activityState() === 1);
+  let resumedNow = false;
+  {
+    using rawAct = activity();
+    if (rawAct !== null && !new Activity(rawAct).isFinishing()) {
+      resumedNow = isLapisActivity(rawAct) ? lapisActivityResumed.get(rawAct.as("lith.lapis.LapisActivity")) : true;
+    }
+  }
+  session.setResumed(resumedNow);
   await ready.promise;
   return session;
 };

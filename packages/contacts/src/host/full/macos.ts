@@ -1,4 +1,4 @@
-// macOS @lapisui/contacts/full: the Contacts framework through `lith bindgen objc --ffi` (../../gen/macos.gen.ts,
+// macOS @lapisui/contacts/full: the Contacts framework through `lith bindgen objc` (../../gen/macos.gen.ts,
 // bindgen/darwin/gen-objc.sh). Only permission.request() shows the system's dialog: every other call checks the grant
 // first. Reading a property that was not fetched raises, so only the keys in KEYS are read.
 import type * as Contract from "../../contract.d.ts";

@@ -53,3 +53,13 @@ export function javaError(error: unknown, names?: Readonly<Record<string, Platfo
   }
   return new PlatformError("INTERNAL", error);
 }
+
+/** Runs `fn`, mapping any thrown `jni.JavaException` through `javaError` while letting non-Java errors pass through. */
+export function javaCall<T>(fn: () => T, names?: Readonly<Record<string, PlatformErrorCode>>): T {
+  try { return fn(); } catch (error) { throw error instanceof jni.JavaException ? javaError(error, names) : error; }
+}
+
+/** Runs async `fn`, mapping any thrown `jni.JavaException` through `javaError` while letting non-Java errors pass through. */
+export async function javaCallAsync<T>(fn: () => Promise<T>, names?: Readonly<Record<string, PlatformErrorCode>>): Promise<T> {
+  try { return await fn(); } catch (error) { throw error instanceof jni.JavaException ? javaError(error, names) : error; }
+}

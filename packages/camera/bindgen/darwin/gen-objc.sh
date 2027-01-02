@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc AVFoundation --ffi --platform macos \
+"$lith" bindgen objc AVFoundation --platform macos \
   --roots AVCaptureDevice \
   --members AVCaptureDevice=authorizationStatusForMediaType,requestAccessForMediaTypeCompletionHandler \
   --package -o "${1:-$pkg}" --name macos.gen.ts

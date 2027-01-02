@@ -4,7 +4,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen-full.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --name android-full ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --name android-full ${1:+--dest "$1"} \
   --classes 'android/content/Context android/content/ContentResolver android/content/ContentValues android/content/ContentProviderOperation android/content/ContentProviderOperation$Builder android/content/ContentProviderResult android/content/ContentUris android/database/Cursor android/net/Uri java/util/ArrayList' -- \
   --roots 'Context,ContentResolver,ContentProviderOperation,ContentProviderOperation$Builder,ContentProviderResult,ContentValues,ContentUris,Cursor,Uri,ArrayList' \
   --members Context=getContentResolver \

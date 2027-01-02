@@ -70,6 +70,49 @@ for (const mode of ["dev", "release"]) {
     ]);
   });
 }
+
+test("an interface proxy survives hidden default methods on Android", { skip }, async () => {
+  const main = join(dir, "lifecycle.ts");
+  writeFileSync(main, `import { jni } from "lith:ffi";
+import { application, log } from "./android-log.js";
+const Application = jni.find("android.app.Application");
+const Callbacks = jni.find("android.app.Application$ActivityLifecycleCallbacks");
+const app = application.as("android.app.Application");
+const unreg = Application.method("unregisterActivityLifecycleCallbacks", { arguments: ["android.app.Application$ActivityLifecycleCallbacks"], return: "void" });
+const cb = Callbacks.implement({
+  onActivityCreated: { arguments: ["android.app.Activity", "android.os.Bundle?"], return: "void", timeout: 0, call(a, b) { a.close(); b?.close(); } },
+  onActivityStarted: { arguments: ["android.app.Activity"], return: "void", timeout: 0, call(a) { a.close(); } },
+  onActivityResumed: { arguments: ["android.app.Activity"], return: "void", timeout: 0, call(a) { a.close(); } },
+  onActivityPaused: {
+    arguments: ["android.app.Activity"], return: "void", timeout: 0,
+    call(a) { a.close(); log("paused"); unreg(app, cb); cb.close(); log("end"); },
+  },
+  onActivityStopped: { arguments: ["android.app.Activity"], return: "void", timeout: 0, call(a) { a.close(); } },
+  onActivitySaveInstanceState: { arguments: ["android.app.Activity", "android.os.Bundle"], return: "void", timeout: 0, call(a, b) { a.close(); b.close(); } },
+  onActivityDestroyed: { arguments: ["android.app.Activity"], return: "void", timeout: 0, call(a) { a.close(); } },
+}).ref();
+Application.method("registerActivityLifecycleCallbacks", { arguments: ["android.app.Application$ActivityLifecycleCallbacks"], return: "void" })(app, cb);
+log("ready");
+`);
+  const id = "dev.typelith.e2ejni.lifecycle";
+  const old = ["accelerometer_rotation", "user_rotation"].map(k => [k, shell("settings", "get", "system", k).trim()]);
+  const app = await buildApk({ pkgDir: PKG, mainTs: main, appId: id, name: "E2EJniLifecycle", mode: "dev", ffi: true,
+    extraFiles: { "android-log.ts": text("android-log.ts") } });
+  try {
+    installAndStart(app.apk, id);
+    waitLog(ls => ls.includes("ready") || undefined, "ready", { seconds: 60 });
+    shell("settings", "put", "system", "accelerometer_rotation", "0");
+    shell("settings", "put", "system", "user_rotation", "1");
+    await new Promise(r => setTimeout(r, 1500));
+    shell("input", "keyevent", "KEYCODE_HOME");
+    waitLog(ls => ls.includes("end") || undefined, "end", { seconds: 30 });
+    assert.ok(logLines().includes("paused"), "onActivityPaused ran after configuration change");
+  } finally {
+    for (const [k, v] of old) shell("settings", "put", "system", k, v);
+    stopApp(id);
+    app.cleanup();
+  }
+});
 test("every type, callers on other threads, and what is released", { skip }, async () => {
   const want = text("cases.expected").trimEnd().split("\n");
   assert.match(want.splice(0, 4).join(), /^no VM: .*,no Java: .*,twice: .*,an option: /); // there is a VM from the start

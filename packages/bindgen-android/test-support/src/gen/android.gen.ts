@@ -3,10 +3,10 @@
 import { jni } from "lith:ffi";
 
 const $Log = jni.find("android.util.Log");
-const $Log_i = $Log.staticMethod("i", { arguments: ["java.lang.String?", "java.lang.String"], return: "int" });
+const $Log_$s_i = $Log.staticMethod("i", { arguments: ["java.lang.String?", "java.lang.String"], return: "int" });
 /** `android.util.Log` */
 export class Log extends jni.JavaObject<"android.util.Log" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.util.Log">) { super(object); }
   static $of(object: jni.Instance<"android.util.Log"> | null): Log | null { return object && new Log(object); }
-  static i(p0: string | null, p1: string): number { return $Log_i(p0, p1); }
+  static i(p0: string | null, p1: string): number { return $Log_$s_i(p0, p1); }
 }

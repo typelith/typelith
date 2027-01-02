@@ -3,12 +3,11 @@
 //   watch       NOT_IMPLEMENTED (needs a foreground service)
 //   monitor     LocationManager.addProximityAlert geofences routed to LapisReceiver
 //   crossings   durable at-least-once crossing feed persisted by LapisReceiver until finish()
-import { jni } from "lith:ffi";
 import type * as Contract from "../../contract.d.ts";
 import { PlatformError, type Lease } from "@lapisui/capability-types";
 import { aborted, latest, queued } from "@lapisui/capability-types/feed";
 import { application, hasPermission, permissionAsked, requestPermissions } from "@typelith/bindgen-android/context";
-import { javaError } from "@typelith/bindgen-android/errors";
+import { javaCall, javaCallAsync } from "@typelith/bindgen-android/errors";
 import { unescapeTsvField } from "@typelith/bindgen-android/resources";
 import { LapisReceiver, LapisReceiver_CrossingListener } from "../../gen/android-background.gen.js";
 
@@ -76,10 +75,10 @@ class GeofenceLease implements Lease {
     const failures: unknown[] = [];
     for (const [id, token] of this.#tokens) {
       try {
-        LapisReceiver.removeGeofence(application(), id, token);
+        javaCall(() => LapisReceiver.removeGeofence(application(), id, token));
         this.#tokens.delete(id);
       } catch (error) {
-        failures.push(error instanceof jni.JavaException ? javaError(error) : error);
+        failures.push(error);
       }
     }
     if (failures.length > 0) throw failures[0];
@@ -100,10 +99,10 @@ export const monitor: typeof Contract.monitor = async fences => {
   }
   const lease = new GeofenceLease();
   try {
-    for (const f of fences) lease.add(f.id, f.latitude, f.longitude, f.radiusMeters);
+    javaCall(() => { for (const f of fences) lease.add(f.id, f.latitude, f.longitude, f.radiusMeters); });
   } catch (e) {
     await lease.close().catch(() => {}); // the first failure is the one to tell
-    throw e instanceof jni.JavaException ? javaError(e) : e;
+    throw e;
   }
   return lease;
 };
@@ -116,10 +115,7 @@ export const crossings: typeof Contract.crossings = opts => queued<Contract.Cros
     seen.add(deliveryId);
     emit({
       deliveryId, fenceId, transition, epochMs,
-      finish: async () => {
-        try { LapisReceiver.ackCrossing(app, deliveryId); }
-        catch (e) { throw e instanceof jni.JavaException ? javaError(e) : e; }
-      },
+      finish: async () => javaCall(() => LapisReceiver.ackCrossing(app, deliveryId)),
     });
   };
   // LapisReceiver.onReceive runs on Android's UI thread: timeout: 0 ensures geofence broadcasts never stall it.
@@ -130,20 +126,20 @@ export const crossings: typeof Contract.crossings = opts => queued<Contract.Cros
   }, 0).ref();
   let token = 0;
   try {
-    token = LapisReceiver.addCrossingListener(listener);
-    for (const row of LapisReceiver.pendingCrossings(app) ?? []) {
-      if (row === null) continue;
-      const parts = row.split("\t");
-      if (parts.length < 4) continue;
-      const deliveryId = unescapeTsvField(parts[0]!) ?? "";
-      const fenceId = unescapeTsvField(parts[1]!) ?? "";
-      const transition = parts[2] === "exit" ? "exit" : "enter";
-      const epochMs = Number(parts[3]!);
-      enqueue(deliveryId, fenceId, transition, epochMs);
-    }
-    await aborted(signal);
-  } catch (e) {
-    throw e instanceof jni.JavaException ? javaError(e) : e;
+    await javaCallAsync(async () => {
+      token = LapisReceiver.addCrossingListener(listener);
+      for (const row of LapisReceiver.pendingCrossings(app) ?? []) {
+        if (row === null) continue;
+        const parts = row.split("\t");
+        if (parts.length < 4) continue;
+        const deliveryId = unescapeTsvField(parts[0]!) ?? "";
+        const fenceId = unescapeTsvField(parts[1]!) ?? "";
+        const transition = parts[2] === "exit" ? "exit" : "enter";
+        const epochMs = Number(parts[3]!);
+        enqueue(deliveryId, fenceId, transition, epochMs);
+      }
+      await aborted(signal);
+    });
   } finally {
     if (token !== 0) LapisReceiver.removeCrossingListener(token);
   }

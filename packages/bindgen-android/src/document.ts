@@ -18,7 +18,7 @@ export interface DocumentReader {
 
 type CallbackHandle<C> = C & { ref(): CallbackHandle<C>; close(): void };
 
-/** A `--ffi` generated `LapisDocument` class. */
+/** A generated `LapisDocument` class over `jni` of `lith:ffi`. */
 export interface FfiDocument<C> {
   open(done: C | null): void;
   read(max: number, done: C | null): void;
@@ -30,7 +30,7 @@ export interface FfiDocument<C> {
 
 type FfiCallbackFactory<C> = (onResult: (chunk: Uint8Array | null, code: string | null, message: string | null) => void) => CallbackHandle<C>;
 
-/** Adapts a `--ffi` `LapisDocument` to `DocumentReader`, releasing each one-shot callback handle when Java answers. */
+/** Adapts a generated `LapisDocument` to `DocumentReader`, releasing each one-shot callback handle when Java answers. */
 export function ffiDocument<C>(doc: FfiDocument<C>, makeCallback: FfiCallbackFactory<C>): DocumentReader {
   const invoke = (start: (cb: C) => void, done: DocumentResult): void => {
     const cb = makeCallback((chunk, code, message) => {
@@ -49,7 +49,7 @@ export function ffiDocument<C>(doc: FfiDocument<C>, makeCallback: FfiCallbackFac
   };
 }
 
-/** Waits for one `--ffi` `LapisDocument` callback operation (such as `commit`), closing the callback handle once answered. */
+/** Waits for one `LapisDocument` callback operation (such as `commit`), closing the callback handle once answered. */
 export function ffiDocumentCall<C>(makeCallback: FfiCallbackFactory<C>, start: (done: C) => void): Promise<Uint8Array | undefined> {
   return documentCall(done => {
     const cb = makeCallback((chunk, code, message) => {
@@ -61,7 +61,7 @@ export function ffiDocumentCall<C>(makeCallback: FfiCallbackFactory<C>, start: (
 }
 
 /** Waits for one LapisDocument operation, which runs on a thread of its own. */
-export function documentCall(start: (done: DocumentResult) => void): Promise<Uint8Array | undefined> {
+function documentCall(start: (done: DocumentResult) => void): Promise<Uint8Array | undefined> {
   return new Promise((resolve, reject) => start((chunk, code, message) => {
     if (code === undefined) resolve(chunk);
     else reject(new PlatformError(code === "PERMISSION_DENIED" || code === "USER_CANCELLED" ? code : "INTERNAL", message));

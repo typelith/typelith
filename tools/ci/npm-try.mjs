@@ -67,9 +67,9 @@ const programs = {
     "vite.config.mjs": 'import i18n from "@typelith/i18n/vite";\nimport lapis from "@lapisui/compiler/vite";\nexport default { plugins: [i18n(), lapis({ include: ["src"] })] };\n',
     "locales/en.po": 'msgid ""\nmsgstr ""\n"Language: en\\n"\n', "locales/de.po": 'msgid ""\nmsgstr ""\n"Language: de\\n"\n\nmsgid "Hello {name}"\nmsgstr "Hallo {name}"\n',
     "src/main.tsx": 'import "virtual:lapisui/styles.css";\nimport "virtual:lapisui/styles";\nimport { Window, Text, View } from "@lapisui/core";\nimport { Button } from "@lapisui/kit";\nimport { editor } from "@lapisui/editor";\nimport { t } from "@typelith/i18n/macro";\nimport { probeImage } from "@typelith/image";\n' +
-      'import { info } from "@lapisui/app";\nimport { getPermission } from "@lapisui/camera";\nimport { writeText } from "@lapisui/clipboard";\nimport { status as powerStatus } from "@lapisui/device/power";\n' +
+      'import { info } from "@lapisui/app";\nimport { permission as cameraPermission } from "@lapisui/camera";\nimport { writeText } from "@lapisui/clipboard";\nimport { status as powerStatus } from "@lapisui/device/power";\n' +
       'import { sign } from "@lapisui/keychain/signing";\nimport { show } from "@lapisui/notifications";\nimport { openFiles } from "@lapisui/picker";\n' +
-      'const who = "Ada";\nconsole.log(typeof editor, probeImage, info, getPermission, writeText, powerStatus, sign, show, openFiles, Window.open);\nWindow.open(() => <View><Text>{t`Hello ${who}`}</Text><Button>ok</Button></View>);\n' },
+      'const who = "Ada";\nconsole.log(typeof editor, probeImage, info, cameraPermission, writeText, powerStatus, sign, show, openFiles, Window.open);\nWindow.open(() => <View><Text>{t`Hello ${who}`}</Text><Button>ok</Button></View>);\n' },
     manifest: { lith: { locales: ["en", "de"], i18n: { catalogs: "locales/{locale}.po" } } } },
 };
 

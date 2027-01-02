@@ -131,10 +131,16 @@ export function settleWindowOpened(win: ActiveWindow): void {
   ctl.resolveOpened();
 }
 
+/** The view of a main window that never opened is not there for the next one. */
+function forgetView(win: ActiveWindow): void {
+  if (mainWin === win) retainedView = undefined;
+}
+
 export function failWindowOpened(win: ActiveWindow, reason: unknown): void {
   const ctl = controlOf(win);
   const error = reason instanceof PlatformError ? reason : new PlatformError('INTERNAL', reason);
   if (!ctl.settledOpen) {
+    forgetView(win);
     ctl.settledOpen = true;
     ctl.rejectOpened(error);
     setTimeout(() => {
@@ -191,6 +197,7 @@ export function finishWindow(win: ActiveWindow): void {
   const ctl = controlOf(win);
   if (ctl.ended) return;
   ctl.ended = true;
+  if (!ctl.settledOpen) forgetView(win);
   const idx = openWindows.indexOf(win);
   if (idx >= 0) openWindows.splice(idx, 1);
   if (mainWin === win) mainWin = null;

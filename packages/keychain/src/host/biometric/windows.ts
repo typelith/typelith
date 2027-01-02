@@ -1,20 +1,16 @@
 // Windows (@lapisui/keychain/biometric): a Windows Hello prompt (WinRT UserConsentVerifier, ../../gen/windows-bio.gen.ts from
-// Windows.Security.winmd via `lith bindgen winmd --ffi`) in front of the Credential Manager, under a dedicated `:biometric` service
+// Windows.Security.winmd via `lith bindgen winmd`) in front of the Credential Manager, under a dedicated `:biometric` service
 // namespace. It is a gate of this module only, not hardware protection: the secret is an ordinary credential that any program of the
 // same user can read with CredReadW. No key is bound to Windows Hello yet.
 import type * as Contract from "../../contract.ts";
 import { PlatformError } from "@lapisui/capability-types";
+import { windowsError } from "@typelith/bindgen-windows/errors";
 import { executableName } from "@typelith/bindgen-windows/win32";
 import {
   KeyCredentialManager, UserConsentVerificationResult, UserConsentVerifier, UserConsentVerifierAvailability,
 } from "../../gen/windows-bio.gen.js";
 import { checkItem } from "../desktop.js";
 import * as base from "../windows.js";
-
-function wrapError(err: unknown): PlatformError {
-  if (err instanceof PlatformError) return err;
-  return new PlatformError("INTERNAL", err);
-}
 
 function bioOpts(opts?: Contract.KeychainOptions): Contract.KeychainOptions {
   return { ...opts, service: (opts?.service ?? executableName()) + ":biometric" };
@@ -45,7 +41,7 @@ async function verifyHello(reason: string, opts?: Contract.KeychainOptions): Pro
     if (res === UserConsentVerificationResult.DisabledByPolicy) throw new PlatformError("SYSTEM_POLICY");
     throw new PlatformError("HARDWARE_UNAVAILABLE", new Error("Windows Hello verification failed: " + String(res)));
   } catch (err) {
-    throw wrapError(err);
+    throw windowsError(err);
   }
 }
 

@@ -1,5 +1,5 @@
 // Windows (@lapisui/device/network): WinRT Windows.Networking.Connectivity.NetworkInformation,
-// projected from Windows.Networking.winmd into ../../gen/windows-network.gen.ts via `lith bindgen winmd --ffi`.
+// projected from Windows.Networking.winmd into ../../gen/windows-network.gen.ts via `lith bindgen winmd`.
 // Read-only: queries Windows NCSI connectivity level and connection cost without sending network probes.
 import type * as Contract from "../../network/contract.ts";
 import { NetworkConnectivityLevel, NetworkCostType, NetworkInformation } from "../../gen/windows-network.gen.js";

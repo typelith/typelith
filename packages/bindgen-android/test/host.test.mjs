@@ -22,20 +22,20 @@ function findAndroidHosts(dir, out = []) {
   return out;
 }
 
-test("androidHost matches both bridge and context imports across all host fixtures", async () => {
-  // 1. Verify every Android host's bridge or context import specifier is handled by androidHost.
+test("androidHost matches context imports across all host fixtures", async () => {
+  // 1. Verify every Android host's context import specifier is handled by androidHost.
   const hosts = findAndroidHosts(PACKAGES_DIR);
-  const specRe = /from\s+["']([^"']*android-bridge\.js|@typelith\/bindgen-android\/context)["']/g;
+  const specRe = /from\s+["'](@typelith\/bindgen-android\/context)["']/g;
   let checked = 0;
   for (const file of hosts) {
     const src = readFileSync(file, "utf8");
     for (const match of src.matchAll(specRe)) {
       const spec = match[1];
-      assert.ok(spec.endsWith("/android-bridge.js") || spec === "@typelith/bindgen-android/context", `${file} imports ${spec}`);
+      assert.equal(spec, "@typelith/bindgen-android/context", `${file} imports ${spec}`);
       checked++;
     }
   }
-  assert.ok(checked >= 20, `expected >= 20 bridge/context imports, found ${checked}`);
+  assert.ok(checked >= 20, `expected >= 20 context imports, found ${checked}`);
 
   // 2. Verify live resolution of @typelith/bindgen-android/context + ../gen/ (share) and ../../gen/ (device/power)
   const { host: share } = await androidHost(new URL("../../share/src/host/android.ts?test=r2-bridge", import.meta.url), `

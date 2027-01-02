@@ -3,22 +3,22 @@
 import { jni } from "lith:ffi";
 
 const $LapisIntents = jni.find("lith.lapis.LapisIntents");
-const $LapisIntents_takeNext = $LapisIntents.staticMethod("takeNext", { arguments: [], return: "android.content.Intent?" });
-const $LapisIntents_addLaunchListener = $LapisIntents.staticMethod("addLaunchListener", { arguments: ["lith.lapis.LapisIntents$LaunchListener?"], return: "int" });
-const $LapisIntents_removeListener = $LapisIntents.staticMethod("removeListener", { arguments: ["int"], return: "void" });
-const $LapisIntents_intentArgs = $LapisIntents.staticMethod("intentArgs", { arguments: ["android.content.Intent?"], return: "java.lang.String?[]?" });
-const $LapisIntents_intentText = $LapisIntents.staticMethod("intentText", { arguments: ["android.content.Intent?"], return: "java.lang.String?" });
-const $LapisIntents_intentUris = $LapisIntents.staticMethod("intentUris", { arguments: ["android.content.Intent?"], return: "android.net.Uri?[]?" });
+const $LapisIntents_$s_takeNext = $LapisIntents.staticMethod("takeNext", { arguments: [], return: "android.content.Intent?" });
+const $LapisIntents_$s_addLaunchListener = $LapisIntents.staticMethod("addLaunchListener", { arguments: ["lith.lapis.LapisIntents$LaunchListener?"], return: "int" });
+const $LapisIntents_$s_removeListener = $LapisIntents.staticMethod("removeListener", { arguments: ["int"], return: "void" });
+const $LapisIntents_$s_intentArgs = $LapisIntents.staticMethod("intentArgs", { arguments: ["android.content.Intent?"], return: "java.lang.String?[]?" });
+const $LapisIntents_$s_intentText = $LapisIntents.staticMethod("intentText", { arguments: ["android.content.Intent?"], return: "java.lang.String?" });
+const $LapisIntents_$s_intentUris = $LapisIntents.staticMethod("intentUris", { arguments: ["android.content.Intent?"], return: "android.net.Uri?[]?" });
 /** `lith.lapis.LapisIntents` */
 export class LapisIntents extends jni.JavaObject<"lith.lapis.LapisIntents" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisIntents">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisIntents"> | null): LapisIntents | null { return object && new LapisIntents(object); }
-  static takeNext(): Intent | null { return Intent.$of($LapisIntents_takeNext()); }
-  static addLaunchListener(p0: jni.JavaObject<"lith.lapis.LapisIntents$LaunchListener"> | null): number { return $LapisIntents_addLaunchListener(p0); }
-  static removeListener(p0: number): void { $LapisIntents_removeListener(p0); }
-  static intentArgs(p0: jni.JavaObject<"android.content.Intent"> | null): (string | null)[] | null { return $LapisIntents_intentArgs(p0); }
-  static intentText(p0: jni.JavaObject<"android.content.Intent"> | null): string | null { return $LapisIntents_intentText(p0); }
-  static intentUris(p0: jni.JavaObject<"android.content.Intent"> | null): (Uri | null)[] | null { return $LapisIntents_intentUris(p0)?.map(v => Uri.$of(v)) ?? null; }
+  static takeNext(): Intent | null { return Intent.$of($LapisIntents_$s_takeNext()); }
+  static addLaunchListener(p0: jni.JavaObject<"lith.lapis.LapisIntents$LaunchListener"> | null): number { return $LapisIntents_$s_addLaunchListener(p0); }
+  static removeListener(p0: number): void { $LapisIntents_$s_removeListener(p0); }
+  static intentArgs(p0: jni.JavaObject<"android.content.Intent"> | null): (string | null)[] | null { return $LapisIntents_$s_intentArgs(p0); }
+  static intentText(p0: jni.JavaObject<"android.content.Intent"> | null): string | null { return $LapisIntents_$s_intentText(p0); }
+  static intentUris(p0: jni.JavaObject<"android.content.Intent"> | null): (Uri | null)[] | null { return $LapisIntents_$s_intentUris(p0)?.map(v => Uri.$of(v)) ?? null; }
 }
 
 const $LapisIntents_LaunchListener = jni.find("lith.lapis.LapisIntents$LaunchListener");
@@ -40,7 +40,7 @@ export class LapisIntents_LaunchListener extends jni.JavaObject<"lith.lapis.Lapi
 }
 
 const $LapisDocument = jni.find("lith.lapis.LapisDocument");
-const $LapisDocument_at = $LapisDocument.staticMethod("at", { arguments: ["android.content.Context?", "android.net.Uri?"], return: "lith.lapis.LapisDocument?" });
+const $LapisDocument_$s_at = $LapisDocument.staticMethod("at", { arguments: ["android.content.Context?", "android.net.Uri?"], return: "lith.lapis.LapisDocument?" });
 const $LapisDocument_open = $LapisDocument.method("open", { arguments: ["lith.lapis.LapisDocument$Callback?"], return: "void" });
 const $LapisDocument_read = $LapisDocument.method("read", { arguments: ["int", "lith.lapis.LapisDocument$Callback?"], return: "void" });
 const $LapisDocument_stat = $LapisDocument.method("stat", { arguments: ["lith.lapis.LapisDocument$Callback?"], return: "void" });
@@ -50,7 +50,7 @@ const $LapisDocument_release = $LapisDocument.method("release", { arguments: [],
 export class LapisDocument extends jni.JavaObject<"lith.lapis.LapisDocument" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisDocument">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisDocument"> | null): LapisDocument | null { return object && new LapisDocument(object); }
-  static at(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.net.Uri"> | null): LapisDocument | null { return LapisDocument.$of($LapisDocument_at(p0, p1)); }
+  static at(p0: jni.JavaObject<"android.content.Context"> | null, p1: jni.JavaObject<"android.net.Uri"> | null): LapisDocument | null { return LapisDocument.$of($LapisDocument_$s_at(p0, p1)); }
   open(p0: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_open(this, p0); }
   read(p0: number, p1: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_read(this, p0, p1); }
   stat(p0: jni.JavaObject<"lith.lapis.LapisDocument$Callback"> | null): void { $LapisDocument_stat(this, p0); }
@@ -109,7 +109,7 @@ export class ContentResolver extends jni.JavaObject<"android.content.ContentReso
 }
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?", "android.net.Uri?"] });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?", "android.net.Uri?"] });
 const $Intent_getAction = $Intent.method("getAction", { arguments: [], return: "java.lang.String?" });
 const $Intent_getDataString = $Intent.method("getDataString", { arguments: [], return: "java.lang.String?" });
 const $Intent_getType = $Intent.method("getType", { arguments: [], return: "java.lang.String?" });
@@ -122,7 +122,7 @@ export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang
   static readonly ACTION_SEND_MULTIPLE: string = "android.intent.action.SEND_MULTIPLE";
   static readonly ACTION_VIEW: string = "android.intent.action.VIEW";
   static readonly FLAG_ACTIVITY_NEW_TASK: number = 268435456;
-  static create(p0: string | null, p1: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_create(p0, p1)); }
+  static create(p0: string | null, p1: jni.JavaObject<"android.net.Uri"> | null): Intent { return new Intent($Intent_$s_create(p0, p1)); }
   getAction(): string | null { return $Intent_getAction(this); }
   getDataString(): string | null { return $Intent_getDataString(this); }
   getType(): string | null { return $Intent_getType(this); }
@@ -130,13 +130,13 @@ export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang
 }
 
 const $IntentFilter = jni.find("android.content.IntentFilter");
-const $IntentFilter_create = $IntentFilter.constructorMethod({ arguments: ["java.lang.String?"] });
+const $IntentFilter_$s_create = $IntentFilter.constructorMethod({ arguments: ["java.lang.String?"] });
 const $IntentFilter_addAction = $IntentFilter.method("addAction", { arguments: ["java.lang.String?"], return: "void" });
 /** `android.content.IntentFilter` */
 export class IntentFilter extends jni.JavaObject<"android.content.IntentFilter" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.content.IntentFilter">) { super(object); }
   static $of(object: jni.Instance<"android.content.IntentFilter"> | null): IntentFilter | null { return object && new IntentFilter(object); }
-  static create(p0: string | null): IntentFilter { return new IntentFilter($IntentFilter_create(p0)); }
+  static create(p0: string | null): IntentFilter { return new IntentFilter($IntentFilter_$s_create(p0)); }
   addAction(p0: string | null): void { $IntentFilter_addAction(this, p0); }
 }
 
@@ -185,59 +185,59 @@ export class Cursor extends jni.JavaObject<"android.database.Cursor" | "java.lan
 
 const $Uri = jni.find("android.net.Uri");
 const $Uri_getLastPathSegment = $Uri.method("getLastPathSegment", { arguments: [], return: "java.lang.String?" });
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
   getLastPathSegment(): string | null { return $Uri_getLastPathSegment(this); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $File = jni.find("java.io.File");
-const $File_create = $File.constructorMethod({ arguments: ["java.lang.String?", "java.lang.String"] });
+const $File_$s_create = $File.constructorMethod({ arguments: ["java.lang.String?", "java.lang.String"] });
 const $File_getAbsolutePath = $File.method("getAbsolutePath", { arguments: [], return: "java.lang.String" });
 const $File_mkdirs = $File.method("mkdirs", { arguments: [], return: "boolean" });
 /** `java.io.File` */
 export class File extends jni.JavaObject<"java.io.File" | "java.lang.Object" | "java.io.Serializable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"java.io.File">) { super(object); }
   static $of(object: jni.Instance<"java.io.File"> | null): File | null { return object && new File(object); }
-  static create(p0: string | null, p1: string): File { return new File($File_create(p0, p1)); }
+  static create(p0: string | null, p1: string): File { return new File($File_$s_create(p0, p1)); }
   getAbsolutePath(): string { return $File_getAbsolutePath(this); }
   mkdirs(): boolean { return $File_mkdirs(this); }
 }
 
 const $Locale = jni.find("java.util.Locale");
-const $Locale_getDefault = $Locale.staticMethod("getDefault", { arguments: [], return: "java.util.Locale" });
-const $Locale_getDefaultCategory = $Locale.staticMethod("getDefault", { arguments: ["java.util.Locale$Category"], return: "java.util.Locale" });
+const $Locale_$s_getDefault = $Locale.staticMethod("getDefault", { arguments: [], return: "java.util.Locale" });
+const $Locale_$s_getDefaultCategory = $Locale.staticMethod("getDefault", { arguments: ["java.util.Locale$Category"], return: "java.util.Locale" });
 const $Locale_getCountry = $Locale.method("getCountry", { arguments: [], return: "java.lang.String" });
 const $Locale_toLanguageTag = $Locale.method("toLanguageTag", { arguments: [], return: "java.lang.String" });
 /** `java.util.Locale` */
 export class Locale extends jni.JavaObject<"java.util.Locale" | "java.lang.Object" | "java.lang.Cloneable" | "java.io.Serializable"> {
   constructor(object: jni.Instance<"java.util.Locale">) { super(object); }
   static $of(object: jni.Instance<"java.util.Locale"> | null): Locale | null { return object && new Locale(object); }
-  static getDefault(): Locale { return new Locale($Locale_getDefault()); }
-  static getDefaultCategory(p0: jni.JavaObject<"java.util.Locale$Category">): Locale { return new Locale($Locale_getDefaultCategory(p0)); }
+  static getDefault(): Locale { return new Locale($Locale_$s_getDefault()); }
+  static getDefaultCategory(p0: jni.JavaObject<"java.util.Locale$Category">): Locale { return new Locale($Locale_$s_getDefaultCategory(p0)); }
   getCountry(): string { return $Locale_getCountry(this); }
   toLanguageTag(): string { return $Locale_toLanguageTag(this); }
 }
 
 const $TimeZone = jni.find("java.util.TimeZone");
 const $TimeZone_getID = $TimeZone.method("getID", { arguments: [], return: "java.lang.String?" });
-const $TimeZone_getDefault = $TimeZone.staticMethod("getDefault", { arguments: [], return: "java.util.TimeZone?" });
+const $TimeZone_$s_getDefault = $TimeZone.staticMethod("getDefault", { arguments: [], return: "java.util.TimeZone?" });
 /** `java.util.TimeZone` */
 export class TimeZone extends jni.JavaObject<"java.util.TimeZone" | "java.lang.Object" | "java.io.Serializable" | "java.lang.Cloneable"> {
   constructor(object: jni.Instance<"java.util.TimeZone">) { super(object); }
   static $of(object: jni.Instance<"java.util.TimeZone"> | null): TimeZone | null { return object && new TimeZone(object); }
   getID(): string | null { return $TimeZone_getID(this); }
-  static getDefault(): TimeZone | null { return TimeZone.$of($TimeZone_getDefault()); }
+  static getDefault(): TimeZone | null { return TimeZone.$of($TimeZone_$s_getDefault()); }
 }
 
 const $DateFormat = jni.find("android.text.format.DateFormat");
-const $DateFormat_is24HourFormat = $DateFormat.staticMethod("is24HourFormat", { arguments: ["android.content.Context?"], return: "boolean" });
+const $DateFormat_$s_is24HourFormat = $DateFormat.staticMethod("is24HourFormat", { arguments: ["android.content.Context?"], return: "boolean" });
 /** `android.text.format.DateFormat` */
 export class DateFormat extends jni.JavaObject<"android.text.format.DateFormat" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.text.format.DateFormat">) { super(object); }
   static $of(object: jni.Instance<"android.text.format.DateFormat"> | null): DateFormat | null { return object && new DateFormat(object); }
-  static is24HourFormat(p0: jni.JavaObject<"android.content.Context"> | null): boolean { return $DateFormat_is24HourFormat(p0); }
+  static is24HourFormat(p0: jni.JavaObject<"android.content.Context"> | null): boolean { return $DateFormat_$s_is24HourFormat(p0); }
 }

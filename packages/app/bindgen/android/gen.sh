@@ -6,7 +6,7 @@
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisIntents lith/lapis/LapisIntents$LaunchListener lith/lapis/LapisDocument lith/lapis/LapisDocument$Callback android/content/Context android/content/ContentResolver android/content/Intent android/content/IntentFilter android/database/Cursor android/net/Uri java/io/File java/util/Locale java/util/TimeZone android/text/format/DateFormat' -- \
   --roots 'LapisIntents,LapisIntents$LaunchListener,LapisDocument,LapisDocument$Callback,Context,ContentResolver,Intent,IntentFilter,Cursor,Uri,File,Locale,TimeZone,DateFormat' \
   --members LapisIntents=takeNext,addLaunchListener,removeListener,intentArgs,intentText,intentUris \

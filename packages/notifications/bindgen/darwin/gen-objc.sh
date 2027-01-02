@@ -4,7 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
 lith=${LITH:-$(node "$pkg/../../tools/lib/native-lith.mjs")}
-"$lith" bindgen objc UserNotifications --ffi --platform macos \
+"$lith" bindgen objc UserNotifications --platform macos \
   --roots UNUserNotificationCenter,UNMutableNotificationContent,UNNotificationContent,UNNotificationRequest,UNNotificationTrigger,UNTimeIntervalNotificationTrigger,UNNotificationResponse,UNNotification,UNNotificationSettings,UNNotificationAction,UNNotificationCategory,UNNotificationSound,NSDate \
   --members UNUserNotificationCenter=currentNotificationCenter,getNotificationSettingsWithCompletionHandler,requestAuthorizationWithOptionsCompletionHandler,addNotificationRequestWithCompletionHandler,removePendingNotificationRequestsWithIdentifiers,removeDeliveredNotificationsWithIdentifiers,getNotificationCategoriesWithCompletionHandler,setNotificationCategories,delegate \
   --members UNMutableNotificationContent=init,title,body,categoryIdentifier,sound \

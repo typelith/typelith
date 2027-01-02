@@ -25,16 +25,16 @@ export class ContentResolver extends jni.JavaObject<"android.content.ContentReso
 }
 
 const $ContentProviderOperation = jni.find("android.content.ContentProviderOperation");
-const $ContentProviderOperation_newInsert = $ContentProviderOperation.staticMethod("newInsert", { arguments: ["android.net.Uri?"], return: "android.content.ContentProviderOperation$Builder?" });
-const $ContentProviderOperation_newUpdate = $ContentProviderOperation.staticMethod("newUpdate", { arguments: ["android.net.Uri?"], return: "android.content.ContentProviderOperation$Builder?" });
-const $ContentProviderOperation_newDelete = $ContentProviderOperation.staticMethod("newDelete", { arguments: ["android.net.Uri?"], return: "android.content.ContentProviderOperation$Builder?" });
+const $ContentProviderOperation_$s_newInsert = $ContentProviderOperation.staticMethod("newInsert", { arguments: ["android.net.Uri?"], return: "android.content.ContentProviderOperation$Builder?" });
+const $ContentProviderOperation_$s_newUpdate = $ContentProviderOperation.staticMethod("newUpdate", { arguments: ["android.net.Uri?"], return: "android.content.ContentProviderOperation$Builder?" });
+const $ContentProviderOperation_$s_newDelete = $ContentProviderOperation.staticMethod("newDelete", { arguments: ["android.net.Uri?"], return: "android.content.ContentProviderOperation$Builder?" });
 /** `android.content.ContentProviderOperation` */
 export class ContentProviderOperation extends jni.JavaObject<"android.content.ContentProviderOperation" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.content.ContentProviderOperation">) { super(object); }
   static $of(object: jni.Instance<"android.content.ContentProviderOperation"> | null): ContentProviderOperation | null { return object && new ContentProviderOperation(object); }
-  static newInsert(p0: jni.JavaObject<"android.net.Uri"> | null): ContentProviderOperation_Builder | null { return ContentProviderOperation_Builder.$of($ContentProviderOperation_newInsert(p0)); }
-  static newUpdate(p0: jni.JavaObject<"android.net.Uri"> | null): ContentProviderOperation_Builder | null { return ContentProviderOperation_Builder.$of($ContentProviderOperation_newUpdate(p0)); }
-  static newDelete(p0: jni.JavaObject<"android.net.Uri"> | null): ContentProviderOperation_Builder | null { return ContentProviderOperation_Builder.$of($ContentProviderOperation_newDelete(p0)); }
+  static newInsert(p0: jni.JavaObject<"android.net.Uri"> | null): ContentProviderOperation_Builder | null { return ContentProviderOperation_Builder.$of($ContentProviderOperation_$s_newInsert(p0)); }
+  static newUpdate(p0: jni.JavaObject<"android.net.Uri"> | null): ContentProviderOperation_Builder | null { return ContentProviderOperation_Builder.$of($ContentProviderOperation_$s_newUpdate(p0)); }
+  static newDelete(p0: jni.JavaObject<"android.net.Uri"> | null): ContentProviderOperation_Builder | null { return ContentProviderOperation_Builder.$of($ContentProviderOperation_$s_newDelete(p0)); }
 }
 
 const $ContentProviderOperation_Builder = jni.find("android.content.ContentProviderOperation$Builder");
@@ -64,7 +64,7 @@ export class ContentProviderResult extends jni.JavaObject<"android.content.Conte
 }
 
 const $ContentValues = jni.find("android.content.ContentValues");
-const $ContentValues_create = $ContentValues.constructorMethod({ arguments: [] });
+const $ContentValues_$s_create = $ContentValues.constructorMethod({ arguments: [] });
 const $ContentValues_put = $ContentValues.method("put", { arguments: ["java.lang.String?", "java.lang.String?"], return: "void" });
 const $ContentValues_putStringInteger = $ContentValues.method("put", { arguments: ["java.lang.String?", "java.lang.Integer?"], return: "void" });
 const $ContentValues_putStringLong = $ContentValues.method("put", { arguments: ["java.lang.String?", "java.lang.Long?"], return: "void" });
@@ -74,7 +74,7 @@ const $ContentValues_size = $ContentValues.method("size", { arguments: [], retur
 export class ContentValues extends jni.JavaObject<"android.content.ContentValues" | "java.lang.Object" | "android.os.Parcelable"> {
   constructor(object: jni.Instance<"android.content.ContentValues">) { super(object); }
   static $of(object: jni.Instance<"android.content.ContentValues"> | null): ContentValues | null { return object && new ContentValues(object); }
-  static create(): ContentValues { return new ContentValues($ContentValues_create()); }
+  static create(): ContentValues { return new ContentValues($ContentValues_$s_create()); }
   put(p0: string | null, p1: string | null): void { $ContentValues_put(this, p0, p1); }
   putStringInteger(p0: string | null, p1: number | null): void { $ContentValues_putStringInteger(this, p0, p1); }
   putStringLong(p0: string | null, p1: bigint | number | null): void { $ContentValues_putStringLong(this, p0, p1); }
@@ -83,12 +83,12 @@ export class ContentValues extends jni.JavaObject<"android.content.ContentValues
 }
 
 const $ContentUris = jni.find("android.content.ContentUris");
-const $ContentUris_parseId = $ContentUris.staticMethod("parseId", { arguments: ["android.net.Uri"], return: "long" });
+const $ContentUris_$s_parseId = $ContentUris.staticMethod("parseId", { arguments: ["android.net.Uri"], return: "long" });
 /** `android.content.ContentUris` */
 export class ContentUris extends jni.JavaObject<"android.content.ContentUris" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.content.ContentUris">) { super(object); }
   static $of(object: jni.Instance<"android.content.ContentUris"> | null): ContentUris | null { return object && new ContentUris(object); }
-  static parseId(p0: jni.JavaObject<"android.net.Uri">): bigint { return $ContentUris_parseId(p0); }
+  static parseId(p0: jni.JavaObject<"android.net.Uri">): bigint { return $ContentUris_$s_parseId(p0); }
 }
 
 const $Cursor = jni.find("android.database.Cursor");
@@ -140,21 +140,21 @@ export class Cursor extends jni.JavaObject<"android.database.Cursor" | "java.lan
 }
 
 const $Uri = jni.find("android.net.Uri");
-const $Uri_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
+const $Uri_$s_parse = $Uri.staticMethod("parse", { arguments: ["java.lang.String?"], return: "android.net.Uri?" });
 /** `android.net.Uri` */
 export class Uri extends jni.JavaObject<"android.net.Uri" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Comparable"> {
   constructor(object: jni.Instance<"android.net.Uri">) { super(object); }
   static $of(object: jni.Instance<"android.net.Uri"> | null): Uri | null { return object && new Uri(object); }
-  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_parse(p0)); }
+  static parse(p0: string | null): Uri | null { return Uri.$of($Uri_$s_parse(p0)); }
 }
 
 const $ArrayList = jni.find("java.util.ArrayList");
-const $ArrayList_create = $ArrayList.constructorMethod({ arguments: [] });
+const $ArrayList_$s_create = $ArrayList.constructorMethod({ arguments: [] });
 const $ArrayList_add = $ArrayList.method("add", { arguments: ["java.lang.Object?"], return: "boolean" });
 /** `java.util.ArrayList` */
 export class ArrayList extends jni.JavaObject<"java.util.ArrayList" | "java.util.AbstractList" | "java.util.List" | "java.util.RandomAccess" | "java.lang.Cloneable" | "java.io.Serializable" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.util.ArrayList">) { super(object); }
   static $of(object: jni.Instance<"java.util.ArrayList"> | null): ArrayList | null { return object && new ArrayList(object); }
-  static create(): ArrayList { return new ArrayList($ArrayList_create()); }
+  static create(): ArrayList { return new ArrayList($ArrayList_$s_create()); }
   add(p0: jni.Input<"java.lang.Object"> | null): boolean { return $ArrayList_add(this, p0); }
 }

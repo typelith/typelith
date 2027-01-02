@@ -16,7 +16,7 @@ export function testBusRestart(what, start, member) {
           export() {
             const closed = Promise.withResolvers();
             self.exports.push(closed.resolve);
-            return { closed: closed.promise, set() {}, emit() {}, [Symbol.dispose]() { closed.resolve(); } };
+            return { closed: closed.promise, set() {}, emit() {}, close() { closed.resolve(); }, [Symbol.dispose]() { this.close(); } };
           },
           async requestName(name) {
             self.requests++;

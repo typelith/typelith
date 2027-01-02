@@ -3,25 +3,25 @@
 import { jni } from "lith:ffi";
 
 const $Intent = jni.find("android.content.Intent");
-const $Intent_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
+const $Intent_$s_create = $Intent.constructorMethod({ arguments: ["java.lang.String?"] });
 const $Intent_putExtra = $Intent.method("putExtra", { arguments: ["java.lang.String?", "java.lang.String?"], return: "android.content.Intent" });
 const $Intent_putExtraStringBoolean = $Intent.method("putExtra", { arguments: ["java.lang.String?", "boolean"], return: "android.content.Intent" });
 /** `android.content.Intent` */
 export class Intent extends jni.JavaObject<"android.content.Intent" | "java.lang.Object" | "android.os.Parcelable" | "java.lang.Cloneable"> {
   constructor(object: jni.Instance<"android.content.Intent">) { super(object); }
   static $of(object: jni.Instance<"android.content.Intent"> | null): Intent | null { return object && new Intent(object); }
-  static create(p0: string | null): Intent { return new Intent($Intent_create(p0)); }
+  static create(p0: string | null): Intent { return new Intent($Intent_$s_create(p0)); }
   putExtra(p0: string | null, p1: string | null): Intent { return new Intent($Intent_putExtra(this, p0, p1)); }
   putExtraStringBoolean(p0: string | null, p1: boolean): Intent { return new Intent($Intent_putExtraStringBoolean(this, p0, p1)); }
 }
 
 const $Build_VERSION = jni.find("android.os.Build$VERSION");
-const $Build_VERSION_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
+const $Build_VERSION_$s_SDK_INT = $Build_VERSION.staticField("SDK_INT", "int");
 /** `android.os.Build$VERSION` */
 export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "java.lang.Object"> {
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
-  static get SDK_INT(): number { return $Build_VERSION_SDK_INT.get(); }
+  static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
 }
 
 const $Bundle = jni.find("android.os.Bundle");
@@ -104,8 +104,8 @@ export class RecognizerIntent extends jni.JavaObject<"android.speech.RecognizerI
 }
 
 const $SpeechRecognizer = jni.find("android.speech.SpeechRecognizer");
-const $SpeechRecognizer_isRecognitionAvailable = $SpeechRecognizer.staticMethod("isRecognitionAvailable", { arguments: ["android.content.Context?"], return: "boolean" });
-const $SpeechRecognizer_createSpeechRecognizer = $SpeechRecognizer.staticMethod("createSpeechRecognizer", { arguments: ["android.content.Context?"], return: "android.speech.SpeechRecognizer?", thread: "main" });
+const $SpeechRecognizer_$s_isRecognitionAvailable = $SpeechRecognizer.staticMethod("isRecognitionAvailable", { arguments: ["android.content.Context?"], return: "boolean" });
+const $SpeechRecognizer_$s_createSpeechRecognizer = $SpeechRecognizer.staticMethod("createSpeechRecognizer", { arguments: ["android.content.Context?"], return: "android.speech.SpeechRecognizer?", thread: "main" });
 const $SpeechRecognizer_setRecognitionListener = $SpeechRecognizer.method("setRecognitionListener", { arguments: ["android.speech.RecognitionListener?"], return: "void", thread: "main" });
 const $SpeechRecognizer_startListening = $SpeechRecognizer.method("startListening", { arguments: ["android.content.Intent?"], return: "void", thread: "main" });
 const $SpeechRecognizer_stopListening = $SpeechRecognizer.method("stopListening", { arguments: [], return: "void", thread: "main" });
@@ -118,8 +118,8 @@ export class SpeechRecognizer extends jni.JavaObject<"android.speech.SpeechRecog
   static readonly ERROR_NO_MATCH: number = 7;
   static readonly ERROR_SPEECH_TIMEOUT: number = 6;
   static readonly RESULTS_RECOGNITION: string = "results_recognition";
-  static isRecognitionAvailable(p0: jni.JavaObject<"android.content.Context"> | null): boolean { return $SpeechRecognizer_isRecognitionAvailable(p0); }
-  static async createSpeechRecognizer(p0: jni.JavaObject<"android.content.Context"> | null): Promise<SpeechRecognizer | null> { return SpeechRecognizer.$of(await $SpeechRecognizer_createSpeechRecognizer(p0)); }
+  static isRecognitionAvailable(p0: jni.JavaObject<"android.content.Context"> | null): boolean { return $SpeechRecognizer_$s_isRecognitionAvailable(p0); }
+  static async createSpeechRecognizer(p0: jni.JavaObject<"android.content.Context"> | null): Promise<SpeechRecognizer | null> { return SpeechRecognizer.$of(await $SpeechRecognizer_$s_createSpeechRecognizer(p0)); }
   setRecognitionListener(p0: jni.JavaObject<"android.speech.RecognitionListener"> | null): Promise<void> { return $SpeechRecognizer_setRecognitionListener(this, p0); }
   startListening(p0: jni.JavaObject<"android.content.Intent"> | null): Promise<void> { return $SpeechRecognizer_startListening(this, p0); }
   stopListening(): Promise<void> { return $SpeechRecognizer_stopListening(this); }

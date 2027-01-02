@@ -37,7 +37,7 @@ export async function singleInstance(opts: { args?: readonly string[]; scope?: s
   try {
     let closed = false;
     let closing: Promise<void> | undefined;
-    let live: { readonly exports: readonly Disposable[]; readonly name: dbus.BusName } | null = null;
+    let live: { readonly exports: readonly { close(): void }[]; readonly name: dbus.BusName } | null = null;
 
     function restart(): void {
       void republish(name, async () => {
@@ -51,7 +51,7 @@ export async function singleInstance(opts: { args?: readonly string[]; scope?: s
       const bus = await sessionBus();
       let lost = false;
       const exported: dbus.Exported<Record<string, never>, Record<string, never>>[] = [];
-      const dispose = () => { for (const e of exported) e[Symbol.dispose](); };
+      const dispose = () => { for (const e of exported) e.close(); };
       try {
         // Publish before RequestName: a second process can call as soon as the daemon grants ownership.
         exported.push(
@@ -118,7 +118,7 @@ export async function singleInstance(opts: { args?: readonly string[]; scope?: s
       const current = live;
       live = null;
       if (current === null) return; // the bus is away, and the name with it
-      try { await current.name.release(); } finally { for (const e of current.exports) e[Symbol.dispose](); }
+      try { await current.name.release(); } finally { for (const e of current.exports) e.close(); }
     })();
     return { close, [Symbol.asyncDispose]: close };
   } catch (error) { throw busError(error); }

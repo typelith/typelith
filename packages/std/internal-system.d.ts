@@ -249,17 +249,17 @@ declare module "lith:internal:system" {
     private constructor();
     address(): bigint;
     static at(address: bigint, owned: boolean, of: ComType): (ComObject | undefined);
-    cancel(): void;
+    cancel(main: boolean): Promise<ComValues>;
     className(): string;
     close(): void;
     convert(of: ComType, values: ComValues, receive: unknown): void;
     convertElsewhere(of: ComType, main: boolean): Promise<ComValues>;
-    static create(clsid: string, context: number, of: ComInterface): ComValues;
+    static create(clsid: string, context: number, of: ComInterface, values: ComValues, receive: unknown): void;
     static createElsewhere(clsid: string, context: number, of: ComInterface, main: boolean): Promise<ComValues>;
     finish(of: ComType, main: boolean): Promise<ComValues>;
     isSame(other: ComObject): boolean;
     static make(values: ComValues, of: ComType): ComObject;
-    progress(of: ComType, handler: ComObject): void;
+    progress(of: ComType, handler: ComObject, main: boolean): Promise<ComValues>;
     text(values: ComValues, receive: unknown): void;
   }
   export class ComType {
