@@ -14,7 +14,7 @@ import { runLith } from "./support/lith.mjs";
 
 const LITH = resolve(import.meta.dirname, "../../..");
 const WINRT = join(LITH, "tests/winrt");
-const WINDOWS = process.platform === "win32", skip = WINDOWS ? false : "requires Windows";
+const WINDOWS = process.platform === "win32", skip = WINDOWS ? false : "NOT RUN: Windows only";
 const lines = text => text.replaceAll("\r\n", "\n"), expected = name => lines(readFileSync(join(WINRT, name + ".expected"), "utf8"));
 
 describe("winrt and wincom of lith:ffi", () => {
