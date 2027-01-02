@@ -58,8 +58,11 @@ pub fn exit_now(code: i32) -> ! {
     // SAFETY: _exit takes any code and does not return.
     #[cfg(unix)]
     unsafe { libc::_exit(code) }
+    // SAFETY: the pseudo handle of this process is always valid. The libraries get no detach calls.
     #[cfg(windows)]
-    crate::winproc::exit_now(code)
+    unsafe { windows_sys::Win32::System::Threading::TerminateProcess(windows_sys::Win32::System::Threading::GetCurrentProcess(), code as u32) };
+    #[cfg(windows)]
+    std::process::abort()
 }
 
 #[cfg(windows)]

@@ -260,7 +260,7 @@ mod tests {
     }
 
     fn libc_path() -> &'static str {
-        if cfg!(target_os = "macos") { "/usr/lib/libSystem.B.dylib" } else { "libc.so.6" }
+        if cfg!(windows) { "ucrtbase.dll" } else if cfg!(target_os = "macos") { "/usr/lib/libSystem.B.dylib" } else { "libc.so.6" }
     }
 
     #[test]

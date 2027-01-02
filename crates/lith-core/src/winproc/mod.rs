@@ -30,7 +30,7 @@ mod job;
 #[cfg(windows)]
 pub use job::{keep_job, Job};
 #[cfg(windows)]
-pub use sys::{alive, exit_now, forget_child, kill, kill_child, kill_marked, on_signal, register_child, started};
+pub use sys::{alive, forget_child, kill, kill_child, kill_marked, on_signal, register_child, started};
 
 use std::collections::HashMap;
 use std::sync::Arc;
