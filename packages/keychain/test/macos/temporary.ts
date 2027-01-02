@@ -1,7 +1,7 @@
 import { dlopen } from "lith:ffi";
 import { mkdtempSync, rmSync } from "lith:fs";
 import { tmpdir } from "lith:process";
-import { count, pointer, release } from "@typelith/bindgen-darwin/cf";
+import { count, pointer, release } from "@lapisui/capability-types/cf";
 
 const { functions: sec } = dlopen("/System/Library/Frameworks/Security.framework/Security", {
   SecKeychainCreate: { arguments: ["string", "uint32", "pointer", "uint8", "pointer", "pointer"], return: "int32" },

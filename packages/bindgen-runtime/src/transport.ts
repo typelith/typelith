@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The native seam of `lith bindgen` modules: @typelith/bindgen-runtime/transport, also copied next to generated `.gen.ts` modules with
 // bincode-le.ts (driver bindgen command; this file imports nothing so it can be copied as is). A platform backend
-// (the Swift @_cdecl thunks, JNI, COM / WinRT) implements `Transport` once; generated code never calls the
+// (JNI, COM / WinRT) implements `Transport` once; generated code never calls the
 // platform directly. Every request and reply is one Bincode-LE buffer plus its attachment table. A reply envelope is
 // u8 0 + the result, or u8 1 + str code + str message (a PlatformError). Method ids are "<module>:<Class>.<method>" /
 // "<module>:<function>" strings: content-addressed, so a re-generated module never shifts another method's id.
@@ -22,7 +22,7 @@ export interface Reply {
   readonly bytes: Uint8Array;
   readonly attachments: readonly Uint8Array[];
 }
-export type CallbackMode = "async" | "capture-before-return" | "native-sync" | "deferred";
+export type CallbackMode = "async" | "native-sync" | "deferred";
 /** A registered callback as the native side calls it: Bincode-LE arguments in, a reply envelope out. */
 export type Invoke = (bytes: Uint8Array, attachments: readonly Uint8Array[]) => Reply | Promise<Reply>;
 
@@ -41,7 +41,7 @@ export interface Transport {
   /**
    * Registers a callback; the u64 id the native side calls it by. The native side owns its lifetime (it drops the id when
    * the platform releases the block / delegate / listener). `mode`: "async" may answer with a Promise;
-   * "capture-before-return" / "native-sync" / "deferred" are answered before the native callback returns.
+   * "native-sync" / "deferred" are answered before the native callback returns.
    */
   callback(mode: CallbackMode, invoke: Invoke): bigint;
   /**

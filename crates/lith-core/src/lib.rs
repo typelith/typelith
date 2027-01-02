@@ -56,9 +56,6 @@ mod wire_meta;
 // the callback sinks of the bindgen bridges, one for each thread that listens
 #[cfg(any(feature = "rt", feature = "tokio"))]
 pub mod reply;
-// the dispatcher of `lith bindgen swift` modules (no Apple framework symbol: the C entries are found by name).
-#[cfg(target_os = "macos")]
-pub mod swift;
 pub mod event_source;
 #[cfg(any(test, feature = "jni-fake", feature = "winrt-fake"))]
 pub mod fake_support;

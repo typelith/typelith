@@ -398,7 +398,7 @@ class Parser {
         while (kw.t === "extension" && this.eat(".")) nameParts.push(this.identifier());
         const generics = this.generics();
         const inherits: SType[] = [];
-        if (this.eat(":")) { do inherits.push(this.type()); while (this.eat(",")); }
+        if (this.eat(":")) { do { this.eat("nonisolated"); inherits.push(this.type()); } while (this.eat(",")); }
         const where = this.whereClause();
         this.expect("{");
         const members = this.decls("}");

@@ -4,7 +4,7 @@ import { dlopen } from "lith:ffi";
 import { execPath } from "lith:process";
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
 import type { Interaction } from "./desktop.js";
-import * as cf from "@typelith/bindgen-darwin/cf";
+import * as cf from "@lapisui/capability-types/cf";
 import { application, checkStatus, checkUnlocked, duplicate, interactionNotAllowed, missing } from "./macos-map.js";
 
 const { lib, functions: sec } = dlopen("/System/Library/Frameworks/Security.framework/Security", {

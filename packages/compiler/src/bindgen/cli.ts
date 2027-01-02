@@ -14,7 +14,7 @@ import { JvmFormatError } from "../util/jvm-signature.ts";
 import { lowerJvm, needsMainRelease } from "./jvm/jvm-lower.ts";
 import { matchingClasses, weave } from "./jvm/jvm-weave.ts";
 import { emitSwift } from "./swift/swift-emit.ts";
-import { lowerSwift, type ApplePlatform } from "./swift/swift-lower.ts";
+import { lowerSwift, type ApplePlatform, type Lowered } from "./swift/swift-lower.ts";
 import { parseSwiftInterface, SwiftSyntaxError } from "./swift/swift-syntax.ts";
 import { emitWinRtTable, lowerWinmd, WinmdRootError, type WinRtLowered } from "./windows/winmd-lower.ts";
 import { lowerImports } from "./windows/win32.ts";
@@ -39,8 +39,9 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
   lith bindgen swift <interface> --platform ios|macos --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--swift-out <directory>]
       [--swift-source <.swift>]…: source of a Swift module of this package whose interface is given (the framework of that name is not linked).
       --callback module.function.parameter=capture-before-return|native-sync is repeatable: the former hard-links the URL synchronously (the receiver deletes it after use), the latter pre-binds the return value.
-      Projects from a Swift textual interface (the .swiftinterface of a pure Swift framework, or the interface the Swift clang importer synthesizes for an @objc framework): the same .gen.ts
-      and other outputs, plus the native side <swift-out>/<module>.gen.swift (@_cdecl entries; swift-out defaults to <output directory>/swift);
+      Projects from a Swift textual interface (the .swiftinterface of a pure Swift framework, or the interface the Swift clang importer synthesizes for an @objc framework): a .gen.ts
+      over objc of lith:ffi, and <swift-out>/<module>.gen.swift with the classes that it calls, which lith build compiles (swift-out defaults to <output directory>/swift). There is no runtime.
+      A member that is async or on the main actor returns a promise, an AsyncSequence is an async iterable that close ends, and an error is an objc.ObjcError; for one of a type among the roots, <type>_from gives its value;
       declarations that cannot be projected are listed one by one. --module is needed when the interface has no -module-name header.
   lith bindgen objc <framework|header.h> --ffi --roots <class, protocol or C function,…> [--platform ios|macos] [--members <class or protocol>=<name,…>]… [--main <class>]… [-o <output directory>] [--name <file.gen.ts>] [-- <clang args…>]
       Writes only <file>.gen.ts, with a class for each class of Objective-C over objc of lith:ffi, and for a protocol an interface and a function that implements it, and a function for a C function: no Swift and no runtime.
@@ -341,7 +342,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     notes = lowered.notes;
   } else if (frontend === "swift") {
     const primary = parseInput(path, () => parseSwiftInterface(decode(host.readFile(path))));
-    projection = lowerSwift(primary, platform as ApplePlatform, module, policies);
+    if (!batch || vendor !== undefined) throw new BindgenUsageError("bindgen swift: the output has no batch and no runtime, so neither --no-batch, --shared-runtime nor --vendor-runtime");
+    return writeSwift(host, lowerSwift(primary, platform as ApplePlatform, module, policies), roots, projected, { out, packageMode, name, swiftOut: nativeOut, sources: swiftSources, kind });
   } else {
     if (kind !== undefined) throw new BindgenUsageError("bindgen dbus: --kind is not supported");
     const interfaces = parseInput(path, () => parseIntrospection(decode(host.readFile(path))));
@@ -352,8 +354,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   const ir = selectMembers(parseIr(projection.doc), projected, mainOwners);
   const closure = reachable(ir, roots);
   const classes = new Set(closure.decls.filter(d => d.kind === "class").map(d => d.name));
-  const file = name ?? `${ir.platform}.gen.ts`;
-  if (!/^[A-Za-z0-9_.-]+\.gen\.ts$/.test(file)) throw new BindgenUsageError(`bindgen: --name must be a <name>.gen.ts file name: ${file}`);
+  const file = genName(name ?? `${ir.platform}.gen.ts`);
   const dir = host.resolvePath(out);
   const gen = packageMode ? host.join(dir, "src", "gen") : dir;
   const runtime = host.join(gen, "runtime");
@@ -388,19 +389,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   };
   mkdirp(shared ? gen : runtime);
   if (!shared) for (const f of RUNTIME_FILES) write(host.join(runtime, f), vendoredRuntime(decode(host.readFile(host.join(host.compilerSrc, "bindgen", f)))));
-  const sdir = host.resolvePath(nativeOut ?? host.join(dir, "swift"));
-  if (frontend === "swift") {
-    const beside = (file: string): string => relativeTo(gen, file);
-    requires.swiftSources = [beside(host.join(sdir, `${ir.module}.gen.swift`))];
-    if (swiftSources.length) {
-      // code of the package's own: a module to compile, not a framework to link
-      requires.swiftModules = swiftSources.map(f => beside(host.resolvePath(f)));
-      delete requires.frameworks;
-    }
-    mkdirp(sdir);
-    write(host.join(sdir, `${ir.module}.gen.swift`), emitSwift(closure, roots, file));
-    say(`${host.join(sdir, `${ir.module}.gen.swift`)}\n`);
-  }
   if (winrt !== undefined) {
     winrt = { ...winrt, members: dispatch(winrt.members) };
     const names = new Set(decls);
@@ -482,6 +470,30 @@ function writeClasses(host: BindgenHost, source: string, out: string, packageMod
   return 0;
 }
 
+interface SwiftOutput { readonly out: string; readonly packageMode: boolean; readonly name: string | undefined; readonly swiftOut: string | undefined; readonly sources: readonly string[]; readonly kind: NativeKind | undefined }
+/** Both halves of `bindgen swift`. Everything is made before anything is written, so a type that is refused leaves the earlier files as they are. */
+function writeSwift(host: BindgenHost, lowered: Lowered, roots: readonly string[], members: ReadonlyMap<string, ReadonlySet<string>>, to: SwiftOutput): number {
+  const ir = selectMembers(parseIr(lowered.doc), members), closure = reachable(ir, roots), file = genName(to.name ?? `${ir.platform}.gen.ts`);
+  const dir = host.resolvePath(to.out), gen = to.packageMode ? host.join(dir, "src", "gen") : dir, swiftDir = host.resolvePath(to.swiftOut ?? host.join(dir, "swift")), swiftFile = host.join(swiftDir, `${ir.module}.gen.swift`);
+  const { swift, ts } = emitSwift(closure, roots, file), requires: Record<string, readonly string[]> = { ...closure.requires, swiftSources: [relativeTo(gen, swiftFile)] };
+  if (to.sources.length > 0) {
+    // code of the package's own: a module to compile, not a framework to link
+    requires.swiftModules = to.sources.map(f => relativeTo(gen, host.resolvePath(f)));
+    delete requires.frameworks;
+  }
+  for (const [path, text] of [[swiftFile, swift], [host.join(gen, file), ts + emitNative(ir.platform, ir.module, to.kind, requires)]] as const) {
+    host.mkdirp(path === swiftFile ? swiftDir : gen);
+    host.writeFile(path, text);
+    host.stdout(path + "\n");
+  }
+  for (const s of lowered.skipped) host.stdout(`  not projected: ${s}\n`);
+  return 0;
+}
+function genName(file: string): string {
+  if (!/^[A-Za-z0-9_.-]+\.gen\.ts$/.test(file)) throw new BindgenUsageError(`bindgen: --name must be a <name>.gen.ts file name: ${file}`);
+  return file;
+}
+
 /** `file` as seen from the directory `from`, with forward slashes. */
 function relativeTo(from: string, file: string): string {
   const a = from.split(/[\\/]/).filter(Boolean), b = file.split(/[\\/]/).filter(Boolean);
@@ -557,16 +569,17 @@ export function selectMembers(ir: Ir, filters: ReadonlyMap<string, ReadonlySet<s
   if (!filters.size && !mainOwners.size) return ir;
   for (const [cls, names] of filters) {
     const d = ir.decls.find(d => d.name === cls);
-    if (d?.kind !== "class") throw new BindgenUsageError("unknown --members class " + cls);
+    if (d?.kind !== "class" && d?.kind !== "enum") throw new BindgenUsageError("unknown --members class " + cls);
     for (const n of names) if (!d.methods.some(m => m.name === n))
       throw new BindgenUsageError("unknown --members method " + cls + "." + n);
-    if (d.cursor && !names.has("next")) throw new BindgenUsageError("cursor requires next");
+    if (d.kind === "class" && d.cursor && !names.has("next")) throw new BindgenUsageError("cursor requires next");
   }
   return { ...ir, decls: ir.decls.map(d => {
-    if (d.kind !== "class") return d;
-    const names = filters.get(d.name);
+    if (d.kind !== "class" && d.kind !== "enum") return d;
+    const names = filters.get(d.name), methods = names ? d.methods.filter(m => names.has(m.name)) : d.methods;
+    if (d.kind === "enum") return { ...d, methods };
     const releaseOnMain = d.releaseOnMain || (typeof d.native.jni === "string" && mainOwners.has(d.native.jni));
-    return { ...d, releaseOnMain, methods: names ? d.methods.filter(m => names.has(m.name)) : d.methods };
+    return { ...d, releaseOnMain, methods };
   }) };
 }
 

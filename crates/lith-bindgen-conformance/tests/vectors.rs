@@ -1,9 +1,8 @@
 //! The shared golden byte vectors of the wire (`tests/bindgen/bincode-vectors.jsonl`), produced by Rust
 //! `bincode` 1.x — the side that defines the bytes. Hand-picked edge cases (every scalar's extremes, NaN / ±0 / ±∞ /
 //! subnormal floats, empty / non-ASCII / control-character strings, empty and nested containers, every enum tag, the
-//! plan's `[String: [OrderItem?]]`) and seeded random nested cases. The other halves check the same file:
-//! `packages/compiler/test/bindgen-bincode.test.mjs` (the TS combinators and the `.gen.ts` emit-ts.ts writes) and
-//! `tests/bindgen/apple/vectors/main.swift` (the Swift cursor of LithBindgen.swift; needs a Mac to run).
+//! plan's `[String: [OrderItem?]]`) and seeded random nested cases. The TypeScript half checks the same file:
+//! `packages/compiler/test/bindgen-bincode.test.mjs` (the TS combinators and the `.gen.ts` emit-ts.ts writes).
 //! The checked-in file must equal what this generates byte for byte; `LITH_UPDATE_GOLDEN=1` rewrites it.
 use lith_bindgen_conformance::{decode, encode, hex, schema, schema_json, value, value_json, Rng, Schema, Value};
 use std::path::PathBuf;

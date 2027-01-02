@@ -2304,7 +2304,6 @@ dependencies = [
  "lith-presentation",
  "lith-quickjs",
  "lith-secret-service",
- "lith-swift",
  "lith-winrt",
 ]
 
@@ -2369,15 +2368,6 @@ dependencies = [
  "lith",
  "sha2",
  "zeroize",
-]
-
-[[package]]
-name = "lith-swift"
-version = "0.1.0"
-dependencies = [
- "lith",
- "lith-core",
- "parking_lot",
 ]
 
 [[package]]

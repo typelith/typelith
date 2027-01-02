@@ -194,7 +194,7 @@ class Emitter {
   }
 
   /** One execBatch operation per reachable method / function: `Class_method(self, …)` / `function(…)`. The JNI and WinRT
-   *  dispatchers run a batch in one go, so an asynchronous member has no operation there; Swift and D-Bus await each one. */
+   *  dispatchers run a batch in one go, so an asynchronous member has no operation there. */
   batch(decls: readonly Decl[], out: string[]): void {
     const name = `${this.ir.module[0]!.toUpperCase()}${this.ir.module.slice(1)}Batch`;
     const ops: Array<{ op: string; id: string; f: Fn; self: string | undefined }> = [];

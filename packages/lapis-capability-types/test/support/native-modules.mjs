@@ -19,7 +19,6 @@ const CROSS_HOST_DECLS = [
   { specifier: "lith:native:av", ownerPackage: "@lapisui/audio", file: join(LITH, "packages/audio/types/lith-native-av.d.ts") },
   { specifier: "lith:native:secret-service", ownerPackage: "@lapisui/keychain", file: join(LITH, "packages/keychain/types/lith-native-secret-service.d.ts") },
   { specifier: "lith:native:winrt", ownerPackage: "@typelith/bindgen-windows", file: join(LITH, "packages/bindgen-windows/types/lith-native-winrt.d.ts") },
-  { specifier: "lith:native:swift", ownerPackage: "@typelith/bindgen-darwin", file: join(LITH, "packages/bindgen-darwin/types/lith-native-swift.d.ts") },
   { specifier: "lith:native:jni", ownerPackage: "@typelith/bindgen-android", file: join(LITH, "packages/bindgen-android/types/lith-native-jni.d.ts") },
 ];
 

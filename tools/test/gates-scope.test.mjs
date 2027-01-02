@@ -70,7 +70,7 @@ describe("what a changed file reaches", () => {
   it("a package runs the tests that load, compile, copy or name it, wherever they are", () => {
     does("packages/lapis-primitives/src/components/toggles.tsx", "packages/lapis/test/ui/components-controls.test.mjs", "packages/lapis/test/host/native-primitives.test.mjs");
     does("packages/db/src/index.ts", test("e2e-app-lapis"));
-    does("packages/contacts/src/host/full/macos.ts", "packages/bindgen-darwin/test/hosts.test.mjs");
+    does("packages/contacts/src/host/full/macos.ts", "packages/lapis-capability-types/test/macos-hosts.test.mjs");
     does("packages/camera/src/index.ts", "packages/biometrics/test/contracts.test.mjs");
     doesNot("packages/db/src/index.ts", test("driver-watch-e2e"), "lean/proofs", "rust/default");
     doesNot("packages/clipboard/src/index.ts", "compiler/corpus-dev", "compiler/cache-verify");

@@ -11,6 +11,7 @@
     "@typelith/bindgen-runtime": "workspace:*"
   },
   "exports": {
+    "./cf": "./src/cf.ts",
     "./feed": "./src/feed.ts",
     "./objc": "./src/objc.ts",
     "./playback-web": "./src/playback-web.ts",

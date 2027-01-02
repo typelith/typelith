@@ -18,8 +18,6 @@ pub use lith_jni;
 pub use lith_secret_service;
 #[cfg(windows)]
 pub use lith_winrt;
-#[cfg(target_os = "macos")]
-pub use lith_swift;
 
 // The single archive also omits optional shards. A provider in the selected runtime takes precedence over this hint.
 lith::manifest!(

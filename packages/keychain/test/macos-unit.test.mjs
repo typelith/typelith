@@ -31,7 +31,7 @@ test("only deny suppresses item approval and a lock during lookup still gives LO
   const state = { allowed: 1, reads: [], unlocked: 1 };
   const { readSecret } = await importWithStubs(new URL("../src/host/macos-store.ts", import.meta.url), {
     "lith:process": 'export const execPath = "/program";',
-    "@typelith/bindgen-darwin/cf": `
+    "@lapisui/capability-types/cf": `
       export const constant = x => x, dictionary = () => 1n, set = () => {}, setString = () => {}, setList = () => {}, release = () => {};`,
     "lith:ffi": `
       export const dlopen = () => ({ lib: { getSymbol: () => 1n }, functions: {

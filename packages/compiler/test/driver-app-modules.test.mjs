@@ -193,24 +193,24 @@ it("module ownership follows metadata in either order and participates in cache 
   assert.throws(() => appModulesOf([...ROWS, { ...row, owner: "" }]), /invalid native owner/);
 });
 
-it("the Swift glue of all modules is compiled with the one runtime of the toolchain", async () => {
+it("the Swift glue of all modules is compiled as one Swift module, and two copies of one package once", async () => {
   const { nativeRequirements } = await import("../src/driver/project/app-modules.ts");
   const { buildSwift } = await import("../src/driver/toolchain/swift.ts");
   const row = (module, swiftSources) => ({ platform: "macos", module, requires: { swiftSources } });
   const bindings = new Map([
-    ["old", row("Old", ["gen/Old.gen.swift"])], ["new", row("New", ["gen/another name.swift"])],
+    ["old", row("Old", ["gen/Old.gen.swift"])], ["new", row("New", ["gen/another name.swift"])], ["copy", row("New", ["gen/another name.swift"])],
     ["bad", row("Bad", ["a.swift", "b.swift"])], ["unnamed", row(undefined, ["gen/New.gen.swift"])],
   ]);
   const runs = [];
-  const host = { platform: "darwin", arch: "arm64", compilerSrc: "/toolchain", join: (...p) => p.join("/"),
+  const host = { platform: "darwin", arch: "arm64", readFile: (f) => new TextEncoder().encode(f.startsWith("/copy/") ? "/new/gen/another name.swift" : f), join: (...p) => p.join("/"),
     runTool: (_, args) => { runs.push(args); return Promise.resolve({ status: 0, stdout: "/x/bin/swiftc", stderr: "" }); } };
   const needs = (...names) => {
     const modules = new Map(names.map((n) => [makeModuleKey(n, "x.gen.ts"), { file: `/${n}/x.gen.ts`, native: bindings.get(n) }]));
     return nativeRequirements(host, modules, new Set(modules.keys()), "macos", new Set());
   };
-  const { linkFlags } = await buildSwift(host, needs("old", "new"), undefined, "/work");
-  assert.deepEqual(runs[0].filter((a) => a.endsWith(".swift")), ["/toolchain/bindgen/LithBindgen.swift", "/new/gen/another name.swift", "/old/gen/Old.gen.swift"]);
-  assert.deepEqual(linkFlags.filter((f) => f.endsWith("_install")), ["-Wl,-u,_lith_bindgen_New_install", "-Wl,-u,_lith_bindgen_Old_install"]);
+  const { linkFlags } = await buildSwift(host, needs("old", "new", "copy"), undefined, "/work");
+  assert.deepEqual(runs[0].filter((a) => a.endsWith(".swift")), ["/copy/gen/another name.swift", "/old/gen/Old.gen.swift"]);
+  assert.ok(linkFlags.every((f) => !f.includes("-u,")), "nothing names the classes to the linker");
   for (const name of ["bad", "unnamed"]) assert.throws(() => needs(name), /Swift glue is one source of a named module/);
 });
 

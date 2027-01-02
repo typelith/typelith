@@ -45,10 +45,6 @@ lith-secret-service = { path = "../lith-secret-service" }
 [target.'cfg(target_os = "android")'.dependencies]
 lith-jni = { path = "../lith-jni", features = ["native"] }
 
-# lith:native:swift (@typelith/bindgen-darwin calls the entries `lith bindgen swift` generates through it) on macOS only
-[target.'cfg(target_os = "macos")'.dependencies]
-lith-swift = { path = "../lith-swift", features = ["native"] }
-
 # lith:native:winrt (WinRtTransport of @typelith/bindgen-windows calls the WinRT dispatcher of lith-core through it) on Windows only
 [target.'cfg(windows)'.dependencies]
 lith-winrt = { path = "../lith-winrt", features = ["native"] }

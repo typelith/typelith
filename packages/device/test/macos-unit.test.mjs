@@ -42,7 +42,7 @@ async function power(state) {
         return 0;
       };
       export const notify_cancel = token => { state.cancelled.push(token); return 0; };`,
-    "@typelith/bindgen-darwin/cf": `
+    "@lapisui/capability-types/cf": `
       export const owned = value => ({ value, [Symbol.dispose]() { state.disposed++; } }), cfString = owned;
       export const count = list => list.length, item = (list, i) => list[i];
       export const text = (d, k) => d[k] ?? null, integer = text, flag = text;`,

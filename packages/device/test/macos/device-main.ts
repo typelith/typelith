@@ -2,7 +2,7 @@ import { keepAwake, PlatformError, powerStatus, watchPower } from "@lapisui/devi
 import { networkStatus, watchNetwork, watchDefaultNetwork } from "@lapisui/device/network";
 import { argv, pid } from "lith:process";
 import { dlopen } from "lith:ffi";
-import { count, item, lookup, owned, text, cfString, dictionary, setString, flag, integer, set, setList, yes, copyData, withData, pointer } from "@typelith/bindgen-darwin/cf";
+import { count, item, lookup, owned, text, cfString, dictionary, setString, flag, integer, set, setList, yes, copyData, withData, pointer } from "@lapisui/capability-types/cf";
 import { changes } from "./changes.js";
 
 const { functions: io } = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", {

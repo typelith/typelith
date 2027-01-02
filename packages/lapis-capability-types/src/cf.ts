@@ -1,3 +1,4 @@
+// CoreFoundation for the macOS hosts that call C: values are addresses, and what a Create or Copy gives is released by `using`.
 import { dlopen, toBuffer } from "lith:ffi";
 import { PlatformError } from "@typelith/bindgen-runtime/transport";
 import { ownBytes, type Bytes } from "@typelith/bindgen-runtime/bytes";

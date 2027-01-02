@@ -12,7 +12,7 @@ npm install @typelith/bindgen-runtime@latest
 
 ## Example
 
-A generated module imports it. Platform packages (`@typelith/bindgen-darwin`, `@typelith/bindgen-android`, `@typelith/bindgen-windows`) provide the transport.
+A generated module imports it. Platform packages (`@typelith/bindgen-android`, `@typelith/bindgen-windows`) provide the transport.
 
 ## Platforms
 

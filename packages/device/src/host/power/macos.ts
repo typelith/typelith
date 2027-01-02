@@ -3,7 +3,7 @@ import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { latestFeed } from "@lapisui/capability-types/feed";
 import { observeNotifications } from "@lapisui/capability-types/objc";
 import { dlopen, objc } from "lith:ffi";
-import { cfString, count, flag, integer, item, owned, text } from "@typelith/bindgen-darwin/cf";
+import { cfString, count, flag, integer, item, owned, text } from "@lapisui/capability-types/cf";
 import * as Device from "../../gen/macos.gen.js";
 import { assertionError, snapshotOf, type Battery } from "./macos-map.js";
 

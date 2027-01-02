@@ -356,7 +356,7 @@ NSXMLParser.method("parse", { arguments: [], return: "BOOL" })(parser);
 - **After `close`** a caller gets zero, and a warning is printed.
 - **A class stays** until the program ends, so make it once and not for each object. `name` in `extend` gives it a name by which the system can find it, and `protocols` what it conforms to.
 
-`lith bindgen objc <framework> --ffi --roots <names>` writes a class for each class, functions for each protocol, and a function for each C function that is named, over the same functions; it needs the SDK. A program that does not use `objc` contains none of it. `tests/objc/tour.ts` is a longer example. Swift APIs that are not visible to Objective-C cannot be called, and neither can methods with vectors, unions or a variable number of arguments.
+`lith bindgen objc <framework> --ffi --roots <names>` writes a class for each class, functions for each protocol, and a function for each C function that is named, over the same functions; it needs the SDK. A program that does not use `objc` contains none of it. `tests/objc/tour.ts` is a longer example. For Swift APIs that are not visible to Objective-C there is [`lith bindgen swift`](#swift-interfaces). What cannot be called are methods with vectors, unions or a variable number of arguments.
 
 ## `lith:ffi`: Node-API addons
 
@@ -518,7 +518,7 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | Source | Command |
 | --- | --- |
 | C headers (through Clang's JSON AST) | `lith bindgen c <header> --library <lib> --platform <os>` |
-| Swift interfaces | `lith bindgen swift <interface> --platform ios\|macos` |
+| Swift interfaces | `lith bindgen swift <interface> --platform ios\|macos` (Swift with classes of Objective-C, and classes over `objc`; see [below](#swift-interfaces)) |
 | Objective-C headers of a framework | `lith bindgen objc <framework\|header> --ffi` |
 | D-Bus introspection XML | `lith bindgen dbus <xml>` (classes over `dbus` of `lith:ffi`) |
 | JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>`; with `--ffi` for any jar, over `jni` |
@@ -549,14 +549,35 @@ Output:
 ```text
 <out>/<platform>.gen.ts      typed API and build requirements
 <out>/runtime/               codec and transport, when not using @typelith/bindgen-runtime
-<native dir>/                Swift entries, JNI tables, D-Bus or WinRT tables, as the source needs
+<native dir>/                Swift classes, JNI tables or WinRT tables, as the source needs
 ```
 
 - The output is for checking in. Regenerate it when the SDK or the roots change.
-- Calls are encoded with a little-endian binary codec and go through a `Transport`. Large bytes travel beside the message without copying.
+- What is written for Android without `--ffi`, for WinRT and from IR encodes calls with a little-endian binary codec, and they go through a `Transport`. Large bytes travel beside the message without copying.
 - Generated code and the runtime files are MIT licensed. See [licences](licenses.md).
 - An output directory uses `@typelith/bindgen-runtime` when its package depends on it, else it gets its own copy; `--shared-runtime` and `--vendor-runtime` force either.
 
 `packages/bindgen-runtime` holds the codec and transport. `crates/lith-bindgen-conformance` checks that both sides agree.
+
+### Swift interfaces
+
+Some frameworks have an interface for Swift alone: StoreKit 2, CryptoKit, TipKit. Objective-C cannot call them, so `lith bindgen swift` writes two files: `<Module>.gen.swift` with classes of Objective-C over the Swift types, and a `.gen.ts` that calls those through [`objc`](#lithffi-objective-c). `lith build` compiles the Swift file with the `swiftc` of the machine and links it. There is no runtime, and a program that does not import the module has nothing of it.
+
+| Swift | TypeScript |
+| --- | --- |
+| A class, an actor, a struct with methods | A class; `close()` or `using` releases it |
+| A struct of values | A plain object |
+| `enum` | `{ kind: "success", … }`, with what the case carries as `_0`, `_1` or by its label. Its members are functions: `Result_isFinal(value)` |
+| `Optional` | `null` |
+| `Date`, `Decimal`, `URL`, `UUID` | Seconds since 1970, and text for the others |
+| `async`, and what belongs to the main actor | A promise. The main queue has to run, as it does in every `lith` program |
+| `AsyncSequence`, `AsyncStream` | An async iterable. `close()` ends it, and a `next()` that waits fails with code 3072 of `NSCocoaErrorDomain` |
+| A closure | A function, which is called on the thread of the program. Swift does not wait for it, unless the closure does not escape |
+| `throws` | An `objc.ObjcError` with the domain and the code that Swift gives the error. `cause` is an error inside it. For a type of errors among the roots, `<Type>_from(error)` gives its value |
+
+- A property or a method with a name that every object has, such as `type` or `close`, ends in `_`.
+- A call that is newer than the oldest macOS or iOS a program runs on checks the system first, and throws an error that says what it needs.
+- The names of the classes have a hash of the Swift file, so several packages can each have a part of one module.
+- The interface of a framework is in the SDK: `<Framework>.framework/Modules/<Framework>.swiftmodule/*.swiftinterface`. For Swift of your own, add `--swift-source <file>`.
 
 Platform differences and what each generator covers are in [platforms](../platforms/overview.md) and [Apple platforms](../platforms/apple.md).

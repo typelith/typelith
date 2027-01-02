@@ -21,13 +21,14 @@ const capture = "Probe.stage.callback=capture-before-return";
 const sync = "Probe.anchor.answer=native-sync";
 test("capture-before-return stages a URL and sends only the optional owned link", () => {
   const out = generate(capture, sync);
-  assert.match(out.get("swift/Probe.gen.swift"), /url, _ in cb.capture\(url\)/);
-  assert.match(out.get("src/gen/macos.gen.ts"), /callback\("capture-before-return"/);
+  assert.match(out.get("swift/Probe.gen.swift"), /Probe\.stage\(\{ x0, _ in a0\(link\(x0\)\) \}\)/);
+  assert.match(out.get("src/gen/macos.gen.ts"), /block: \["NSString\?"\], return: "void", timeout: 0 \}/);
+  assert.match(out.get("src/gen/macos.gen.ts"), /stage\(callback: \(stagedURL: string \| null\) => void\)/);
   assert.throws(() => generate("Probe.missing.cb=capture-before-return"), /unmatched/);
 });
 test("native-sync reads a typed answer at registration and returns it without a Port hop", () => {
   const out = generate(capture, sync);
-  assert.match(out.get("swift/Probe.gen.swift"), /let a0: \(\) -> Swift.Int32 = \{ answer0 \}/);
+  assert.match(out.get("swift/Probe.gen.swift"), /let answer0: Swift\.Int32 = a0\n *Probe\.anchor\(\{ answer0 \}\)/);
   assert.match(out.get("src/gen/macos.gen.ts"), /anchor\(answer: number\)/);
   assert.throws(() => generate("Probe.stage.callback=native-sync"), /needs a return/);
   if (process.env.LITH_SWIFT_PROBE_OUT) {

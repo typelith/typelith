@@ -9,7 +9,7 @@ import type { DriverHost } from "../host.ts";
 import { hashParts } from "../cache/keys.ts";
 import { compareLex, type Sha256Hex } from "../../hir/ids.ts";
 import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
-import { MACOS_MINIMUM, type TargetOs } from "../../util/target.ts";
+import { IOS_MINIMUM, MACOS_MINIMUM, type TargetOs } from "../../util/target.ts";
 
 export interface TargetSpec {
   readonly rustTriple: string;
@@ -27,7 +27,7 @@ export function darwinTarget(rustTriple: string, entryPolicy: EntryForm = "binar
   if (!["aarch64-apple-darwin", "aarch64-apple-ios-sim", "aarch64-apple-ios"].includes(rustTriple)) return undefined;
   const { os, simulator: sim } = targetDescription(rustTriple);
   const mac = os === "macos";
-  const deploymentTarget = mac ? MACOS_MINIMUM : "17.0";
+  const deploymentTarget = mac ? MACOS_MINIMUM : IOS_MINIMUM;
   return {
     rustTriple, entryPolicy, deploymentTarget, arch: "arm64",
     llvmTriple: "arm64-apple-" + (mac ? "macosx" : "ios") + deploymentTarget + (sim ? "-simulator" : ""),

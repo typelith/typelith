@@ -2,8 +2,8 @@
 // crates/lith-bindgen-conformance, `cargo test`): fixed-width little-endian layouts, u64 counts, the attachment side table,
 // and what a reader refuses — a count whose minimum wire size exceeds the input, nesting deeper than 64, bad tags,
 // invalid UTF-8, truncated input and trailing bytes. The shared golden vectors Rust bincode writes
-// (tests/bindgen/bincode-vectors.jsonl, crates/lith-bindgen-conformance/tests/vectors.rs; the Swift half is
-// tests/bindgen/apple/vectors/main.swift) are checked against the combinators and against a `.gen.ts` emit-ts.ts writes.
+// (tests/bindgen/bincode-vectors.jsonl, crates/lith-bindgen-conformance/tests/vectors.rs) are
+// checked against the combinators and against a `.gen.ts` emit-ts.ts writes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";

@@ -88,7 +88,7 @@ export function nodePlan(root, tree = tracked(root)) {
 // Any feature outside default closure must have a reviewed profile.
 const reviewedDefaults = {
   'lith-bytes-rt': 'encoding io',
-  'lith-core': 'rt tokio', 'lith-jni': '', 'lith-swift': '', 'lith-winrt': '',
+  'lith-core': 'rt tokio', 'lith-jni': '', 'lith-winrt': '',
   lith: 'rt io net fs process crypto intl vfs compress encoding ffi tokio',
   'lith-io': 'rt fs net process vfs compress', 'lith-prebuild': '',
   lapis: 'gpu vector', 'lapis-host': 'lapis-platform', 'lapis-path': 'tess', 'lapis-gpu': 'metal',
@@ -100,7 +100,7 @@ const extra = {
   'lith-prebuild': 'os-tester lapis test-probes', 'lith-db': 'test-codecs',
   'lith-presentation': 'os-tester test-probes', lapis: 'os-tester rt runtime text-harfrust vulkan',
   'lapis-host': 'launcher os-tester test-probes', 'lapis-gpu': 'vulkan',
-  'lith-jni': 'native', 'lith-swift': 'native', 'lith-winrt': 'native winrt-fake',
+  'lith-jni': 'native', 'lith-winrt': 'native winrt-fake',
 };
 
 const CARGO_STEP_ORDER = ['default', 'members', 'api-tests', 'rt', 'loom', 'runtime-all', 'all'];

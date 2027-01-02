@@ -279,12 +279,6 @@ importers:
         specifier: workspace:*
         version: link:../bindgen-runtime
 
-  packages/bindgen-darwin:
-    dependencies:
-      '@typelith/bindgen-runtime':
-        specifier: workspace:*
-        version: link:../bindgen-runtime
-
   packages/bindgen-dbus:
     dependencies:
       '@typelith/bindgen-runtime':
@@ -425,9 +419,6 @@ importers:
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
-      '@typelith/bindgen-darwin':
-        specifier: workspace:*
-        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus
@@ -476,9 +467,6 @@ importers:
       '@typelith/bindgen-android':
         specifier: workspace:*
         version: link:../bindgen-android
-      '@typelith/bindgen-darwin':
-        specifier: workspace:*
-        version: link:../bindgen-darwin
       '@typelith/bindgen-dbus':
         specifier: workspace:*
         version: link:../bindgen-dbus
@@ -737,12 +725,6 @@ importers:
       '@lapisui/capability-types':
         specifier: workspace:*
         version: link:../lapis-capability-types
-      '@typelith/bindgen-darwin':
-        specifier: workspace:*
-        version: link:../bindgen-darwin
-      '@typelith/bindgen-runtime':
-        specifier: workspace:*
-        version: link:../bindgen-runtime
 
   packages/tray:
     dependencies:

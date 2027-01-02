@@ -56,7 +56,6 @@
     "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/biometrics": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
-    "@typelith/bindgen-darwin": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*",
     "@typelith/bindgen-windows": "workspace:*"

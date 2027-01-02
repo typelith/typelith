@@ -152,7 +152,7 @@ export const SUITES = [
   row("product/crates", "product", "a runtime with native modules of its own, built with the packed crates, links into a program", { script: "tools/ci/crates-try.mjs" }, { needs: BUILT }),
 
   // ---- Daily ----
-  row("packages/platform", "platform packages", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-darwin", "bindgen-dbus",
+  row("packages/platform", "platform packages", "capability packages of the platforms", inPackages("app", "audio", "background", "bindgen-android", "bindgen-dbus",
     "bindgen-windows", "biometrics", "bluetooth", "browser", "calendar", "camera", "clipboard", "contacts", "device", "keychain", "location", "media-library",
     "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview", "window"),
   { when: "daily", needs: [...BUILT, "dbus", "android-sdk", "desktop-services"] }),

@@ -106,7 +106,7 @@ const run = (cwd, command, ...args) => new Promise((done, failed) => {
 });
 
 /** Their examples need the SDK of another system, or the package is only what a generated module imports. */
-const NO_PROGRAM = ["@typelith/bindgen-runtime", "@typelith/bindgen-android", "@typelith/bindgen-darwin", "@typelith/bindgen-windows"];
+const NO_PROGRAM = ["@typelith/bindgen-runtime", "@typelith/bindgen-android", "@typelith/bindgen-windows"];
 const failed = [], readmes = new Map(set.map(({ name, file }) => [name, unpack(readFileSync(join(packed, file))).get("README.md").toString("utf8")]));
 for (const name of readmes.keys()) if (!NO_PROGRAM.includes(name) && !Object.values(programs).some(program => program.readme === name)) throw Error("no program is the example of " + name);
 for (const name of only) if (!(name in programs)) throw Error("there is no program " + name);
