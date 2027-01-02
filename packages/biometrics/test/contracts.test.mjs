@@ -59,7 +59,7 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
             if (real === null) {
               // Real Linux hosts go through the generated D-Bus bindings; real Android hosts through JNI (packages/<pkg>/test/android.test.mjs).
               if (os === "linux") {
-                assert.ok(files.some(f => f.endsWith("/packages/bindgen-dbus/src/index.ts")));
+                assert.ok(files.some(f => f.endsWith("/packages/bindgen-dbus/src/bus.ts")));
                 const entry = pkg === "audio" ? "/src/host/mpris.ts" : "/src/gen/linux.gen.ts";
                 assert.ok(files.some(f => f.endsWith("/packages/" + pkg + entry)));
               }

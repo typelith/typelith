@@ -15,7 +15,6 @@
   },
   "files": [
     "../audio/types/lith-native-av.d.ts",
-    "../bindgen-dbus/types/lith-native-dbus.d.ts",
     "../std/lith-modules.d.ts",
     "../bindgen-android/types/lith-native-jni.d.ts"
   ],

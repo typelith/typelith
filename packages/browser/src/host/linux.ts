@@ -4,12 +4,13 @@
 // the portal, and the callback is accepted only with exactly one matching `state`. A fixed redirect (custom scheme or
 // app link) needs a registered URL handler plus a second-instance hand-over and is UNSUPPORTED_OPTION.
 import type * as Contract from "../contract.d.ts";
+import { dbus } from "lith:ffi";
 import { serve } from "lith:http";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { PlatformError } from "@lapisui/capability-types";
+import { busError } from "@typelith/bindgen-dbus/errors";
+import { PORTAL, PORTAL_PATH, portalRequest, responseError } from "@typelith/bindgen-dbus/portal";
 import { OpenURI } from "../gen/linux.gen.js";
-import { SESSION, busError } from "./linux-dbus.js";
-import { PORTAL, PORTAL_PATH, portalRequest, responseError } from "./linux-portal.js";
 
 const ANSWER_MS = 20000;
 
@@ -20,9 +21,10 @@ function sessionSignal(caller?: AbortSignal): AbortSignal | undefined {
 }
 
 async function openExternal(url: URL, signal?: AbortSignal): Promise<void> {
-  const { code } = await portalRequest(async options => {
-    options.set("ask", { kind: "bool", value: false });
-    return OpenURI.proxy(SESSION, PORTAL, PORTAL_PATH).openURI("", url.href, options);
+  if (signal?.aborted) throw new PlatformError("USER_CANCELLED");
+  const { code } = await portalRequest((bus, options) => {
+    options.set("ask", dbus.variant("b", false));
+    return new OpenURI(bus, PORTAL, PORTAL_PATH).openURI("", url.href, options);
   }, signal === undefined ? { timeoutMs: ANSWER_MS } : { signal, timeoutMs: ANSWER_MS });
   const failure = responseError(code);
   if (failure) throw failure;

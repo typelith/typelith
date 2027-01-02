@@ -3,12 +3,12 @@
 // autostart files, the per-user XDG directories, and the start-up command line (deepLinks / openItems). setBadge is
 // NOT_IMPLEMENTED (a Unity LauncherEntry signal). UNSUPPORTED_OS: openSettings (no per-application settings page),
 // requestReview, alert and confirm (no portal or service shows a message box; that is the UI layer's).
+import { dbus } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { currentLifecycle } from "@lapisui/core/window-runtime";
 import { PlatformError, type Lease } from "@lapisui/capability-types";
+import { PORTAL, PORTAL_PATH, portalRequest } from "@typelith/bindgen-dbus/portal";
 import { OpenURI } from "../gen/linux.gen.js";
-import { SESSION } from "./linux-dbus.js";
-import { PORTAL, PORTAL_PATH, portalRequest } from "./linux-portal.js";
 import { autostartStatus, setAutostart } from "./linux-autostart.js";
 import { deepLinks, dirs, info, openItems, revealFile } from "./linux-files.js";
 import { locale, watchLocale } from "./linux-locale.js";
@@ -19,9 +19,9 @@ export { info, dirs, revealFile, deepLinks, openItems, autostartStatus, setAutos
 export async function openUrl(url: string): Promise<boolean> {
   const target = checkUrl(url);
   const window = currentLifecycle();
-  const { code } = await portalRequest(async options => {
-    options.set("ask", { kind: "bool", value: false });
-    return OpenURI.proxy(SESSION, PORTAL, PORTAL_PATH).openURI("", target, options);
+  const { code } = await portalRequest((bus, options) => {
+    options.set("ask", dbus.variant("b", false));
+    return new OpenURI(bus, PORTAL, PORTAL_PATH).openURI("", target, options);
   }, { timeoutMs: 20000, signal: window?.mounted ? window.closing : undefined });
   return code === 0;
 }

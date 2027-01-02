@@ -12,11 +12,12 @@ const GENERATED = ["packages/app/src/gen", "packages/biometrics/src/gen", "packa
   "packages/device/src/gen", "packages/keychain/src/gen", "packages/location/src/gen", "packages/notifications/src/gen", "packages/picker/src/gen",
   "packages/sensors/src/gen", "packages/share/src/gen", "packages/shortcut/src/gen", "packages/tray/src/gen"];
 const skip = process.platform === "win32" ? "requires Linux or macOS: some descriptions are symbolic links" : false;
-/** The D-Bus modules of a directory with generated files. */
-const modules = dir => readdirSync(dir).filter(f => f.endsWith(".dbus.gen.ts")).map(f => f.replace(/\.dbus\.gen\.ts$/, "")).sort();
+/** The Linux D-Bus generated files of a directory. */
+const linuxFiles = dir => readdirSync(dir).filter(f => /^linux(?:[-.].*)?\.gen\.ts$/.test(f)).sort();
 
 test("every package with D-Bus bindings is compared below", () => {
-  assert.deepEqual([...new Set(globSync("packages/*/src/gen/*.dbus.gen.ts", { cwd: LITH }).map(f => f.replaceAll("\\", "/").replace(/\/[^/]+$/, "")))].sort(), GENERATED);
+  const dirs = new Set(globSync("packages/*/bindgen/linux/gen*.sh", { cwd: LITH }).map(f => f.replaceAll("\\", "/").replace(/\/bindgen\/linux\/[^/]+$/, "/src/gen")));
+  assert.deepEqual([...dirs].sort(), GENERATED);
 });
 
 for (const generated of GENERATED) test(`${generated}: the D-Bus bindings equal a regeneration`, { skip }, () => {
@@ -28,7 +29,7 @@ for (const generated of GENERATED) test(`${generated}: the D-Bus bindings equal 
     assert.equal(r.status, 0, `${script}: ${r.stdout}${r.stderr}`);
   }
   const fresh = join(out.path, "src/gen");
-  assert.deepEqual(modules(fresh), modules(join(LITH, generated)), "a module without a script in bindgen/linux");
+  assert.deepEqual(linuxFiles(fresh), linuxFiles(join(LITH, generated)), "a module without a script in bindgen/linux");
   const again = `is not what the generator writes: run the scripts in ${generated.replace("src/gen", "bindgen/linux")}`;
   for (const file of readdirSync(fresh)) assert.equal(readFileSync(join(LITH, generated, file), "utf8"), readFileSync(join(fresh, file), "utf8"), `${generated}/${file} ${again}`);
 });

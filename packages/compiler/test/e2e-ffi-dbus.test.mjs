@@ -51,7 +51,7 @@ describe("dbus of lith:ffi", () => {
 
   it("the classes that bindgen writes for UPower", { skip }, async () => {
     const xml = join(LITH, "packages/device/bindgen/linux/org.freedesktop.UPower.Device.xml");
-    const { code, output } = await runLith(["bindgen", "dbus", xml, "--ffi", "--roots", "org.freedesktop.UPower.Device,Properties", "-o", dir.path, "--name", "again.gen.ts"]);
+    const { code, output } = await runLith(["bindgen", "dbus", xml, "--roots", "org.freedesktop.UPower.Device,Properties", "-o", dir.path, "--name", "again.gen.ts"]);
     assert.equal(code, 0, output);
     assert.equal(readFileSync(join(dir.path, "again.gen.ts"), "utf8"), readFileSync(join(DBUS, "upower.gen.ts"), "utf8"), "tests/dbus/upower.gen.ts is not what the generator writes");
     assert.equal(runProgram(build("battery"), [], { env: env(bus.address) }), expected("battery"));
@@ -78,6 +78,36 @@ describe("dbus of lith:ffi", () => {
     writeFileSync(join(dir.path, "example.ts"), example);
     const said = [...example.matchAll(/console\.log\(.*\); \/\/ (.*)$/gm)].map(m => m[1] + "\n").join("");
     assert.equal(runProgram(build("example"), [], { env: env(bus.address) }), said);
+  });
+
+  it("method timeout overrides the connection timeout", { skip }, () => {
+    writeFileSync(join(dir.path, "timeouts.ts"), `import { dbus } from "lith:ffi";
+async function main() {
+  using server = await dbus.session();
+  using _svc = server.export("/t", "a.Timeout", {
+    methods: {
+      Hang: { arguments: [], return: "", call: () => new Promise<void>(() => {}) },
+      Slow: { arguments: [], return: "s", call: () => new Promise<string>(r => setTimeout(() => r("ok"), 250)) },
+    },
+  });
+  using unlimited = await dbus.session();
+  const u = unlimited.object(server.uniqueName, "/t").interface("a.Timeout");
+  try { await u.method("Hang", { arguments: [], return: "", timeout: 150 })(); }
+  catch (e) { console.log("hang", e instanceof dbus.DBusError ? e.name : String(e)); }
+  using tight = await dbus.session({ timeout: 100 });
+  const t = tight.object(server.uniqueName, "/t").interface("a.Timeout");
+  try { await t.method("Slow", { arguments: [], return: "s" })(); }
+  catch (e) { console.log("tight", e instanceof dbus.DBusError ? e.name : String(e)); }
+  console.log("override", await t.method("Slow", { arguments: [], return: "s", timeout: 2000 })());
+  try { u.method("Hang", { arguments: [], return: "", timeout: 0 }); }
+  catch (e) { console.log("zero", e instanceof RangeError); }
+}
+await main();
+`);
+    assert.equal(
+      runProgram(build("timeouts"), [], { env: env(bus.address) }),
+      "hang org.freedesktop.DBus.Error.NoReply\ntight org.freedesktop.DBus.Error.NoReply\noverride ok\nzero true\n",
+    );
   });
 
   it("the types follow from the signatures", async () => {

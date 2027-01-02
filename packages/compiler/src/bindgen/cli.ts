@@ -5,7 +5,6 @@ import { categoriesOf, emitObjcClasses, parseDeclarations, type Headers, type Ob
 import { reachable } from "./closure.ts";
 import { emitTs, RUNTIME_FILES, vendoredRuntime } from "./emit-ts.ts";
 import { IrError, ScopeNamer, Unsupported, parseIr, memberId, type Ir } from "./ir.ts";
-import { emitDBusExportDecls, emitDBusTable, lowerDBus, type DBusLowered } from "./dbus/dbus-lower.ts";
 import { chosen, emitDBusClasses, type DBusClasses } from "./dbus/dbus-emit.ts";
 import { DBusXmlError, parseIntrospection } from "./dbus/dbus-xml.ts";
 import { emitJni, emitJniModule } from "./jvm/jni-emit.ts";
@@ -54,13 +53,9 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       Clang reads the headers of the SDK that xcrun names. A class has the methods of the classes above it up to NSObject, and those of its categories. A name joins the parts of a selector:
       parser:foundCharacters: is parserFoundCharacters. Name the methods of a protocol with --members: each of them has to have a function, and a delegate without a method is not one with an
       empty one. --main: the class belongs to the main thread, so its members return promises.
-  lith bindgen dbus <introspection.xml> --roots <class or interface name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--export-decls | --ffi]
-      Projects from D-Bus Introspection XML (interface → class, method / property / signal → Promise): the same .gen.ts and other outputs, plus the member table
-      <file>.dbus.gen.ts (the D-Bus Transport sends and receives by signature through the built-in Wire core; no native code); members that cannot be projected are listed one by one.
-      With a single interface in the file the module name defaults to its class name; otherwise --module is needed.
-      --export-decls: also writes <file>.dbus-export.gen.ts (DBUS_EXPORT_DECLS: the export declaration text of each root interface, passed to DBusExporter.register of @typelith/bindgen-dbus,
-      so the program can act as the server).
-      --ffi: writes only <file>.gen.ts, with a class for each root over dbus of lith:ffi: no Transport, no member table and no runtime.
+  lith bindgen dbus <introspection.xml> --roots <class or interface name,…> [-o <output directory>] [--name <file.gen.ts>] [--members <class>=<member,…>]… [--timeouts]
+      Projects from D-Bus Introspection XML to classes over dbus of lith:ffi: no Transport, no member table and no runtime.
+      --timeouts adds an optional per-call timeout parameter to generated methods.
   lith bindgen android <.jar|.aar|.class> --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--jni-out <directory>]
                        [--members <class>=<member,…>]… [--cast <class>.<method>=<target class>]…
                        [--weave <abstract class>]… [--listener <class>.<add method>=<remove method>]…
@@ -151,8 +146,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   let batch = true;
   const projected = new Map<string, Set<string>>();
   let packageMode = false;
-  let exportDecls = false;
   let ffi = false;
+  let timeouts = false;
   let imports: SymbolDecl[] = [];
   let data: DataDecl[] = [];
   let library: string | undefined;
@@ -201,9 +196,9 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     else if (frontend === "c" && a === "--library") library = value();
     else if ((frontend === "c" || frontend === "objc") && a === "--") { clangArgs = argv.slice(i + 1); break; }
     else if ((frontend === "swift" || frontend === "c" || frontend === "objc") && a === "--platform") platform = value();
-    else if (frontend !== "ir" && a === "--module") module = value();
-    else if (frontend === "dbus" && a === "--export-decls") exportDecls = true;
-    else if ((frontend === "dbus" || frontend === "android" || frontend === "objc") && a === "--ffi") ffi = true;
+    else if (frontend !== "ir" && frontend !== "dbus" && a === "--module") module = value();
+    else if ((frontend === "android" || frontend === "objc") && a === "--ffi") ffi = true;
+    else if (frontend === "dbus" && a === "--timeouts") timeouts = true;
     else if (frontend === "android" && a === "--jni-out") nativeOut = value();
     else if ((frontend === "android" || frontend === "winmd" || frontend === "dbus" || frontend === "swift" || frontend === "objc") && (a === "--members" || a === "--members-file")) {
       const source = value();
@@ -309,8 +304,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     }
   };
   let projection: { doc: unknown; skipped: readonly string[] };
-  let dbus: DBusLowered | undefined;
-  let dbusInterfaces: ReturnType<typeof parseIntrospection> = [];
   let notes: readonly string[] = [];
   let winrt: WinRtLowered | undefined;
   if (frontend === "winmd") {
@@ -377,34 +370,15 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     const extra = [...swiftInterfaces].map(([name, f]) => ({ name, owner: f.reexport ? owner : name, iface: read(f.path, owner) }));
     projection = lowerSwift(primary, platform as ApplePlatform, module, policies, implemented, inits, mutables, mains, extra);
   } else {
+    if (kind !== undefined) throw new BindgenUsageError("bindgen dbus: --kind is not supported");
     const interfaces = parseInput(path, () => parseIntrospection(decode(host.readFile(path))));
-    if (ffi) {
-      if (exportDecls || kind !== undefined) throw new BindgenUsageError("bindgen dbus: --ffi does not go with --export-decls or --kind");
-      const named = roots;
-      return parseInput(path, () => writeClasses(host, "dbus", out, packageMode, name ?? "linux.gen.ts", () => emitDBusClasses(chosen(interfaces, named), projected)));
-    }
-    const classOf = (i: string): string => i.slice(i.lastIndexOf(".") + 1);
-    if (module === undefined) {
-      if (interfaces.length !== 1) throw new BindgenUsageError(`bindgen dbus: ${path} has ${interfaces.length} interfaces; --module is needed`);
-      module = classOf(interfaces[0]!.name);
-    }
-    const lowered = lowerDBus(interfaces, module);
-    // a root may be named by its D-Bus interface name; a root that was refused is an error with the reason
-    roots = roots.map(r => lowered.interfaces[r] !== undefined ? r : Object.keys(lowered.interfaces).find(c => lowered.interfaces[c] === r) ?? r);
-    for (const r of roots) {
-      const why = lowered.refused[r];
-      if (why !== undefined) throw new IrError(`bindgen: root "${r}" cannot be projected: ${why}`);
-    }
-    dbus = lowered;
-    projection = lowered;
-    dbusInterfaces = interfaces;
+    const named = roots;
+    return parseInput(path, () => writeClasses(host, "dbus", out, packageMode, name ?? "linux.gen.ts", () => emitDBusClasses(chosen(interfaces, named), projected, timeouts)));
   }
   const { skipped } = projection;
   const ir = selectMembers(parseIr(projection.doc), projected, mainOwners);
   const closure = reachable(ir, roots);
   const classes = new Set(closure.decls.filter(d => d.kind === "class").map(d => d.name));
-  const exportText = exportDecls && dbus !== undefined
-    ? emitDBusExportDecls(dbusInterfaces, [...classes].map(c => dbus.interfaces[c]).filter((n): n is string => n !== undefined)) : undefined;
   const file = name ?? `${ir.platform}.gen.ts`;
   if (!/^[A-Za-z0-9_.-]+\.gen\.ts$/.test(file)) throw new BindgenUsageError(`bindgen: --name must be a <name>.gen.ts file name: ${file}`);
   const dir = host.resolvePath(out);
@@ -413,7 +387,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   // Only use the workspace runtime when the output belongs to a package that declares it.
   // Standalone SDK probes and package scaffolds remain self-contained.
   const shared = vendor === undefined ? declaresRuntime(host, dir) : !vendor;
-  let code = emitTs(closure, roots, shared, dbus !== undefined, batch);
+  let code = emitTs(closure, roots, shared, batch);
   const dispatch = <T>(table: Readonly<Record<string, T>>): Record<string, T> => {
     const selected: Record<string, T> = {};
     for (const d of closure.decls) if (d.kind === "class") for (const m of d.methods) {
@@ -459,10 +433,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     winrt = { ...winrt, members: dispatch(winrt.members) };
     const names = new Set(decls);
     tableFile(".winrt.gen.ts", emitWinRtTable(winrt, names, ir.module, roots));
-  }
-  if (dbus !== undefined) {
-    tableFile(".dbus.gen.ts", emitDBusTable(dispatch(dbus.members), classes, ir.module, roots));
-    if (exportText !== undefined) tableFile(".dbus-export.gen.ts", exportText);
   }
   if (frontend === "android") {
     const jdir = host.resolvePath(nativeOut ?? host.join(dir, "android"));

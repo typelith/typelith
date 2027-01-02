@@ -6,6 +6,7 @@
   "description": "Asks the user for a fingerprint, a face or the like, for Lapis UI programs",
   "files": ["src"],
   "lith": {
+    "ffi": true,
     "android": {
       ".": {
         "permissions": [

@@ -1,13 +1,4 @@
 <node>
- <interface name="org.freedesktop.DBus">
-  <method name="RequestName"><arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="u" direction="out"/></method>
-  <method name="ReleaseName"><arg type="s" direction="in"/><arg type="u" direction="out"/></method>
- </interface>
- <interface name="org.freedesktop.Application">
-  <method name="Activate"><arg type="a{sv}" direction="in"/></method>
-  <method name="Open"><arg type="as" direction="in"/><arg type="a{sv}" direction="in"/></method>
-  <method name="ActivateAction"><arg type="s" direction="in"/><arg type="av" direction="in"/><arg type="a{sv}" direction="in"/></method>
- </interface>
  <interface name="org.lapis.Instance">
   <method name="Forward"><arg name="args" type="as" direction="in"/><arg name="cwd" type="s" direction="in"/></method>
  </interface>

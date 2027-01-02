@@ -36,10 +36,10 @@ lith-barcode = { path = "../lith-barcode", optional = true }
 # compress, ffi, tokio). A user's root crate is written the same way
 lith = { path = "../lith", features = ["runtime"] }
 
-# lith:native:dbus (export of the built-in D-Bus wire core, used by DBusTransport of @typelith/bindgen-dbus) on Linux only
+# lith:native:secret-service (DH key exchange and AES-CBC cipher for @lapisui/keychain) on Linux only
 [target.'cfg(target_os = "linux")'.dependencies]
 lapis-av = { path = "../lapis-av", optional = true }
-lith-dbus-export = { path = "../lith-dbus-export" }
+lith-secret-service = { path = "../lith-secret-service" }
 
 # lith:native:jni (AndroidTransport of @typelith/bindgen-android calls the generic JNI dispatcher of lith-core through it) on Android only
 [target.'cfg(target_os = "android")'.dependencies]

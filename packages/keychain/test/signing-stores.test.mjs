@@ -29,15 +29,13 @@ test("Android distinguishes a locked device, invalidated key and missing provide
 test("Linux wipes every PKCS#8 buffer, including failed import and storage", async () => {
   const state = { writes: 0, bytes: null, busy: false, buffers: [] };
   const api = await importWithStubs(new URL("../src/host/signing/linux.ts", import.meta.url), {
-    "@typelith/bindgen-dbus": "export class DBusTransport {} export const SESSION = {};",
+    "@typelith/bindgen-dbus/bus": `export const sessionBus = async () => ({});`,
     "@typelith/bindgen-dbus/service": 'export const sandboxId = () => null, programName = () => "app";',
-    "../../gen/linux-signing.dbus.gen.js": "export const DBUS_MEMBERS = {};",
-    "../../gen/linux-signing.gen.js": `
-      export function installTransport() {}
-      export const DBus = { proxy: () => ({
-        async requestName() { if (state.busy) return 4; state.busy = true; return 1; },
-        async releaseName() { state.busy = false; }, async close() {},
-      }) };`,
+    "../../gen/linux.gen.js": `
+      export class DBus {
+        async requestName() { if (state.busy) return 4; state.busy = true; return 1; }
+        async releaseName() { state.busy = false; }
+      }`,
     "../linux.js": `
       export async function readSecret() {
         if (!state.bytes) return null;
@@ -156,23 +154,39 @@ test("Windows probes both KSPs, preserves the software key, and never requests p
 });
 
 test("Linux keeps each program's secrets apart, and sends one in clear only to a service without DH", async () => {
-  const state = { opened: [], refused: null, services: [] };
+  const state = { opened: [], refused: null, services: [], closedSessions: 0, plainWiped: [] };
   const api = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@typelith/bindgen-dbus": `
-      export class DBusTransport { async openSecretSession(bus, algorithm = "dh") {
-        state.opened.push(algorithm);
-        if (algorithm === "dh" && state.refused !== null) throw new Error(state.refused + ": no");
-        return { path: "/s", algorithm, close() {} };
-      } }
-      export const SECRET_PLAIN = "plain", dbusErrorName = e => String(e.message).split(": ")[0], dbusServiceAbsent = () => false, platformCode = () => null;`,
+    "lith:native:secret-service": `
+      export function start() {
+        return {
+          publicKey() { return new Uint8Array(128); },
+          finish() { return { encrypt(b) { return { parameters: new ArrayBuffer(16), value: b.slice().buffer }; }, decrypt(_p, v) { return v.slice(); }, close() {} }; },
+          close() {},
+        };
+      }`,
+    "@typelith/bindgen-dbus/bus": `export const sessionBus = async () => ({});`,
     "@typelith/bindgen-dbus/service": 'export const sandboxId = () => null, programName = () => "myapp";',
-    "../gen/linux.dbus.gen.js": "export const DBUS_MEMBERS = {};",
     "../gen/linux.gen.js": `
-      export function installTransport() {}
-      export const Item = {}, Prompt = {}, DBus = {};
-      export const Service = { proxy: () => ({ async [Symbol.asyncDispose]() {}, async readAlias() { return "/c"; } }) };
-      export const Collection = { proxy: () => ({ async [Symbol.asyncDispose]() {}, async getLocked() { return false; },
-        async searchItems(attrs) { state.services.push(attrs.get("service")); return []; } }) };`,
+      import { dbus } from "lith:ffi";
+      export class Item {}
+      export class Prompt {}
+      export class DBus {}
+      export class Session {
+        async close() { state.closedSessions++; }
+      }
+      export class Service {
+        async openSession(algorithm) {
+          state.opened.push(algorithm);
+          if (algorithm === "dh-ietf1024-sha256-aes128-cbc-pkcs7" && state.refused !== null) throw new dbus.DBusError(state.refused, "no");
+          return [algorithm === "plain" ? dbus.variant("s", "") : dbus.variant("ay", new Uint8Array(128)), "/s"];
+        }
+        async readAlias() { return "/c"; }
+      }
+      export class Collection {
+        async getLocked() { return false; }
+        async searchItems(attrs) { state.services.push(attrs.get("service")); return []; }
+        async createItem(_props, secret) { state.plainWiped.push(secret[2]); return ["/i", "/"]; }
+      }`,
   }, state);
   await api.getPassword("a");
   await api.getPassword("a", { service: "theirs" });
@@ -189,10 +203,12 @@ test("Linux keeps each program's secrets apart, and sends one in clear only to a
     assert.equal(await api.getBytes("a", { accessibility }), null);
   state.refused = "org.freedesktop.DBus.Error.NotSupported";
   state.opened = [];
-  await api.getPassword("a");
-  assert.deepEqual(state.opened, ["dh", "plain"]);
+  await api.setPassword("a", "secret");
+  assert.deepEqual(state.opened, ["dh-ietf1024-sha256-aes128-cbc-pkcs7", "plain"]);
+  assert.ok(state.plainWiped.length === 1 && state.plainWiped[0].every(b => b === 0), "plain session buffer is wiped after createItem");
   state.refused = "org.freedesktop.DBus.Error.NoReply";
   state.opened = [];
   await assert.rejects(api.getPassword("a"), { code: "INTERNAL" });
-  assert.deepEqual(state.opened, ["dh"]);
+  assert.deepEqual(state.opened, ["dh-ietf1024-sha256-aes128-cbc-pkcs7"]);
+  assert.ok(state.closedSessions >= 5);
 });

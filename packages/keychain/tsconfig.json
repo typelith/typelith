@@ -8,7 +8,7 @@
   "include": [
     "src/**/*.ts",
     "../bindgen-android/types/lith-native-jni.d.ts",
-    "../bindgen-dbus/types/lith-native-dbus.d.ts",
+    "types/lith-native-secret-service.d.ts",
     "../bindgen-windows/types/lith-native-winrt.d.ts",
     "../std/lith-modules.d.ts"
   ]

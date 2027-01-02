@@ -12,14 +12,11 @@
 //!   and signals to a handler, and method calls addressed to us to a method handler.
 //! * [`server`]: exporting objects — declared interfaces, argument checking, `Properties`, `Introspectable`,
 //!   `Peer` (the AT-SPI2 adapter of `lapis-host` runs on it).
-//! * [`bincode`]: the signature-driven conversion between a `lith bindgen` Bincode-LE buffer (what a generated `.gen.ts`
-//!   writes and reads) and a D-Bus body, so a new system API needs no rebuilt `.a`: the TS side sends the signature.
 #![forbid(unsafe_code)]
 // A socket has no value there, and the compiler sees that what follows one is never reached.
 #![cfg_attr(not(unix), allow(unreachable_code, unused_variables))]
 
 pub mod auth;
-pub mod bincode;
 pub mod client;
 pub mod conn;
 pub mod fd;

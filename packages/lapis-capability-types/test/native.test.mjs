@@ -16,7 +16,7 @@ import { lithLib } from "./support/libraries.mjs";
 import { nativeAppModules } from "./support/native-modules.mjs";
 
 const packages = resolve(import.meta.dirname, "../..");
-// the native modules (lith:native:dbus, …) exactly as the driver derives them from the prefix's liblith.a manifest
+// the native modules (lith:native:secret-service, …) exactly as the driver derives them from the prefix's liblith.a manifest
 const appModules = nativeAppModules();
 const entries = ["picker", "keychain", "keychain/biometric", "keychain/signing", "device", "device/power", "device/network", "passkeys"];
 
@@ -29,7 +29,7 @@ const laterPackages = [
 ];
 
 // The Linux, Android and Windows hosts of the packages below are real implementations: they use platform modules (lith:fs, lith:ffi,
-// lith:native:dbus / jni / winrt), so those targets compile with lib "lith" (plus "lith.ffi" on Windows) and do not pull in the #native stub.
+// lith:native:secret-service / jni / winrt), so those targets compile with lib "lith" (plus "lith.ffi" on Windows) and do not pull in the #native stub.
 
 for (const group of [laterPackages, entries, ["app", "browser", "share", "clipboard"]]) {
 test("Lith checks public entry points with the native standard library " + group.join(", "), async t => {

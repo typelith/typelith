@@ -6,12 +6,12 @@ import { join, resolve } from 'node:path';
 import { run } from 'node:test';
 
 const lith = resolve(import.meta.dirname, '../..');
-const packages = ['bindgen-dbus', 'shortcut', 'notifications', 'clipboard', 'tray', 'keychain', 'picker', 'browser', 'app', 'window', 'share', 'device', 'biometrics',
+const packages = ['shortcut', 'notifications', 'clipboard', 'tray', 'keychain', 'picker', 'browser', 'app', 'window', 'share', 'device', 'biometrics',
   'camera', 'bluetooth', 'sensors', 'location', 'passkeys'];
 const windowProbe = name => [name, () => command(process.execPath, ['--no-warnings', `tests/lapis-probe/linux-window/${name}.mjs`], /^(PASS|FAIL|NOT RUN)\s+(.*)$/)];
 const cargo = (name, ...args) => [name, () => command('cargo', ['test', '--locked', ...args], /^test (.*?) \.\.\. (ok|FAILED|ignored.*)$/)];
 const steps = [
-  ...packages.map(pkg => [pkg, () => nodeTests(globSync(`packages/${pkg}/test/${pkg === 'bindgen-dbus' ? 'e2e' : 'linux'}*.test.mjs`, { cwd: lith }).sort())]),
+  ...packages.map(pkg => [pkg, () => nodeTests(globSync(`packages/${pkg}/test/linux*.test.mjs`, { cwd: lith }).sort())]),
   ['picker saved-file', () => nodeTests(['packages/picker/test/saved-file.test.mjs'])],
   ['picker android-document', () => nodeTests(['packages/picker/test/android-document.test.mjs'])], // needs a JDK, no device
   ['bindgen-android input-connection', () => nodeTests(['packages/bindgen-android/test/input-connection.test.mjs'])], // the same
@@ -19,7 +19,7 @@ const steps = [
   ...['linux_x11', 'linux_x11_fake', 'linux_wayland_window', 'linux_xim', 'linux_clipboard', 'linux_clipboard_wayland', 'linux_scheme', 'linux_scheme_late', 'atspi_daemon'].map(t =>
     cargo('lapis-host ' + t, '-p', 'lapis-host', '--test', t, '--', '--include-ignored', '--test-threads=1')),
   ...['daemon', 'exports', 'fds'].map(t => cargo('lith-dbus ' + t, '-p', 'lith-dbus', '--test', t, '--', '--include-ignored', '--test-threads=1')),
-  cargo('lith-dbus-export secret', '-p', 'lith-dbus-export', '--test', 'secret', '--', '--include-ignored', '--test-threads=1'),
+  cargo('lith-secret-service', '-p', 'lith-secret-service', '--lib'),
 ];
 steps.push(['lapis-kit scroll-window', () => command(process.execPath, ['--no-warnings', 'packages/lapis-kit/test/scroll-window-e2e.mjs'], /^(PASS|FAIL|NOT RUN)\s+(.*)$/)]);
 steps.splice(3, 0, windowProbe('xvfb-e2e'), ...['idle-e2e', 'close-e2e', 'typing-e2e', 'rich-e2e'].map(windowProbe));

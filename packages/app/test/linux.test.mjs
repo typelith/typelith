@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import {
   autostartEntry, autostartStatusOf, clockFor, clockOf, entryName, execWord, fileUri, languageOf, launchTargets, measurementOf, tagOf, zoneOf,
 } from "../src/host/linux-map.ts";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { buildLinuxProgram } from "../../../tests/linux-env/harness.mjs";
 import { sessionSkip, startSession } from "../../../tools/platform-env/linux-session.mjs";
 
@@ -132,4 +133,18 @@ test("N-07 desktop entry rejects embedded record separators in any field", () =>
     assert.throws(() => autostartEntry("app", bad, []));
     assert.throws(() => autostartEntry("app", "app", [bad]));
   }
+});
+
+test("openUrl without a session bus rejects with PlatformError UNSUPPORTED_OS", async () => {
+  const { openUrl } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+    "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
+    "@typelith/bindgen-dbus/portal": true,
+    "./bus.js": `import { dbus } from "lith:ffi"; export const sessionBus = () => Promise.reject(new dbus.DBusError("org.freedesktop.DBus.Error.NoServer", "no session bus"));`,
+    "../gen/linux.gen.js": "export class OpenURI {}",
+    "./linux-autostart.js": "export const autostartStatus = () => {}, setAutostart = () => {};",
+    "./linux-files.js": "export const deepLinks = () => {}, dirs = () => {}, info = () => {}, openItems = () => {}, revealFile = () => {};",
+    "./linux-locale.js": "export const locale = () => {}, watchLocale = () => {};",
+    "./linux-instance.js": "export const acquireSingleInstance = () => {};",
+  }, {});
+  await assert.rejects(openUrl("https://example.org"), { name: "PlatformError", code: "UNSUPPORTED_OS" });
 });

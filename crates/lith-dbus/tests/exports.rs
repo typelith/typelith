@@ -5,7 +5,7 @@
 #![cfg(target_os = "linux")]
 use lith_dbus::client::Client;
 use lith_dbus::conn::{Connection, MatchRule};
-use lith_dbus::exports::{Event, Exporter};
+use lith_dbus::exports::{Declaration, Event, Exporter};
 use lith_dbus::wire::Value;
 use lith_dbus::{Error, Fd, Message};
 use std::io::{Read, Write};
@@ -16,16 +16,22 @@ use std::time::Duration;
 mod support;
 use support::start_bus;
 
-const PLAYER: &str = "
-interface org.example.Player
-method Add ii i
-method Open s h          # answers with a descriptor
-method Quit - -
-property Volume d rw
-property Title s r
-property Art s r          # never set: GetAll goes without it
-signal Played s
-";
+fn player_decl() -> Declaration {
+    Declaration {
+        name: "org.example.Player".into(),
+        methods: vec![
+            ("Add".into(), "ii".into(), "i".into()),
+            ("Open".into(), "s".into(), "h".into()), // answers with a descriptor
+            ("Quit".into(), String::new(), String::new()),
+        ],
+        properties: vec![
+            ("Volume".into(), "d".into(), true),
+            ("Title".into(), "s".into(), false),
+            ("Art".into(), "s".into(), false), // never set: GetAll goes without it
+        ],
+        signals: vec![("Played".into(), "s".into())],
+    }
+}
 
 #[test]
 fn an_object_answered_from_another_thread() {
@@ -35,10 +41,11 @@ fn an_object_answered_from_another_thread() {
     let (tx, rx) = mpsc::channel::<Event>();
     let tx = parking_lot::Mutex::new(tx);
     let ex = Exporter::new(service.clone(), Box::new(move |e| tx.lock().send(e).unwrap()));
-    ex.register("/player", PLAYER).unwrap();
-    assert!(ex.register("/player", PLAYER).is_err(), "twice");
-    assert!(ex.register("bad path", PLAYER).is_err());
-    assert!(ex.register("/x", "interface org.example.X\nmethod M zz -").is_err());
+    let player = player_decl();
+    ex.declare("/player", &player).unwrap();
+    assert!(ex.declare("/player", &player).is_err(), "twice");
+    assert!(ex.declare("bad path", &player).is_err());
+    assert!(ex.declare("/x", &Declaration { name: "org.example.X".into(), methods: vec![("M".into(), "zz".into(), String::new())], ..Default::default() }).is_err());
     ex.set_property("/player", "org.example.Player", "Volume", Value::F64(0.5)).unwrap();
     ex.set_property("/player", "org.example.Player", "Title", Value::str("Song")).unwrap();
     assert!(ex.set_property("/player", "org.example.Player", "Volume", Value::str("loud")).is_err());
@@ -126,7 +133,7 @@ fn an_object_answered_from_another_thread() {
 
     let sets = worker.join().unwrap();
     assert_eq!(sets, vec![("Volume".to_owned(), Value::F64(0.9))]);
-    ex.unregister("/player");
+    ex.withdraw("/player", "org.example.Player");
     assert!(matches!(call(&mut me, "org.example.Player", "Add", &[Value::I32(1), Value::I32(2)]), Err(Error::Remote { ref name, .. }) if name.ends_with("UnknownObject")));
 }
 
@@ -140,7 +147,7 @@ fn a_call_to_an_object_that_went_away_is_answered() {
         let (tx, rx) = mpsc::channel::<Event>();
         let tx = parking_lot::Mutex::new(tx);
         let ex = Exporter::new(service.clone(), Box::new(move |e| _ = tx.lock().send(e)));
-        ex.register("/player", PLAYER).unwrap();
+        ex.declare("/player", &player_decl()).unwrap();
         (ex, rx)
     };
     let quit = || {
@@ -162,10 +169,10 @@ fn a_call_to_an_object_that_went_away_is_answered() {
     let (first, calls) = exporter();
     let answer = quit();
     let Event::Call { id, .. } = calls.recv_timeout(wait).unwrap() else { panic!() };
-    first.unregister("/player");
+    first.withdraw("/player", "org.example.Player");
     unknown(answer, "unregistered");
     first.complete(id, Ok(vec![]), vec![]).unwrap();
-    first.register("/player", PLAYER).unwrap();
+    first.declare("/player", &player_decl()).unwrap();
 
     // a second exporter goes away with a call waiting: the first gets the calls again
     let (second, second_calls) = exporter();

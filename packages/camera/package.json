@@ -6,6 +6,7 @@
   "description": "Camera capture, live previews and barcode scanning for Lapis UI programs",
   "files": ["src", "types"],
   "lith": {
+    "ffi": true,
     "android": {
       ".": {
         "permissions": [

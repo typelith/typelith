@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The native seam of `lith bindgen` modules: @typelith/bindgen-runtime/transport, also copied next to generated `.gen.ts` modules with
 // bincode-le.ts (driver bindgen command; this file imports nothing so it can be copied as is). A platform backend
-// (the Swift @_cdecl thunks, JNI, COM / WinRT, D-Bus) implements `Transport` once; generated code never calls the
+// (the Swift @_cdecl thunks, JNI, COM / WinRT) implements `Transport` once; generated code never calls the
 // platform directly. Every request and reply is one Bincode-LE buffer plus its attachment table. A reply envelope is
 // u8 0 + the result, or u8 1 + str code + str message (a PlatformError). Method ids are "<module>:<Class>.<method>" /
 // "<module>:<function>" strings: content-addressed, so a re-generated module never shifts another method's id.
@@ -77,9 +77,9 @@ export class PlatformError extends Error {
     this.name = "PlatformError";
     this.code = code;
   }
-  /** The code a native reply carries; an unknown one is taken as a D-Bus error name (DBusRemoteError, code INTERNAL). */
+  /** The code a native reply carries; an unknown one becomes INTERNAL. */
   static fromWire(code: string, message: string): PlatformError {
-    return CODES.includes(code) ? new PlatformError(code as PlatformErrorCode, message) : new DBusRemoteError(code, message);
+    return CODES.includes(code) ? new PlatformError(code as PlatformErrorCode, message) : new PlatformError("INTERNAL", code + ": " + message);
   }
 }
 
@@ -129,14 +129,5 @@ export class BatchSlot<T> implements SlotRef {
   get(): T {
     if (!this.done) throw new PlatformError("INTERNAL", "the batch has not run");
     return this.result as T;
-  }
-}
-
-/** A remote D-Bus error name is a wire field, independent of the human-readable message. */
-export class DBusRemoteError extends PlatformError {
-  readonly remoteName: string;
-  constructor(name: string, message: string) {
-    super("INTERNAL", name + ": " + message);
-    this.remoteName = name;
   }
 }

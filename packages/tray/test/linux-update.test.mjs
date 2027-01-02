@@ -2,33 +2,43 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
-const wire = new URL("../../bindgen-dbus/src/wire.ts", import.meta.url).href;
-// linux-menu.ts and linux-wire.ts write through @typelith/bindgen-dbus, whose index binds native modules that exist only inside a lith build; its wire format does not.
-registerHooks({ resolve: (specifier, context, next) => specifier === "@typelith/bindgen-dbus" && context.parentURL?.includes("/tray/src/host/linux-") ? { url: "data:text/javascript," + encodeURIComponent(`export * from ${JSON.stringify(wire)}; export class DBusError extends Error {}`), shortCircuit: true } : next(specifier, context) });
-const text = bytes => new TextDecoder().decode(bytes);
 const icon = name => ({ mimeType: "image/png", openStream: async () => new Blob([name]).stream() });
 
 async function bus() {
   const state = { shown: new Map(), signals: [], steps: 0, failAt: -1 };
   const step = () => { if (state.steps++ === state.failAt) throw new Error("the bus is away"); };
-  state.exporter = {
-    register() {}, unregister() {}, close() {},
-    setProperty(path, iface, name, signature, value) { step(); state.shown.set(iface.split(".").at(-1) + "." + name, text(value)); },
-    emit(path, iface, name) { step(); state.signals.push(name); },
+  const fakeBus = {
+    closed: false,
+    export(_path, iface, def) {
+      const short = iface.split(".").at(-1);
+      for (const [name, prop] of Object.entries(def.properties ?? {})) state.shown.set(`${short}.${name}`, prop.value);
+      const closed = Promise.withResolvers();
+      return {
+        closed: closed.promise,
+        set(name, value) { step(); state.shown.set(`${short}.${name}`, value); },
+        emit(name) { step(); state.signals.push(name); },
+        [Symbol.dispose]() { closed.resolve(); },
+      };
+    },
+    async requestName(name) { return { name, async release() {} }; },
   };
-  const dbus = `
-    export * from ${JSON.stringify(wire)}; export class DBusError extends Error {}
-    export class DBusTransport { exportObjects() { return state.exporter; } async close() {} }
-    export const dbusServiceAbsent = () => false, platformCode = () => null;`;
+  state.bus = fakeBus;
   const { createTray } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@typelith/bindgen-dbus": dbus,
+    "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => state.bus;`,
     "@typelith/bindgen-dbus/service": `export const programName = () => "app", republish = async () => {};`,
-    "../gen/linux.dbus.gen.js": `export const DBUS_MEMBERS = {};`,
-    "../gen/linux.dbus-export.gen.js": `export const DBUS_EXPORT_DECLS = {};`,
-    "../gen/linux.gen.js": `export const DBus = { proxy: () => ({ async onNameOwnerChanged() {}, async requestName() { return 1; }, async nameHasOwner() { return false; }, async releaseName() {} }) }, StatusNotifierWatcher = {}, installTransport = () => {};`,
+    "../gen/linux.gen.js": `
+      export class DBus {
+        nameHasOwner = async () => false;
+        onNameOwnerChanged = opts => {
+          const done = Promise.withResolvers();
+          const stop = () => done.resolve({ done: true, value: undefined });
+          opts?.signal?.addEventListener("abort", stop);
+          return { next: () => done.promise, return: async () => (stop(), { done: true, value: undefined }), [Symbol.dispose]: stop, [Symbol.asyncIterator]() { return this; } };
+        };
+      }
+      export class StatusNotifierWatcher {}`,
   }, state);
   return { createTray, state };
 }
@@ -63,7 +73,7 @@ test("a refused update changes neither what the item shows nor what a later upda
   const { createTray, state } = await bus();
   const item = id => ({ id, title: id });
   const tray = await createTray({ icon: icon("first"), title: "Old", tooltip: "tip", menu: [item("a")] });
-  const dir = state.shown.get("StatusNotifierItem.IconThemePath").slice(8), files = () => readdirSync(dir).length;
+  const dir = state.shown.get("StatusNotifierItem.IconThemePath"), files = () => readdirSync(dir).length;
   const before = new Map(state.shown);
   const change = { icon: icon("second"), title: "New", tooltip: "other", menu: [], menuOnLeftClick: true };
   let refused = 0;

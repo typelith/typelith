@@ -13,7 +13,9 @@ test("Windows loopback allows undefined state (rejects only empty string) and Li
   `);
   const linuxStub = "data:text/javascript," + encodeURIComponent(`
     export const currentLifecycle = () => undefined;
-    export const OpenURI = {}, SESSION = {}, PORTAL = "", PORTAL_PATH = "";
+    export const dbus = { variant: (s, v) => ({ signature: s, value: v }) };
+    export const sessionBus = async () => ({ closed: false });
+    export const OpenURI = class {}, PORTAL = "", PORTAL_PATH = "";
     export const busError = (e) => { const err = new Error("wrapped:" + e.message); err.code = "INTERNAL"; return err; };
     export const portalRequest = async () => ({ code: 0 });
     export const responseError = () => undefined;
@@ -22,7 +24,7 @@ test("Windows loopback allows undefined state (rejects only empty string) and Li
     resolve(specifier, context, next) {
       if (specifier === "lith:http") return { url: httpStub, shortCircuit: true };
       if (context.parentURL?.includes("/browser/src/host/linux.ts") &&
-          ["@lapisui/core/window-runtime", "../gen/linux.gen.js", "./linux-dbus.js", "./linux-portal.js"].includes(specifier)) {
+          ["lith:ffi", "@lapisui/core/window-runtime", "../gen/linux.gen.js", "@typelith/bindgen-dbus/bus", "@typelith/bindgen-dbus/errors", "@typelith/bindgen-dbus/portal"].includes(specifier)) {
         return { url: linuxStub, shortCircuit: true };
       }
       return next(specifier, context);
@@ -67,11 +69,11 @@ test("a session aborted while its server starts opens no browser and closes the 
   const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
   for (const host of ["loopback", "linux", "android"]) {
     const state = { started: Promise.withResolvers(), log: [] };
-    const nothing = `export const OpenURI = {}, SESSION = {}, PORTAL = "", PORTAL_PATH = "", busError = e => e, responseError = () => undefined, portalRequest = async () => { state.log.push("open"); return { code: 0 }; };`;
+    const nothing = `export const dbus = { variant: (s, v) => ({ signature: s, value: v }) }, sessionBus = async () => ({ closed: false }), OpenURI = class {}, PORTAL = "", PORTAL_PATH = "", busError = e => e, responseError = () => undefined, portalRequest = async () => { state.log.push("open"); return { code: 0 }; };`;
     const module = await importWithStubs(new URL(`../src/host/${host}.ts`, import.meta.url), {
       "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
       "lith:http": `export const serve = async () => { await state.started.promise; return { port: 1, async close() { state.log.push("closed"); } }; };`,
-      "../gen/linux.gen.js": nothing, "./linux-dbus.js": nothing, "./linux-portal.js": nothing,
+      "lith:ffi": nothing, "../gen/linux.gen.js": nothing, "@typelith/bindgen-dbus/bus": nothing, "@typelith/bindgen-dbus/errors": nothing, "@typelith/bindgen-dbus/portal": nothing,
       "./android-bridge.js": `export const applicationContext = () => ({ getPackageManager: () => ({ close() {}, resolveService: () => undefined, queryIntentServices: () => [] }), startActivity() { state.log.push("open"); } });`,
       "../gen/android.gen.js": `
         const intent = { close() {}, setData() {}, addFlags() {}, putExtrasBundle() {}, setPackage() {}, addCategory() {} };
@@ -97,11 +99,13 @@ test("Linux auth stops waiting for the redirect when its window closes or the ca
     const linux = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
       "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
       "lith:http": "export const serve = async () => ({ port: 1, async close({ force }) { if (force) state.closed++; } });",
-      "../gen/linux.gen.js": "export const OpenURI = {};",
-      "./linux-dbus.js": "export const SESSION = {}, busError = e => e;",
-      "./linux-portal.js": `
+      "lith:ffi": "export const dbus = { variant: (s, v) => ({ signature: s, value: v }) };",
+      "@typelith/bindgen-dbus/bus": "export const sessionBus = async () => ({ closed: false });",
+      "../gen/linux.gen.js": "export const OpenURI = class {};",
+      "@typelith/bindgen-dbus/errors": "export const busError = e => e;",
+      "@typelith/bindgen-dbus/portal": `
         export const PORTAL = "", PORTAL_PATH = "", responseError = () => undefined;
-        export async function portalRequest(call, opts) {
+        export async function portalRequest(_call, opts) {
           state.opened.resolve(opts.signal);
           return { code: 0 };
         }`,

@@ -1,8 +1,14 @@
-// `lith bindgen dbus --ffi`: interfaces as classes over `dbus` of lith:ffi. What is written here uses public names only, so it is
+// `lith bindgen dbus`: interfaces as classes over `dbus` of lith:ffi. What is written here uses public names only, so it is
 // what a person would write by hand.
 import { Unsupported, ScopeNamer, canDeclareMember, isIdent, skipUnsupported } from "../ir.ts";
-import { camel, pascal } from "./dbus-lower.ts";
 import { NO_REPLY, parseDBusType, type DArg, type DInterface, type DType } from "./dbus-xml.ts";
+
+/** `parent_window` / `app-name` / `Version` → `parentWindow` / `appName` / `version`. */
+export function camel(s: string): string {
+  const parts = s.split(/[_\-]+/).filter(p => p !== "");
+  return parts.map((p, i) => i === 0 ? p[0]!.toLowerCase() + p.slice(1) : p[0]!.toUpperCase() + p.slice(1)).join("");
+}
+export const pascal = (s: string): string => { const c = camel(s); return c === "" ? c : c[0]!.toUpperCase() + c.slice(1); };
 
 const BASIC: Readonly<Record<string, string>> = { b: "boolean", s: "string", o: "string", g: "string", h: "dbus.FileDescriptor" };
 
@@ -25,8 +31,8 @@ const quoted = (text: string): string => JSON.stringify(text);
 
 export interface DBusClasses { readonly code: string; readonly count: number; readonly skipped: readonly string[] }
 
-/** `members`: for a class the names of the members that are wanted; without an entry all are. */
-export function emitDBusClasses(interfaces: readonly DInterface[], members: ReadonlyMap<string, ReadonlySet<string>>): DBusClasses {
+/** `members`: for a class the names of the members that are wanted; without an entry all are. `timeouts`: add a per-call timeout option to generated methods. */
+export function emitDBusClasses(interfaces: readonly DInterface[], members: ReadonlyMap<string, ReadonlySet<string>>, timeouts = false): DBusClasses {
   const unused = [...members.keys()].filter(cls => !interfaces.some(i => classOf(i.name) === cls));
   if (unused.length > 0) throw new Unsupported(`--members names ${unused.join(", ")}, which is no root`);
   const skipped: string[] = [], out = [
@@ -57,9 +63,15 @@ export function emitDBusClasses(interfaces: readonly DInterface[], members: Read
     for (const m of i.methods) add(camel(m.name), m.name, () => {
       const ins = m.args.filter(a => a.direction === "in"), outs = m.args.filter(a => a.direction === "out"), names = namesOf(ins), noReply = m.annotations[NO_REPLY] === "true";
       if (noReply && outs.length > 0) throw new Unsupported("NoReply with out-arguments");
-      const params = ins.map((a, k) => `${names[k]}: ${typeOf(parseDBusType(a.type), true)}`).join(", ");
+      const opt = names.includes("options") ? "$options" : "options";
+      const list = ins.map((a, k) => `${names[k]}: ${typeOf(parseDBusType(a.type), true)}`);
+      if (timeouts && !noReply) list.push(`${opt}?: { readonly timeout?: number }`);
+      const params = list.join(", ");
       const result = outs.length === 0 ? "void" : outs.length === 1 ? typeOf(parseDBusType(outs[0]!.type), false) : tuple(outs);
-      const definition = `{ arguments: [${ins.map(a => quoted(a.type)).join(", ")}], return: ${quoted(outs.map(a => a.type).join(""))}${noReply ? ", noReply: true" : ""} }`;
+      const base = `arguments: [${ins.map(a => quoted(a.type)).join(", ")}], return: ${quoted(outs.map(a => a.type).join(""))}${noReply ? ", noReply: true" : ""}`;
+      const definition = timeouts && !noReply
+        ? `${opt}?.timeout === undefined ? { ${base} } : { ${base}, timeout: ${opt}.timeout }`
+        : `{ ${base} }`;
       return `(${params}): Promise<${result}> { return this.#interface.method(${quoted(m.name)}, ${definition})(${names.join(", ")}); }`;
     });
     for (const p of i.properties) {

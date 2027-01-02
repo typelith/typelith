@@ -133,31 +133,41 @@ test("linux-keepawake cleans up timer, D-Bus match, and AbortSignal listeners on
   const state = { matchClosed: 0, dbusClosed: 0, answer: null };
   globalThis.__lithTestKeepAwake = state;
   const genStub = "data:text/javascript," + encodeURIComponent(`
-    export const Request = {
-      proxy() {
-        return {
-          async onResponse(cb) {
-            globalThis.__lithTestKeepAwake.answer = cb;
-            return { async close() { globalThis.__lithTestKeepAwake.matchClosed++; } };
-          },
-          async dbusClose() { globalThis.__lithTestKeepAwake.dbusClosed++; },
+    export class Request {
+      onResponse(opts) {
+        const queued = []; let wait; let done = false;
+        const end = () => { if (done) return; done = true; globalThis.__lithTestKeepAwake.matchClosed++; wait?.resolve({ done: true, value: undefined }); wait = undefined; };
+        if (opts?.signal?.aborted) end();
+        else opts?.signal?.addEventListener("abort", end, { once: true });
+        globalThis.__lithTestKeepAwake.answer = (code) => {
+          if (done) return;
+          const v = [code, new Map()];
+          if (wait) { const r = wait; wait = undefined; r.resolve({ done: false, value: v }); }
+          else queued.push(v);
         };
-      },
-    };
-    export const Inhibit = {
-      proxy() { return { async inhibit() {} }; },
-    };
+        return {
+          async next() { if (queued.length) return { done: false, value: queued.shift() }; if (done) return { done: true, value: undefined }; wait = Promise.withResolvers(); return wait.promise; },
+          async return() { end(); return { done: true, value: undefined }; },
+          [Symbol.dispose]() { end(); },
+          [Symbol.asyncIterator]() { return this; },
+        };
+      }
+      async close() { globalThis.__lithTestKeepAwake.dbusClosed++; }
+    }
+    export class Inhibit {
+      async inhibit() {}
+    }
   `);
-  const dbusStub = "data:text/javascript," + encodeURIComponent(`
-    export const SESSION = 0;
-    export const transport = { uniqueName: () => ":1.42" };
-    export function busError(err) { return err; }
-  `);
+  const ffiStub = "data:text/javascript," + encodeURIComponent(`export const dbus = { variant: (s, v) => ({ signature: s, value: v }) };`);
+  const busStub = "data:text/javascript," + encodeURIComponent(`export const sessionBus = async () => ({ uniqueName: ":1.42", closed: false });`);
+  const errStub = "data:text/javascript," + encodeURIComponent(`export function busError(err) { return err; }`);
   const hook = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/device/src/host/power/linux-keepawake.ts")) {
+        if (specifier === "lith:ffi") return { url: ffiStub, shortCircuit: true };
         if (specifier === "../../gen/linux.gen.js") return { url: genStub, shortCircuit: true };
-        if (specifier === "../linux-dbus.js") return { url: dbusStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/bus") return { url: busStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/errors") return { url: errStub, shortCircuit: true };
       }
       return next(specifier, context);
     },

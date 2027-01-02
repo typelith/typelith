@@ -1,17 +1,18 @@
-// Linux: org.freedesktop.Notifications on the session bus. The proxy comes from ../gen/linux.gen.ts (`lith
-// bindgen dbus` of bindgen/linux/org.freedesktop.Notifications.xml) and runs through @typelith/bindgen-dbus. The specification has no
+// Linux: org.freedesktop.Notifications on the session bus. The class comes from ../gen/linux.gen.ts (`lith
+// bindgen dbus` of bindgen/linux/org.freedesktop.Notifications.xml). The specification has no
 // permission model (always "granted" while a server is there; no server → UNSUPPORTED_OS), no channels (a channel is
 // its importance → the urgency hint), and no durable cold-start journal: an Interaction is delivered to the live feed
 // and `ack` only ends it. Inline replies have no spec equivalent: such an action is a plain button (reply null).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
-import { Notifications, type DBusMatch } from "../gen/linux.gen.js";
+import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
+import { listen as listenSignals, sessionBus } from "@typelith/bindgen-dbus/bus";
+import { busError } from "@typelith/bindgen-dbus/errors";
 import { programName } from "@typelith/bindgen-dbus/service";
-import { SESSION, busError } from "./linux-dbus.js";
+import { Notifications } from "../gen/linux.gen.js";
 import { iconUrl } from "./icon-file.js";
 import { shownActions } from "./actions.js";
 import { clicked, hasWindow, manual, watchWindow } from "./click.js";
-import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
 import { actionIdOf, actionList, bodyFor, hintsOf } from "./linux-map.js";
 
 const DEST = "org.freedesktop.Notifications";
@@ -24,8 +25,8 @@ const noticeIds = new Map<number, string>();
 let delivery = 0;
 let inFlightShows = 0;
 
-function server(): Notifications {
-  return Notifications.proxy(SESSION, DEST, PATH);
+async function server(): Promise<Notifications> {
+  return new Notifications(await sessionBus(), DEST, PATH);
 }
 
 async function guarded<T>(work: () => Promise<T>): Promise<T> {
@@ -37,7 +38,7 @@ async function guarded<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export async function getPermission(): Promise<Contract.NotificationPermission> {
-  await guarded(() => server().getServerInformation());
+  await guarded(async () => (await server()).getServerInformation());
   return "granted";
 }
 getPermission satisfies typeof Contract.getPermission;
@@ -80,7 +81,7 @@ async function present(notice: Contract.Notice): Promise<void> {
     inFlightShows++;
     try {
       if (hasWindow()) await listen();
-      const proxy = server();
+      const proxy = await server();
       const capabilities = await proxy.getCapabilities();
       const id = await proxy.notify(
         programName(), serverIds.get(notice.id) ?? 0, icon, notice.title.toWellFormed(), bodyFor(notice.body ?? "", capabilities),
@@ -103,7 +104,7 @@ async function withdraw(id: string): Promise<void> {
   if (shown === undefined) return;
   serverIds.delete(id);
   // Until the server has done it, a button may have been pressed.
-  try { await guarded(() => server().closeNotification(shown)); } finally {
+  try { await guarded(async () => (await server()).closeNotification(shown)); } finally {
     noticeIds.delete(shown);
     if (noticeIds.size === 0) void release();
   }
@@ -113,25 +114,30 @@ async function withdraw(id: string): Promise<void> {
 class Clicks {
   readonly feeds = new Set<EventFeed<Contract.Interaction>>();
   readonly #tokens = new Map<number, string>();
-  readonly #matches: DBusMatch[] = [];
+  readonly #stop = new AbortController();
   #closed = false;
 
   async open(): Promise<void> {
-    const proxy = server();
+    const proxy = await server();
     await proxy.getServerInformation(); // no server (AddMatch would still succeed): UNSUPPORTED_OS
+    if (this.#closed) return;
+    const signal = this.#stop.signal;
     // The server sends the token first, and only if it has one.
-    this.#matches.push(await proxy.onActivationToken((id, token) => { if (noticeIds.has(id)) this.#tokens.set(id, token); }));
-    this.#matches.push(await proxy.onActionInvoked((id, key) => this.#invoked(id, key)));
+    void listenSignals(proxy.onActivationToken({ signal }), ([id, token]) => {
+      if (noticeIds.has(id)) this.#tokens.set(id, token);
+    });
+    void listenSignals(proxy.onActionInvoked({ signal }), ([id, key]) => {
+      this.#invoked(id, key);
+    });
     // A closed notification's id names nothing any more; after a restart of the server it may name another application's.
-    this.#matches.push(await proxy.onNotificationClosed(id => {
+    void listenSignals(proxy.onNotificationClosed({ signal }), ([id]) => {
       const notice = noticeIds.get(id);
       if (notice === undefined) return;
       noticeIds.delete(id);
       this.#tokens.delete(id);
       if (serverIds.get(notice) === id) serverIds.delete(notice);
       if (noticeIds.size === 0) void release();
-    }));
-    if (this.#closed) await this.close();
+    });
   }
   #invoked(id: number, key: string): void {
     const notificationId = noticeIds.get(id);
@@ -146,7 +152,7 @@ class Clicks {
   }
   async close(): Promise<void> {
     this.#closed = true;
-    for (const match of this.#matches.splice(0)) await match.close();
+    this.#stop.abort();
   }
 }
 let clicks: { readonly it: Clicks; readonly ready: Promise<void> } | undefined;

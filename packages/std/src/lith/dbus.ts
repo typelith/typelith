@@ -61,6 +61,8 @@ export interface MethodDefinition {
   readonly return: string;
   /** The service sends no answer. The promise resolves when the call is sent. */
   readonly noReply?: boolean;
+  /** How many milliseconds this call waits for its answer before it fails with `org.freedesktop.DBus.Error.NoReply`. Overrides the connection's timeout. */
+  readonly timeout?: number;
 }
 export type Arguments<A extends readonly string[]> = { -readonly [K in keyof A]: Input<A[K]> };
 export type Method<D extends MethodDefinition> = (...args: Arguments<D["arguments"]>) => Promise<Result<D["return"]>>;
@@ -339,10 +341,15 @@ export async function system(options?: ConnectOptions): Promise<Bus> {
 export async function session(options?: ConnectOptions): Promise<Bus> {
   return connect(address(() => BusConnection.sessionAddress()), options);
 }
+function checkTimeout(timeout: number | undefined): number | undefined {
+  if (timeout === undefined) return undefined;
+  if (!Number.isInteger(timeout) || timeout <= 0 || timeout > 0xffffffff) throw new RangeError("timeout must be a positive integer");
+  return timeout;
+}
+
 /** The bus at an address such as `unix:path=/run/user/1000/bus`. */
 export async function connect(address: string, options: ConnectOptions = {}): Promise<Bus> {
-  const timeout = options.timeout ?? 0;
-  if (!Number.isInteger(timeout) || timeout < 0 || timeout > 0xffffffff || options.timeout === 0) throw new RangeError("timeout must be a positive integer");
+  const timeout = checkTimeout(options.timeout) ?? 0;
   let native: BusConnection;
   try {
     native = await BusConnection.open(address);
@@ -393,8 +400,8 @@ class Connection {
   }
 
   /** Calls a method. It is sent before this returns. */
-  async call(destination: string, path: string, interface_: string, member: string, values: BusValues, result: string, noReply = false): Promise<unknown[]> {
-    const reply = await this.native.call(destination, path, interface_, member, values, noReply, this.#timeout);
+  async call(destination: string, path: string, interface_: string, member: string, values: BusValues, result: string, noReply = false, timeout = this.#timeout): Promise<unknown[]> {
+    const reply = await this.native.call(destination, path, interface_, member, values, noReply, timeout);
     const error = reply.errorName();
     if (error !== undefined) throw new DBusError(error, reply.string());
     if (noReply) return [];
@@ -657,10 +664,11 @@ export class RemoteInterface {
   method(...args: Nobody): never;
   method(name: string, definition: MethodDefinition): (...args: unknown[]) => Promise<unknown> {
     const types = definition.arguments.map(single), result = definition.return, noReply = definition.noReply === true;
+    const timeout = checkTimeout(definition.timeout);
     typesOf(result);
     return async (...args) => {
       const values = writeAll(types, args, i => i < 0 ? name : `Argument ${i + 1} of ${name}`);
-      return resultOf(result, await this.#connection.call(this.#service, this.#path, this.name, name, values, result, noReply));
+      return resultOf(result, await this.#connection.call(this.#service, this.#path, this.name, name, values, result, noReply, timeout));
     };
   }
 

@@ -105,11 +105,11 @@ Signatures are those of D-Bus, as string literals. The types of arguments and re
 - **Errors.** An error of the other side is a `dbus.DBusError`. Its `name` is the name on the bus, such as `org.freedesktop.DBus.Error.ServiceUnknown`. An exported method answers with the `DBusError` it throws, and with `org.freedesktop.DBus.Error.Failed` for any other exception. Without a bus, connecting fails with `org.freedesktop.DBus.Error.NoServer`. That is also what happens on systems that have none, where the types are the same.
 - **Order.** Calls are sent in the order in which they are made and do not wait for each other. Nothing that a call causes is missed by a `signal` that was asked for before it on the same connection.
 - **Signals** of a service are heard only from the program that has its name at that time. Those that nobody has taken are kept. The loop ends with `break`, when an `AbortSignal` in `{ signal }` is aborted, or when the bus is closed. It throws when the bus ends the connection.
-- **Waiting.** A call waits as long as the service takes, because that may be for a person. `dbus.session({ timeout: 5000 })` sets a limit for the calls of a connection. A call to a service that goes away fails at once.
+- **Waiting.** A call waits as long as the service takes, because that may be for a person. `dbus.session({ timeout: 5000 })` sets a limit for the calls of a connection; `timeout` in a `method(name, definition)` overrides it for that method alone. A call to a service that goes away fails at once.
 - **Files.** A descriptor that is sent stays open here; one that came belongs to the program. `FileDescriptor.duplicate(handle.fd)` makes one from a file of `lith:fs`, and `FileDescriptor.pipe()` makes two.
 - **Release.** Everything is released with `using`, and when it is collected. An exported object is the exception: it stays, and keeps the program running, until it is disposed of or the connection ends.
 
-`lith bindgen dbus <xml> --ffi --roots <names>` writes a class for each interface, over the same functions. A program that does not use `dbus` contains none of it. `tests/dbus/tour.ts` is a longer example.
+`lith bindgen dbus <xml> --roots <names>` writes a class for each interface, over the same functions. A program that does not use `dbus` contains none of it. `tests/dbus/tour.ts` is a longer example.
 
 ## `lith:ffi`: Java
 
@@ -465,7 +465,7 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | C headers (through Clang's JSON AST) | `lith bindgen c <header> --library <lib> --platform <os>` |
 | Swift interfaces | `lith bindgen swift <interface> --platform ios\|macos` |
 | Objective-C headers of a framework | `lith bindgen objc <framework\|header> --ffi` |
-| D-Bus introspection XML | `lith bindgen dbus <xml> --ffi`; without `--ffi` for the Transport of `@typelith/bindgen-dbus` |
+| D-Bus introspection XML | `lith bindgen dbus <xml>` (classes over `dbus` of `lith:ffi`) |
 | JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>`; with `--ffi` for any jar, over `jni` |
 | Windows metadata | `lith bindgen winmd <winmd>` |
 | A prepared declaration IR | `lith bindgen ir <json>` |

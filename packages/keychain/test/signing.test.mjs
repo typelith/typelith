@@ -5,7 +5,8 @@ import * as passwords from "@lapisui/keychain";
 import * as apple from "../src/host/signing/unimplemented.ts";
 import * as web from "../src/host/signing/web.ts";
 import { rawSignature } from "../src/host/signing/der.ts";
-import { platformCode } from "@typelith/bindgen-dbus/errors";
+import "../../lapis-capability-types/test/support/dbus-shim.mjs";
+const { busError } = await import("@typelith/bindgen-dbus/errors");
 
 test("signing has its own entry and preserves platform errors", async () => {
   const names = ["createSigningKey", "deleteSigningKey", "getSigningKey", "sign"];
@@ -17,7 +18,7 @@ test("signing has its own entry and preserves platform errors", async () => {
     await assert.rejects(apple[name]("ssh", new Uint8Array()), { code: "NOT_IMPLEMENTED" });
   }
   for (const code of ["LOCKED", "KEY_INVALIDATED", "UNSUPPORTED_OS", "PERMISSION_DENIED"])
-    assert.equal(platformCode(api.PlatformError.fromWire(code, "test")), code);
+    assert.equal(busError(api.PlatformError.fromWire(code, "test")).code, code);
 });
 
 const der = (r, s) => Uint8Array.of(48, r.length + s.length + 4, 2, r.length, ...r, 2, s.length, ...s);

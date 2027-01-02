@@ -2,9 +2,11 @@
 // answers the request with one Request.Response (code 0 inhibited, 2 the backend could not) right after the call; the
 // inhibition lasts until the Request is closed.
 import type * as Contract from "../../power/contract.ts";
+import { dbus } from "lith:ffi";
 import { PlatformError } from "@lapisui/capability-types";
-import { Inhibit, Request, type DBusValue } from "../../gen/linux.gen.js";
-import { SESSION, busError, transport } from "../linux-dbus.js";
+import { busError } from "@typelith/bindgen-dbus/errors";
+import { sessionBus } from "@typelith/bindgen-dbus/bus";
+import { Inhibit, Request } from "../../gen/linux.gen.js";
 
 const PORTAL = "org.freedesktop.portal.Desktop";
 const PORTAL_PATH = "/org/freedesktop/portal/desktop";
@@ -16,42 +18,53 @@ export async function keepAwake(opts?: { signal?: AbortSignal }): Promise<Contra
   const signal = opts?.signal;
   signal?.throwIfAborted();
   const token = "lith" + Math.random().toString(36).slice(2, 12);
-  let match: { close(): Promise<void> } | undefined;
   let request: Request | undefined;
   let inhibited = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let onSetupAbort: (() => void) | undefined;
   try {
+    const bus = await sessionBus();
     // the Request path is derived from this connection's unique name and the handle_token (portal spec)
-    const me = transport.uniqueName(SESSION);
-    request = Request.proxy(SESSION, PORTAL, `/org/freedesktop/portal/desktop/request/${me.slice(1).split(".").join("_")}/${token}`);
-    const { promise: answered, resolve: answer } = Promise.withResolvers<number>();
+    request = new Request(bus, PORTAL, `/org/freedesktop/portal/desktop/request/${bus.uniqueName.slice(1).split(".").join("_")}/${token}`);
+    const stop = new AbortController();
     // subscribe before the call: the Response can arrive before the call's own reply
-    match = await request.onResponse((code: number) => answer(code));
-    const options = new Map<string, DBusValue>([
-      ["handle_token", { kind: "string", value: token }], ["reason", { kind: "string", value: "keep awake" }],
+    using responses = request.onResponse({ signal: stop.signal });
+    const options = new Map<string, dbus.Variant>([
+      ["handle_token", dbus.variant("s", token)],
+      ["reason", dbus.variant("s", "keep awake")],
     ]);
-    await Inhibit.proxy(SESSION, PORTAL, PORTAL_PATH).inhibit("", INHIBIT_IDLE, options);
+    await new Inhibit(bus, PORTAL, PORTAL_PATH).inhibit("", INHIBIT_IDLE, options);
     inhibited = true;
-    const wait = new Promise<number>((_, no) => {
-      timer = setTimeout(() => no(new PlatformError("INTERNAL", "the Inhibit portal did not answer")), ANSWER_MS);
-      if (signal !== undefined) {
-        onSetupAbort = () => no(signal.reason ?? new PlatformError("USER_CANCELLED"));
-        if (signal.aborted) onSetupAbort();
-        else signal.addEventListener("abort", onSetupAbort, { once: true });
-      }
-    });
-    const code = await Promise.race([answered, wait]);
+    let failure: unknown;
+    let failed = false;
+    const fail = (error: unknown) => {
+      if (failed) return;
+      failed = true;
+      failure = error;
+      stop.abort();
+    };
+    timer = setTimeout(() => fail(new PlatformError("INTERNAL", "the Inhibit portal did not answer")), ANSWER_MS);
+    if (signal !== undefined) {
+      onSetupAbort = () => fail(signal.reason ?? new PlatformError("USER_CANCELLED"));
+      if (signal.aborted) onSetupAbort();
+      else signal.addEventListener("abort", onSetupAbort, { once: true });
+    }
+    let code: number | undefined;
+    for await (const [outcome] of responses) {
+      code = outcome;
+      break;
+    }
+    if (failed) throw failure;
+    if (code === undefined) throw new PlatformError("INTERNAL", "the Inhibit portal closed without answering");
     if (code === 1) throw new PlatformError("USER_CANCELLED");
     if (code !== 0) throw new PlatformError("HARDWARE_UNAVAILABLE", `the Inhibit portal backend answered ${code}`);
   } catch (error) {
-    if (inhibited && request !== undefined) await request.dbusClose().catch(() => {});
+    if (inhibited && request !== undefined) await request.close().catch(() => {});
     if (signal?.aborted && error === signal.reason) throw error;
     throw busError(error);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     if (onSetupAbort !== undefined) signal?.removeEventListener("abort", onSetupAbort);
-    await match?.close().catch(() => {});
   }
   const activeRequest = request!;
   const { promise: released, resolve } = Promise.withResolvers<"closed" | "revoked" | "lost">();
@@ -60,7 +73,7 @@ export async function keepAwake(opts?: { signal?: AbortSignal }): Promise<Contra
     return closing ??= (async () => {
       signal?.removeEventListener("abort", cancel);
       try {
-        await activeRequest.dbusClose();
+        await activeRequest.close();
       } catch (error) {
         resolve("lost");
         throw busError(error);

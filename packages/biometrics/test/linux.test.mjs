@@ -12,14 +12,16 @@ import { spawn, spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { errorName, outcomeOf, statusOfError } from "../src/host/linux-map.ts";
+import { dbus } from "../../lapis-capability-types/test/support/dbus-shim.mjs";
 import { hwSkip, startFprintd } from "../../../tools/platform-env/linux-hw.mjs";
 import { isolatedEnv } from "../../../tools/platform-env/linux-session.mjs";
 import { buildLinuxProgram } from "../../../tests/linux-env/harness.mjs";
 
+const { errorName, outcomeOf, statusOfError } = await import("../src/host/linux-map.ts");
+
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const failure = (name) => new Error(`${name}: text`);
+const failure = (name) => new dbus.DBusError(name, "text");
 
 test("fprintd errors and verify statuses map onto the contract", () => {
   assert.equal(errorName(failure("net.reactivated.Fprint.Error.NoSuchDevice")), "net.reactivated.Fprint.Error.NoSuchDevice");

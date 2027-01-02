@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Regenerates src/gen/linux.{gen,dbus.gen}.ts of @lapisui/location from the descriptions beside this file.
+# Regenerates src/gen/linux.gen.ts of @lapisui/location from the descriptions beside this file.
 # Usage: gen.sh [<directory to write to instead of the package>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../.." && pwd)
-node "$pkg/../../tools/platform-env/linux-bindgen.mjs" "${1:-$pkg}" --module geoclue --no-batch \
+node "$pkg/../../tools/platform-env/linux-bindgen.mjs" "${1:-$pkg}" --timeouts \
   --roots Manager,Client,Location \
   --members-file "$here/geoclue.members" \
   "$here/org.freedesktop.GeoClue2.xml"

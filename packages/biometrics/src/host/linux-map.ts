@@ -2,14 +2,14 @@ import { dbusErrorName } from "@typelith/bindgen-dbus/errors";
 // fprintd (net.reactivated.Fprint) → the @lapisui/biometrics contract; no bus, unit-tested.
 import type { BiometricOutcome, BiometricStatus } from "../contract.d.ts";
 
-/** The D-Bus error name at the head of a generated-module error message ("net.reactivated.Fprint.Error.NoSuchDevice: …"). */
+/** The D-Bus error name a failure carries, or "" when it is not a DBusError. */
 export function errorName(error: unknown): string {
   return dbusErrorName(error) ?? "";
 }
 
 const NONE = new Set([
   "net.reactivated.Fprint.Error.NoSuchDevice", "org.freedesktop.DBus.Error.ServiceUnknown", "org.freedesktop.DBus.Error.NameHasNoOwner",
-  "org.freedesktop.DBus.Error.UnknownObject", "org.freedesktop.DBus.Error.NoServer",
+  "org.freedesktop.DBus.Error.UnknownObject", "org.freedesktop.DBus.Error.NoServer", "org.freedesktop.DBus.Error.FileNotFound",
 ]);
 
 /** A failed status query as the status: no fprintd or no device → unavailable; a device without prints → not-enrolled. */

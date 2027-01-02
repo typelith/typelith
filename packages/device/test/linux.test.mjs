@@ -12,9 +12,8 @@ import { fileURLToPath } from "node:url";
 
 import { isolatedEnv } from "../../../tools/platform-env/linux-session.mjs";
 import { startBus } from "../../../tools/platform-env/bus.mjs";
+import { build } from "../../../tests/linux-env/harness.mjs";
 import { internetOf, meteredOf } from "../src/host/network/linux-map.ts";
-// @requires-archives
-import { buildProgram } from "../../compiler/test/support/build-program.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LITH = resolve(PKG, "../..");
@@ -31,8 +30,8 @@ test("NetworkManager connectivity and metered values map onto the contract", () 
 /** A NetworkManager that says what the test wants; `change` tells of properties as the real one does. */
 function fakeManager() {
   const at = { connectivity: 4, metered: 4, primary: "/a/1" };
-  let told;
-  return { at, change: (...names) => told("org.freedesktop.NetworkManager", new Map(names.map(n => [n, {}])), []), listen: f => { told = f; }, closed: 0 };
+  let push;
+  return { at, change: (...names) => push(["org.freedesktop.NetworkManager", new Map(names.map(n => [n, {}])), []]), listen: f => { push = f; }, closed: 0 };
 }
 /** linux.ts with that in place of the bus. */
 async function withFake(fake, work) {
@@ -42,11 +41,31 @@ async function withFake(fake, work) {
   const hook = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/device/src/host/network/linux.ts")) {
-        if (specifier === "../linux-dbus.js") return js(`export const SYSTEM = {}, busError = e => e;`);
+        if (specifier === "@typelith/bindgen-dbus/bus") return js(`export const systemBus = async () => ({ closed: false });`);
+        if (specifier === "@typelith/bindgen-dbus/errors") return js(`export const busError = e => e;`);
         if (specifier === "../../gen/linux.gen.js") return js(`const nm = globalThis.__lithTestNm;
-          export const NetworkManager = { proxy: () => ({ getConnectivity: async () => nm.at.connectivity, getMetered: async () => nm.at.metered, getPrimaryConnection: async () => nm.at.primary,
-            getConnectivityCheckAvailable: async () => true, getConnectivityCheckEnabled: async () => true }) };
-          export const Properties = { proxy: () => ({ onPropertiesChanged: async f => { nm.listen(f); return { close: async () => { nm.closed++; } }; } }) };`);
+          export class NetworkManager {
+            async getConnectivity() { return nm.at.connectivity; }
+            async getMetered() { return nm.at.metered; }
+            async getPrimaryConnection() { return nm.at.primary; }
+            async getConnectivityCheckAvailable() { return true; }
+            async getConnectivityCheckEnabled() { return true; }
+          }
+          export class Properties {
+            onPropertiesChanged(opts) {
+              const queued = []; let wait; let done = false;
+              const end = () => { if (done) return; done = true; nm.closed++; wait?.resolve({ done: true, value: undefined }); wait = undefined; };
+              if (opts?.signal?.aborted) end();
+              else opts?.signal?.addEventListener("abort", end, { once: true });
+              nm.listen(v => { if (done) return; if (wait) { const r = wait; wait = undefined; r.resolve({ done: false, value: v }); } else queued.push(v); });
+              return {
+                async next() { if (queued.length) return { done: false, value: queued.shift() }; if (done) return { done: true, value: undefined }; wait = Promise.withResolvers(); return wait.promise; },
+                async return() { end(); return { done: true, value: undefined }; },
+                [Symbol.dispose]() { end(); },
+                [Symbol.asyncIterator]() { return this; },
+              };
+            }
+          }`);
       }
       return next(specifier, context);
     },
@@ -94,13 +113,7 @@ for (const mode of ["dev", "release"]) {
     const root = mkdtempSync(join(PKG, "test", ".e2e-"));
     try {
       copyFileSync(join(PKG, "test/linux/network-main.ts"), join(root, "main.ts"));
-      const project = join(root, "tsconfig.json");
-      writeFileSync(project, JSON.stringify({
-        extends: join(LITH, "packages/tsconfig/tsconfig.json"),
-        compilerOptions: { lib: ["esnext", "lith.web", "lith"] }, files: ["main.ts"],
-      }));
-      const exe = join(root, "network");
-      buildProgram(["--project", project, `--${mode}`, "-o", exe, "--jobs", "4"]);
+      const exe = await build(root, LITH, mode, "network");
 
       const run = spawnSync(exe, [], { env: isolatedEnv(), encoding: "utf8", timeout: 30000 });
       assert.equal(run.status, 0, `${run.error ?? ""}\n${run.stdout}\n${run.stderr}`);
@@ -124,11 +137,7 @@ for (const [what, bus] of [["no NetworkManager", true], ["no system bus", false]
       const feed = watchDefaultNetwork();
       try { for await (const name of feed) console.log("default " + String(name)); } catch (e) { console.log("told " + String((e as { code?: string }).code)); }
       console.log("goes on " + String((await feed[Symbol.asyncIterator]().next()).done));`);
-    writeFileSync(join(root, "tsconfig.json"), JSON.stringify({
-      extends: join(LITH, "packages/tsconfig/tsconfig.json"), compilerOptions: { lib: ["esnext", "lith.web", "lith"] }, files: ["main.ts"],
-    }));
-    const exe = join(root, "network");
-    buildProgram(["--project", join(root, "tsconfig.json"), "--release", "-o", exe, "--jobs", "4"]);
+    const exe = await build(root, LITH, "release", "network");
     let address = "unix:path=" + join(root, "none");
     if (bus) {
       const daemon = await startBus("dbus-daemon", root);
@@ -142,31 +151,31 @@ for (const [what, bus] of [["no NetworkManager", true], ["no system bus", false]
 
 test("network/linux maps D-Bus errors via busError()", async () => {
   const { registerHooks } = await import("node:module");
-  const { DBusRemoteError } = await import("@typelith/bindgen-runtime/transport");
-  globalThis.__lithTestNmErr = new DBusRemoteError("org.freedesktop.DBus.Error.ServiceUnknown", "no NetworkManager");
-  const errorsUrl = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
-  const dbusStub = "data:text/javascript," + encodeURIComponent(`
-    export { SYSTEM, busError } from ${JSON.stringify(errorsUrl)};
+  const ffiStub = "data:text/javascript," + encodeURIComponent(`
+    class DBusError extends Error { constructor(name, message) { super(message); this.name = name; } }
+    export const dbus = { DBusError };
   `);
+  const { dbus } = await import(ffiStub);
+  globalThis.__lithTestNmErr = new dbus.DBusError("org.freedesktop.DBus.Error.ServiceUnknown", "no NetworkManager");
+  const errorsUrl = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
+  const busStub = "data:text/javascript," + encodeURIComponent(`export const systemBus = async () => ({ closed: false });`);
   const genStub = "data:text/javascript," + encodeURIComponent(`
-    export const NetworkManager = {
-      proxy: () => ({
-        async getConnectivity() { throw globalThis.__lithTestNmErr; },
-        async getMetered() { return 0; },
-        async getConnectivityCheckAvailable() { return false; },
-        async getConnectivityCheckEnabled() { return false; },
-      }),
-    };
-    export const Properties = {
-      proxy: () => ({
-        async onPropertiesChanged() { throw globalThis.__lithTestNmErr; },
-      }),
-    };
+    export class NetworkManager {
+      async getConnectivity() { throw globalThis.__lithTestNmErr; }
+      async getMetered() { return 0; }
+      async getConnectivityCheckAvailable() { return false; }
+      async getConnectivityCheckEnabled() { return false; }
+    }
+    export class Properties {
+      onPropertiesChanged() { throw globalThis.__lithTestNmErr; }
+    }
   `);
   const hook = registerHooks({
     resolve(specifier, context, next) {
+      if (specifier === "lith:ffi") return { url: ffiStub, shortCircuit: true };
       if (context.parentURL?.includes("/device/src/host/network/linux.ts")) {
-        if (specifier === "../linux-dbus.js") return { url: dbusStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/bus") return { url: busStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/errors") return { url: errorsUrl, shortCircuit: true };
         if (specifier === "../../gen/linux.gen.js") return { url: genStub, shortCircuit: true };
       }
       return next(specifier, context);
@@ -176,9 +185,9 @@ test("network/linux maps D-Bus errors via busError()", async () => {
     const mod = await import(new URL("../src/host/network/linux.ts?test=wp20-4", import.meta.url).href);
     await assert.rejects(mod.networkStatus(), { code: "UNSUPPORTED_OS" });
     for (const feed of [mod.watchNetwork(), mod.watchDefaultNetwork()]) await assert.rejects(feed[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OS" });
-    globalThis.__lithTestNmErr = new DBusRemoteError("org.freedesktop.DBus.Error.AccessDenied", "denied");
+    globalThis.__lithTestNmErr = new dbus.DBusError("org.freedesktop.DBus.Error.AccessDenied", "denied");
     await assert.rejects(mod.networkStatus(), { code: "PERMISSION_DENIED" });
-    globalThis.__lithTestNmErr = new DBusRemoteError("org.freedesktop.DBus.Error.UnknownMethod", "missing");
+    globalThis.__lithTestNmErr = new dbus.DBusError("org.freedesktop.DBus.Error.UnknownMethod", "missing");
     await assert.rejects(mod.networkStatus(), { code: "UNSUPPORTED_OS" });
   } finally {
     hook.deregister();

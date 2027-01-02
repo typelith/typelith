@@ -38,6 +38,7 @@ test("a choice of photos may hold one of an unknown type, not one of a wrong typ
 
 /** The host with the portal's answer given. */
 const linuxPicker = state => importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+  "lith:ffi": `export const dbus = { variant: (signature, value) => ({ signature, value, get(s) { if (s !== signature) throw new TypeError(); return value; } }) };`,
   "./linux-portal.js": `export const ask = async () => ({ response: 0 }), chosenPaths = () => state.uris.map(u => u.slice(7)), flag = v => v, text = v => v;`,
 }, state);
 
@@ -46,14 +47,16 @@ test("what the portal answers is a file of this machine or an error, never anoth
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const name of ["a.txt", "100%.txt", "b%2Fc.txt", "ä b.txt"]) writeFileSync(join(dir, name), name);
   const state = { response: 0 };
+  const variant = `const variant = (signature, value) => ({ signature, value, get(s) { if (s !== signature) throw new TypeError(); return value; } });`;
   const portal = await importWithStubs(new URL("../src/host/linux-portal.ts", import.meta.url), {
+    "lith:ffi": `${variant} export const dbus = { variant };`,
     "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
-    "@typelith/bindgen-dbus/portal": `export const PORTAL = "", PORTAL_PATH = "", createPortalRequest = () => async () => ({ code: state.response, results: new Map([["uris", { kind: "array", items: state.uris.map(value => ({ kind: "string", value })) }]]) });`,
-    "@typelith/bindgen-dbus": `export class DBusTransport {} export const dbusErrorName = () => null, dbusServiceAbsent = () => false, platformCode = () => null;`,
-    "../gen/linux.dbus.gen.js": `export const DBUS_MEMBERS = {};`,
-    "../gen/linux.gen.js": `export const FileChooser = { proxy: () => ({}) }, Request = {}, installTransport = () => {};`,
+    "@typelith/bindgen-dbus/errors": `export const busError = e => e;`,
+    "@typelith/bindgen-dbus/portal": `${variant} export const PORTAL = "", PORTAL_PATH = "", portalRequest = async () => ({ code: state.response, results: new Map([["uris", variant("as", state.uris)]]) });`,
+    "../gen/linux.gen.js": `export class FileChooser {}`,
   }, state);
   const { openFiles, saveFile } = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+    "lith:ffi": `${variant} export const dbus = { variant };`,
     "./linux-portal.js": `export const { ask, chosenPaths, flag, text } = state;`,
   }, portal);
   const names = async uris => { state.uris = uris; return (await openFiles({ multiple: true })).files.map(f => f.name); };

@@ -140,7 +140,7 @@ describe("what a changed file reaches", () => {
 
   it("a source of a command runs what starts the command, with what it imports of another; what the host of every lith loads, everything", () => {
     does(src + "bindgen/jvm/jvm-class.ts", test("driver-apk"), test("bindgen-dbus-packages")); // the packaging for Android reads archives with it
-    for (const file of ["bindgen/jvm/jvm-class.ts", "bindgen/dbus/dbus-lower.ts", "driver/packaging/apk.ts", "driver/watch/loop.ts", "driver/hot-reload/hot-channel.ts", "host/commands/suite.ts"]) {
+    for (const file of ["bindgen/jvm/jvm-class.ts", "bindgen/dbus/dbus-emit.ts", "driver/packaging/apk.ts", "driver/watch/loop.ts", "driver/hot-reload/hot-channel.ts", "host/commands/suite.ts"]) {
       assert.ok(existsSync(join(inputsOf().root, src + file)), file);
       doesNot(src + file, "compiler/corpus-dev");
     }
@@ -179,7 +179,7 @@ describe("what a changed file reaches", () => {
   });
 
   it("the scripts and descriptions of the D-Bus bindings run the test that finds them by a pattern", () => {
-    for (const path of ["packages/keychain/bindgen/linux/gen.sh", "packages/clipboard/src/gen/new.dbus.gen.ts"]) does(path, test("bindgen-dbus-packages"));
+    for (const path of ["packages/keychain/bindgen/linux/gen.sh", "packages/clipboard/bindgen/linux/org.example.xml"]) does(path, test("bindgen-dbus-packages"));
   });
 
   it("an empty change is nothing to choose by", () => assert.match(select([]).all, /nothing is changed/));

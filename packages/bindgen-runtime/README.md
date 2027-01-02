@@ -12,7 +12,7 @@ npm install @typelith/bindgen-runtime@latest
 
 ## Example
 
-A generated module imports it. [@typelith/bindgen-dbus](https://www.npmjs.com/package/@typelith/bindgen-dbus) shows one from end to end.
+A generated module imports it. Platform packages (`@typelith/bindgen-darwin`, `@typelith/bindgen-android`, `@typelith/bindgen-windows`) provide the transport.
 
 ## Platforms
 

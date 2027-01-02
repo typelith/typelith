@@ -1,6 +1,6 @@
 [package]
-name = "lith-dbus-export"
-description = "lith:native:dbus: the entries that the DBusTransport of packages/bindgen-dbus calls, over lith-dbus (Linux)"
+name = "lith-secret-service"
+description = "lith:native:secret-service: DH-IETF1024-SHA256 key exchange and AES-128-CBC-PKCS7 cipher for the freedesktop Secret Service (Linux)"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -10,13 +10,9 @@ repository.workspace = true
 [lib]
 doctest = false
 
-# lith-prebuild has it on Linux only.
+# lith-prebuild links it on Linux only.
 [target.'cfg(target_os = "linux")'.dependencies]
-parking_lot.workspace = true
-tokio = { version = "1.54", default-features = false, features = ["time"] }
-lith = { path = "../lith", default-features = false, features = ["rt", "tokio"] }
-lith-dbus = { path = "../lith-dbus" }
-# The Secret Service
+lith = { path = "../lith", default-features = false, features = ["rt"] }
 aes = { version = "0.8", features = ["zeroize"] }
 cbc = { version = "0.1", features = ["zeroize"] }
 crypto-bigint = { version = "0.5", features = ["zeroize"] }

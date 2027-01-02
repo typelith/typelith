@@ -55,7 +55,7 @@ const MEANS = new Map([
   // the programs of the platforms, found by a pattern
   ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|macos|windows)\/[^/]+\.tsx?$/],
   // the scripts that generate the D-Bus bindings, what they read, and what they wrote
-  ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/linux\/|src\/gen\/[^/]+\.dbus\.gen\.ts$)/],
+  ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/bindgen\/linux\//],
   // the same for the Android bindings
   ["packages/compiler/test/bindgen-android-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/android\/|test-support\/gen\.sh$|(?:test-support\/)?src\/gen\/[^/]+\.gen\.ts$)/],
   // names in the same module say what they complete it with
@@ -63,7 +63,7 @@ const MEANS = new Map([
   ["packages/lapis-capability-types/test/support/browser.mjs", undefined], ["tests/lapis-probe/census.mjs", undefined], ["tools/test/test-results.test.mjs", undefined],
   // modules that the test writes, or that whoever starts it names
   ...["packages/compiler/test/host-output.test.mjs", "packages/lapis-compiler/test/spec.test.mjs", "packages/bindgen-android/test-support/host.mjs", "packages/app/test/windows.test.mjs",
-    "packages/background/test/calls.mjs", "packages/bindgen-dbus/test/e2e.test.mjs", "packages/clipboard/test/linux.test.mjs"].map(file => [file, undefined]),
+    "packages/background/test/calls.mjs", "packages/clipboard/test/linux.test.mjs"].map(file => [file, undefined]),
   // .git
   ["packages/host-node/src/cache-root.mjs", undefined],
   // it starts the script of a row, which the row leads to

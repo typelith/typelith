@@ -1,5 +1,5 @@
 // Contract values ↔ org.freedesktop.Notifications (Desktop Notifications Specification 1.2); no bus, unit-tested.
-import type { DBusValue } from "@typelith/bindgen-dbus/codec";
+import { dbus } from "lith:ffi";
 import type { Channel, Notice } from "../contract.d.ts";
 import { buttonId, buttonKey } from "./actions.js";
 
@@ -11,10 +11,10 @@ export function urgencyOf(importance: Channel["importance"]): number {
 }
 
 /** The hints of a notice: `value` is the progress in percent, which servers draw as a bar (an indeterminate one has no equivalent). */
-export function hintsOf(notice: Notice, importance: Channel["importance"]): Map<string, DBusValue> {
-  const hints = new Map<string, DBusValue>([["urgency", { kind: "byte", value: urgencyOf(importance) }]]);
-  if (typeof notice.progress === "number") hints.set("value", { kind: "int32", value: Math.round(notice.progress * 100) });
-  if (notice.ongoing === true) hints.set("resident", { kind: "bool", value: true });
+export function hintsOf(notice: Notice, importance: Channel["importance"]): Map<string, dbus.Variant> {
+  const hints = new Map<string, dbus.Variant>([["urgency", dbus.variant("y", urgencyOf(importance))]]);
+  if (typeof notice.progress === "number") hints.set("value", dbus.variant("i", Math.round(notice.progress * 100)));
+  if (notice.ongoing === true) hints.set("resident", dbus.variant("b", true));
   return hints;
 }
 

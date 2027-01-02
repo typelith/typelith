@@ -2120,23 +2120,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lith-dbus-export"
-version = "0.1.0"
-dependencies = [
- "aes",
- "cbc",
- "crypto-bigint",
- "getrandom 0.4.3",
- "hkdf",
- "lith",
- "lith-dbus",
- "parking_lot",
- "sha2",
- "tokio",
- "zeroize",
-]
-
-[[package]]
 name = "lith-dev-transport"
 version = "0.1.0"
 dependencies = [
@@ -2315,11 +2298,11 @@ dependencies = [
  "lith-barcode",
  "lith-core-napi",
  "lith-db-sqlite",
- "lith-dbus-export",
  "lith-image",
  "lith-jni",
  "lith-presentation",
  "lith-quickjs",
+ "lith-secret-service",
  "lith-swift",
  "lith-winrt",
 ]
@@ -2371,6 +2354,20 @@ dependencies = [
  "parking_lot_core",
  "regress",
  "zmij",
+]
+
+[[package]]
+name = "lith-secret-service"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "cbc",
+ "crypto-bigint",
+ "getrandom 0.4.3",
+ "hkdf",
+ "lith",
+ "sha2",
+ "zeroize",
 ]
 
 [[package]]

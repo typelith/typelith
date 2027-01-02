@@ -1,13 +1,12 @@
-import { PlatformError } from "@lapisui/capability-types";
-import { DBusError, type DBusExport, type ExportHandler, type ExportedCall } from "@typelith/bindgen-dbus";
+import { dbus } from "lith:ffi";
+import { sessionBus } from "@typelith/bindgen-dbus/bus";
+import { busError, dbusErrorName } from "@typelith/bindgen-dbus/errors";
 import { republish } from "@typelith/bindgen-dbus/service";
 import { hash, toHex } from "lith:crypto";
 import { cwd } from "lith:process";
 import { activationArgs, instanceDigest, primary } from "./instance.js";
 import type * as Contract from "../contract.d.ts";
-import { DBus, Instance } from "../gen/linux.gen.js";
-import { DBUS_EXPORT_DECLS } from "../gen/linux.dbus-export.gen.js";
-import { SESSION, transport, busError } from "./linux-dbus.js";
+import { Instance } from "../gen/linux.gen.js";
 import { appInfo, launchPath, launched } from "./linux-files.js";
 import { queuedFeed } from "@lapisui/capability-types/feed";
 
@@ -24,35 +23,19 @@ export async function acquireSingleInstance(opts: { args?: readonly string[]; sc
   const name = identity(opts.scope);
   const path = "/" + name.split(".").join("/");
   try {
-    const bus = DBus.proxy(SESSION, "org.freedesktop.DBus", "/org/freedesktop/DBus");
     let closed = false;
-    let lost = false;
-    let objects: DBusExport | null = null;
+    let live: { readonly exports: readonly Disposable[]; readonly name: dbus.BusName } | null = null;
     const activations = queuedFeed<Contract.Activation>(async () => {
       closed = true;
-      if (objects === null) return; // the bus is away, and the name with it
-      try { await bus.releaseName(name); } finally { objects.close(); }
+      const current = live;
+      live = null;
+      if (current === null) return; // the bus is away, and the name with it
+      try { await current.name.release(); } finally { for (const e of current.exports) e[Symbol.dispose](); }
     }, { discardOnClose: true });
-    const handler: ExportHandler = {
-      call(call: ExportedCall) {
-        const args: string[] = [];
-        if (call.member === "Forward" || call.member === "Open") {
-          const count = call.args.count(8);
-          for (let i = 0; i < count; i++) args.push(call.args.str());
-        } else if (call.member !== "Activate") {
-          throw new DBusError("org.freedesktop.DBus.Error.NotSupported", "No application actions");
-        }
-        launched(args, call.member === "Forward" ? call.args.str() : "/"); // Open brings URIs
-        activations.push({ args });
-        return new Uint8Array();
-      },
-      ended() {
-        if (objects === null) { lost = true; return; } // RequestName may already have succeeded
-        if (closed) return;
-        objects = null;
-        restart();
-      },
-    };
+    function deliver(args: string[], dir: string): void {
+      launched(args, dir);
+      activations.push({ args });
+    }
     function restart(): void {
       void republish(name, async () => {
         if (await own(true)) return;
@@ -62,29 +45,67 @@ export async function acquireSingleInstance(opts: { args?: readonly string[]; sc
     }
     /** False: another process has the name. */
     async function own(retry: boolean): Promise<boolean> {
-      lost = false;
-      const exported = transport.exportObjects(SESSION, handler);
+      const bus = await sessionBus();
+      let lost = false;
+      const exported: dbus.Exported<Record<string, never>, Record<string, never>>[] = [];
+      const dispose = () => { for (const e of exported) e[Symbol.dispose](); };
       try {
         // Publish before RequestName: a second process can call as soon as the daemon grants ownership.
-        for (const iface of ["org.freedesktop.Application", "org.lapis.Instance"]) exported.register(path, DBUS_EXPORT_DECLS[iface]!);
-        const result = await bus.requestName(name, 4); // DO_NOT_QUEUE
-        if (result !== 1 && result !== 3) throw new PlatformError("INTERNAL", "unexpected name ownership response");
-        if (result === 1 && !closed) {
-          if (!lost) objects = exported;
-          else if (retry) throw new Error("session bus closed during RequestName");
-          else restart();
+        exported.push(
+          bus.export(path, "org.freedesktop.Application", {
+            methods: {
+              Activate: { arguments: ["a{sv}"], return: "", call() { deliver([], "/"); } },
+              Open: { arguments: ["as", "a{sv}"], return: "", call(uris) { deliver(uris, "/"); } },
+              ActivateAction: {
+                arguments: ["s", "av", "a{sv}"], return: "",
+                call() { throw new dbus.DBusError("org.freedesktop.DBus.Error.NotSupported", "No application actions"); },
+              },
+            },
+          }),
+          bus.export(path, "org.lapis.Instance", {
+            methods: {
+              Forward: { arguments: ["as", "s"], return: "", call(args, dir) { deliver(args, dir); } },
+            },
+          }),
+        );
+        let active = false;
+        void exported[0]!.closed.then(() => {
+          if (!active) { lost = true; return; }
+          if (closed || live === null) return;
+          live = null;
+          restart();
+        });
+        let claimed: dbus.BusName;
+        try {
+          claimed = await bus.requestName(name);
+        } catch (error) {
+          if (dbusErrorName(error) === "dev.typelith.Error.NameTaken") {
+            dispose();
+            return false;
+          }
+          throw error;
+        }
+        if (closed) {
+          if (!lost && !bus.closed) await claimed.release();
+          dispose();
           return true;
         }
-        if (result === 1 && !lost) await bus.releaseName(name); // closed in the meantime
-        exported.close();
-        return result === 1;
+        if (lost || bus.closed) {
+          dispose();
+          if (retry) throw new Error("session bus closed during RequestName");
+          restart();
+          return true;
+        }
+        active = true;
+        live = { exports: exported, name: claimed };
+        return true;
       } catch (error) {
-        exported.close();
+        dispose();
         throw error;
       }
     }
     if (!await own(false)) {
-      await Instance.proxy(SESSION, name, path).forward(activationArgs(opts.args), cwd());
+      await new Instance(await sessionBus(), name, path).forward(activationArgs(opts.args), cwd());
       return { isPrimary: false };
     }
     return primary(activations);

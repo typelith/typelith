@@ -6,9 +6,10 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 const files = (execPath, env) => importWithStubs(new URL("../src/host/linux-files.ts", import.meta.url), {
   "lith:process": `export const { execPath, env } = state, argv = [], cwd = () => "/";`,
   "lith:os": `export const homedir = () => "/home/u", tmpdir = () => "/tmp";`,
+  "@typelith/bindgen-dbus/bus": `export const sessionBus = async () => ({});`,
+  "@typelith/bindgen-dbus/errors": `export const busError = e => e;`,
   "@typelith/bindgen-dbus/service": `export const sandboxId = () => null, programName = () => state.execPath.split("/").at(-1);`,
-  "../gen/linux.gen.js": `export const FileManager1 = {};`,
-  "./linux-dbus.js": `export const SESSION = {}, busError = e => e;`,
+  "../gen/linux.gen.js": `export class FileManager1 {}`,
 }, { execPath, env });
 
 test("two mounts of an image are one program, and a program it starts is not the image", async () => {

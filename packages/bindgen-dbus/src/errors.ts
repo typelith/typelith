@@ -1,17 +1,10 @@
-import { DBusRemoteError, PlatformError } from "@typelith/bindgen-runtime/transport";
+// Maps `dbus.DBusError` (of `lith:ffi`) to `PlatformError`.
+import { dbus } from "lith:ffi";
+import { PlatformError, type PlatformErrorCode } from "@typelith/bindgen-runtime/transport";
 
-export const SYSTEM = { kind: "system" } as const;
-export const SESSION = { kind: "session" } as const;
-
-// Older standalone projections send a plain Error containing the remote name.
-const NAME = /^([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+): /;
-
-/** The D-Bus error name a failure carries, or null when it is not a D-Bus error of a generated module. */
+/** The D-Bus error name a failure carries, or null when it is not a `DBusError`. */
 export function dbusErrorName(error: unknown): string | null {
-  if (error instanceof DBusRemoteError) return error.remoteName;
-  if (!(error instanceof Error)) return null;
-  const m = NAME.exec(error.message);
-  return m === null ? null : m[1]!;
+  return error instanceof dbus.DBusError ? error.name : null;
 }
 
 const ABSENT = new Set([
@@ -31,28 +24,29 @@ export function dbusServiceAbsent(error: unknown): boolean {
   return name !== null && ABSENT.has(name);
 }
 
-const CODES = new Set(["UNSUPPORTED_OS", "UNSUPPORTED_OPTION", "PERMISSION_DENIED", "PERMISSION_RESTRICTED", "USER_CANCELLED", "BUNDLE_REQUIRED",
-  "HARDWARE_UNAVAILABLE", "ON_DEVICE_UNAVAILABLE", "LOCKED", "KEY_INVALIDATED", "CORRUPT", "TOO_LARGE", "TIMED_OUT", "SYSTEM_POLICY"]);
-
-/** The platform code (anything but INTERNAL) a generated module's PlatformError carries (an AccessDenied is PERMISSION_DENIED), or null. */
-export function platformCode(error: unknown): string | null {
-  if (!(error instanceof Error)) return null;
-  const code = (error as { code?: unknown }).code;
-  return typeof code === "string" && CODES.has(code) ? code : null;
-}
-
-/** The D-Bus error names that mean "no such service / object here". */
+/** The D-Bus error names that mean "no such service / object / bus here". */
 const MISSING = new Set([
-  "org.freedesktop.DBus.Error.ServiceUnknown", "org.freedesktop.DBus.Error.NameHasNoOwner",
   "org.freedesktop.DBus.Error.UnknownObject", "org.freedesktop.DBus.Error.UnknownInterface",
   "org.freedesktop.DBus.Error.UnknownMethod", "org.freedesktop.DBus.Error.UnknownProperty",
   "org.freedesktop.DBus.Error.NoServer", "org.freedesktop.DBus.Error.FileNotFound",
 ]);
 
-export function busError(error: unknown): PlatformError {
+/** For `busError` of a package whose service is there when it says "unknown": then it is a fault, and no missing service. */
+export const UNKNOWN_IS_FAULT = {
+  "org.freedesktop.DBus.Error.UnknownObject": "INTERNAL", "org.freedesktop.DBus.Error.UnknownInterface": "INTERNAL",
+  "org.freedesktop.DBus.Error.UnknownMethod": "INTERNAL", "org.freedesktop.DBus.Error.UnknownProperty": "INTERNAL",
+} as const;
+
+export function busError(error: unknown, names?: Readonly<Record<string, PlatformErrorCode>>): PlatformError {
+  if (error instanceof PlatformError) return error;
   const name = dbusErrorName(error);
-  if (error instanceof PlatformError && name === null) return error;
-  if (name !== null && MISSING.has(name) || platformCode(error) === "UNSUPPORTED_OS") return new PlatformError("UNSUPPORTED_OS", error);
-  if (name === "org.freedesktop.DBus.Error.AccessDenied" || platformCode(error) === "PERMISSION_DENIED") return new PlatformError("PERMISSION_DENIED", error);
-  return error instanceof PlatformError ? error : new PlatformError("INTERNAL", error);
+  if (name !== null) {
+    const mapped = names?.[name];
+    if (mapped !== undefined) return new PlatformError(mapped, error);
+    if (ABSENT.has(name) || MISSING.has(name)) return new PlatformError("UNSUPPORTED_OS", error);
+    if (name === "org.freedesktop.DBus.Error.AccessDenied" || name === "org.freedesktop.DBus.Error.AuthFailed") {
+      return new PlatformError("PERMISSION_DENIED", error);
+    }
+  }
+  return new PlatformError("INTERNAL", error);
 }

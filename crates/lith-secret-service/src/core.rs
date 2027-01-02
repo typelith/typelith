@@ -1,5 +1,7 @@
-//! Secret Service client. The D-Bus caller owns the session object path and
-//! connection. These primitives never negotiate plain or expose the session key.
+//! Secret Service key exchange and cipher (freedesktop Secret Service API 0.2, section 7):
+//! `dh-ietf1024-sha256-aes128-cbc-pkcs7` (Diffie-Hellman over RFC 2409 group 2, HKDF-SHA256 to an AES-128 key,
+//! AES-CBC with PKCS7 padding and a fresh 16-byte IV per secret). The D-Bus caller owns the session object path
+//! and connection; this module never negotiates `plain` or exposes the session key.
 use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyIvInit};
 use crypto_bigint::{impl_modulus, modular::constant_mod::Residue, Encoding, U1024};
 pub use zeroize::Zeroizing;
@@ -22,7 +24,7 @@ pub struct Handshake(Zeroizing<U1024>);
 pub struct Session(Zeroizing<[u8; 16]>);
 
 impl Handshake {
-    /// Send the returned public value as the ay variant of OpenSession.
+    /// Send the returned public value as the `ay` variant of `OpenSession`.
     pub fn start() -> Result<(Self, [u8; 128]), Error> {
         let mut bytes = Zeroizing::new([0u8; 128]);
         getrandom::fill(&mut bytes[96..]).map_err(|_| Error::Random)?;

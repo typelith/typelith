@@ -1,7 +1,7 @@
 //! D-Bus messages (spec "Message Format"): the 12-byte fixed header (endianness, type, flags, version 1, body length,
 //! serial), the header fields `a(yv)`, padding to 8 and the body. A message is written little-endian; one of either byte
 //! order is read and keeps its body bytes as they came (with `big_endian`), so a body can be converted without a copy
-//! through `Value`s ([`crate::bincode`]). Required fields per type are checked both ways, names are validated, unknown
+//! through `Value`s. Required fields per type are checked both ways, names are validated, unknown
 //! header fields are skipped (as the spec requires) and a message is at most 128 MiB.
 use crate::sig;
 use crate::wire::{self, valid_bus_name, valid_interface, valid_member, valid_path, Decoder, Encoder, Value};

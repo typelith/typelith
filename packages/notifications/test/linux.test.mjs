@@ -14,18 +14,19 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
-import { actionIdOf, actionList, bodyFor, hintsOf, urgencyOf } from "../src/host/linux-map.ts";
 import { buildLinuxProgram, busMonitor, until } from "../../../tests/linux-env/harness.mjs";
 import { icon } from "./icon-source.ts";
 import { sessionSkip, startSession } from "../../../tools/platform-env/linux-session.mjs";
+
+const { actionIdOf, actionList, bodyFor, hintsOf, urgencyOf } = await import("../src/host/linux-map.ts");
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PNG = Buffer.from(await new Response(await icon.openStream()).arrayBuffer());
 
 test("channel importance, markup and actions map onto the Desktop Notifications spec", () => {
   assert.deepEqual(["low", "default", "high"].map(urgencyOf), [0, 1, 2]);
-  assert.deepEqual([...hintsOf({ id: "a", title: "t", ongoing: true, progress: 0.42 }, "low")],
-    [["urgency", { kind: "byte", value: 0 }], ["value", { kind: "int32", value: 42 }], ["resident", { kind: "bool", value: true }]]);
+  assert.deepEqual([...hintsOf({ id: "a", title: "t", ongoing: true, progress: 0.42 }, "low")].map(([k, v]) => [k, v.signature, v.value]),
+    [["urgency", "y", 0], ["value", "i", 42], ["resident", "b", true]]);
   assert.equal(hintsOf({ id: "a", title: "t", progress: "indeterminate" }, "low").has("value"), false);
   assert.equal(bodyFor("a<b>&c", ["body", "actions"]), "a<b>&c", "no body-markup capability: plain text");
   assert.equal(bodyFor("a<b>&c", ["body-markup"]), "a&lt;b&gt;&amp;c");
@@ -149,13 +150,14 @@ test("two shows of one id wait for each other, so the second replaces the first 
   const state = { notified: [], closed: [], next: 0 };
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
     "../gen/linux.gen.js": `
-      export const Notifications = { proxy: () => ({
-        async getCapabilities() { await new Promise(resolve => setImmediate(resolve)); return []; },
-        async notify(app, replaces) { state.notified.push(replaces); return replaces || ++state.next; },
-        async closeNotification(id) { state.closed.push(id); },
-      }) };`,
+      export class Notifications {
+        async getCapabilities() { await new Promise(resolve => setImmediate(resolve)); return []; }
+        async notify(app, replaces) { state.notified.push(replaces); return replaces || ++state.next; }
+        async closeNotification(id) { state.closed.push(id); }
+      }`,
     "@typelith/bindgen-dbus/service": `export const programName = () => "app";`,
-    "./linux-dbus.js": "export const SESSION = {}, busError = e => e;",
+    "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => ({ closed: false });`,
+    "@typelith/bindgen-dbus/errors": "export const busError = e => e;",
     "./icon-file.js": "export const iconUrl = undefined;",
     "./click.js": "export const clicked = 0, hasWindow = () => false, manual = new Set(), watchWindow = () => {};",
   }, state);
@@ -164,20 +166,35 @@ test("two shows of one id wait for each other, so the second replaces the first 
   assert.deepEqual(state.closed, [1]);
 });
 
+const signalStream = `function stream(opts, setPush, onOpen, onClose) {
+  const queued = []; let wait; let done = false;
+  onOpen?.();
+  const end = () => { if (done) return; done = true; onClose?.(); wait?.resolve({ done: true, value: undefined }); wait = undefined; };
+  if (opts?.signal?.aborted) end();
+  else opts?.signal?.addEventListener("abort", end, { once: true });
+  setPush?.((...v) => { if (done) return; if (wait) { const r = wait; wait = undefined; r.resolve({ done: false, value: v }); } else queued.push(v); });
+  return {
+    async next() { if (queued.length) return { done: false, value: queued.shift() }; if (done) return { done: true, value: undefined }; wait = Promise.withResolvers(); return wait.promise; },
+    async return() { end(); return { done: true, value: undefined }; },
+    [Symbol.dispose]() { end(); },
+    [Symbol.asyncIterator]() { return this; },
+  };
+}`;
+
 test("a notice the server has closed is forgotten: its id is neither replaced nor listened to", async () => {
   const state = { notified: [], next: 0 };
   const host = await importWithStubs(new URL("../src/host/linux.ts?closed", import.meta.url), {
-    "../gen/linux.gen.js": `
-      const match = async () => ({ close: async () => {} });
-      export const Notifications = { proxy: () => ({
-        async getServerInformation() {}, async getCapabilities() { return []; },
-        async notify(app, replaces, icon, title, body, actions) { state.actions = actions; state.notified.push(replaces); return replaces || ++state.next; },
-        onActivationToken: match,
-        async onActionInvoked(handler) { state.invoked = handler; return match(); },
-        async onNotificationClosed(handler) { state.closed = handler; return match(); },
-      }) };`,
+    "../gen/linux.gen.js": `${signalStream}
+      export class Notifications {
+        async getServerInformation() {} async getCapabilities() { return []; }
+        async notify(app, replaces, icon, title, body, actions) { state.actions = actions; state.notified.push(replaces); return replaces || ++state.next; }
+        onActivationToken(opts) { return stream(opts); }
+        onActionInvoked(opts) { return stream(opts, f => { state.invoked = f; }); }
+        onNotificationClosed(opts) { return stream(opts, f => { state.closed = f; }); }
+      }`,
     "@typelith/bindgen-dbus/service": `export const programName = () => "app";`,
-    "./linux-dbus.js": "export const SESSION = {}, busError = e => e;",
+    "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => ({ closed: false });`,
+    "@typelith/bindgen-dbus/errors": "export const busError = e => e;",
     "./icon-file.js": "export const iconUrl = undefined;",
     "./click.js": "export const clicked = () => {}, hasWindow = () => false, manual = new Set(), watchWindow = () => {};",
   }, state);
@@ -196,17 +213,18 @@ test("a notice the server has closed is forgotten: its id is neither replaced no
 test("window-backed listener detaches D-Bus matches once NotificationClosed empties active notices", async () => {
   const state = { next: 0, openMatches: 0 };
   const host = await importWithStubs(new URL("../src/host/linux.ts?window-detach", import.meta.url), {
-    "../gen/linux.gen.js": `
-      const match = async () => { state.openMatches++; return { async close() { state.openMatches--; } }; };
-      export const Notifications = { proxy: () => ({
-        async getServerInformation() {}, async getCapabilities() { return []; },
-        async notify(app, replaces) { return replaces || ++state.next; },
-        onActivationToken: match,
-        onActionInvoked: match,
-        async onNotificationClosed(handler) { state.closed = handler; return match(); },
-      }) };`,
+    "../gen/linux.gen.js": `${signalStream}
+      const open = () => state.openMatches++, close = () => state.openMatches--;
+      export class Notifications {
+        async getServerInformation() {} async getCapabilities() { return []; }
+        async notify(app, replaces) { return replaces || ++state.next; }
+        onActivationToken(opts) { return stream(opts, undefined, open, close); }
+        onActionInvoked(opts) { return stream(opts, undefined, open, close); }
+        onNotificationClosed(opts) { return stream(opts, f => { state.closed = f; }, open, close); }
+      }`,
     "@typelith/bindgen-dbus/service": `export const programName = () => "app";`,
-    "./linux-dbus.js": "export const SESSION = {}, busError = e => e;",
+    "@typelith/bindgen-dbus/bus": `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)}; export const sessionBus = async () => ({ closed: false });`,
+    "@typelith/bindgen-dbus/errors": "export const busError = e => e;",
     "./icon-file.js": "export const iconUrl = undefined;",
     "./click.js": "export const clicked = () => {}, hasWindow = () => true, manual = new Set(), watchWindow = () => {};",
   }, state);

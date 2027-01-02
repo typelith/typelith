@@ -4,12 +4,13 @@
 // NOT_IMPLEMENTED, and
 // orientations() is the property, claimed for as long as the feed is open (the claim is the program's bus connection).
 // A feed whose service is not there fails with UNSUPPORTED_OS, one whose machine has no accelerometer with
-// HARDWARE_UNAVAILABLE. The proxies come from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/).
+// HARDWARE_UNAVAILABLE. The classes come from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
-import { Properties, SensorProxy, type DBusValue } from "../gen/linux.gen.js";
 import { latest } from "@lapisui/capability-types/feed";
-import { SYSTEM, busError } from "./linux-dbus.js";
+import { systemBus } from "@typelith/bindgen-dbus/bus";
+import { busError } from "@typelith/bindgen-dbus/errors";
+import { Properties, SensorProxy } from "../gen/linux.gen.js";
 import { orientationOf } from "./linux-map.js";
 
 const DEST = "net.hadess.SensorProxy";
@@ -29,13 +30,14 @@ let claims = 0;
 export function orientations(): Feed<Contract.Orientation> {
   return latest<Contract.Orientation>(async (emit, signal) => {
     let claimed: SensorProxy | undefined;
-    let match: { close(): Promise<void> } | undefined;
     try {
-      const proxy = SensorProxy.proxy(SYSTEM, DEST, PATH);
+      const bus = await systemBus();
+      const proxy = new SensorProxy(bus, DEST, PATH);
       if (!await proxy.getHasAccelerometer()) throw new PlatformError("HARDWARE_UNAVAILABLE", "no accelerometer");
+      if (signal.aborted) return;
       let last: Contract.Orientation | null = null;
-      const read = async () => {
-        const orientation = orientationOf(await proxy.getAccelerometerOrientation());
+      const report = (value: string) => {
+        const orientation = orientationOf(value);
         // the service also announces changes of other properties and repeats a value: only a new orientation is news
         if (orientation !== null && orientation !== last && !signal.aborted) {
           last = orientation;
@@ -43,18 +45,20 @@ export function orientations(): Feed<Contract.Orientation> {
         }
       };
       // Subscribe before the claim and the first read: nothing the service says in between is lost.
-      match = await Properties.proxy(SYSTEM, DEST, PATH).onPropertiesChanged(async (iface: string, changed: ReadonlyMap<string, DBusValue>, invalidated: ReadonlyArray<string>) => {
-        if (iface === DEST && (changed.has("AccelerometerOrientation") || invalidated.includes("AccelerometerOrientation"))) await read();
-      });
+      using changes = new Properties(bus, DEST, PATH).onPropertiesChanged({ signal });
       claims++;
       claimed = proxy;
       await proxy.claimAccelerometer();
-      await read();
-      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
+      report(await proxy.getAccelerometerOrientation());
+      for await (const [iface, changed, invalidated] of changes) {
+        if (iface !== DEST) continue;
+        const next = changed.get("AccelerometerOrientation");
+        if (next !== undefined) report(next.get("s"));
+        else if (invalidated.includes("AccelerometerOrientation")) report(await proxy.getAccelerometerOrientation());
+      }
     } catch (error) {
       throw busError(error);
     } finally {
-      await match?.close().catch(() => {});
       if (claimed !== undefined && --claims === 0) await claimed.releaseAccelerometer().catch(() => {});
     }
   });

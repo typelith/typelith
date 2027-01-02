@@ -17,6 +17,6 @@
     "../bindgen-android/types/lith-native-jni.d.ts"
   ],
   "include": [
-    "src/*.ts", "../bindgen-dbus/types/lith-native-dbus.d.ts", "../std/lith-modules.d.ts"
+    "src/*.ts", "../std/lith-modules.d.ts"
   ]
 }

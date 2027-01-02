@@ -1,4 +1,4 @@
-// What becomes of the GeoClue client and the proxies of @lapisui/location when a call of the service fails. The bus is stubbed.
+// What becomes of the GeoClue client and its signal subscriptions when a call of the service fails. The bus is stubbed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
@@ -6,21 +6,63 @@ import { importWithStubs } from "../../lapis-capability-types/test/support/stub-
 /** `fails`: the calls that are refused. */
 async function geoclue(...fails) {
   const state = { calls: [], stopped: [], clients: 0, open: 0, fails: new Set(fails), moved: undefined };
-  const errors = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@typelith/bindgen-dbus": `export { dbusServiceAbsent, dbusErrorName, platformCode } from ${JSON.stringify(errors)}; export class DBusTransport {}`,
+    "@typelith/bindgen-dbus/bus": `export const systemBus = async () => ({});`,
     "@typelith/bindgen-dbus/service": `export const programName = () => "app";`,
-    "../gen/linux.dbus.gen.js": `export const DBUS_MEMBERS = {};`,
     "../gen/linux.gen.js": `
-      export function installTransport() {}
-      const call = (name, result) => async (...args) => { state.calls.push(name); if (state.fails.has(name)) throw new Error(name + " refused"); return result; };
-      const proxy = members => ({ proxy: () => { state.open++; const close = async () => { state.open--; }; return { ...members, close, [Symbol.asyncDispose]: close }; } });
-      // As GeoClue does: GetClient gives a caller one client, CreateClient a new one each time.
-      export const Manager = proxy({ getAvailableAccuracyLevel: async () => 8, getClient: call("get", "/c"), createClient: async () => (await call("get")(), "/c" + ++state.clients), deleteClient: call("delete") });
-      export const Client = { proxy: (bus, name, path) => proxy({ setDesktopId: async () => {}, setRequestedAccuracyLevel: async () => {}, start: call("start"),
-        stop: async () => { state.stopped.push(path); await call("stop")(); }, getLocation: async () => "/l",
-        onLocationUpdated: async listener => { await call("subscribe")(); state.moved = listener; return { close: call("unsubscribe") }; } }).proxy() };
-      export const Location = proxy({ getLatitude: async () => 1, getLongitude: async () => 2, getAccuracy: async () => 3, getTimestamp: async () => ({ f0: 4n, f1: 0n }) });`,
+      const call = (name, result) => async () => { state.calls.push(name); if (state.fails.has(name)) throw new Error(name + " refused"); return result; };
+      export class Manager {
+        async getAvailableAccuracyLevel() { return 8; }
+        async createClient() { await call("get")(); return "/c" + ++state.clients; }
+        deleteClient = call("delete");
+      }
+      export class Client {
+        constructor(_bus, _service, path) { this.path = path; }
+        async setDesktopId() {}
+        async setRequestedAccuracyLevel() {}
+        start = call("start");
+        async stop() { state.stopped.push(this.path); await call("stop")(); }
+        async getLocation() { return "/l"; }
+        onLocationUpdated(options) {
+          state.calls.push("subscribe");
+          if (state.fails.has("subscribe")) throw new Error("subscribe refused");
+          state.open++;
+          let closed = false;
+          const queue = [];
+          let wake;
+          const close = () => {
+            if (closed) return;
+            closed = true;
+            state.open--;
+            if (wake) { const w = wake; wake = undefined; w({ done: true, value: undefined }); }
+            state.calls.push("unsubscribe");
+            if (state.fails.has("unsubscribe")) throw new Error("unsubscribe refused");
+          };
+          options?.signal?.addEventListener("abort", () => { try { close(); } catch {} }, { once: true });
+          state.moved = async (oldPath, nextPath) => {
+            const item = [oldPath, nextPath];
+            if (wake) { const w = wake; wake = undefined; w({ done: false, value: item }); }
+            else queue.push(item);
+            await new Promise(r => setImmediate(r));
+          };
+          return {
+            next() {
+              if (queue.length > 0) return Promise.resolve({ done: false, value: queue.shift() });
+              if (closed) return Promise.resolve({ done: true, value: undefined });
+              return new Promise(resolve => { wake = resolve; });
+            },
+            async return() { close(); return { done: true, value: undefined }; },
+            [Symbol.dispose]() { close(); },
+            [Symbol.asyncIterator]() { return this; },
+          };
+        }
+      }
+      export class Location {
+        async getLatitude() { return 1; }
+        async getLongitude() { return 2; }
+        async getAccuracy() { return 3; }
+        async getTimestamp() { return [4n, 0n]; }
+      }`,
   }, state);
   return { host, state };
 }
@@ -41,7 +83,7 @@ test("a watch whose start, subscription or end is refused still deletes its clie
     if (refused === "unsubscribe") assert.equal(failure, null);
     else assert.match(failure, new RegExp(refused + " refused"));
     assert.deepEqual(state.calls, want, refused);
-    assert.equal(state.open, 0, refused + ": no proxy is left");
+    assert.equal(state.open, 0, refused + ": no subscription is left");
   }
 });
 
@@ -55,7 +97,7 @@ test("current() deletes its client when leaving the subscription fails", async (
   assert.equal(none.state.open, 0);
 });
 
-test("positions of a long watch leave no proxies", async () => {
+test("positions of a long watch leave no subscriptions", async () => {
   const { host, state } = await geoclue();
   const feed = await host.watch(), it = feed[Symbol.asyncIterator]();
   await it.next();

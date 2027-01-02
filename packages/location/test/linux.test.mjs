@@ -84,75 +84,48 @@ for (const mode of ["dev", "release"]) {
 }
 
 test("GeoClue2's refusals, its silence without an agent and its first moments map onto the contract", async () => {
-  const { registerHooks } = await import("node:module");
-  const { DBusRemoteError } = await import("@typelith/bindgen-runtime/transport");
-  const refused = new DBusRemoteError("org.freedesktop.DBus.Error.AccessDenied", "access denied");
-  const geoclue = globalThis.__lithTestGeoClue = { start: refused, levels: [8], agent: true };
-  const errorsUrl = new URL("../../bindgen-dbus/src/errors.ts", import.meta.url).href;
-  const dbusStub = "data:text/javascript," + encodeURIComponent(`
-    export { dbusServiceAbsent, dbusErrorName, platformCode } from ${JSON.stringify(errorsUrl)};
-    export class DBusTransport { constructor() { globalThis.__lithTestGeoClue.transport = this; } }
-  `);
-  const serviceStub = "data:text/javascript," + encodeURIComponent(`
-    export const programName = () => "app";
-  `);
-  const genStub = "data:text/javascript," + encodeURIComponent(`
-    import { DBusRemoteError } from ${JSON.stringify(new URL("../../bindgen-runtime/src/transport.ts", import.meta.url).href)};
-    export function installTransport() {}
-    const geoclue = globalThis.__lithTestGeoClue;
-    export const Manager = {
-      proxy: () => ({
-        async getAvailableAccuracyLevel() { return geoclue.levels.length > 1 ? geoclue.levels.shift() : geoclue.levels[0]; },
-        async createClient() {
-          if (geoclue.agent) return "/org/freedesktop/GeoClue2/Client/1";
-          if (geoclue.transport.callTimeoutMs === undefined) return new Promise(() => {}); // as the service does
-          throw new DBusRemoteError("org.freedesktop.DBus.Error.NoReply", "no reply");
-        },
-        async deleteClient() {}, async close() {},
-      }),
-    };
-    export const Client = {
-      proxy: () => ({
-        async setDesktopId() {},
-        async setRequestedAccuracyLevel() {},
-        async start() { geoclue.startLimit = geoclue.transport.callTimeoutMs; if (geoclue.start) throw geoclue.start; },
-        async stop() {},
-        async onLocationUpdated() { return { async close() {} }; },
-        async close() {},
-      }),
-    };
-    export const Location = {};
-  `);
-  const hook = registerHooks({
-    resolve(specifier, context, next) {
-      if (context.parentURL?.includes("/location/src/host/linux.ts")) {
-        if (specifier === "@typelith/bindgen-dbus") return { url: dbusStub, shortCircuit: true };
-        if (specifier === "@typelith/bindgen-dbus/service") return { url: serviceStub, shortCircuit: true };
-        if (specifier === "../gen/linux.gen.js") return { url: genStub, shortCircuit: true };
+  const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
+  const { dbus } = await import("lith:ffi");
+  const refused = new dbus.DBusError("org.freedesktop.DBus.Error.AccessDenied", "access denied");
+  const geoclue = { start: refused, levels: [8], agent: true, startLimit: undefined };
+  const mod = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+    "@typelith/bindgen-dbus/bus": `export const systemBus = async () => ({});`,
+    "@typelith/bindgen-dbus/service": `export const programName = () => "app";`,
+    "../gen/linux.gen.js": `
+      import { dbus } from "lith:ffi";
+      export class Manager {
+        async getAvailableAccuracyLevel() { return state.levels.length > 1 ? state.levels.shift() : state.levels[0]; }
+        async createClient(options) {
+          if (state.agent) return "/org/freedesktop/GeoClue2/Client/1";
+          if (options?.timeout === undefined) return new Promise(() => {}); // as the service does
+          throw new dbus.DBusError("org.freedesktop.DBus.Error.NoReply", "no reply");
+        }
+        async deleteClient() {}
       }
-      return next(specifier, context);
-    },
-  });
-  try {
-    const mod = await import(new URL("../src/host/linux.ts?test=wp20-4", import.meta.url).href);
-    assert.deepEqual(await mod.getPermission(), { state: "denied", scope: "none", accuracy: "reduced" });
-    await assert.rejects(mod.current(), { code: "PERMISSION_DENIED" });
-    await assert.rejects(mod.watch(), { code: "PERMISSION_DENIED" });
-    assert.equal(geoclue.startLimit, undefined, "Start may be waiting for the user's answer");
-    geoclue.start = new DBusRemoteError("org.freedesktop.DBus.Error.UnknownMethod", "missing");
-    await assert.rejects(mod.current(), { code: "INTERNAL" });
-    geoclue.start = undefined;
-    geoclue.levels = [0, 0, 8];
-    assert.deepEqual(await mod.getPermission(), { state: "granted", scope: "foreground", accuracy: "full" }, "a service that has just started has not looked at its sources yet");
-    geoclue.levels = [0];
-    assert.deepEqual(await mod.getPermission(), { state: "restricted", scope: "none", accuracy: "reduced" });
-    geoclue.levels = [8];
-    geoclue.agent = false;
-    assert.deepEqual(await mod.getPermission(), { state: "denied", scope: "none", accuracy: "reduced" });
-    await assert.rejects(mod.current(), { code: "PERMISSION_DENIED" });
-    await assert.rejects(mod.watch(), { code: "PERMISSION_DENIED" });
-  } finally {
-    hook.deregister();
-    delete globalThis.__lithTestGeoClue;
-  }
+      export class Client {
+        async setDesktopId() {}
+        async setRequestedAccuracyLevel() {}
+        async start(options) { state.startLimit = options?.timeout; if (state.start) throw state.start; }
+        async stop() {}
+        onLocationUpdated() { return { async next() { return new Promise(() => {}); }, [Symbol.dispose]() {}, [Symbol.asyncIterator]() { return this; } }; }
+      }
+      export class Location {}
+    `,
+  }, geoclue);
+  assert.deepEqual(await mod.getPermission(), { state: "denied", scope: "none", accuracy: "reduced" });
+  await assert.rejects(mod.current(), { code: "PERMISSION_DENIED" });
+  await assert.rejects(mod.watch(), { code: "PERMISSION_DENIED" });
+  assert.equal(geoclue.startLimit, undefined, "Start may be waiting for the user's answer");
+  geoclue.start = new dbus.DBusError("org.freedesktop.DBus.Error.UnknownMethod", "missing");
+  await assert.rejects(mod.current(), { code: "INTERNAL" });
+  geoclue.start = undefined;
+  geoclue.levels = [0, 0, 8];
+  assert.deepEqual(await mod.getPermission(), { state: "granted", scope: "foreground", accuracy: "full" }, "a service that has just started has not looked at its sources yet");
+  geoclue.levels = [0];
+  assert.deepEqual(await mod.getPermission(), { state: "restricted", scope: "none", accuracy: "reduced" });
+  geoclue.levels = [8];
+  geoclue.agent = false;
+  assert.deepEqual(await mod.getPermission(), { state: "denied", scope: "none", accuracy: "reduced" });
+  await assert.rejects(mod.current(), { code: "PERMISSION_DENIED" });
+  await assert.rejects(mod.watch(), { code: "PERMISSION_DENIED" });
 });

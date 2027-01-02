@@ -15,7 +15,7 @@ pub use lith_quickjs;
 #[cfg(target_os = "android")]
 pub use lith_jni;
 #[cfg(target_os = "linux")]
-pub use lith_dbus_export;
+pub use lith_secret_service;
 #[cfg(windows)]
 pub use lith_winrt;
 #[cfg(target_os = "macos")]

@@ -227,15 +227,7 @@ class Emitter {
 }
 
 /** The `.gen.ts` source of a closure; `roots` are recorded in its header. */
-export function emitCodec(closure: Closure): string {
-  const out = ['// Generated from the D-Bus declaration IR.','import * as $b from "@typelith/bindgen-runtime/bincode-le";'];
-  const e = new Emitter(closure, true);
-  for (const d of closure.decls) e.typeDecl(d, out);
-  out.push("export { $write_DBusValue, $read_DBusValue, $write_DBusEntry, $read_DBusEntry };");
-  return out.join("\n") + "\n";
-}
-
-export function emitTs(closure: Closure, roots: readonly string[], shared = false, dbus = false, batch = true): string {
+export function emitTs(closure: Closure, roots: readonly string[], shared = false, batch = true): string {
   const e = new Emitter(closure, shared);
   const runtime = shared ? "@typelith/bindgen-runtime" : "./runtime/binding.js";
   const out = [
@@ -251,11 +243,7 @@ export function emitTs(closure: Closure, roots: readonly string[], shared = fals
     'export function installTransport(transport: $Transport): void { $binding.install(transport); }',
     'function $transport(): $Transport { return $binding.transport(); }',
   ];
-  const codec = shared && dbus && closure.decls.some(d => d.name === "DBusValue");
-  if (codec) out.push('import { type DBusValue, type DBusEntry, $read_DBusValue, $write_DBusValue, $read_DBusEntry, $write_DBusEntry } from "@typelith/bindgen-dbus/codec";',
-    'export type { DBusValue, DBusEntry } from "@typelith/bindgen-dbus/codec";');
   for (const d of closure.decls) {
-    if (codec && (d.name === "DBusValue" || d.name === "DBusEntry")) continue;
     out.push("");
     if (d.kind === "struct" || d.kind === "enum") e.typeDecl(d, out);
     else if (d.kind === "class") e.classDecl(d, out);

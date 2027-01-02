@@ -4,7 +4,7 @@
 //! ends (so what they own can tell its owner). A method call addressed to us goes to the method handler
 //! ([`Client::set_method_handler`], e.g. [`crate::server::serve`]) and is answered with
 //! `org.freedesktop.DBus.Error.UnknownMethod` while none is set. This is what
-//! `dbus` of `lith:ffi` (crates/lith-bus-rt) and the `DBusTransport` of packages/bindgen-dbus (crates/lith-dbus-export) run on.
+//! `dbus` of `lith:ffi` (crates/lith-bus-rt) and `lapis-host` run on it.
 use crate::conn::{send_bytes, Connection, MatchRule, BUS_NAME, BUS_PATH};
 use crate::message::NO_REPLY_EXPECTED;
 use crate::wire::Value;
@@ -473,7 +473,8 @@ pub(crate) mod tests {
     fn a_write_the_peer_does_not_take_holds_up_neither_replies_nor_close() {
         let (client, mut far) = pair();
         let exporter = crate::exports::Exporter::new(client.clone(), Box::new(|_| {}));
-        exporter.register("/x", "interface org.example.X\nproperty V u rw").unwrap();
+        let decl = crate::exports::Declaration { name: "org.example.X".into(), properties: vec![("V".into(), "u".into(), true)], ..Default::default() };
+        exporter.declare("/x", &decl).unwrap();
         let first = client.call(Message::method_call(None, "/", None, "First"));
         let asked = FrameState::default().read(&far).unwrap();
         let writer = client.clone();
