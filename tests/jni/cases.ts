@@ -129,7 +129,8 @@ function classes(): void {
   console.log("its methods:", Early.method("self", { arguments: [], return: "java.lang.Object" })(mine).isSame(mine), jni.find("java.lang.Object").method("hashCode", { arguments: [], return: "int" })(mine));
   const describe = { arguments: ["long", "double", "java.lang.String"], return: "java.lang.String?" } as const;
   console.log("an abstract super:", failure(() => Early.superMethod("describe", describe)(mine, 1, 1, "")).split(":")[0]);
-  for (const name of ["fixed", "hidden"]) console.log("not to be overridden:", failure(() => Early.extend({ arguments: ["long", "double", "java.lang.String"], methods: { m: { name, arguments: [], return: "java.lang.String", call: () => "" } } })));
+  console.log("not to be overridden:", failure(() => Early.extend({ arguments: ["long", "double", "java.lang.String"], methods: { fixed: { arguments: [], return: "java.lang.String", call: () => "" } } })));
+  console.log("not to be overridden:", failure(() => Early.extend({ arguments: ["long", "double", "java.lang.String"], methods: { hidden: { arguments: [], return: "java.lang.String", call: () => "" } } })));
   // the same shape is the same class
   const again = () => jni.find("java.lang.Object").extend({ arguments: [], methods: { hashCode: { arguments: [], return: "int", call: () => 1 } } });
   using one = again();
@@ -204,7 +205,8 @@ function stacks(): void {
   console.log("and still there:", Cases.staticMethod("deep", { arguments: ["int"], return: "int" })(100));
 }
 
-beforeStart();
+// an application for Android has its VM from the start
+if (!jni.running()) beforeStart();
 types();
 await functions();
 classes();

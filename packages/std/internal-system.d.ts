@@ -463,7 +463,7 @@ declare module "lith:internal:system" {
     private constructor();
     static define(name: string, bytes: (ArrayBuffer | Uint8Array), failed: JniValues): (JniClass | undefined);
     static find(name: string, failed: JniValues): (JniClass | undefined);
-    member(name: string, descriptor: string, kind: number, failed: JniValues): (JniMember | undefined);
+    member(name: string, descriptor: string, kind: number, failed: JniValues): (JniValues | undefined);
     object(): JniObject;
   }
   export class JniFunctions {
@@ -477,11 +477,6 @@ declare module "lith:internal:system" {
     static open(class_file: (ArrayBuffer | Uint8Array), receive: (value: number) => void, failed: JniValues): (JniInbox | undefined);
     take(ticket: number): (JniCall | undefined);
   }
-  export class JniMember {
-    private constructor();
-    call(values: JniValues, receive: unknown): void;
-    callElsewhere(values: JniValues, main: boolean): Promise<JniValues>;
-  }
   export class JniObject {
     private constructor();
     className(): string;
@@ -492,7 +487,12 @@ declare module "lith:internal:system" {
     static make(values: JniValues, descriptor: string): JniObject;
   }
   export class JniValues {
+    another(): JniValues;
     boolean(): boolean;
+    call(receive: unknown): void;
+    callAlone(): boolean;
+    callElsewhere(main: boolean): Promise<JniValues>;
+    clear(): void;
     elements(): Uint8Array;
     list(): number;
     long(): bigint;

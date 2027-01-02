@@ -8,8 +8,9 @@
 use super::member::{Class, Kind, Member};
 use super::sys::{jclass, jobject, jobjectArray, jvalue, native_method, Env, JNIEnv, JNINativeMethod};
 use super::value::Value;
-use crate::seat::Seat;
 use super::vm::{core, env, framed, name_of, result, Fail, Reference, Result};
+pub use crate::seat::can_call;
+use crate::seat::Seat;
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -154,7 +155,7 @@ pub fn handler(program: Arc<dyn Program>, class: &Class, functions: Vec<Function
         methods.push(Handled { member, patience: f.patience, otherwise: f.otherwise });
     }
     let env = env()?;
-    let id = register(Entry::Functions(Arc::new(Functions { program, seat: Seat::current(), methods, extends, others: Mutex::default() })));
+    let id = register(Entry::Functions(Arc::new(Functions { program, seat: Seat::of_functions(), methods, extends, others: Mutex::default() })));
     new_handler(env, id).map(|object| (id, object)).inspect_err(|_| forget(id))
 }
 /// The object that implements the interface with a handler.

@@ -185,6 +185,7 @@ See [macros](macros.md).
 | `TSS1096` | A JSON file that `JSON.parse` does not read: comments, trailing commas. |
 | `TSS1097` | A function that is only a macro, such as `dlopen` of `lith:ffi`, used as a value. The compiler expands it where it is called: call it directly. |
 | `TSS1098` | A member of an error that its type does not declare. Read it through an interface that extends `Error`. |
+| `TSS1099` | In a program for Android, a call of `extend` of `jni` (`lith:ffi`) whose definition is not written out at the call. The build makes the class. |
 | `TSS8001` | A construct or type that the compiler does not support. The message names it. |
 
 Examples of `TSS8001`: `instanceof` with a non-class right side, access to `prototype`, a computed member access that needs a literal key, an enum object used as a value, an enum member that is not constant or is a number but no safe integer, `using` directly in a `switch` case, and a type that expands without bound.

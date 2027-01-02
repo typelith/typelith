@@ -35,7 +35,7 @@ fn register(program: Arc<dyn Program>, methods: Vec<Patience>) -> u64 {
     let mut r = REGISTRY.lock();
     r.last += 1;
     let id = r.last;
-    r.entries.get_or_insert_default().insert(id, Arc::new(Functions { program, seat: Seat::current(), methods }));
+    r.entries.get_or_insert_default().insert(id, Arc::new(Functions { program, seat: Seat::of_functions(), methods }));
     id
 }
 fn functions(id: u64) -> Option<Arc<Functions>> {

@@ -24,12 +24,12 @@ import { UsageError } from "./commands/args.ts";
 import { CompileFailure } from "./frontend.ts";
 import type { CliHost } from "./cli-host.ts";
 import { buildOrRun, failureText, runProgram, targetOf, type Parts } from "./build.ts";
-import { finishApkBuild, weaveBundle } from "./packaging/apk.ts";
+import { finishApkBuild, javaParts, weaveBundle } from "./packaging/apk.ts";
 import { firstBuild, runWatchLoop } from "./watch/loop.ts";
 export { USAGE, parseArgs } from "./commands/build-args.ts";
 export { sourceDirsOf, watchedDirsOf, isMissingCandidateChange, isIgnoredWatchPath, isRelevantDependencyChange, isRelevantWatchChange } from "./watch/watch-paths.ts";
 
-const PARTS: Parts = { first: firstBuild, loop: runWatchLoop, finishApk: finishApkBuild, weaveBundle };
+const PARTS: Parts = { first: firstBuild, loop: runWatchLoop, finishApk: finishApkBuild, weaveBundle, javaParts };
 
 /** `lith inspect facts --escape …` (commands/facts.ts): a release build to .ll with the fate log, then the report. */
 async function inspectFacts(host: CliHost, argv: readonly string[], json: boolean, timing: Map<string, number>): Promise<number> {

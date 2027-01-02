@@ -81,6 +81,8 @@ export interface AndroidFirmware {
   readonly application: string;
   /** The module whose `run` runs a background task: the entry the compiler writes for each task imports it. */
   readonly backgroundRunner: string | undefined;
+  /** The class that those of `android.receivers` extend: it has `next()`, which waits for a `$Broadcast` with `context`, `intent` and `finish(String)`. */
+  readonly receiver: string | undefined;
   readonly components: readonly string[];
   readonly sources: readonly string[];
   readonly optional: readonly string[];
@@ -169,6 +171,29 @@ function usesPermissions(permissions: readonly string[]): string[] {
 }
 
 export const MEDIA_CONFIG = "res/xml/cleartext_media.xml";
+
+/** The class that Android starts for a receiver. */
+export const receiverClass = (entry: string): string => "lith.receivers." + entry;
+/** The entry of its process, for the class `receiver` of the firmware: gives each broadcast to the default export of `source`, a quoted specifier. */
+export const receiverEntry = (receiver: string, source: string): string => `import { jni } from "lith:ffi";
+import receive from ${source};
+
+const Receiver = jni.find("${receiver}"), Broadcast = jni.find("${receiver}$Broadcast");
+const next = Receiver.staticMethod("next", { arguments: [], return: "${receiver}$Broadcast", thread: "pool" });
+const context = Broadcast.field("context", "android.content.Context"), intent = Broadcast.field("intent", "android.content.Intent");
+const finish = Broadcast.method("finish", { arguments: ["java.lang.String?"], return: "void" });
+for (;;) {
+  using broadcast = await next();
+  let failure: string | null = null;
+  try {
+    using on = context.get(broadcast), what = intent.get(broadcast);
+    await receive(on, what);
+  } catch (e) {
+    failure = e instanceof Error ? e.stack ?? String(e) : String(e);
+  }
+  finish(broadcast, failure);
+}
+`;
 
 /** Files consumed by the app host. All fragments are synthesized from structured fields. */
 export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequirements, firmware?: AndroidFirmware): Map<string, string> {
@@ -286,6 +311,13 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
         }
       }
       lines.push("<" + c.kind + attrs + (body ? ">" + body + "</" + c.kind + ">" : "/>"));
+    }
+    for (const r of app.android.receivers) {
+      // a program runs once in a process, so each has its own
+      lines.push('<receiver android:name="' + receiverClass(r.entry) + '" android:process=":' + r.entry + '" android:exported="' + String(r.exported) + '"' +
+        (r.permission === undefined ? "" : ' android:permission="' + xml(r.permission) + '"') + ">" +
+        (r.actions.length ? "<intent-filter>" + r.actions.map(a => '<action android:name="' + xml(a) + '"/>').join("") + "</intent-filter>" : "") +
+        [...r.metadata].map(([k, v]) => `<meta-data android:name="${xml(k)}" android:${v.startsWith("@") ? "resource" : "value"}="${xml(v)}"/>`).join("") + "</receiver>");
     }
     lines.push("</application></manifest>", "");
     files.set("AndroidManifest.xml", lines.join("\n"));

@@ -85,7 +85,7 @@ describe("jni of lith:ffi", () => {
 
   it("the example of the documentation", { skip }, () => {
     const document = readFileSync(join(LITH, "docs/toolchain/ffi-and-bindgen.md"), "utf8");
-    const chapter = document.slice(document.indexOf("\n## `lith:ffi`: Java\n") + 1).split("\n## ")[0];
+    const chapter = document.slice(document.indexOf("\n## `lith:ffi`: Java\n") + 1).split(/\n## |\n### On Android/)[0];
     const example = [...chapter.matchAll(/^```ts\n([^]*?)^```$/gm)].map(m => m[1]).join("");
     writeFileSync(join(dir.path, "example.ts"), example);
     const said = [...example.matchAll(/console\.log\(.*\); \/\/ (.*)$/gm)].map(m => m[1] + "\n").join("");
@@ -102,11 +102,34 @@ describe("jni of lith:ffi", () => {
 
   it("leaves no local references behind, which the thread of the program would keep for ever", { skip }, () => {
     writeFileSync(join(dir.path, "locals.ts"), `import { jni } from "lith:ffi";
-jni.start({ options: ["-Xcheck:jni"] });
+import { argv } from "lith:process";
+// Without the second option the VM also looks at the signal handlers, now and then. In any program that ends with exit() it can do so after it has
+// cleared its own list of them, and then says that they were changed.
+jni.start({ options: ["-Xcheck:jni", "-XX:+AllowUserSignalHandlers"] });
 const list = jni.find("java.util.ArrayList").constructorMethod({ arguments: [] })();
 let refused = 0;
-// alone: a call that makes a frame also raises the number that the VM warns at
-for (let i = 0; i < 2000; i++) if (list.className === "java.util.List") refused++;
+
+// A class is unloaded with its loader when nothing has it any more, and the class of an object that was asked for its name is one that could stay.
+const Loader = jni.find("java.net.URLClassLoader"), Weak = jni.find("java.lang.ref.WeakReference");
+function unloadable(): jni.JavaObject<"java.lang.ref.WeakReference"> {
+  using file = jni.find("java.io.File").constructorMethod({ arguments: ["java.lang.String"] })(argv[2]!);
+  using uri = jni.find("java.io.File").method("toURI", { arguments: [], return: "java.net.URI" })(file);
+  using url = jni.find("java.net.URI").method("toURL", { arguments: [], return: "java.net.URL" })(uri);
+  using loader = Loader.constructorMethod({ arguments: ["java.net.URL[]", "java.lang.ClassLoader?"] })([url], null);
+  using words = Loader.method("loadClass", { arguments: ["java.lang.String"], return: "java.lang.Class" })(loader, "org.example.words.Cases");
+  using object = jni.find("java.lang.Class").method("newInstance", { arguments: [], return: "java.lang.Object" })(words);
+  console.log(object.className);
+  return Weak.constructorMethod({ arguments: ["java.lang.Object"] })(loader);
+}
+const loader = unloadable(), gc = jni.find("java.lang.System").staticMethod("gc", { arguments: [], return: "void" });
+const get = Weak.method("get", { arguments: [], return: "java.lang.Object?" });
+let left = true;
+for (let i = 0; i < 20 && left; i++) {
+  gc();
+  using still = get(loader);
+  left = still !== null;
+}
+console.log("unloaded:", !left);
 for (let i = 0; i < 200; i++) {
   for (const wrong of [() => list.as("java.util.Set"), () => jni.find("java.lang.Math").staticMethod("none", { arguments: [], return: "int" })(), () => jni.find("no.such.Class").toObject()]) {
     try { wrong(); } catch { refused++; }
@@ -115,7 +138,7 @@ for (let i = 0; i < 200; i++) {
 console.log(refused);
 `);
     // the VM itself prints a warning for each reference above those that a thread may have
-    assert.equal(run(build("locals")).stdout, "600\n");
+    assert.equal(run(build("locals"), [jar]).stdout, "org.example.words.Cases\nunloaded: true\n600\n");
   });
 
   it("the class files are well formed", () => {

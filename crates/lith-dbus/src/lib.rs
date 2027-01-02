@@ -73,7 +73,9 @@ impl std::error::Error for Error {}
 
 impl From<std::io::Error> for Error {
     fn from(e: std::io::Error) -> Self {
-        Error::Io(e.to_string())
+        // a write finds the same end of the connection that a read does
+        let closed = matches!(e.kind(), std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset);
+        Error::Io(if closed { "the connection closed".into() } else { e.to_string() })
     }
 }
 

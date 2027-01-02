@@ -192,7 +192,42 @@ console.log(words.toString()); // [hello!]
 - **Exceptions.** A `jni.JavaException` that a function throws is an exception of that class for Java: `throw new jni.JavaException("java.io.IOException", "no disk")`. Any other error is a `java.lang.RuntimeException`.
 - **Two methods of one name** have different keys, and `name` has the name of the method.
 - **Release.** The functions live until `close` or `using`, or until neither the program nor Java uses the object. After `close`, Java gets a `java.lang.IllegalStateException`. They do not keep the program running; `ref()` does, until `unref()` or `close`.
-- **Android.** `implement` works as on a desktop. `extend` does not yet: Android takes no new classes at run time, and the build does not make them. Write the class in Java there, let it call an interface, and `implement` that interface.
+- **Android.** `implement` works as on a desktop. The classes of `extend` are made when the application is built, because Android takes no new ones at run time. The build reads each definition at its call, so the name for `find`, the types and the names of the methods have to be literals there; anything else is the error `TSS1099` in a build for Android.
+
+### On Android
+
+An application for Android says in the `android` part of its `lapis.app.json` what it has besides its code. Paths are relative to that file.
+
+```json
+{
+  "id": "org.example.clock", "name": "Clock",
+  "android": {
+    "jars": ["libs/barcodes.jar"],
+    "resources": "res",
+    "receivers": [{
+      "entry": "clock",
+      "actions": ["android.appwidget.action.APPWIDGET_UPDATE"],
+      "metadata": { "android.appwidget.provider": "@xml/clock" }
+    }]
+  }
+}
+```
+
+- **`jars`** are Java libraries, which `jni.find` finds like the classes of Android.
+- **`resources`** is a directory as Android has it (`layout/`, `xml/`, `drawable/`). `getIdentifier` of `android.content.res.Resources` gives the number of a resource by its name.
+- **`receivers`** are classes that Android starts by their name when a broadcast comes, whether the application runs or not. `entry` names a module, given to the build with `--entry clock=clock.ts`. Its default export gets the `android.content.Context` and the `android.content.Intent` of each broadcast, and may return a promise. It has no window.
+
+```ts
+import { jni } from "lith:ffi";
+
+export default function draw(context: jni.JavaObject<"android.content.Context">, intent: jni.JavaObject<"android.content.Intent">): void {
+  // make a RemoteViews, and give it to android.appwidget.AppWidgetManager
+}
+```
+
+The class is `lith.receivers.<entry>`, in a process of its own that later broadcasts use again while Android keeps it. Android ends a receiver that takes longer than 10 seconds. Only the system can send to one, unless it has `"exported": true`, with `"permission"` for what a sender needs. A receiver for the time that the program runs needs none of this: `extend` `android.content.BroadcastReceiver` and call `registerReceiver`. `tests/jni/widget` is a widget for the home screen.
+
+### Classes for a jar
 
 `lith bindgen android <jar> --ffi --roots <names>` writes a class for each Java class, over the same functions, for a jar of any kind. It does not read Kotlin metadata. A program that does not use `jni` contains none of it. `tests/jni/tour.ts` is a longer example.
 

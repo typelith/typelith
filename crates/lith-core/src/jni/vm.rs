@@ -299,8 +299,12 @@ pub(super) fn framed<T>(env: Env, capacity: usize, f: impl FnOnce() -> Result<T>
 pub(super) fn result(env: Env, value: jvalue) -> Result<jvalue> {
     match env.take_exception() {
         None => Ok(value),
-        // SAFETY: the exception that was pending is a live local reference.
-        Some(t) => Err(unsafe { read_thrown(env, t) }.map_or_else(|e| e, Fail::Java)),
+        // SAFETY: the exception that was pending is a live local reference, and nobody else has it.
+        Some(t) => Err(unsafe {
+            let thrown = read_thrown(env, t);
+            env.delete_local(t);
+            thrown.map_or_else(|e| e, Fail::Java)
+        }),
     }
 }
 /// # Safety

@@ -115,6 +115,10 @@ impl Type {
             _ => b'L',
         }
     }
+    /// A primitive, or nothing.
+    pub(super) fn is_plain(&self) -> bool {
+        matches!(self.kind, Kind::Void | Kind::Primitive(_))
+    }
     pub(super) fn is_void(&self) -> bool {
         matches!(self.kind, Kind::Void)
     }

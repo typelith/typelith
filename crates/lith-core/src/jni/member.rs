@@ -28,7 +28,7 @@ impl Class {
             let class = unsafe { class.l };
             // Android answers null, without an exception.
             if class.is_null() {
-                return Err(Fail::Missing("This Java VM, as that of Android, takes no new classes at run time, which `extend` needs. Write the class in Java, let it call an interface, and `implement` that interface".into()));
+                return Err(Fail::Missing("This Java VM takes no new classes at run time, and the one that `extend` needs is not there. A build for Android puts those into classes.dex: the application has to be made with the classes.dex of this build".into()));
             }
             // SAFETY: the class is a live local reference.
             let object = unsafe { Reference::new(env, class)? };
@@ -71,6 +71,8 @@ pub struct Member {
     id: usize,
     pub(super) parameters: Vec<Type>,
     pub(super) result: Type,
+    /// No value of it is an object, so a call makes no local reference and needs no frame for them.
+    plain: bool,
     /// `java.util.List.get`
     pub(super) label: Arc<str>,
 }
@@ -106,7 +108,8 @@ impl Member {
             _ => Type::method(env, descriptor)?,
         };
         let label = if kind == Kind::Constructor { format!("new {}", class.name) } else { format!("{}.{name}", class.name) };
-        Ok(Member { class: class.clone(), kind, id, parameters, result, label: label.into() })
+        let plain = kind != Kind::Constructor && parameters.iter().chain([&result]).all(Type::is_plain);
+        Ok(Member { class: class.clone(), kind, id, parameters, result, plain, label: label.into() })
     }
 
     /// Calls it. The first value is the object, for what belongs to one.
@@ -120,22 +123,30 @@ impl Member {
         if values.len() != self.parameters.len() {
             return Err(Fail::Type(format!("{} takes {} values, not {}", self.label, self.parameters.len(), values.len())));
         }
-        framed(env, values.len() + 16, || {
+        let call = || {
             if let Some(object) = object {
                 // SAFETY: two live references.
                 if !unsafe { env.instance_of(object.raw(), self.class.object.raw()) } {
                     return Err(Fail::Type(format!("The object of {} must be {}, not {}", self.label, self.class.name, object.class_name()?)));
                 }
             }
-            let mut args = Vec::with_capacity(values.len());
+            // most calls have few arguments, which need no memory of their own
+            let (mut few, mut many) = ([jvalue { j: 0 }; 8], Vec::new());
+            let args = if values.len() <= few.len() {
+                &mut few[..values.len()]
+            } else {
+                many.resize(values.len(), jvalue { j: 0 });
+                &mut many[..]
+            };
             for (i, (t, v)) in self.parameters.iter().zip(values).enumerate() {
-                args.push(t.lower(env, v, &|| format!("Argument {} of {}", i + 1, self.label))?);
+                args[i] = t.lower(env, v, &|| format!("Argument {} of {}", i + 1, self.label))?;
             }
             let _inside = inside(&self.label);
             // SAFETY: the object is an instance of the class and the values have the types of the descriptor, as was just checked, and
             // `lift` gets a result of its type.
-            unsafe { self.result_type().lift(env, result(env, self.raw_call(env, object, &args))?) }
-        })
+            unsafe { self.result_type().lift(env, result(env, self.raw_call(env, object, args))?) }
+        };
+        if self.plain { call() } else { framed(env, values.len() + 16, call) }
     }
     /// A constructor gives an object and its descriptor nothing.
     fn result_type(&self) -> &Type {

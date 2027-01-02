@@ -1,7 +1,7 @@
-// The two kinds of Java classes that `jni` of lith:ffi needs, as bytes of a class file: `lith.ffi.Callback`, which leads to the program, and
-// a class that extends another one with functions of the program. jni.ts gives them to the Java VM of a desktop. Android takes no class
-// files at run time, so the build puts `lith.ffi.Callback` into the application: tools/gen.mjs makes
-// packages/compiler/src/driver/packaging/jni-class.gen.ts of it, because the compiler cannot import this library.
+// What `jni` of lith:ffi says to Java in Java's own forms: types as they are written in a definition, with their descriptors, and the classes
+// it needs, as bytes of a class file: `lith.ffi.Callback`, which leads to the program, and a class that extends another one with functions of
+// the program. jni.ts gives them to the Java VM of a desktop. Android takes no class files at run time, so the build puts them into the
+// application. It cannot import this library: tools/gen.mjs copies this file to packages/compiler/src/driver/packaging/jni-class.gen.ts.
 //
 // The code of all methods is straight, without a branch, so it needs no stack maps. Java 8 and later read it.
 
@@ -49,6 +49,75 @@ function typesOf(descriptor: string): string[] {
 const slots = (type: string): number => type === "J" || type === "D" ? 2 : 1;
 /** How a class is named where an array can stand too. */
 const classOf = (type: string): string => type.startsWith("L") ? type.slice(1, -1) : type;
+
+/** A type as it is written in a definition of `jni`, such as `java.lang.String?`. */
+export interface Type {
+  /** As it was written, without the `?` at the end */
+  readonly name: string;
+  readonly descriptor: string;
+  readonly nullable: boolean;
+  /** The letter of a primitive and of the class that stands for it, `s` for a string, `L` for an object, `[` for an array, `V` for void */
+  readonly code: string;
+  /** For a number: what an integer is less than, Infinity for those with a fraction. 0 for everything else. */
+  readonly limit: number;
+  /** The type of the elements of an array */
+  readonly of: Type | undefined;
+}
+/** The letter of a primitive. */
+function primitiveOf(name: string): string | undefined {
+  switch (name) {
+    case "boolean": return "Z";
+    case "byte": return "B";
+    case "char": return "C";
+    case "short": return "S";
+    case "int": return "I";
+    case "long": return "J";
+    case "float": return "F";
+    case "double": return "D";
+    case "void": return "V";
+    default: return undefined;
+  }
+}
+/** The code of a class that is a value here. */
+function valueOf(name: string): string | undefined {
+  switch (name) {
+    case "java.lang.Character": return "C";
+    case "java.lang.Integer": return "I";
+    case "java.lang.String": return "s";
+    case "java.lang.Boolean": case "java.lang.Byte": case "java.lang.Short": case "java.lang.Long": case "java.lang.Float": case "java.lang.Double": return primitiveOf(name.slice(10).toLowerCase());
+    default: return undefined;
+  }
+}
+function limitOf(code: string): number {
+  switch (code) {
+    case "B": return 2 ** 7;
+    case "S": return 2 ** 15;
+    case "I": return 2 ** 31;
+    case "F": case "D": return Infinity;
+    default: return 0;
+  }
+}
+export function typeOf(text: string): Type {
+  const nullable = text.endsWith("?"), name = nullable ? text.slice(0, -1) : text;
+  if (name.endsWith("[]")) {
+    const of = typeOf(name.slice(0, -2));
+    if (of.code === "V") bad(text);
+    return { name, nullable, descriptor: "[" + of.descriptor, code: "[", limit: 0, of };
+  }
+  const primitive = primitiveOf(name);
+  if (primitive !== undefined ? nullable : !/^[^\s./;[<?]+(\.[^\s./;[<?]+)*$/.test(name)) bad(text);
+  const code = primitive ?? valueOf(name) ?? "L";
+  return { name, nullable, descriptor: primitive ?? `L${name.replaceAll(".", "/")};`, code, limit: limitOf(code), of: undefined };
+}
+export function bad(text: string): never {
+  throw new TypeError(`"${text}" is not a type of Java as it is written here: "int", "java.lang.String", "java.util.Map$Entry", "byte[]", and "java.lang.String?" for one that can be null`);
+}
+/** The type of a value, so not `void`. */
+export function valueType(text: string): Type {
+  const type = typeOf(text);
+  return type.code === "V" ? bad(text) : type;
+}
+export const descriptorOf = (parameters: readonly Type[], result: string): string => `(${parameters.map(t => t.descriptor).join("")})${result}`;
 
 /** A class file while it is written. */
 class ClassWriter {
@@ -144,6 +213,13 @@ export function callbackClass(): Uint8Array {
   c.addMethod(PRIVATE | STATIC | NATIVE, "call", CALL);
   c.addMethod(PRIVATE | STATIC | NATIVE, "collected", "(J)V");
   return c.finish(CALLBACK, OBJECT, ["java/lang/reflect/InvocationHandler", "java/lang/Runnable"]);
+}
+
+/** A class that only has another name than `parent`, which has a constructor without arguments. Names have dots. */
+export function namedClass(name: string, parent: string): Uint8Array {
+  const c = new ClassWriter(), of = parent.replaceAll(".", "/");
+  c.addMethod(PUBLIC, "<init>", "()V", 1, 1, [ALOAD, 0, INVOKESPECIAL, ...c.method(of, "<init>", "()V"), RETURN]);
+  return c.finish(name.replaceAll(".", "/"), of, []);
 }
 
 /** A class that extends another one. Names have dots. */

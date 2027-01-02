@@ -11,13 +11,13 @@ mod calls;
 mod inbox;
 mod values;
 
-pub use calls::{JniClass, JniMember, JniVm};
+pub use calls::{JniClass, JniVm};
 pub use inbox::{JniCall, JniCallback, JniFunctions, JniInbox};
 pub use values::{JniObject, JniValues};
 
 use lith_core::jni::vm::Fail;
 
-lith_core::native_by_value!(JniClass, JniMember, JniCall, JniCallback, JniInbox, JniObject, JniValues);
+lith_core::native_by_value!(JniClass, JniCall, JniCallback, JniInbox, JniObject, JniValues);
 
 /// What TypeScript gets for a failure that is no Java exception. A Java exception goes into the [`JniValues`] of the call.
 fn failure(fail: Fail) -> Error {

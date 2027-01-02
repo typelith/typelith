@@ -3,7 +3,8 @@
 import { jni } from "lith:ffi";
 import { argv } from "lith:process";
 
-jni.start({ classPath: [argv[2]!] });
+// an application for Android has its VM from the start, and the library in itself
+if (!jni.running()) jni.start({ classPath: [argv[2]!] });
 
 /** What goes wrong in `action`. */
 function failure(action: () => unknown): string {

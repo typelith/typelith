@@ -11,8 +11,8 @@
 //
 // The last overload of a generic function takes `Nobody`, so no call means it (see dbus.ts). lith:ffi exports this file as one namespace,
 // so a program without `jni` has nothing of it. The calls are made in Rust (crates/lith-jni-rt).
-import { JniClass, JniFunctions, JniInbox, JniObject, JniValues, JniVm, type JniCallback, type JniMember } from "lith:internal:system";
-import { callbackClass, extensionClass, extensionName } from "./jni-class.js";
+import { JniClass, JniFunctions, JniInbox, JniObject, JniValues, JniVm, type JniCallback } from "lith:internal:system";
+import { bad, callbackClass, descriptorOf, extensionClass, extensionName, typeOf, valueType, type Type } from "./jni-class.js";
 
 // ---- Types
 
@@ -78,64 +78,7 @@ export type Constructor<C extends string, D extends ConstructorDefinition> = (..
 export type StaticMethod<D extends MethodDefinition> = (...args: Arguments<D["arguments"]>) => Returned<D, Result<D["return"]>>;
 export type Method<C extends string, D extends MethodDefinition> = (object: JavaObject<C>, ...args: Arguments<D["arguments"]>) => Returned<D, Result<D["return"]>>;
 
-/** What a type means at run time. */
-interface Type {
-  /** As it was written, without the `?` at the end */
-  readonly name: string;
-  readonly descriptor: string;
-  readonly nullable: boolean;
-  /** The letter of a primitive and of the class that stands for it, `s` for a string, `L` for an object, `[` for an array, `V` for void */
-  readonly code: string;
-  /** The type of the elements of an array */
-  readonly of: Type | undefined;
-}
-/** The letter of a primitive. */
-function primitiveOf(name: string): string | undefined {
-  switch (name) {
-    case "boolean": return "Z";
-    case "byte": return "B";
-    case "char": return "C";
-    case "short": return "S";
-    case "int": return "I";
-    case "long": return "J";
-    case "float": return "F";
-    case "double": return "D";
-    case "void": return "V";
-    default: return undefined;
-  }
-}
-/** The code of a class that is a value here. */
-function valueOf(name: string): string | undefined {
-  switch (name) {
-    case "java.lang.Character": return "C";
-    case "java.lang.Integer": return "I";
-    case "java.lang.String": return "s";
-    case "java.lang.Boolean": case "java.lang.Byte": case "java.lang.Short": case "java.lang.Long": case "java.lang.Float": case "java.lang.Double": return primitiveOf(name.slice(10).toLowerCase());
-    default: return undefined;
-  }
-}
 const INT64 = 1n << 63n;
-
-function typeOf(text: string): Type {
-  const nullable = text.endsWith("?"), name = nullable ? text.slice(0, -1) : text;
-  if (name.endsWith("[]")) {
-    const of = typeOf(name.slice(0, -2));
-    if (of.code === "V") bad(text);
-    return { name, nullable, descriptor: "[" + of.descriptor, code: "[", of };
-  }
-  const primitive = primitiveOf(name);
-  if (primitive !== undefined ? nullable : !/^[^\s./;[<?]+(\.[^\s./;[<?]+)*$/.test(name)) bad(text);
-  return { name, nullable, descriptor: primitive ?? `L${name.replaceAll(".", "/")};`, code: primitive ?? valueOf(name) ?? "L", of: undefined };
-}
-function bad(text: string): never {
-  throw new TypeError(`"${text}" is not a type of Java as it is written here: "int", "java.lang.String", "java.util.Map$Entry", "byte[]", and "java.lang.String?" for one that can be null`);
-}
-/** The type of a value, so not `void`. */
-function valueType(text: string): Type {
-  const type = typeOf(text);
-  return type.code === "V" ? bad(text) : type;
-}
-const descriptorOf = (parameters: readonly Type[], result: string): string => `(${parameters.map(t => t.descriptor).join("")})${result}`;
 
 /** The elements of an array of the primitive `code`, of which these are the bytes. */
 function viewOf(code: string, bytes: Uint8Array): unknown {
@@ -176,22 +119,20 @@ function elementsOf(code: string, value: unknown): Uint8Array | undefined {
 
 // `instanceof` alone gives the type argument `any`, which is no type here.
 const isObject = (value: unknown): value is JavaObject => value instanceof JavaObject;
+/** Names a value for an error: the argument with this index, the result for -1. */
+type What = (index: number) => string;
 /** Puts `value` into `out` as a `type`. */
-function write(out: JniValues, type: Type, value: unknown, what: () => string): void {
+function write(out: JniValues, type: Type, value: unknown, what: What, index = -1): void {
+  // first, because calls with numbers are those that are made often. -0 is no integer of Java.
+  if (typeof value === "number" && type.limit > 0) {
+    const integer = value | 0;
+    if (type.limit === Infinity || integer === value && integer >= -type.limit && integer < type.limit && (integer !== 0 || 1 / value > 0)) return out.putNumber(value);
+  }
   if (value === null && type.nullable) return out.putNull();
   if (isObject(value) && (type.code === "L" || type.code === "[")) return out.putObject(JavaObject.nativeOf(value));
   switch (type.code) {
     case "Z":
       if (typeof value === "boolean") return out.putBoolean(value);
-      break;
-    case "B": case "S": case "I": {
-      const end = type.code === "B" ? 2 ** 7 : type.code === "S" ? 2 ** 15 : 2 ** 31;
-      // -0 is no integer of Java
-      if (typeof value === "number" && Number.isInteger(value) && value >= -end && value < end && !Object.is(value, -0)) return out.putNumber(value);
-      break;
-    }
-    case "F": case "D":
-      if (typeof value === "number") return out.putNumber(value);
       break;
     case "J": {
       const long = longOf(value);
@@ -221,38 +162,38 @@ function write(out: JniValues, type: Type, value: unknown, what: () => string): 
         if (bytes !== undefined) return out.putElements(bytes);
       } else if (Array.isArray(value)) {
         const items: readonly unknown[] = value;
-        items.forEach((item, i) => { write(out, of, item, () => `Element ${i} of ${lower(what())}`); });
+        items.forEach((item, i) => { write(out, of, item, () => `Element ${i} of ${lower(what(index))}`); });
         return out.putList(items.length);
       }
     }
   }
   const want = value === null && type.code !== "V" && type.descriptor.length > 1 ? `${type.name}, and not null: "${type.name}?" takes null` : type.name;
-  throw new TypeError(`${what()} must be ${want}${typeof value === "number" && type.code === "L" ? `; make one of a number with jni.box("java.lang.Integer", ${value})` : ""}`);
+  throw new TypeError(`${what(index)} must be ${want}${typeof value === "number" && type.code === "L" ? `; make one of a number with jni.box("java.lang.Integer", ${value})` : ""}`);
 }
 const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** The next value of `from`, which Rust made for a `type`. */
-function read(from: JniValues, type: Type, what: () => string): unknown {
+function read(from: JniValues, type: Type, what: What, index = -1): unknown {
   if (type.code === "V") return undefined;
   if (type.descriptor.length > 1 && from.takeNull()) {
     if (type.nullable) return null;
-    throw new TypeError(`${what()} is null: its type has to be "${type.name}?"`);
+    throw new TypeError(`${what(index)} is null: its type has to be "${type.name}?"`);
   }
+  if (type.limit > 0) return from.number();
   switch (type.code) {
     case "Z": return from.boolean();
     case "J": return from.long();
     case "C": case "s": return from.text();
     case "L": return new JavaObject(from.object(), type.name);
-    case "[": {
+    default: {
       const of = type.of!;
       if (of.descriptor === "C") return from.text();
       if (of.descriptor === "Z") return Array.from(from.elements(), b => b !== 0);
       if (of.descriptor.length === 1) return viewOf(of.code, from.elements());
       const count = from.list(), list: unknown[] = [];
-      for (let i = 0; i < count; i++) list.push(read(from, of, () => `Element ${i} of ${lower(what())}`));
+      for (let i = 0; i < count; i++) list.push(read(from, of, () => `Element ${i} of ${lower(what(index))}`));
       return list;
     }
-    default: return from.number();
   }
 }
 
@@ -413,39 +354,55 @@ class Member {
   readonly #name: string;
   readonly #descriptor: string;
   readonly #kind: number;
-  #found: JniMember | undefined;
+  /** What the next call uses. It is away while one does: a function that Java calls can call the same member. */
+  #values: JniValues | undefined;
+  #found: JniValues | undefined;
   constructor(class_: () => JniClass, name: string, descriptor: string, kind: number) {
     this.#class = class_;
     this.#name = name;
     this.#descriptor = descriptor;
     this.#kind = kind;
   }
-  native(): JniMember {
+  /** Values to fill for a call, which `done` takes back. */
+  values(): JniValues {
+    const values = this.#values;
+    if (values !== undefined) {
+      this.#values = undefined;
+      return values;
+    }
     if (this.#found === undefined) {
       const failed = new JniValues();
       this.#found = found(this.#class().member(this.#name, this.#descriptor, this.#kind, failed), failed);
     }
-    return this.#found;
+    return this.#found.another();
   }
-  /** Calls it with `values`, and reads the result. */
-  call(values: JniValues, result: Type, what: () => string): unknown {
-    const member = this.native();
+  /** They have no value any more. */
+  done(values: JniValues): void {
+    values.clear();
+    this.#values = values;
+  }
+  /** Calls it with what `fill` makes of `args`, and reads the result. */
+  call(fill: (values: JniValues, args: readonly unknown[]) => void, args: readonly unknown[], result: Type, what: What): unknown {
+    const values = this.values();
     state.open++;
     try {
-      member.call(values, receive);
+      fill(values, args);
+      if (!values.callAlone()) values.call(receive);
       if (values.threw()) throw thrown(values);
       return read(values, result, what);
     } finally {
+      this.done(values);
       state.over();
     }
   }
-  async callElsewhere(values: JniValues, main: boolean, result: Type, what: () => string): Promise<unknown> {
-    const member = this.native();
+  async callElsewhere(values: JniValues, main: boolean, result: Type, what: What): Promise<unknown> {
     // the main thread is reached by the class that the inbox brings
     if (main) inbox();
     state.open++;
     try {
-      const done = await member.callElsewhere(values, main);
+      const going = values.callElsewhere(main);
+      this.done(values); // they are on their way
+      const done = await going;
       if (done.threw()) throw thrown(done);
       return read(done, result, what);
     } finally {
@@ -481,18 +438,20 @@ export class JavaClass<C extends string> {
   }
   #member(name: string, descriptor: string, kind: number): Member { return new Member(() => this.#native(), name, descriptor, kind); }
   #function(name: string, definition: ConstructorDefinition & { readonly return?: string }, kind: number): (...args: unknown[]) => unknown {
-    const parameters = definition.arguments.map(valueType), result = typeOf(definition.return ?? (kind === CONSTRUCTOR ? this.name : bad(""))), thread = definition.thread;
+    const parameters = definition.arguments.map(valueType), result = typeOf(definition.return ?? (kind === CONSTRUCTOR ? this.name : "")), thread = definition.thread;
     const member = this.#member(name, descriptorOf(parameters, kind === CONSTRUCTOR ? "V" : result.descriptor), kind), takesObject = kind === METHOD || kind === SUPER ? 1 : 0;
-    const label = kind === CONSTRUCTOR ? "new " + this.name : `${this.name}.${name}`, what = (): string => "The result of " + label;
-    const prepare = (args: readonly unknown[]): JniValues => {
+    const label = kind === CONSTRUCTOR ? "new " + this.name : `${this.name}.${name}`, what: What = i => i < 0 ? "The result of " + label : `Argument ${i + 1} of ${label}`;
+    const fill = (values: JniValues, args: readonly unknown[]): void => {
       if (args.length !== parameters.length + takesObject) throw new TypeError(`${label} takes ${takesObject ? "an object and " : ""}${parameters.length} arguments, got ${args.length}`);
-      const values = new JniValues();
       if (takesObject) putReceiver(values, args[0], label, this.name);
-      parameters.forEach((type, i) => { write(values, type, args[i + takesObject], () => `Argument ${i + 1} of ${label}`); });
-      return values;
+      for (let i = 0; i < parameters.length; i++) write(values, parameters[i]!, args[i + takesObject], what, i);
     };
-    if (thread === undefined) return (...args) => member.call(prepare(args), result, what);
-    return async (...args) => member.callElsewhere(prepare(args), thread === "main", result, what);
+    if (thread === undefined) return (...args) => member.call(fill, args, result, what);
+    return async (...args) => {
+      const values = member.values();
+      fill(values, args);
+      return member.callElsewhere(values, thread === "main", result, what);
+    };
   }
 
   /** A constructor as a function that makes an object. */
@@ -524,16 +483,12 @@ export class JavaClass<C extends string> {
   field(name: string, type: string): unknown {
     const of = valueType(type), label = `${this.name}.${name}`, get = this.#member(name, of.descriptor, GET), set = this.#member(name, of.descriptor, SET);
     const field: AnyField = {
-      get: object => {
-        const values = new JniValues();
-        putReceiver(values, object, label, this.name);
-        return get.call(values, of, () => label);
-      },
+      get: object => get.call(values => { putReceiver(values, object, label, this.name); }, [], of, () => label),
       set: (object, value) => {
-        const values = new JniValues();
-        putReceiver(values, object, label, this.name);
-        write(values, of, value, () => label);
-        set.call(values, VOID, () => label);
+        set.call(values => {
+          putReceiver(values, object, label, this.name);
+          write(values, of, value, () => label);
+        }, [], VOID, () => label);
       },
     };
     return field;
@@ -544,12 +499,8 @@ export class JavaClass<C extends string> {
   staticField(name: string, type: string): unknown {
     const of = valueType(type), label = `${this.name}.${name}`, get = this.#member(name, of.descriptor, STATIC_GET), set = this.#member(name, of.descriptor, STATIC_SET);
     const field: AnyField = {
-      get: () => get.call(new JniValues(), of, () => label),
-      set: value => {
-        const values = new JniValues();
-        write(values, of, value, () => label);
-        set.call(values, VOID, () => label);
-      },
+      get: () => get.call(() => {}, [], of, () => label),
+      set: value => { set.call(values => { write(values, of, value, () => label); }, [], VOID, () => label); },
     };
     return field;
   }
@@ -581,10 +532,10 @@ export class JavaClass<C extends string> {
     const member = new Member(() => made, "<init>", `(Llith/ffi/Callback;${create.slice(1)}`, CONSTRUCTOR), self = typeOf(this.name);
     return new Extension(callback, args => {
       if (args.length !== types.length) throw new TypeError(`new ${this.name} takes ${types.length} arguments, got ${args.length}`);
-      const values = new JniValues();
-      values.putObject(callback.object());
-      types.forEach((type, i) => { write(values, type, args[i], () => `Argument ${i + 1} of new ${this.name}`); });
-      return member.call(values, self, () => "The object");
+      return member.call(values => {
+        values.putObject(callback.object());
+        types.forEach((type, i) => { write(values, type, args[i], () => `Argument ${i + 1} of new ${this.name}`); });
+      }, args, self, () => "The object");
     });
   }
 
@@ -602,7 +553,7 @@ export function find<const C extends string>(name: C): JavaClass<C>;
 export function find(...args: Nobody): never;
 export function find(name: string): unknown {
   const type = typeOf(name);
-  if (type.nullable || type.of !== undefined || primitiveOf(name) !== undefined) bad(name);
+  if (type.nullable || type.descriptor.length === 1 || type.of !== undefined) bad(name);
   return new JavaClass(name);
 }
 

@@ -443,10 +443,10 @@ export function nativeRequirements(host: DriverHost & { readonly frontendFs: Rea
  * Include T5 resolved symbols, source re-exports, dynamic imports and child workers. */
 export function headlessClosure(fe: FrontendSuccessOutput, entries: ReadonlyMap<string, number>, app: AppConfig): Set<string> {
   const out = new Set<string>();
-  for (const task of app.backgroundTasks) {
-    const index = entries.get(task.entry) ?? -1;
+  for (const { entry } of [...app.backgroundTasks, ...app.android.receivers]) {
+    const index = entries.get(entry) ?? -1;
     const root = fe.program.entryModules[index];
-    if (!root || index <= 0) throw new Error("missing headless entry " + task.entry);
+    if (!root || index <= 0) throw new Error("missing headless entry " + entry);
     const order = moduleEvalOrder([root, ...fe.program.entryInitOrders[index]!], mod => {
       const hir = fe.hirModules.get(mod);
       const tir = fe.tirModules.get(mod);

@@ -41,9 +41,9 @@ export function skipReason({ mutatesDevice = true } = {}) {
 /**
  * Builds `mainTs` (the e2e program: it may import `@lapisui/<package>` and `../../../bindgen-android/test-support/log.js`, relative to the
  * package's test/ dir) into <root>/app.apk with `lith build --apk --<mode>`. A `.tsx` program is a Lapis application (JSX, the UI
- * macros). `lib`: another archive than the prefix's. `paths`: as in tsconfig.json, absolute. Returns { root, apk, cleanup }.
+ * macros). `lib`: another archive than the prefix's. `paths`: as in tsconfig.json, absolute. `ffi` opens lith:ffi. Returns { root, apk, cleanup }.
  */
-export async function buildApk({ pkgDir, mainTs, appId, name, mode, schemes = [], shareTypes = [], backgroundTasks = [], extraEntries = {}, extraFiles = {}, lib, paths, android }) {
+export async function buildApk({ pkgDir, mainTs, appId, name, mode, schemes = [], shareTypes = [], backgroundTasks = [], extraEntries = {}, extraFiles = {}, lib, paths, android, ffi = false }) {
   const root = mkdtempSync(join(pkgDir, "test", ".e2e-"));
   const ui = mainTs.endsWith(".tsx"), main = ui ? "main.tsx" : "main.ts";
   copyFileSync(mainTs, join(root, main));
@@ -64,7 +64,10 @@ export async function buildApk({ pkgDir, mainTs, appId, name, mode, schemes = []
     ...(backgroundTasks.length ? { backgroundTasks } : {}),
   };
   writeFileSync(join(root, "lapis.app.json"), JSON.stringify(appJson));
-  for (const [rel, text] of Object.entries(extraFiles)) writeFileSync(join(root, rel), text);
+  for (const [rel, text] of Object.entries(extraFiles)) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  }
   const files = [main];
   const entryArgs = ["--entry", `main=${join(root, main)}`];
   for (const [entryName, srcPath] of Object.entries(extraEntries)) {
@@ -76,7 +79,7 @@ export async function buildApk({ pkgDir, mainTs, appId, name, mode, schemes = []
   const project = join(root, "tsconfig.json");
   writeFileSync(project, JSON.stringify({
     extends: join(LITH, ui ? "examples/tsconfig.base.json" : "packages/tsconfig/tsconfig.json"),
-    compilerOptions: { lib: ["esnext", "lith.web", "lith"], ...(paths === undefined ? {} : { paths }) }, files,
+    compilerOptions: { lib: ["esnext", "lith.web", "lith", ...(ffi ? ["lith.ffi"] : [])], ...(paths === undefined ? {} : { paths }) }, files,
   }));
   const env = { ...process.env, LITH_HOME: prefix, LITH_CACHE_DIR: join(root, "cache") };
   const apk = join(root, "app.apk");

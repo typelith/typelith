@@ -13,7 +13,7 @@ import { inflateRawSync } from "node:zlib";
 import { writeAppBundle } from "../src/driver/commands/mobile.ts";
 import { buildApk, buildFirmwareDex, finishApkBuild, neededLibraries, signingKeystore, weaveBundle, writeStoredZip } from "../src/driver/packaging/apk.ts";
 import { callbackClass } from "../../std/src/lith/jni-class.ts";
-import { readZip } from "../src/bindgen/jvm/jvm-class.ts";
+import { readZip, parseClass } from "../src/bindgen/jvm/jvm-class.ts";
 import { JvmFormatError } from "../src/util/jvm-signature.ts";
 import { parseAppConfig } from "../src/driver/project/lith-config.ts";
 import { androidFirmware, bundleFiles } from "../src/driver/packaging/mobile.ts";
@@ -60,7 +60,7 @@ test("readZip rejects a bad CRC, a central directory past the end and an entry t
 const app = parseAppConfig("lapis.app.json", JSON.stringify({ id: "dev.example.app", name: "Example" }));
 
 const FIRMWARE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../crates/lapis-host/android/firmware.json"), "utf8"));
-const firmware = { dir: "/fw", application: FIRMWARE.application, components: FIRMWARE.components, sources: FIRMWARE.sources };
+const firmware = { dir: "/fw", application: FIRMWARE.application, components: FIRMWARE.components, sources: FIRMWARE.sources, receiver: FIRMWARE.receiver };
 
 test("an Android bundle manifest takes the Application and the host Activity from the firmware descriptor, minSdk 29", () => {
   const xml = bundleFiles(app, "android", new Map(), firmware).get("AndroidManifest.xml");
@@ -84,9 +84,9 @@ test("the firmware descriptor is read and validated only for an APK build", () =
   const ok = androidFirmware(host(JSON.stringify(FIRMWARE)), "/pfx", true);
   assert.equal(ok.dir, "/pfx/lib/lith/android/firmware");
   assert.deepEqual(ok.sources, ["lith/lapis"]);
-  assert.deepEqual(ok.optional, ["lith/lapis/LapisCamera", "lith/lapis/LapisFrames", "lith/lapis/LapisJobService", "lith/lapis/LapisMedia", "lith/lapis/LapisScanner", "lith/lapis/LapisSigning", "lith/lapis/LapisVideo"]);
+  assert.deepEqual(ok.optional, ["lith/lapis/LapisBroadcast", "lith/lapis/LapisCamera", "lith/lapis/LapisFrames", "lith/lapis/LapisJobService", "lith/lapis/LapisMedia", "lith/lapis/LapisScanner", "lith/lapis/LapisSigning", "lith/lapis/LapisVideo"]);
   assert.throws(() => androidFirmware({ ...host(""), exists: () => false }, "/pfx", true), /firmware\.json/);
-  for (const bad of [{}, { ...FIRMWARE, backgroundRunner: 1 }, { ...FIRMWARE, application: "a b" }, { ...FIRMWARE, components: [] }, { ...FIRMWARE, sources: ["../x"] }, { ...FIRMWARE, sources: ["/abs"] }, { ...FIRMWARE, optional: "x" }]) {
+  for (const bad of [{}, { ...FIRMWARE, backgroundRunner: 1 }, { ...FIRMWARE, receiver: "a b" }, { ...FIRMWARE, application: "a b" }, { ...FIRMWARE, components: [] }, { ...FIRMWARE, sources: ["../x"] }, { ...FIRMWARE, sources: ["/abs"] }, { ...FIRMWARE, optional: "x" }]) {
     assert.throws(() => androidFirmware(host(JSON.stringify(bad)), "/pfx", true), /expected \{ application/);
   }
 });
@@ -221,6 +221,36 @@ test("an APK carries an optional firmware class only when a module of the progra
   assert.deepEqual(await sources(["lith/lapis/LapisJobService"]), ["LapisActivity.java", "LapisJobService.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisCamera", "lith/lapis/LapisHost", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java"]);
   assert.deepEqual(await sources(["lith/lapis/LapisScanner", "lith/lapis/LapisCamera", "lith/lapis/LapisFrames"]), ["LapisActivity.java", "LapisCamera.java", "LapisFrames.java", "LapisScanner.java"]);
+});
+
+test("receivers, Java libraries and resources of the application", async () => {
+  const text = android => JSON.stringify({ id: "dev.example.app", name: "Example", android });
+  const config = parseAppConfig("/app/lapis.app.json", text({ jars: ["libs/a.jar", "/abs/b.jar"], resources: "res",
+    receivers: [{ entry: "clock", actions: ["android.appwidget.action.APPWIDGET_UPDATE"], metadata: { "android.appwidget.provider": "@xml/clock", plain: "a \"b\"" } }, { entry: "boot", exported: true, permission: "a.b.C" }] }));
+  assert.deepEqual([config.android.jars, config.android.resources], [["/app/libs/a.jar", "/abs/b.jar"], "/app/res"]);
+  const xml = bundleFiles(config, "android", new Map(), firmware).get("AndroidManifest.xml");
+  assert.ok(xml.includes('<receiver android:name="lith.receivers.clock" android:process=":clock" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>' +
+    '<meta-data android:name="android.appwidget.provider" android:resource="@xml/clock"/><meta-data android:name="plain" android:value="a &quot;b&quot;"/></receiver>'), xml);
+  assert.ok(xml.includes('<receiver android:name="lith.receivers.boot" android:process=":boot" android:exported="true" android:permission="a.b.C"></receiver>'), xml);
+  for (const bad of [{ receivers: {} }, { receivers: [{ entry: "main" }] }, { receivers: [{ entry: "a-b" }] }, { receivers: [{ entry: "a" }, { entry: "a" }] }, { receivers: [{ entry: "a", action: [] }] },
+    { receivers: [{ entry: "a", actions: ["x y"] }] }, { receivers: [{ entry: "a", metadata: { k: 1 } }] }, { jars: "a.jar" }, { resources: 1 }]) assert.throws(() => parseAppConfig("app", text(bad)), /android/, JSON.stringify(bad));
+
+  const files = { "o.apk.bundle/AndroidManifest.xml": new Uint8Array([1]), "/pfx/lib/lith/android/firmware/firmware.json": new TextEncoder().encode(JSON.stringify(FIRMWARE)) };
+  const build = async there => {
+    const { host, calls, written } = recorder({ ...files, ...Object.fromEntries(there.map(f => [f, new Uint8Array([1])])) });
+    await finishApkBuild({ ...host, assetDirectory: () => ["LapisActivity.java", "LapisBroadcast.java"], stderr() {} }, "o.apk", "l.so", "/pfx", "aarch64-linux-android", false, new Map(), undefined, [], undefined,
+      { classes: new Map([["lith.ffi.Made_1", new Uint8Array([7])]]), jars: config.android.jars, resources: config.android.resources, receivers: ["clock"] });
+    return { calls, written };
+  };
+  const { calls, written } = await build(["/app/libs/a.jar", "/abs/b.jar", "/app/res"]), call = name => calls.find(c => c[0].endsWith(name));
+  assert.ok(call("javac").some(a => a.endsWith("LapisBroadcast.java")));
+  assert.deepEqual(call("d8").slice(-3), ["o.apk.bundle/firmware.jar", "/app/libs/a.jar", "/abs/b.jar"]);
+  assert.deepEqual(written.get("o.apk.bundle/firmware-classes/lith/ffi/Made_1.class"), new Uint8Array([7]));
+  const receiver = parseClass(written.get("o.apk.bundle/firmware-classes/lith/receivers/clock.class"));
+  assert.deepEqual([receiver.name, receiver.superName, receiver.methods.map(m => m.name + m.desc)], ["lith/receivers/clock", "lith/lapis/LapisBroadcast", ["<init>()V"]]);
+  assert.deepEqual(calls.filter(c => c[0].endsWith("aapt2")).map(c => c[1]), ["compile", "link"]);
+  await assert.rejects(build(["/app/res"]), /there is no \/app\/libs\/a\.jar/);
+  await assert.rejects(build(["/app/libs/a.jar", "/abs/b.jar"]), /there is no \/app\/res/);
 });
 
 test("a release APK signed with the debug key says so; a debug APK and an explicit keystore do not", async () => {

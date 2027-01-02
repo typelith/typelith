@@ -1,7 +1,7 @@
 //! Calls from Java to functions of the program.
 use crate::calls::{or_thrown, JniClass};
 use crate::values::{JniObject, JniValues};
-use lith::{Pinned, Port, Scope};
+use lith::{Managed, Port, Scope};
 use lith_core::jni::callback::{self, Answer, Asked, Function, Program};
 use lith_core::jni::value::Value;
 use lith_core::jni::vm::Reference;
@@ -87,17 +87,17 @@ impl JniFunctions {
     }
     /// `patience` is in milliseconds, and -1 for a caller that does not wait. `otherwise` has the answer after that time, or nothing.
     #[lith(receiver)]
-    pub fn add(this: Pinned<JniFunctions>, scope: &mut Scope<'_>, name: String, descriptor: String, patience: f64, otherwise: Pinned<JniValues>) -> lith::Result<()> {
-        let otherwise = otherwise.get(scope)?.with_mut(scope, |v| v.one().ok())?;
+    pub fn add(this: Managed<'_, JniFunctions>, scope: &mut Scope<'_>, name: String, descriptor: String, patience: f64, otherwise: Managed<'_, JniValues>) -> lith::Result<()> {
+        let otherwise = otherwise.with_mut(scope, |v| v.one().ok())?;
         let patience = (patience >= 0.).then(|| Duration::from_millis(patience as u64));
-        this.get(scope)?.with_mut(scope, |f| f.functions.push(Function { name, descriptor, patience, otherwise }))
+        this.with_mut(scope, |f| f.functions.push(Function { name, descriptor, patience, otherwise }))
     }
 }
 
 #[lith::methods]
 impl JniInbox {
     /// `class_file` has the bytes of `lith.ffi.Callback`, for a VM that does not have that class yet.
-    pub fn open(scope: &mut Scope<'_>, class_file: Vec<u8>, receive: Port<u32>, failed: Pinned<JniValues>) -> lith::Result<Option<JniInbox>> {
+    pub fn open(scope: &mut Scope<'_>, class_file: Vec<u8>, receive: Port<u32>, failed: Managed<'_, JniValues>) -> lith::Result<Option<JniInbox>> {
         // it keeps the program running only while the program says so
         receive.set_referenced(scope, false)?;
         let made = callback::install(|| class_file).map(|()| JniInbox { queue: Arc::new(Queue { waiting: Mutex::default(), port: Mutex::new(receive.clone()) }) });
@@ -109,8 +109,8 @@ impl JniInbox {
     }
     /// Whether the program keeps running to receive calls.
     #[lith(receiver)]
-    pub fn keep_running(this: Pinned<JniInbox>, scope: &mut Scope<'_>, keep: bool) -> lith::Result<()> {
-        let port = this.get(scope)?.with(scope, |i| i.queue.port.lock().clone())?;
+    pub fn keep_running(this: Managed<'_, JniInbox>, scope: &mut Scope<'_>, keep: bool) -> lith::Result<()> {
+        let port = this.with(scope, |i| i.queue.port.lock().clone())?;
         port.set_referenced(scope, keep)
     }
     pub fn take(&self, ticket: u32) -> Option<JniCall> {
@@ -121,10 +121,10 @@ impl JniInbox {
     }
     /// The functions for methods of an interface, or with `extend` of a class.
     #[lith(receiver)]
-    pub fn handler(this: Pinned<JniInbox>, scope: &mut Scope<'_>, of: Pinned<JniClass>, functions: Pinned<JniFunctions>, extend: bool, failed: Pinned<JniValues>) -> lith::Result<Option<JniCallback>> {
-        let program: Arc<dyn Program> = this.get(scope)?.with(scope, |i| i.queue.clone())?;
-        let class = of.get(scope)?.with(scope, |c| c.class.clone())?;
-        let functions = functions.get(scope)?.with_mut(scope, |f| std::mem::take(&mut f.functions))?;
+    pub fn handler(this: Managed<'_, JniInbox>, scope: &mut Scope<'_>, of: Managed<'_, JniClass>, functions: Managed<'_, JniFunctions>, extend: bool, failed: Managed<'_, JniValues>) -> lith::Result<Option<JniCallback>> {
+        let program: Arc<dyn Program> = this.with(scope, |i| i.queue.clone())?;
+        let class = of.with(scope, |c| c.class.clone())?;
+        let functions = functions.with_mut(scope, |f| std::mem::take(&mut f.functions))?;
         let made = callback::handler(program, &class, functions, extend).map(|(id, object)| JniCallback { id, object });
         or_thrown(scope, &failed, made)
     }
@@ -147,9 +147,9 @@ impl JniCallback {
     }
     /// An object that implements the interface with the functions.
     #[lith(receiver)]
-    pub fn implement(this: Pinned<JniCallback>, scope: &mut Scope<'_>, of: Pinned<JniClass>, failed: Pinned<JniValues>) -> lith::Result<Option<JniObject>> {
-        let handler = this.get(scope)?.with(scope, |c| c.object.clone())?;
-        let class = of.get(scope)?.with(scope, |c| c.class.clone())?;
+    pub fn implement(this: Managed<'_, JniCallback>, scope: &mut Scope<'_>, of: Managed<'_, JniClass>, failed: Managed<'_, JniValues>) -> lith::Result<Option<JniObject>> {
+        let handler = this.with(scope, |c| c.object.clone())?;
+        let class = of.with(scope, |c| c.class.clone())?;
         or_thrown(scope, &failed, callback::implement(&class, &handler).map(JniObject::new))
     }
     /// Java gets an exception for every further call.
@@ -190,14 +190,14 @@ impl JniCall {
     }
     /// The one value of `result`, or nothing for a method without a result.
     #[lith(receiver)]
-    pub fn answer(this: Pinned<JniCall>, scope: &mut Scope<'_>, result: Pinned<JniValues>) -> lith::Result<()> {
-        let value = result.get(scope)?.with_mut(scope, JniValues::one)?.unwrap_or(Value::Null);
-        this.get(scope)?.with_mut(scope, |c| c.finish(Ok(value)))
+    pub fn answer(this: Managed<'_, JniCall>, scope: &mut Scope<'_>, result: Managed<'_, JniValues>) -> lith::Result<()> {
+        let value = result.with_mut(scope, JniValues::one)?.unwrap_or(Value::Null);
+        this.with_mut(scope, |c| c.finish(Ok(value)))
     }
     /// The caller gets an exception.
     #[lith(receiver)]
-    pub fn throw(this: Pinned<JniCall>, scope: &mut Scope<'_>, exception: Pinned<JniObject>) -> lith::Result<()> {
-        let exception = exception.get(scope)?.with(scope, JniObject::open)??;
-        this.get(scope)?.with_mut(scope, |c| c.finish(Err(exception)))
+    pub fn throw(this: Managed<'_, JniCall>, scope: &mut Scope<'_>, exception: Managed<'_, JniObject>) -> lith::Result<()> {
+        let exception = exception.with(scope, JniObject::open)??;
+        this.with_mut(scope, |c| c.finish(Err(exception)))
     }
 }

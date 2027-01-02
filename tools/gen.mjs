@@ -11,7 +11,7 @@
 //   internal-system the toolchain's abi-manifest.json → packages/std/internal-system.d.ts and types/lith-native-quickjs.d.ts (skipped without that archive unless named)
 //   dts             implementations of the public platform modules (public entries of PLATFORM_MODULE_TABLE) → packages/std/lith-modules.d.ts (for editors; compilation does not read it)
 //   cell-width      the character widths of Node's util.inspect → packages/std/src/text/cell-width.gen.ts
-//   jni-class       the Java class through which Java calls a program, for an application for Android → packages/compiler/src/driver/packaging/jni-class.gen.ts
+//   jni-class       what writes the Java classes of `jni` (packages/std/src/lith/jni-class.ts), for applications for Android → packages/compiler/src/driver/packaging/jni-class.gen.ts
 //   sab             tools/wire/sab-schemas.ts → the *.gen.ts of packages and *.gen.rs of crates (tools/wire/sab-codegen.ts)
 //   lapis-wire      tools/wire/constants.ts and crates/lapis-host/gen-keys.mjs → the constants and key tables of Lapis in Rust, C and TypeScript
 //   checker         crates/lith-checker/api.txt and the constants that the front end names → both sides of the native module of the checker (tools/wire/checker-gen.mjs); named, it asks Rust for the values

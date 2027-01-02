@@ -23,7 +23,7 @@ import { encodeRequirements, headlessClosure, nativeRequirements, type NativeReq
 import { buildSwift } from "./toolchain/swift.ts";
 import { FfiSurface } from "./commands/surface.ts";
 import { primaryRuntimeShard, verifyDarwinObject } from "./toolchain/archive.ts";
-import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
+import { androidFirmware, receiverEntry, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
 import { ALL_TARGET_TRIPLES, loadAppBundleConfig, resolveCrossTarget, writeAppBundle } from "./commands/mobile.ts";
@@ -40,7 +40,7 @@ import { ProjectMacros, libraryMacroFiles } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 import type { CliHost } from "./cli-host.ts";
 import { verifies } from "./environment.ts";
-import type { finishApkBuild, weaveBundle } from "./packaging/apk.ts";
+import type { finishApkBuild, JavaParts, javaParts, weaveBundle } from "./packaging/apk.ts";
 
 /** What only some builds need. Handed in, because the others read nothing of it: tools/gates/boundaries.mjs refuses an import. */
 export interface Parts {
@@ -53,6 +53,8 @@ export interface Parts {
   finishApk: typeof finishApkBuild;
   /** Finishes the bundle of an Android library that goes into no APK. */
   weaveBundle: typeof weaveBundle;
+  /** What a program for Android has in Java. */
+  javaParts: typeof javaParts;
 }
 
 /** `LITH_TIMING=1`: a line that says what the release passes did, for the tools that add it up over many programs. */
@@ -311,23 +313,30 @@ async function afterPoolStart(
   try {
     // A named root evaluates its module. Like the test runner, make the call in
     // ordinary TS so the import, reachability guard and promise share one graph.
-    if (target.os === "android" && target.app?.backgroundTasks.length && entryFormFor(str(p, "--entry"), p.flags.has("--apk")) === "library") {
-      const root = posixDirname(target.kind === "project" ? target.tsconfig : target.entry);
-      taskDir = posixNormalize(host.makeTempDir(".lith-tasks.tmp-", root));
+    const tasks = target.app?.backgroundTasks ?? [], receivers = target.app?.android.receivers ?? [];
+    if (target.os === "android" && tasks.length + receivers.length > 0 && entryFormFor(str(p, "--entry"), p.flags.has("--apk")) === "library") {
+      const root = posixDirname(target.kind === "project" ? target.tsconfig : target.entry), dir = taskDir = posixNormalize(host.makeTempDir(".lith-tasks.tmp-", root));
+      const wrap = (name: string, text: (source: string) => string): void => {
+        const file = host.join(dir, name + ".ts");
+        host.writeFile(file, text(quoteStr(posixRelative(dir, target.entries!.get(name)!).replace(/\.tsx?$/, ".js"))));
+        target.entries!.set(name, host.frontendFs.realpath(file));
+      };
       const firmware = androidFirmware(host, overrides.prefix, true)!;
-      if (firmware.backgroundRunner === undefined) throw new Error(firmware.dir + "/firmware.json names no backgroundRunner, which background tasks need");
-      const runner = quoteStr(firmware.backgroundRunner);
-      for (const name of new Set(target.app.backgroundTasks.map(task => task.entry))) {
-        const source = posixRelative(taskDir, target.entries!.get(name)!).replace(/\.tsx?$/, ".js");
-        const file = host.join(taskDir, name + ".ts");
-        host.writeFile(file, [
+      if (tasks.length > 0) {
+        if (firmware.backgroundRunner === undefined) throw new Error(firmware.dir + "/firmware.json names no backgroundRunner, which background tasks need");
+        const runner = quoteStr(firmware.backgroundRunner);
+        for (const name of new Set(tasks.map(task => task.entry))) wrap(name, source => [
           'import { exit } from "lith:process";',
           'import { run } from ' + runner + ';',
-          'import * as task from ' + quoteStr(source) + ';',
+          'import * as task from ' + source + ';',
           'void run(task).then(() => exit(0), (error: unknown) => { console.error(error); exit(1); });',
           "",
         ].join("\n"));
-        target.entries!.set(name, host.frontendFs.realpath(file));
+      }
+      for (const { entry } of receivers) {
+        const receiver = firmware.receiver;
+        if (receiver === undefined) throw new Error(firmware.dir + "/firmware.json names no receiver, which android.receivers need");
+        wrap(entry, source => receiverEntry(receiver, source));
       }
     }
     const apps = declarations?.length ? appModules(declarations) : [];
@@ -392,18 +401,23 @@ async function afterPoolStart(
       sources !== undefined ? { fs: digestReads(host.frontendFs, sources), absent: sources.absent } : undefined);
     // The Android permission of std follows the reached calls.
     if (os === "android" && usesNetwork(fe)) needs.set("permissions", [...new Set([...needs.get("permissions") ?? [], "android.permission.INTERNET"])].sort());
+    const java = os === "android" ? parts.javaParts(target.app, fe) : undefined;
+    if (java !== undefined && java.errors.length > 0) {
+      for (const d of java.errors) { p.result?.diagnostics.push(d); host.stderr(formatDiag(d) + "\n"); }
+      throw new CompileFailure(`${java.errors.length} diagnostics`);
+    }
     if (p.command === "check") return 0;
     const requirementsFile = str(p, "--requirements");
     if (requirementsFile !== undefined) host.writeFile(host.resolvePath(requirementsFile), encodeRequirements(needs));
     if (target.app) {
       const output = host.resolvePath(str(p, "-o") ?? (emit ? host.cwd() : defaultOutput(host, targetFile, os)));
-      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"), parts.weaveBundle);
+      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"), parts.weaveBundle, java?.parts);
     }
     if (emit === "hir") {
       writeHirSegments(host, host.resolvePath(str(p, "-o") ?? host.cwd()), fe);
       return 0;
     }
-    return await backEnd(host, p, timing, target, cacheDir, emit, pool, lowerMir, fe, versions, manifest, overrides, needs, parts);
+    return await backEnd(host, p, timing, target, cacheDir, emit, pool, lowerMir, fe, versions, manifest, overrides, needs, parts, java?.parts);
   } finally {
     await macros?.dispose();
     if (tempAppDir !== undefined) host.removeDir(tempAppDir);
@@ -426,6 +440,7 @@ async function backEnd(
   overrides: ToolchainOverrides,
   needs: NativeRequirements,
   parts: Parts,
+  java: JavaParts | undefined,
 ): Promise<number> {
   let t = host.now();
 
@@ -534,7 +549,7 @@ async function backEnd(
     if (beside && !devAssets) host.writeFileAtomic(output + ".licenses.txt", new TextEncoder().encode(licenses!));
     timing.set("link", host.now() - t);
     if (apk !== undefined) {
-      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", toolchain.liblith), licenses);
+      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", toolchain.liblith), licenses, java);
       return 0;
     }
     if (runDir === undefined) { if (p.result) p.result.output = output; return 0; }
