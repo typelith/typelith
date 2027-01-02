@@ -179,10 +179,10 @@ pub async fn connect_local_ipc(path: &str) -> Result<(ByteStream, SocketOpenMeta
     }
     #[cfg(windows)]
     {
-        use std::os::windows::io::AsRawHandle;
+        use std::os::windows::io::AsHandle;
         use tokio::net::windows::named_pipe::ClientOptions;
         let client = ClientOptions::new().open(path).map_err(|e| NetError::io(&e, "connect", path))?;
-        let sid = lith_core::winproc::pipe::pipe_peer_sid(client.as_raw_handle(), false).ok();
+        let sid = lith_core::winproc::pipe::pipe_peer_sid(client.as_handle(), false).ok();
         let meta = SocketOpenMeta {
             local_address: path.to_string(),
             remote_address: path.to_string(),
@@ -467,7 +467,7 @@ impl SocketListenerHandle {
                 }
                 #[cfg(windows)]
                 ListenerInner::Pipe { path, next } => {
-                    use std::os::windows::io::AsRawHandle;
+                    use std::os::windows::io::AsHandle;
                     use tokio::net::windows::named_pipe::ServerOptions;
                     let mut slot = next.lock().await;
                     let server = match slot.take() {
@@ -478,7 +478,7 @@ impl SocketListenerHandle {
                     *slot = Some(replacement);
                     drop(slot);
                     server.connect().await?;
-                    let sid = lith_core::winproc::pipe::pipe_peer_sid(server.as_raw_handle(), true).ok();
+                    let sid = lith_core::winproc::pipe::pipe_peer_sid(server.as_handle(), true).ok();
                     let meta = SocketOpenMeta {
                         local_address: path.clone(),
                         remote_address: path.clone(),

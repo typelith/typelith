@@ -116,16 +116,18 @@ impl Modes {
     /// Deepest first, so a parent that loses its search bit is still reachable while its children are fixed up. The sort
     /// is stable: of two entries for one directory the later one wins.
     fn apply(&mut self) -> io::Result<()> {
-        let mut outcome = Ok(());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
+            let mut outcome = Ok(());
             self.0.sort_by_key(|(p, _)| std::cmp::Reverse(p.components().count()));
             for (path, mode) in self.0.drain(..) {
                 outcome = outcome.and(std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)));
             }
+            outcome
         }
-        outcome
+        #[cfg(not(unix))]
+        Ok(())
     }
 }
 impl Drop for Modes {
