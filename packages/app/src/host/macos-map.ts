@@ -1,5 +1,5 @@
 import { PlatformError } from "@lapisui/capability-types";
-import type { AppInfo, AutostartStatus, Locale } from "../contract.d.ts";
+import type { AppInfo, Locale } from "../contract.d.ts";
 
 export function packaging(bundled: boolean, container?: string): AppInfo["packaging"] {
   return container ? "sandbox" : bundled ? "bundle" : "bare";
@@ -28,13 +28,13 @@ export function parseLaunch(text: string): Launch | undefined {
   return { args, from };
 }
 
-/** Maps SMAppServiceStatus values directly to contract AutostartStatus. A login item waiting for approval cannot start the application. */
-export function loginStatus(status: bigint): AutostartStatus {
+/** Maps SMAppServiceStatus values directly to autostart enabled state. A login item waiting for approval cannot start the application. */
+export function loginStatus(status: bigint): boolean {
   switch (status) {
-    case 1n: return "enabled";     // SMAppServiceStatusEnabled
-    case 0n:                       // SMAppServiceStatusNotRegistered
-    case 2n: return "disabled";    // SMAppServiceStatusRequiresApproval
-    case 3n: return "unsupported"; // SMAppServiceStatusNotFound
+    case 1n: return true;  // SMAppServiceStatusEnabled
+    case 0n:               // SMAppServiceStatusNotRegistered
+    case 2n: return false; // SMAppServiceStatusRequiresApproval
+    case 3n: throw new PlatformError("UNSUPPORTED_OS", "login item not found in bundle"); // SMAppServiceStatusNotFound
     default: throw new PlatformError("UNSUPPORTED_OS", "unknown SMAppServiceStatus");
   }
 }

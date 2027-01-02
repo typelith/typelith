@@ -3,62 +3,38 @@
 import { jni } from "lith:ffi";
 
 const $LapisIntents = jni.find("lith.lapis.LapisIntents");
-const $LapisIntents_pendingIds = $LapisIntents.staticMethod("pendingIds", { arguments: ["java.lang.String?"], return: "long[]?" });
-const $LapisIntents_pendingIntent = $LapisIntents.staticMethod("pendingIntent", { arguments: ["long"], return: "android.content.Intent?" });
-const $LapisIntents_ack = $LapisIntents.staticMethod("ack", { arguments: ["java.lang.String?", "long"], return: "void" });
-const $LapisIntents_addListener = $LapisIntents.staticMethod("addListener", { arguments: ["lith.lapis.LapisIntents$Listener?"], return: "int" });
+const $LapisIntents_takeNext = $LapisIntents.staticMethod("takeNext", { arguments: [], return: "android.content.Intent?" });
+const $LapisIntents_addLaunchListener = $LapisIntents.staticMethod("addLaunchListener", { arguments: ["lith.lapis.LapisIntents$LaunchListener?"], return: "int" });
 const $LapisIntents_removeListener = $LapisIntents.staticMethod("removeListener", { arguments: ["int"], return: "void" });
-const $LapisIntents_addActivationListener = $LapisIntents.staticMethod("addActivationListener", { arguments: ["lith.lapis.LapisIntents$ActivationListener?"], return: "int" });
-const $LapisIntents_removeActivationListener = $LapisIntents.staticMethod("removeActivationListener", { arguments: ["int"], return: "void" });
+const $LapisIntents_intentArgs = $LapisIntents.staticMethod("intentArgs", { arguments: ["android.content.Intent?"], return: "java.lang.String?[]?" });
 const $LapisIntents_intentText = $LapisIntents.staticMethod("intentText", { arguments: ["android.content.Intent?"], return: "java.lang.String?" });
 const $LapisIntents_intentUris = $LapisIntents.staticMethod("intentUris", { arguments: ["android.content.Intent?"], return: "android.net.Uri?[]?" });
 /** `lith.lapis.LapisIntents` */
 export class LapisIntents extends jni.JavaObject<"lith.lapis.LapisIntents" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisIntents">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisIntents"> | null): LapisIntents | null { return object && new LapisIntents(object); }
-  static pendingIds(p0: string | null): bigint[] | null { return $LapisIntents_pendingIds(p0); }
-  static pendingIntent(p0: bigint | number): Intent | null { return Intent.$of($LapisIntents_pendingIntent(p0)); }
-  static ack(p0: string | null, p1: bigint | number): void { $LapisIntents_ack(p0, p1); }
-  static addListener(p0: jni.JavaObject<"lith.lapis.LapisIntents$Listener"> | null): number { return $LapisIntents_addListener(p0); }
+  static takeNext(): Intent | null { return Intent.$of($LapisIntents_takeNext()); }
+  static addLaunchListener(p0: jni.JavaObject<"lith.lapis.LapisIntents$LaunchListener"> | null): number { return $LapisIntents_addLaunchListener(p0); }
   static removeListener(p0: number): void { $LapisIntents_removeListener(p0); }
-  static addActivationListener(p0: jni.JavaObject<"lith.lapis.LapisIntents$ActivationListener"> | null): number { return $LapisIntents_addActivationListener(p0); }
-  static removeActivationListener(p0: number): void { $LapisIntents_removeActivationListener(p0); }
+  static intentArgs(p0: jni.JavaObject<"android.content.Intent"> | null): (string | null)[] | null { return $LapisIntents_intentArgs(p0); }
   static intentText(p0: jni.JavaObject<"android.content.Intent"> | null): string | null { return $LapisIntents_intentText(p0); }
   static intentUris(p0: jni.JavaObject<"android.content.Intent"> | null): (Uri | null)[] | null { return $LapisIntents_intentUris(p0)?.map(v => Uri.$of(v)) ?? null; }
 }
 
-const $LapisIntents_Listener = jni.find("lith.lapis.LapisIntents$Listener");
-const $LapisIntents_Listener_onIntent = $LapisIntents_Listener.method("onIntent", { arguments: ["long", "android.content.Intent?"], return: "void" });
-/** `lith.lapis.LapisIntents$Listener` */
-export class LapisIntents_Listener extends jni.JavaObject<"lith.lapis.LapisIntents$Listener" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"lith.lapis.LapisIntents$Listener">) { super(object); }
-  static $of(object: jni.Instance<"lith.lapis.LapisIntents$Listener"> | null): LapisIntents_Listener | null { return object && new LapisIntents_Listener(object); }
-  onIntent(p0: bigint | number, p1: jni.JavaObject<"android.content.Intent"> | null): void { $LapisIntents_Listener_onIntent(this, p0, p1); }
+const $LapisIntents_LaunchListener = jni.find("lith.lapis.LapisIntents$LaunchListener");
+const $LapisIntents_LaunchListener_onLaunch = $LapisIntents_LaunchListener.method("onLaunch", { arguments: [], return: "void" });
+/** `lith.lapis.LapisIntents$LaunchListener` */
+export class LapisIntents_LaunchListener extends jni.JavaObject<"lith.lapis.LapisIntents$LaunchListener" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"lith.lapis.LapisIntents$LaunchListener">) { super(object); }
+  static $of(object: jni.Instance<"lith.lapis.LapisIntents$LaunchListener"> | null): LapisIntents_LaunchListener | null { return object && new LapisIntents_LaunchListener(object); }
+  onLaunch(): void { $LapisIntents_LaunchListener_onLaunch(this); }
   /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
   static implement(methods: {
-    onIntent(p0: bigint, p1: Intent | null): void;
-  }, timeout = 5000): jni.Implementation<"lith.lapis.LapisIntents$Listener"> {
-    return $LapisIntents_Listener.implement({
-      onIntent: { arguments: ["long", "android.content.Intent?"], return: "void", timeout,
-        call(p0, p1) { methods.onIntent(p0, Intent.$of(p1)); } },
-    });
-  }
-}
-
-const $LapisIntents_ActivationListener = jni.find("lith.lapis.LapisIntents$ActivationListener");
-const $LapisIntents_ActivationListener_onActivation = $LapisIntents_ActivationListener.method("onActivation", { arguments: ["java.lang.String?[]?"], return: "void" });
-/** `lith.lapis.LapisIntents$ActivationListener` */
-export class LapisIntents_ActivationListener extends jni.JavaObject<"lith.lapis.LapisIntents$ActivationListener" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"lith.lapis.LapisIntents$ActivationListener">) { super(object); }
-  static $of(object: jni.Instance<"lith.lapis.LapisIntents$ActivationListener"> | null): LapisIntents_ActivationListener | null { return object && new LapisIntents_ActivationListener(object); }
-  onActivation(p0: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null): void { $LapisIntents_ActivationListener_onActivation(this, p0); }
-  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
-  static implement(methods: {
-    onActivation(p0: (string | null)[] | null): void;
-  }, timeout = 5000): jni.Implementation<"lith.lapis.LapisIntents$ActivationListener"> {
-    return $LapisIntents_ActivationListener.implement({
-      onActivation: { arguments: ["java.lang.String?[]?"], return: "void", timeout,
-        call(p0) { methods.onActivation(p0); } },
+    onLaunch(): void;
+  }, timeout = 5000): jni.Implementation<"lith.lapis.LapisIntents$LaunchListener"> {
+    return $LapisIntents_LaunchListener.implement({
+      onLaunch: { arguments: [], return: "void", timeout,
+        call() { methods.onLaunch(); } },
     });
   }
 }
@@ -100,45 +76,6 @@ export class LapisDocument_Callback extends jni.JavaObject<"lith.lapis.LapisDocu
   }
 }
 
-const $R_string = jni.find("android.R$string");
-/** `android.R$string` */
-export class R_string extends jni.JavaObject<"android.R$string" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.R$string">) { super(object); }
-  static $of(object: jni.Instance<"android.R$string"> | null): R_string | null { return object && new R_string(object); }
-  static readonly cancel: number = 17039360;
-  static readonly ok: number = 17039370;
-}
-
-const $Activity = jni.find("android.app.Activity");
-const $Activity_isFinishing = $Activity.method("isFinishing", { arguments: [], return: "boolean" });
-const $Activity_isDestroyed = $Activity.method("isDestroyed", { arguments: [], return: "boolean" });
-/** `android.app.Activity` */
-export class Activity extends jni.JavaObject<"android.app.Activity" | "android.view.ContextThemeWrapper" | "android.view.LayoutInflater$Factory2" | "android.view.Window$Callback" | "android.view.KeyEvent$Callback" | "android.view.View$OnCreateContextMenuListener" | "android.content.ComponentCallbacks2" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.app.Activity">) { super(object); }
-  static $of(object: jni.Instance<"android.app.Activity"> | null): Activity | null { return object && new Activity(object); }
-  isFinishing(): boolean { return $Activity_isFinishing(this); }
-  isDestroyed(): boolean { return $Activity_isDestroyed(this); }
-}
-
-const $AlertDialog_Builder = jni.find("android.app.AlertDialog$Builder");
-const $AlertDialog_Builder_create = $AlertDialog_Builder.constructorMethod({ arguments: ["android.content.Context?"], thread: "main" });
-const $AlertDialog_Builder_setMessage = $AlertDialog_Builder.method("setMessage", { arguments: ["java.lang.CharSequence?"], return: "android.app.AlertDialog$Builder?", thread: "main" });
-const $AlertDialog_Builder_setPositiveButton = $AlertDialog_Builder.method("setPositiveButton", { arguments: ["int", "android.content.DialogInterface$OnClickListener?"], return: "android.app.AlertDialog$Builder?", thread: "main" });
-const $AlertDialog_Builder_setNegativeButton = $AlertDialog_Builder.method("setNegativeButton", { arguments: ["int", "android.content.DialogInterface$OnClickListener?"], return: "android.app.AlertDialog$Builder?", thread: "main" });
-const $AlertDialog_Builder_setOnDismissListener = $AlertDialog_Builder.method("setOnDismissListener", { arguments: ["android.content.DialogInterface$OnDismissListener?"], return: "android.app.AlertDialog$Builder?", thread: "main" });
-const $AlertDialog_Builder_show = $AlertDialog_Builder.method("show", { arguments: [], return: "android.app.AlertDialog?", thread: "main" });
-/** `android.app.AlertDialog$Builder` */
-export class AlertDialog_Builder extends jni.JavaObject<"android.app.AlertDialog$Builder" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.app.AlertDialog$Builder">) { super(object); }
-  static $of(object: jni.Instance<"android.app.AlertDialog$Builder"> | null): AlertDialog_Builder | null { return object && new AlertDialog_Builder(object); }
-  static async create(p0: jni.JavaObject<"android.content.Context"> | null): Promise<AlertDialog_Builder> { return new AlertDialog_Builder(await $AlertDialog_Builder_create(p0)); }
-  async setMessage(p0: jni.Input<"java.lang.CharSequence"> | null): Promise<AlertDialog_Builder | null> { return AlertDialog_Builder.$of(await $AlertDialog_Builder_setMessage(this, p0)); }
-  async setPositiveButton(p0: number, p1: jni.JavaObject<"android.content.DialogInterface$OnClickListener"> | null): Promise<AlertDialog_Builder | null> { return AlertDialog_Builder.$of(await $AlertDialog_Builder_setPositiveButton(this, p0, p1)); }
-  async setNegativeButton(p0: number, p1: jni.JavaObject<"android.content.DialogInterface$OnClickListener"> | null): Promise<AlertDialog_Builder | null> { return AlertDialog_Builder.$of(await $AlertDialog_Builder_setNegativeButton(this, p0, p1)); }
-  async setOnDismissListener(p0: jni.JavaObject<"android.content.DialogInterface$OnDismissListener"> | null): Promise<AlertDialog_Builder | null> { return AlertDialog_Builder.$of(await $AlertDialog_Builder_setOnDismissListener(this, p0)); }
-  show(): Promise<jni.Instance<"android.app.AlertDialog"> | null> { return $AlertDialog_Builder_show(this); }
-}
-
 const $Context = jni.find("android.content.Context");
 const $Context_getContentResolver = $Context.method("getContentResolver", { arguments: [], return: "android.content.ContentResolver?" });
 const $Context_getPackageName = $Context.method("getPackageName", { arguments: [], return: "java.lang.String?" });
@@ -169,42 +106,6 @@ export class ContentResolver extends jni.JavaObject<"android.content.ContentReso
   static $of(object: jni.Instance<"android.content.ContentResolver"> | null): ContentResolver | null { return object && new ContentResolver(object); }
   getType(p0: jni.JavaObject<"android.net.Uri">): string | null { return $ContentResolver_getType(this, p0); }
   query(p0: jni.JavaObject<"android.net.Uri">, p1: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null, p2: string | null, p3: readonly (string | null)[] | jni.JavaObject<"java.lang.String?[]"> | null, p4: string | null): Cursor | null { return Cursor.$of($ContentResolver_query(this, p0, p1, p2, p3, p4)); }
-}
-
-const $DialogInterface_OnClickListener = jni.find("android.content.DialogInterface$OnClickListener");
-const $DialogInterface_OnClickListener_onClick = $DialogInterface_OnClickListener.method("onClick", { arguments: ["android.content.DialogInterface?", "int"], return: "void" });
-/** `android.content.DialogInterface$OnClickListener` */
-export class DialogInterface_OnClickListener extends jni.JavaObject<"android.content.DialogInterface$OnClickListener" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.content.DialogInterface$OnClickListener">) { super(object); }
-  static $of(object: jni.Instance<"android.content.DialogInterface$OnClickListener"> | null): DialogInterface_OnClickListener | null { return object && new DialogInterface_OnClickListener(object); }
-  onClick(p0: jni.JavaObject<"android.content.DialogInterface"> | null, p1: number): void { $DialogInterface_OnClickListener_onClick(this, p0, p1); }
-  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
-  static implement(methods: {
-    onClick(p0: jni.Instance<"android.content.DialogInterface"> | null, p1: number): void;
-  }, timeout = 5000): jni.Implementation<"android.content.DialogInterface$OnClickListener"> {
-    return $DialogInterface_OnClickListener.implement({
-      onClick: { arguments: ["android.content.DialogInterface?", "int"], return: "void", timeout,
-        call(p0, p1) { methods.onClick(p0, p1); } },
-    });
-  }
-}
-
-const $DialogInterface_OnDismissListener = jni.find("android.content.DialogInterface$OnDismissListener");
-const $DialogInterface_OnDismissListener_onDismiss = $DialogInterface_OnDismissListener.method("onDismiss", { arguments: ["android.content.DialogInterface?"], return: "void" });
-/** `android.content.DialogInterface$OnDismissListener` */
-export class DialogInterface_OnDismissListener extends jni.JavaObject<"android.content.DialogInterface$OnDismissListener" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.content.DialogInterface$OnDismissListener">) { super(object); }
-  static $of(object: jni.Instance<"android.content.DialogInterface$OnDismissListener"> | null): DialogInterface_OnDismissListener | null { return object && new DialogInterface_OnDismissListener(object); }
-  onDismiss(p0: jni.JavaObject<"android.content.DialogInterface"> | null): void { $DialogInterface_OnDismissListener_onDismiss(this, p0); }
-  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
-  static implement(methods: {
-    onDismiss(p0: jni.Instance<"android.content.DialogInterface"> | null): void;
-  }, timeout = 5000): jni.Implementation<"android.content.DialogInterface$OnDismissListener"> {
-    return $DialogInterface_OnDismissListener.implement({
-      onDismiss: { arguments: ["android.content.DialogInterface?"], return: "void", timeout,
-        call(p0) { methods.onDismiss(p0); } },
-    });
-  }
 }
 
 const $Intent = jni.find("android.content.Intent");

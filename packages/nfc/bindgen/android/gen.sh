@@ -6,8 +6,9 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1:+--dest "$1"} \
-  --classes 'android/app/Activity android/app/Application android/app/Application$ActivityLifecycleCallbacks android/nfc/NfcAdapter android/nfc/NfcAdapter$ReaderCallback android/nfc/Tag android/nfc/NdefMessage android/nfc/NdefRecord android/nfc/tech/Ndef android/nfc/tech/NdefFormatable android/nfc/tech/IsoDep android/nfc/tech/TagTechnology' -- \
-  --roots 'Activity,Application,Application$ActivityLifecycleCallbacks,NfcAdapter,NfcAdapter$ReaderCallback,Tag,NdefMessage,NdefRecord,Ndef,NdefFormatable,IsoDep' \
+  --classes 'lith/lapis/LapisHost android/app/Activity android/app/Application android/app/Application$ActivityLifecycleCallbacks android/nfc/NfcAdapter android/nfc/NfcAdapter$ReaderCallback android/nfc/Tag android/nfc/NdefMessage android/nfc/NdefRecord android/nfc/tech/Ndef android/nfc/tech/NdefFormatable android/nfc/tech/IsoDep android/nfc/tech/TagTechnology' -- \
+  --roots 'LapisHost,Activity,Application,Application$ActivityLifecycleCallbacks,NfcAdapter,NfcAdapter$ReaderCallback,Tag,NdefMessage,NdefRecord,Ndef,NdefFormatable,IsoDep' \
+  --members LapisHost=acquireLock,releaseLock,claimSlot,yieldSlot,releaseSlot \
   --members Activity=isFinishing,isDestroyed \
   --members Application=registerActivityLifecycleCallbacks \
   --members 'Application$ActivityLifecycleCallbacks=onActivityCreated,onActivityStarted,onActivityResumed,onActivityPaused,onActivityStopped,onActivitySaveInstanceState,onActivityDestroyed' \
@@ -21,6 +22,7 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" ${1
   --members IsoDep=get,transceive \
   --members TagTechnology=isConnected,connect,close \
   --main 'NfcAdapter=enableReaderMode,disableReaderMode' \
+  --pool 'LapisHost=acquireLock' \
   --pool 'Ndef=getNdefMessage,writeNdefMessage' \
   --pool 'NdefFormatable=format' \
   --pool 'IsoDep=transceive' \

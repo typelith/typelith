@@ -1,6 +1,10 @@
 // Unit tests for the shared FFI helpers of @typelith/bindgen-android (`errors.ts` and `context.ts`).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import "../../host-node/src/ts-loader.mjs";
 import { jni } from "../test-support/jni-shim.mjs";
 import { PlatformError } from "@typelith/bindgen-runtime/transport";
@@ -181,4 +185,220 @@ test("context helpers: application caching, systemService release, permissions a
     await assert.rejects(ctx.launchActivityForResult({ action: "X" }, "pick"), { code: "INTERNAL", message: /no foreground Activity/ });
     await assert.rejects(ctx.launchSenderForResult({ sender: "X" }, "delete"), { code: "INTERNAL", message: /no foreground Activity/ });
   });
+});
+
+// Firmware LapisHost + LapisActivity concurrency tests on a plain JVM (no Android SDK or emulator needed).
+const javac = process.env.JAVAC ?? "javac";
+const noJdk = spawnSync(javac, ["-version"]).status === 0 ? false : "NOT RUN: no JDK (JAVAC, or javac on the PATH)";
+
+const FIRMWARE_FAKES = {
+  "android/annotation/TargetApi": "public @interface TargetApi { int value(); }",
+  "android/content/ComponentName": "public class ComponentName {}",
+  "android/content/Intent": "public class Intent { public static final int FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY = 1; public int getFlags() { return 0; } }",
+  "android/content/IntentSender": "public class IntentSender {}",
+  "android/content/SharedPreferences": `import java.util.*;
+    public class SharedPreferences {
+      public final Map<String, Boolean> map = new HashMap<>();
+      public boolean getBoolean(String k, boolean d) { return map.getOrDefault(k, d); }
+      public Editor edit() { return new Editor(); }
+      public class Editor {
+        public Editor putBoolean(String k, boolean v) { map.put(k, v); return this; }
+        public boolean commit() { return true; }
+      }
+    }`,
+  "android/content/Context": `public class Context {
+      public static final int MODE_PRIVATE = 0;
+      public final SharedPreferences prefs = new SharedPreferences();
+      public SharedPreferences getSharedPreferences(String n, int m) { return prefs; }
+    }`,
+  "android/content/pm/ActivityInfo": "public class ActivityInfo { public android.os.Bundle metaData; }",
+  "android/content/pm/PackageManager": `public class PackageManager {
+      public static final int PERMISSION_GRANTED = 0, PERMISSION_DENIED = -1, GET_META_DATA = 128;
+      public static class NameNotFoundException extends Exception {}
+      public ActivityInfo getActivityInfo(android.content.ComponentName c, int f) throws NameNotFoundException { return new ActivityInfo(); }
+    }`,
+  "android/content/res/Configuration": "public class Configuration {}",
+  "android/os/Build": "public class Build { public static class VERSION { public static int SDK_INT = 35; } }",
+  "android/os/Bundle": "public class Bundle { public String getString(String k, String d) { return d; } }",
+  "android/os/Process": "public class Process { public static int myPid() { return 1; } public static void killProcess(int p) {} }",
+  "android/util/Log": "public class Log { public static int w(String t, String m) { return 0; } public static int e(String t, String m) { return 0; } }",
+  "android/view/KeyEvent": "public class KeyEvent { public static final int META_CTRL_ON = 1, META_ALT_ON = 2, META_SHIFT_ON = 4, META_META_ON = 8, ACTION_DOWN = 0; public int getKeyCode() { return 0; } public int getAction() { return 0; } public int getRepeatCount() { return 0; } public int getMetaState() { return 0; } }",
+  "android/view/KeyboardShortcutGroup": "public class KeyboardShortcutGroup {}",
+  "android/view/Menu": "public interface Menu {}",
+  "android/view/View": "public class View { public static final int SYSTEM_UI_FLAG_LAYOUT_STABLE = 1, SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN = 2, SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION = 4; public void setSystemUiVisibility(int v) {} public boolean onCheckIsTextEditor() { return false; } }",
+  "android/view/WindowManager": "public class WindowManager { public static class LayoutParams { public static final int SOFT_INPUT_ADJUST_RESIZE = 1; } }",
+  "android/view/Window": "public class Window { public static final int FEATURE_NO_TITLE = 1; public boolean requestFeature(int f) { return true; } public void setDecorFitsSystemWindows(boolean b) {} public void setSoftInputMode(int m) {} public View getDecorView() { return new View(); } }",
+  "android/widget/EditText": "public class EditText extends android.view.View {}",
+  "android/window/BackEvent": "public class BackEvent { public float getProgress() { return 0; } public int getSwipeEdge() { return 0; } }",
+  "android/window/OnBackInvokedCallback": "public interface OnBackInvokedCallback { void onBackInvoked(); }",
+  "android/window/OnBackAnimationCallback": "public interface OnBackAnimationCallback extends OnBackInvokedCallback { void onBackStarted(BackEvent e); void onBackProgressed(BackEvent e); void onBackCancelled(); }",
+  "android/window/OnBackInvokedDispatcher": "public interface OnBackInvokedDispatcher { int PRIORITY_DEFAULT = 0; void registerOnBackInvokedCallback(int p, OnBackInvokedCallback c); void unregisterOnBackInvokedCallback(OnBackInvokedCallback c); }",
+  "android/app/Activity": `import java.util.*;
+    public class Activity {
+      public static final int RESULT_CANCELED = 0;
+      public boolean finishing, destroyed;
+      public final List<String> shown = new ArrayList<>();
+      public final List<Integer> codes = new ArrayList<>();
+      public final List<String[]> requested = new ArrayList<>();
+      public final ArrayDeque<Runnable> ui = new ArrayDeque<>();
+      public boolean isFinishing() { return finishing; }
+      public boolean isDestroyed() { return destroyed; }
+      public void runOnUiThread(Runnable r) { ui.addLast(r); }
+      public void drainUi() { while (!ui.isEmpty()) ui.pollFirst().run(); }
+      public void requestPermissions(String[] perms, int code) { requested.add(perms); codes.add(code); shown.add(String.join(",", perms)); }
+      public boolean shouldShowRequestPermissionRationale(String p) { return false; }
+      public void startActivityForResult(android.content.Intent i, int c) {}
+      public void startIntentSenderForResult(android.content.IntentSender s, int c, android.content.Intent f, int fm, int fv, int e) {}
+      protected void onCreate(android.os.Bundle s) {}
+      protected void onNewIntent(android.content.Intent i) {}
+      protected void onActivityResult(int rc, int r, android.content.Intent d) {}
+      public void onRequestPermissionsResult(int rc, String[] p, int[] g) {}
+      protected void onResume() {}
+      protected void onPause() {}
+      protected void onStop() {}
+      protected void onDestroy() {}
+      public void onConfigurationChanged(android.content.res.Configuration c) {}
+      public boolean dispatchKeyEvent(android.view.KeyEvent e) { return false; }
+      public void onProvideKeyboardShortcuts(List<android.view.KeyboardShortcutGroup> d, android.view.Menu m, int id) {}
+      public void onBackPressed() {}
+      public boolean moveTaskToBack(boolean n) { return true; }
+      public android.view.View getCurrentFocus() { return null; }
+      public android.view.Window getWindow() { return new android.view.Window(); }
+      public android.content.Intent getIntent() { return new android.content.Intent(); }
+      public void setIntent(android.content.Intent i) {}
+      public void setContentView(android.view.View v) {}
+      public android.content.ComponentName getComponentName() { return new android.content.ComponentName(); }
+      public android.content.pm.PackageManager getPackageManager() { return new android.content.pm.PackageManager(); }
+      public android.window.OnBackInvokedDispatcher getOnBackInvokedDispatcher() { return null; }
+    }`,
+  "lith/lapis/LapisContext": `public class LapisContext {
+      public static final android.content.Context APP = new android.content.Context();
+      public static android.content.Context application() { return APP; }
+    }`,
+  "lith/lapis/LapisNative": `public class LapisNative {
+      public static volatile LapisActivity activity;
+      public static volatile boolean closed, backEnabled, backTaken;
+      public static final int RESUMED = 1, PAUSED = 2, STOPPED = 3, DESTROYED = 4;
+      public static int nativeStart() { return 0; }
+      public static void nativeLifecycle(int s) {}
+      public static boolean nativeBack(int k, float p, int e) { return false; }
+    }`,
+  "lith/lapis/LapisSurfaceView": "public class LapisSurfaceView extends android.view.View { public LapisSurfaceView(android.app.Activity a) {} public void requestFocus() {} public void sendLocale() {} public void sendMetrics() {} }",
+  "lith/lapis/LapisService": "public class LapisService { public static boolean active() { return false; } }",
+  "lith/lapis/LapisReceiver": "public class LapisReceiver { public static boolean opened(android.app.Activity a, android.content.Intent i) { return false; } }",
+  "lith/lapis/LapisIntents": "public class LapisIntents { public static void enqueue(android.content.Intent i) {} public static void onNewIntent(android.content.Intent i) {} }",
+  "lith/lapis/LapisWindow": "public class LapisWindow { public static void apply(android.app.Activity a) {} }",
+};
+
+test("LapisActivity serializes runtime permission requests process-wide and skips or survives terminated Workers", { skip: noJdk }, t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-perms-java-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const main = {
+    "lith/lapis/PermsMain": `import java.util.*;
+      public class PermsMain {
+        static final class FakeProxy implements LapisHost.PermissionResultCallback {
+          final String name;
+          volatile boolean dead;
+          final List<String> log;
+          FakeProxy(String name, List<String> log) { this.name = name; this.log = log; }
+          @Override public int hashCode() { if (dead) throw new IllegalStateException("closed"); return System.identityHashCode(this); }
+          @Override public void onResult(String[] names, int[] grants) {
+            if (dead) throw new IllegalStateException("closed");
+            log.add(name + ":" + String.join(",", names));
+          }
+        }
+        static void check(boolean ok, String msg) { if (!ok) throw new AssertionError(msg); }
+        public static void main(String[] args) {
+          LapisActivity act = new LapisActivity();
+          LapisNative.activity = act;
+          List<String> results = new ArrayList<>();
+          FakeProxy w1 = new FakeProxy("w1", results);
+          FakeProxy w2 = new FakeProxy("w2", results);
+          FakeProxy w3 = new FakeProxy("w3", results);
+          FakeProxy mainCb = new FakeProxy("main", results);
+
+          check(LapisHost.requestRuntimePermissions(new String[] {"P1"}, w1), "w1 accepted");
+          check(LapisHost.requestRuntimePermissions(new String[] {"P2"}, w2), "w2 accepted");
+          check(LapisHost.requestRuntimePermissions(new String[] {"P3"}, w3), "w3 accepted");
+          check(LapisHost.requestRuntimePermissions(new String[] {"P4"}, mainCb), "main accepted");
+          act.drainUi();
+
+          // Only P1 must be open while P2..P4 wait in the process-wide queue.
+          check(act.shown.equals(List.of("P1")), "expected only [P1] open, got " + act.shown);
+
+          // Terminate w1 (active) and w2 (queued) before P1 answers.
+          w1.dead = true;
+          w2.dead = true;
+          act.onRequestPermissionsResult(act.codes.get(0), new String[] {"P1"}, new int[] {0});
+          act.drainUi();
+
+          // w2 must be skipped without calling requestPermissions; P3 opens next.
+          check(act.shown.equals(List.of("P1", "P3")), "expected [P1, P3], got " + act.shown);
+          check(results.isEmpty(), "dead w1 must not record result: " + results);
+
+          act.onRequestPermissionsResult(act.codes.get(1), new String[] {"P3"}, new int[] {0});
+          act.drainUi();
+          check(act.shown.equals(List.of("P1", "P3", "P4")), "expected [P1, P3, P4], got " + act.shown);
+
+          act.onRequestPermissionsResult(act.codes.get(2), new String[] {"P4"}, new int[] {0});
+          act.drainUi();
+          check(results.equals(List.of("w3:P3", "main:P4")), "expected [w3:P3, main:P4], got " + results);
+          check(!LapisHost.permissionAsked("P2"), "skipped P2 must not be marked asked");
+          check(LapisHost.permissionAsked("P3") && LapisHost.permissionAsked("P4"), "answered permissions recorded");
+
+          // LapisHost process lock: mutual exclusion, timeout, release, and dead-holder recovery.
+          FakeProxy h1 = new FakeProxy("h1", results);
+          FakeProxy h2 = new FakeProxy("h2", results);
+          int l1 = LapisHost.acquireLock("k", h1, 100);
+          check(l1 > 0, "h1 acquired lock");
+          check(LapisHost.acquireLock("k", h2, 30) == 0, "h2 timed out while h1 alive");
+          // Killing h1 while h2 waits lets h2 reclaim promptly without waiting for h1 to release.
+          Thread killer = new Thread(() -> { try { Thread.sleep(20); } catch (InterruptedException ignored) {} h1.dead = true; });
+          killer.start();
+          int l2 = LapisHost.acquireLock("k", h2, 1000);
+          check(l2 > 0 && l2 != l1, "h2 reclaimed lock after h1 died");
+          // Stale release by dead h1 must not unlock h2.
+          LapisHost.releaseLock("k", l1);
+          FakeProxy h3 = new FakeProxy("h3", results);
+          check(LapisHost.acquireLock("k", h3, 30) == 0, "stale releaseLock must not unlock h2");
+          LapisHost.releaseLock("k", l2);
+          int l3 = LapisHost.acquireLock("k", h3, 100);
+          check(l3 > 0, "h3 acquired after release");
+          LapisHost.releaseLock("k", l3);
+
+          // LapisHost slot: busy overlap refused, yield allows handoff, superseded release returns false, dead holder reclaimed.
+          FakeProxy s1 = new FakeProxy("s1", results);
+          FakeProxy s2 = new FakeProxy("s2", results);
+          int t1 = LapisHost.claimSlot("nfc", s1);
+          check(t1 > 0, "s1 claimed slot");
+          check(LapisHost.claimSlot("nfc", s2) == 0, "s2 refused while s1 busy");
+          LapisHost.yieldSlot("nfc", t1);
+          int t2 = LapisHost.claimSlot("nfc", s2);
+          check(t2 > 0 && t2 != t1, "s2 claimed after s1 yielded");
+          check(!LapisHost.releaseSlot("nfc", t1), "superseded s1 releaseSlot must return false");
+          s2.dead = true;
+          int t3 = LapisHost.claimSlot("nfc", s1);
+          check(t3 > 0 && t3 != t2, "s1 reclaimed slot after s2 died");
+          check(LapisHost.releaseSlot("nfc", t3), "current owner releaseSlot returns true");
+          check(!LapisHost.releaseSlot("nfc", t3), "second releaseSlot returns false");
+          System.out.println("OK");
+        }
+      }`,
+  };
+  const sources = Object.entries({ ...FIRMWARE_FAKES, ...main }).map(([name, body]) => {
+    const file = join(dir, name + ".java");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `package ${dirname(name).replaceAll("/", ".")};\n${body}\n`);
+    return file;
+  });
+  const firmware = [
+    resolve(import.meta.dirname, "../../../crates/lapis-host/android/lith/lapis/LapisOwner.java"),
+    resolve(import.meta.dirname, "../../../crates/lapis-host/android/lith/lapis/LapisHost.java"),
+    resolve(import.meta.dirname, "../../../crates/lapis-host/android/lith/lapis/LapisActivity.java"),
+  ];
+  const built = spawnSync(javac, ["-d", join(dir, "out"), ...sources, ...firmware], { encoding: "utf8" });
+  assert.equal(built.status, 0, built.stderr);
+  const run = spawnSync(javac.replace(/javac$/, "java"), ["-cp", join(dir, "out"), "lith.lapis.PermsMain"], { encoding: "utf8", timeout: 20_000 });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.equal(run.stdout.trim(), "OK");
 });

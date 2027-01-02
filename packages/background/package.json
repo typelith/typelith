@@ -21,6 +21,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./completion": "./src/completion.ts",
     "./entry": { "lith-android": "./src/host/android.ts" }
   },
   "dependencies": {
@@ -29,6 +30,16 @@
     "@lapisui/capability-types": "workspace:*"
   },
   "imports": {
+    "#host/completion": {
+      "lith-ios": "./src/host/completion/unimplemented.ts",
+      "lith-macos": "./src/host/completion/macos.ts",
+      "lith-darwin": "./src/host/completion/unimplemented.ts",
+      "lith-android": "./src/host/completion/unimplemented.ts",
+      "lith-windows": "./src/host/completion/windows.ts",
+      "lith-linux": "./src/host/completion/linux.ts",
+      "browser": "./src/host/completion/unsupported.ts",
+      "default": "./src/host/completion/unsupported.ts"
+    },
     "#host": {
       "lith-ios": "./src/host/unimplemented.ts",
       "lith-macos": "./src/host/unimplemented.ts",

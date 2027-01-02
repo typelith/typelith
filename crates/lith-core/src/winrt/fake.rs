@@ -1,4 +1,4 @@
-//! A fake combase and WinRT runtime (tests and feature `winrt-fake`): the real dispatcher (`bridge.rs`, `call.rs`) runs
+//! A fake combase and WinRT runtime (tests only): the real dispatcher (`bridge.rs`, `call.rs`) runs
 //! against it on any host. It models the classes of the `storage` golden of `lith bindgen winmd`
 //! (`tests/bindgen/winmd/golden/storage`: `FileOpenPicker` [STA], `StorageFile`, `IVector<String>`, the async
 //! operations and their completion handlers, `IAsyncInfo`) by the slots and IIDs of its dispatch table, plus a test class

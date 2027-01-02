@@ -54,7 +54,7 @@ test("autostart entries and file URIs are well formed", () => {
   assert.equal(execWord('a"b$c'), '"a\\\\"b\\\\$c"'); // quoted for Exec, then as a string of the file
   assert.equal(execWord("100%"), '"100%%"');
   assert.equal(autostartEntry("app", "/opt/my app/run", ["--bg"]), '[Desktop Entry]\nType=Application\nName=app\nExec="/opt/my app/run" --bg\nX-GNOME-Autostart-enabled=true\n');
-  assert.deepEqual([undefined, "[Desktop Entry]\nExec=x\n", "[Desktop Entry]\nHidden=true\n", "X-GNOME-Autostart-enabled=false\n"].map(autostartStatusOf), ["disabled", "enabled", "disabled", "disabled"]);
+  assert.deepEqual([undefined, "[Desktop Entry]\nExec=x\n", "[Desktop Entry]\nHidden=true\n", "X-GNOME-Autostart-enabled=false\n"].map(autostartStatusOf), [false, true, false, false]);
   assert.equal(fileUri("/tmp/a b#c?d%e"), "file:///tmp/a%20b%23c%3Fd%25e");
   assert.deepEqual(launchTargets(["myapp://open?x=1", "myapp:foo", "file:///a%20b", "file:///%zz", "file://host/a b", "/a b", "rel", "gone", "file:///gone", "--flag", ""], "/w", p => ["/a b", "/w/rel", "/w/"].includes(p)),
     { files: ["/a b", "/a b", "/w/rel"], urls: ["myapp://open?x=1", "myapp:foo"] });
@@ -97,11 +97,10 @@ for (const mode of ["dev", "release"]) {
         "openSettings UNSUPPORTED_OS",
         `locale de-DE ${zone} ${hour24} metric`,
         "watch true",
-        "autostart before disabled",
-        "autostart on enabled",
-        "autostart now enabled",
-        "deepLink myapp://open?x=1",
-        `openItem 1 hello.txt 3 "hi\\n"`,
+        "autostart before false",
+        "autostart on true",
+        "autostart now true",
+        "launch myapp://open?x=1 1 hello.txt 3 \"hi\\n\"",
         "reveal UNSUPPORTED_OS",
         "badge NOT_IMPLEMENTED",
         "single true",
@@ -117,7 +116,7 @@ for (const mode of ["dev", "release"]) {
       assert.equal(readFileSync(entry, "utf8"), `[Desktop Entry]\nType=Application\nName=app\nExec=${built.exe} --background "two words"\nX-GNOME-Autostart-enabled=true\n`);
 
       const off = spawnSync(built.exe, ["off"], { env, encoding: "utf8", timeout: 30000 });
-      assert.equal(off.stdout, "autostart off disabled\n", off.stderr);
+      assert.equal(off.stdout, "autostart off false\n", off.stderr);
       assert.equal(existsSync(entry), false);
     } finally {
       await session.stop();
@@ -141,10 +140,10 @@ test("openUrl without a session bus rejects with PlatformError UNSUPPORTED_OS", 
     "@typelith/bindgen-dbus/portal": true,
     "./bus.js": `import { dbus } from "lith:ffi"; export const sessionBus = () => Promise.reject(new dbus.DBusError("org.freedesktop.DBus.Error.NoServer", "no session bus"));`,
     "../gen/linux.gen.js": "export class OpenURI {}",
-    "./linux-autostart.js": "export const autostartStatus = () => {}, setAutostart = () => {};",
-    "./linux-files.js": "export const deepLinks = () => {}, dirs = () => {}, info = () => {}, openItems = () => {}, revealFile = () => {};",
+    "./linux-autostart.js": "export const autostart = { get: () => {}, set: () => {} };",
+    "./linux-files.js": "export const launches = () => {}, dirs = () => {}, info = () => {}, revealFile = () => {};",
     "./linux-locale.js": "export const locale = () => {}, watchLocale = () => {};",
-    "./linux-instance.js": "export const acquireSingleInstance = () => {};",
+    "./linux-instance.js": "export const singleInstance = () => {};",
   }, {});
   await assert.rejects(openUrl("https://example.org"), { name: "PlatformError", code: "UNSUPPORTED_OS" });
 });

@@ -58,6 +58,27 @@ for (const mode of ["dev", "release"]) {
     } finally { stopApp(app); built.cleanup(); }
   });
 
+  test(`AndroidKeyStore signing lock recovers when a Worker terminates while holding it (${mode})`, { skip }, async () => {
+    const app = APP + ".signing.dead";
+    const built = await buildApk({
+      pkgDir: PKG,
+      mainTs: join(PKG, "test/android/signing-lock-dead-main.ts"),
+      appId: app,
+      name: "SigningDead",
+      mode,
+      extraFiles: { "signing-lock-dead-worker.ts": readFileSync(join(PKG, "test/android/signing-lock-dead-worker.ts"), "utf8") },
+    });
+    try {
+      installAndStart(built.apk, app, { before: () => {
+        assert.match(shell("pm", "clear", app), /Success/);
+        shell("wm", "dismiss-keyguard");
+      } });
+      const res = JSON.parse(waitLog(afterPrefix("recovered "), "recovered", { seconds: 30 }));
+      assert.deepEqual(res, { ok: true, len: 130 });
+      waitLog(ls => ls.includes("done") || undefined, "done");
+    } finally { stopApp(app); built.cleanup(); }
+  });
+
   test(`a lith APK keeps secrets in the real AndroidKeyStore through @lapisui/keychain (${mode})`, { skip }, async () => {
     const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/keychain-main.ts"), appId: APP, name: "E2EKeychain", mode });
     const debuggable = mode === "dev";

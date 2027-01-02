@@ -1,18 +1,20 @@
-// E2E program for @lapisui/app single-instance activation handoff and @lapisui/app/dialog AlertDialog.
-import { acquireSingleInstance } from "@lapisui/app";
+// E2E program for @lapisui/app singleInstance + launches() activation handoff and @lapisui/app/dialog AlertDialog.
+import { launches, singleInstance } from "@lapisui/app";
 import { alert, confirm } from "@lapisui/app/dialog";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function main(): Promise<void> {
-  const inst = await acquireSingleInstance();
-  logLine("primary " + JSON.stringify(inst.isPrimary));
-  if (!inst.isPrimary) return;
+  const inst = await singleInstance();
+  logLine("primary " + JSON.stringify(inst !== null));
+  if (inst === null) return;
 
   // 1. Wait for a second launch handed off via LapisActivity singleTask onNewIntent
-  const iter = inst.activations[Symbol.asyncIterator]();
+  const feed = launches();
+  const iter = feed[Symbol.asyncIterator]();
   logLine("ready_activation");
   const act = await iter.next();
   logLine("activation " + JSON.stringify(act.done ? null : act.value.args));
+  await feed.close();
   await inst.close();
 
   // 2. Native AlertDialog alert()

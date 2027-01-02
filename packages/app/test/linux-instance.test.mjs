@@ -59,7 +59,7 @@ test("the primary instance keeps its role when the session bus is restarted", { 
   } finally { await s.stop(); built.cleanup(); }
 });
 
-test("the links and files of a launch reach deepLinks() and openItems(), also when the program runs already", { skip }, async () => {
+test("the links and files of a launch reach launches(), also when the program runs already", { skip }, async () => {
   const built = await buildLinuxProgram({ pkg: resolve(import.meta.dirname, ".."), main: "test/linux/launches.ts", mode: "dev" });
   const s = new Session();
   try {
@@ -77,6 +77,6 @@ test("the links and files of a launch reach deepLinks() and openItems(), also wh
     const second = spawnSync(built.exe, ["later.txt", "mailto:x@y"], { env: s.env, cwd: join(s.work, "home"), encoding: "utf8", timeout: 20000 });
     assert.equal(second.stdout, "secondary\n", second.stderr);
     assert.equal((await done)[0], 0);
-    assert.equal(output, "cold myapp:cold\ncold a b.txt=one\nready\nlater mailto:x@y mailto:x@y\nlater later.txt=two\n");
+    assert.equal(output, "cold myapp:cold a b.txt=one\nready\nlater mailto:x@y later.txt=two\n");
   } finally { await s.stop(); built.cleanup(); }
 });

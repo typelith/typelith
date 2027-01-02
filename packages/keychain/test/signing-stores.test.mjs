@@ -19,12 +19,10 @@ test("Android distinguishes a locked device, invalidated key and missing provide
       export class KeyguardManager { constructor(o) { this._o = o; } isDeviceLocked() { return this._o.isDeviceLocked(); } close() {} [Symbol.dispose]() {} }
       export class PrivateKey { constructor(o) { this._o = o; } close() { this._o.close(); } [Symbol.dispose]() { this.close(); } }
       export const LapisHost = {
-        lock: () => disp({
-          async tryAcquire() { state.semAcquires++; return !state.semFail; },
-          release() { state.semReleases++; },
-        }),
+        async acquireLock() { state.semAcquires++; return state.semFail ? 0 : 1; },
+        releaseLock() { state.semReleases++; },
       };
-      export const TimeUnit = { get MILLISECONDS() { return disp(); } };
+      export const Runnable = { implement: m => disp(m) };
       export const File = { create: () => disp() };
       export const RandomAccessFile = {
         create: () => disp({

@@ -7,25 +7,26 @@ import { join } from "node:path";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { autostartEntry, entryName, oldEntryName } from "../src/host/linux-map.ts";
 
-test("the entry an earlier version wrote is seen, and goes with setAutostart; one of another program stays", async t => {
+test("the entry an earlier version wrote is seen, and goes with autostart.set; one of another program stays", async t => {
   const config = mkdtempSync(join(tmpdir(), "lith-autostart-")), dir = join(config, "autostart"), old = join(dir, "app.desktop");
   t.after(() => rmSync(config, { recursive: true, force: true }));
   mkdirSync(dir);
-  const exec = "/opt/笔记", { autostartStatus, setAutostart } = await importWithStubs(new URL("../src/host/linux-autostart.ts", import.meta.url), {
+  const exec = "/opt/笔记", { autostart } = await importWithStubs(new URL("../src/host/linux-autostart.ts", import.meta.url), {
     "lith:process": `export const env = { XDG_CONFIG_HOME: state.config }, execPath = state.exec;`,
     "lith:os": `export const homedir = () => state.config;`,
     "./linux-files.js": `export const appName = () => state.name, oldAppName = () => state.old, launchPath = () => state.exec;`,
   }, { config, exec, name: entryName("笔记"), old: oldEntryName("笔记") });
   for (const enable of [false, true]) {
     writeFileSync(old, autostartEntry("app", exec, ["--hidden"]));
-    assert.equal(await autostartStatus(), "enabled");
-    assert.equal(await setAutostart(enable), enable ? "enabled" : "disabled");
+    assert.equal(await autostart.get(), true);
+    await autostart.set(enable);
+    assert.equal(await autostart.get(), enable);
     assert.deepEqual(readdirSync(dir), enable ? ["笔记.desktop"] : []);
   }
-  await setAutostart(false);
+  await autostart.set(false);
   writeFileSync(old, autostartEntry("app", exec + "本", []));
-  assert.equal(await autostartStatus(), "disabled");
-  await setAutostart(false);
+  assert.equal(await autostart.get(), false);
+  await autostart.set(false);
   assert.ok(existsSync(old), "another program's");
 });
 
@@ -33,14 +34,15 @@ test("an entry the user turned off stays off", async t => {
   const config = mkdtempSync(join(tmpdir(), "lith-autostart-")), dir = join(config, "autostart"), path = join(dir, "app.desktop");
   t.after(() => rmSync(config, { recursive: true, force: true }));
   mkdirSync(dir);
-  const { setAutostart } = await importWithStubs(new URL("../src/host/linux-autostart.ts", import.meta.url), {
+  const { autostart } = await importWithStubs(new URL("../src/host/linux-autostart.ts", import.meta.url), {
     "lith:process": `export const env = { XDG_CONFIG_HOME: state.config }, execPath = "/opt/app";`,
     "lith:os": `export const homedir = () => state.config;`,
     "./linux-files.js": `export const appName = () => "app", oldAppName = () => null, launchPath = () => "/opt/app";`,
   }, { config });
   const off = autostartEntry("app", "/opt/app", []) + "Hidden=true\n";
   writeFileSync(path, off);
-  assert.equal(await setAutostart(true), "disabled");
+  await assert.rejects(autostart.set(true), { code: "SYSTEM_POLICY" });
+  assert.equal(await autostart.get(), false);
   assert.equal(readFileSync(path, "utf8"), off);
 });
 

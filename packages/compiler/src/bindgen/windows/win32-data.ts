@@ -138,7 +138,7 @@ export function lowerData(files: readonly Winmd[], roots: readonly string[]): { 
       } else decls.push({ kind: "const", name: f.name, value: f.constant! });
       continue;
     }
-    const types = (byFull.get(root) ?? []).filter(e => supportsX64(e.def) && !(e.def.flags & TD.WINDOWS_RUNTIME)); // WinRT structs / enums are the winmd-lower's
+    const types = (byFull.get(root) ?? []).filter(e => supportsX64(e.def) && !(e.def.flags & TD.WINDOWS_RUNTIME)); // those of the Windows Runtime belong to its classes (winmd-emit.ts)
     if (!types.length) { rest.push(root); continue; }
     if (types.length !== 1) throw new IrError("ambiguous type " + root + ", qualify with namespace");
     const { md, def } = types[0]!;
@@ -146,7 +146,8 @@ export function lowerData(files: readonly Winmd[], roots: readonly string[]): { 
     if (base === "System.Enum") {
       const members: Array<[string, number | bigint]> = def.fields.flatMap(f => f.flags & FD.STATIC && f.constant !== undefined && typeof f.constant !== "string" ? [[f.name, f.constant]] : []);
       decls.push({ kind: "enum", name: def.name, members });
-    } else if (base === "System.ValueType" && !def.attrs.some(a => a.type.endsWith(".NativeTypedefAttribute"))) {
+    // a class of COM is a struct without fields
+    } else if (base === "System.ValueType" && def.fields.some(f => !(f.flags & FD.STATIC)) && !def.attrs.some(a => a.type.endsWith(".NativeTypedefAttribute"))) {
       const l = layout(md, def, 0);
       decls.push({ kind: "struct", name: def.name, size: l.size, align: l.align, fields: l.fields! });
     } else { rest.push(root); }

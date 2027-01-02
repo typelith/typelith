@@ -1,6 +1,7 @@
 // XDG autostart (Desktop Application Autostart Specification): $XDG_CONFIG_HOME/autostart/<name>.desktop. The file is the
-// state: present and not Hidden / X-GNOME-Autostart-enabled=false is "enabled".
+// state: present and not Hidden / X-GNOME-Autostart-enabled=false is enabled.
 import type * as Contract from "../contract.d.ts";
+import { PlatformError } from "@lapisui/capability-types";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "lith:fs";
 import { homedir } from "lith:os";
 import { join } from "lith:path";
@@ -20,23 +21,22 @@ function oldEntry(): string | null {
   return existsSync(path) && starts(readFileSync(path, "utf8"), execPath) ? path : null;
 }
 
-export async function autostartStatus(): Promise<Contract.AutostartStatus> {
+async function get(): Promise<boolean> {
   const path = existsSync(entryPath(appName())) ? entryPath(appName()) : oldEntry();
   return autostartStatusOf(path !== null ? readFileSync(path, "utf8") : undefined);
 }
-autostartStatus satisfies typeof Contract.autostartStatus;
 
-export async function setAutostart(enabled: boolean, opts?: { args?: readonly string[] }): Promise<Contract.AutostartStatus> {
+async function set(enabled: boolean, opts?: { args?: readonly string[] }): Promise<void> {
   const path = entryPath(appName()), old = oldEntry();
   if (enabled) {
-    // an entry the user turned off stays off, as on Windows
-    if (existsSync(path) && autostartStatusOf(readFileSync(path, "utf8")) === "disabled") return "disabled";
+    // an entry the user turned off stays off
+    if (existsSync(path) && !autostartStatusOf(readFileSync(path, "utf8"))) throw new PlatformError("SYSTEM_POLICY", "the user turned the autostart of this application off");
     mkdirSync(join(path, ".."), { recursive: true });
     writeFileSync(path, autostartEntry(appName(), launchPath(), opts?.args ?? []));
   } else if (existsSync(path)) {
     rmSync(path);
   }
   if (old !== null) rmSync(old);
-  return autostartStatus();
 }
-setAutostart satisfies typeof Contract.setAutostart;
+
+export const autostart: Contract.Autostart = { get, set };

@@ -81,30 +81,23 @@ export function permissionAsked(permission: string): boolean {
   }
 }
 
-// Android shows one permission dialog at a time and cancels a request made while another one is open.
-let permissionTurn: Promise<void> = Promise.resolve();
-
 /** Requests runtime permissions on the foreground Activity; rejects with INTERNAL when no Activity is alive. */
-export function requestPermissions(names: readonly string[], action: string): Promise<void> {
-  const asked = permissionTurn.then(async () => {
-    const done = Promise.withResolvers<void>();
-    using callback = PermissionResultCallback.implement({
-      onResult: {
-        arguments: ["java.lang.String[]?", "int[]?"], return: "void", timeout: 0,
-        call() { done.resolve(); },
-      },
-    }).ref();
-    let started: boolean;
-    try {
-      started = startPermissions([...names], callback);
-    } catch (error) {
-      throw javaError(error);
-    }
-    if (!started) throw new PlatformError("INTERNAL", "no foreground Activity to " + action);
-    await done.promise;
-  });
-  permissionTurn = asked.catch(() => {});
-  return asked;
+export async function requestPermissions(names: readonly string[], action: string): Promise<void> {
+  const done = Promise.withResolvers<void>();
+  using callback = PermissionResultCallback.implement({
+    onResult: {
+      arguments: ["java.lang.String[]?", "int[]?"], return: "void", timeout: 0,
+      call() { done.resolve(); },
+    },
+  }).ref();
+  let started: boolean;
+  try {
+    started = startPermissions([...names], callback);
+  } catch (error) {
+    throw javaError(error);
+  }
+  if (!started) throw new PlatformError("INTERNAL", "no foreground Activity to " + action);
+  await done.promise;
 }
 
 /** Asks for any runtime permissions in `names` not yet granted; rejects with PERMISSION_DENIED unless all are granted. */

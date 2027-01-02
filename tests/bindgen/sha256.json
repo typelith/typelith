@@ -11,11 +11,5 @@
   "apple/UIKit/ios.gen.ts": "ba70ad933a97a64db58831ea82a02fc7554000a999574a1021c11ed3ba45a46f",
   "dbus/notifications/linux.gen.ts": "8afb828bb125b9f78157150e59ad022d479274d1e9425d0815ecf907bd70e5ee",
   "dbus/portal/linux.gen.ts": "23eddcfc22db46ba84d8e976f550a5692111d6785403551a912ce2d6d0e47ed6",
-  "winmd/notifications/windows.gen.ts": "f8171c7ff29ab26460c6f8785003b89911a366a339a0e10606d65ec125dac765",
-  "winmd/notifications/windows.winrt.gen.ts": "90610cd5cb7e9e13967ba0ac9fee5d607c94bfef0fb8dd80d6a40371e28943b8",
-  "winmd/shell/windows.gen.ts": "c12137fe9995f70c699b706b5c9eed8cf69edfcfa8706c34033d29e2298de17c",
-  "winmd/shell/windows.winrt.gen.ts": "87723a6b0b50c11acb0bd409256a823742c7853201a92a046df3b10af644b3cb",
-  "winmd/storage/windows.gen.ts": "eecc12d2cd3a70365fd3baf73bb139822651599140554e1c9668f792641fb25f",
-  "winmd/storage/windows.winrt.gen.ts": "c767204f834427af1964cb2de69945867bb3fbfa5ac2b5ae5e18a5e05f1efa4a",
   "winmd/win32-slice/windows.gen.ts": "9902cd9548a1b6913d745770b2942b029cbcc68be2bfe81fe9e44c583c4ef624"
 }

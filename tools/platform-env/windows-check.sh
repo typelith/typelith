@@ -1,42 +1,30 @@
 #!/usr/bin/env bash
-# Type-checks the Rust code for Windows on an x86 Linux machine, without a Windows SDK or VM. Run it for every merge:
-#   node tools/lib/joblock.mjs 1 4 bash tools/platform-env/windows-check.sh
-# It needs nix-shell's clang ($LITH_LLVM) and the Rust target x86_64-pc-windows-msvc.
+# Type-checks the Rust code for Windows on Linux, without a Windows SDK or a VM: the suite `rust/windows`.
+#   node tools/gates.mjs --step rust/windows
+# It needs clang ($LITH_LLVM) and the Rust target x86_64-pc-windows-msvc (`rustup target add x86_64-pc-windows-msvc`).
 #
 # NOT checked: C files that need the SDK or a C runtime (listed at the end; ring, zstd and the allocator's system.c among them),
 # linking, and anything that only shows when it runs. windows-build.ps1 and windows-cargo.ps1 do that in the VM.
-# Exit code: 0 when every crate passes, 1 otherwise.
+# Exit code: 0 when everything passes, 1 otherwise, 2 when it cannot run here.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd); cd "$here/../.." || exit 1
-[ -x "${LITH_LLVM:-}/clang" ] || { echo "LITH_LLVM names no clang: run this in nix-shell" >&2; exit 1; }
+target=x86_64-pc-windows-msvc
+[ -x "${LITH_LLVM:-}/clang" ] || { echo "NOT RUN: LITH_LLVM names no clang"; exit 2; }
+[ -d "$(rustc --print sysroot)/lib/rustlib/$target/lib" ] || { echo "NOT RUN: no Rust target $target"; exit 2; }
 node tools/build/quickjs.mjs || exit 1
-target=x86_64-pc-windows-msvc logs=target/windows-check
-mkdir -p "$logs"; export WINDOWS_CHECK_SKIPPED=$PWD/$logs/skipped.txt
+mkdir -p target/windows-check; export WINDOWS_CHECK_SKIPPED=$PWD/target/windows-check/skipped.txt
 touch "$WINDOWS_CHECK_SKIPPED"
 export CC_x86_64_pc_windows_msvc=$here/windows-check-cc.sh CXX_x86_64_pc_windows_msvc=$here/windows-check-cc.sh
-export AR_x86_64_pc_windows_msvc=$LITH_LLVM/llvm-lib
+ln -sf "$LITH_LLVM/llvm-ar" target/windows-check/llvm-lib # it is one program, and its name says what it does
+export AR_x86_64_pc_windows_msvc=$PWD/target/windows-check/llvm-lib
 
-# The crates with Windows code, each with the features that bring it in, and what they are built into.
-bad=0
-while read -r crate features; do
-  cargo check --locked --target $target --lib --tests -p "$crate" ${features:+--features "$features"} > "$logs/$crate.log" 2>&1
-  rc=$?
-  ! grep -q "this is a no-op" "$logs/$crate.log" || rc=no-op # cargo passes when it finds nothing to check
-  echo "windows-check $crate${features:+ [$features]}: exit $rc"
-  [ $rc = 0 ] || { bad=1; grep -A8 '^error' "$logs/$crate.log" | head -60; }
-done <<'CRATES'
-lith-abi
-lith-macros
-lith-winrt
-lith-core process,ffi,napi
-lith-io fs,net,process,vfs,compress,rt
-lith-runtime
-lith
-lapis-host
-lapis rt,text-harfrust,vulkan
-lith-prebuild lapis
-CRATES
+# The crates with code for Windows and what they are built into, with the features that bring it in. Together, so that what they
+# share is checked once.
+crates=(lith-abi lith-runtime lith-core lith-io lith-com-rt lith lapis-host lapis lith-prebuild)
+features=lith-core/process,lith-core/ffi,lith-core/napi,lith-io/fs,lith-io/net,lith-io/process,lith-io/vfs,lith-io/compress,lith-io/rt,lapis/rt,lapis/text-harfrust,lapis/vulkan,lith-prebuild/lapis
+cargo check --locked --target $target --lib --tests "${crates[@]/#/--package=}" --features "$features"
+rc=$?
 # Cargo keeps what a build script made, so the list has what earlier runs left out too.
 echo "C files that were not compiled:"
 sort -u "$WINDOWS_CHECK_SKIPPED" | sed -E 's#^([^/]+)/([^:]*).*#\1 \2#' | awk '{ n[$1]++; f[$1] = f[$1] " " $2 } END { for (c in n) print "  " c ": " n[c] (n[c] > 20 ? " files" : f[c]) }'
-exit $bad
+[ $rc = 0 ]

@@ -3,12 +3,14 @@
 import { jni } from "lith:ffi";
 
 const $LapisHost = jni.find("lith.lapis.LapisHost");
-const $LapisHost_lock = $LapisHost.staticMethod("lock", { arguments: ["java.lang.String?"], return: "java.util.concurrent.Semaphore?" });
+const $LapisHost_acquireLock = $LapisHost.staticMethod("acquireLock", { arguments: ["java.lang.String?", "java.lang.Object?", "int"], return: "int", thread: "pool" });
+const $LapisHost_releaseLock = $LapisHost.staticMethod("releaseLock", { arguments: ["java.lang.String?", "int"], return: "void" });
 /** `lith.lapis.LapisHost` */
 export class LapisHost extends jni.JavaObject<"lith.lapis.LapisHost" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisHost">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisHost"> | null): LapisHost | null { return object && new LapisHost(object); }
-  static lock(p0: string | null): Semaphore | null { return Semaphore.$of($LapisHost_lock(p0)); }
+  static acquireLock(p0: string | null, p1: jni.Input<"java.lang.Object"> | null, p2: number): Promise<number> { return $LapisHost_acquireLock(p0, p1, p2); }
+  static releaseLock(p0: string | null, p1: number): void { $LapisHost_releaseLock(p0, p1); }
 }
 
 const $KeyguardManager = jni.find("android.app.KeyguardManager");
@@ -111,6 +113,24 @@ const $Class = jni.find("java.lang.Class");
 export class Class extends jni.JavaObject<"java.lang.Class" | "java.lang.Object" | "java.io.Serializable" | "java.lang.reflect.GenericDeclaration" | "java.lang.reflect.Type" | "java.lang.reflect.AnnotatedElement"> {
   constructor(object: jni.Instance<"java.lang.Class">) { super(object); }
   static $of(object: jni.Instance<"java.lang.Class"> | null): Class | null { return object && new Class(object); }
+}
+
+const $Runnable = jni.find("java.lang.Runnable");
+const $Runnable_run = $Runnable.method("run", { arguments: [], return: "void" });
+/** `java.lang.Runnable` */
+export class Runnable extends jni.JavaObject<"java.lang.Runnable" | "java.lang.Object"> {
+  constructor(object: jni.Instance<"java.lang.Runnable">) { super(object); }
+  static $of(object: jni.Instance<"java.lang.Runnable"> | null): Runnable | null { return object && new Runnable(object); }
+  run(): void { $Runnable_run(this); }
+  /** An object with these functions. `timeout` is how many milliseconds another thread of Java waits for one. */
+  static implement(methods: {
+    run(): void;
+  }, timeout = 5000): jni.Implementation<"java.lang.Runnable"> {
+    return $Runnable.implement({
+      run: { arguments: [], return: "void", timeout,
+        call() { methods.run(); } },
+    });
+  }
 }
 
 const $FileChannel = jni.find("java.nio.channels.FileChannel");
@@ -287,24 +307,4 @@ const $KeySpec = jni.find("java.security.spec.KeySpec");
 export class KeySpec extends jni.JavaObject<"java.security.spec.KeySpec" | "java.lang.Object"> {
   constructor(object: jni.Instance<"java.security.spec.KeySpec">) { super(object); }
   static $of(object: jni.Instance<"java.security.spec.KeySpec"> | null): KeySpec | null { return object && new KeySpec(object); }
-}
-
-const $Semaphore = jni.find("java.util.concurrent.Semaphore");
-const $Semaphore_tryAcquire = $Semaphore.method("tryAcquire", { arguments: ["long", "java.util.concurrent.TimeUnit?"], return: "boolean", thread: "pool" });
-const $Semaphore_release = $Semaphore.method("release", { arguments: [], return: "void" });
-/** `java.util.concurrent.Semaphore` */
-export class Semaphore extends jni.JavaObject<"java.util.concurrent.Semaphore" | "java.lang.Object" | "java.io.Serializable"> {
-  constructor(object: jni.Instance<"java.util.concurrent.Semaphore">) { super(object); }
-  static $of(object: jni.Instance<"java.util.concurrent.Semaphore"> | null): Semaphore | null { return object && new Semaphore(object); }
-  tryAcquire(p0: bigint | number, p1: jni.JavaObject<"java.util.concurrent.TimeUnit"> | null): Promise<boolean> { return $Semaphore_tryAcquire(this, p0, p1); }
-  release(): void { $Semaphore_release(this); }
-}
-
-const $TimeUnit = jni.find("java.util.concurrent.TimeUnit");
-const $TimeUnit_MILLISECONDS = $TimeUnit.staticField("MILLISECONDS", "java.util.concurrent.TimeUnit");
-/** `java.util.concurrent.TimeUnit` */
-export class TimeUnit extends jni.JavaObject<"java.util.concurrent.TimeUnit" | "java.lang.Enum" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"java.util.concurrent.TimeUnit">) { super(object); }
-  static $of(object: jni.Instance<"java.util.concurrent.TimeUnit"> | null): TimeUnit | null { return object && new TimeUnit(object); }
-  static get MILLISECONDS(): TimeUnit { return new TimeUnit($TimeUnit_MILLISECONDS.get()); }
 }

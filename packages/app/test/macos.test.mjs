@@ -21,10 +21,10 @@ test("the app host in a private home, bare and bundled, exits after releasing al
     assert.deepEqual(JSON.parse(lines[2].slice(7)), paths);
     for (const path of Object.values(paths)) assert.equal(statSync(path).mode & 0o777, 0o700);
     assert.deepEqual(lines.slice(3), ["url UNSUPPORTED_OPTION", "settings UNSUPPORTED_OS", "review UNSUPPORTED_OS",
-      "login unsupported unsupported unsupported", "args UNSUPPORTED_OPTION UNSUPPORTED_OPTION",
+      "login UNSUPPORTED_OS UNSUPPORTED_OS UNSUPPORTED_OS", "args UNSUPPORTED_OPTION UNSUPPORTED_OPTION",
       "badge UNSUPPORTED_OPTION UNSUPPORTED_OPTION", "missing UNSUPPORTED_OPTION", "source UNSUPPORTED_OPTION",
       "locale true true boolean true", "aborted true true",
-      "consumers UNSUPPORTED_OPTION UNSUPPORTED_OPTION", "feeds true true true true"]);
+      "feeds true true SYSTEM_POLICY"]);
     const contents = join(dir, "Probe.app/Contents");
     mkdirSync(join(contents, "MacOS"), { recursive: true });
     const inBundle = join(contents, "MacOS/probe");
@@ -129,7 +129,7 @@ test("the first and later launches deliver links and readable files in the sende
       assert.equal(second.status, 0, second.stderr);
       assert.equal(second.stdout, "secondary\n");
     });
-    assert.equal(stdout, "cold example:cold\ncold a b.txt=one\nready\nlater example:live example:live\nlater later.txt=two\n");
+    assert.equal(stdout, "cold example:cold a b.txt=one\nready\nlater example:live later.txt=two\n");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

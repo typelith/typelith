@@ -2,7 +2,7 @@
 // to the Worker reaches nobody.
 import { Worker } from "lith:worker";
 import { signIn } from "@lapisui/browser";
-import { deepLinks } from "../../../app/src/host/android.js";
+import { launches } from "../../../app/src/host/android.js";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const startSignIn = (state: string): Promise<string> =>
@@ -10,7 +10,7 @@ const startSignIn = (state: string): Promise<string> =>
     .then((r: string | null) => JSON.stringify(r), (e: unknown) => (e as { code?: string }).code ?? String(e));
 
 async function main(): Promise<void> {
-  void (async () => { for await (const link of deepLinks({ consumer: "router" })) logLine("router " + link.url); })();
+  void (async () => { for await (const launch of launches()) for (const url of launch.urls) logLine("router " + url); })();
   const worker = new Worker(new URL("./auth-worker.ts", import.meta.url), { workerData: "of-the-worker" });
   logLine("worker " + await new Promise<unknown>(resolve => { worker.on("message", resolve); }));
   logLine("beside it " + await startSignIn("beside"));

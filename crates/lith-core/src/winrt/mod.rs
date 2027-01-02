@@ -14,22 +14,22 @@
 //!   gets the factory / queries the handle's interface, converts the arguments and calls the vtable slot ([`call`]: the
 //!   one dynamic-signature call), and converts the result (HSTRING, enums, structs, handles, `IVector` / `IMap` whole,
 //!   `IReference`), completing `IAsync*` results through a [`delegate`]. [`sys`] holds combase's functions as a table so
-//!   the tests run the real dispatcher against a fake combase ([`fake`], feature `winrt-fake`).
+//!   the tests run the real dispatcher against a fake combase ([`fake`]).
 //!
 //! Win32 COM (`lith bindgen winmd` over Win32Metadata): the same dispatcher performs classic COM methods —
 //! `cocreate` members (`CoCreateInstance`), IUnknown-derived vtables (slots from 3, the table says which), `PWSTR`
 //! arguments / results (`CoTaskMemFree`), `BOOL`, `[In] T*`, `[Optional]` pointers — on the STA queue.
 //!
-//! Built on Windows, and on every host for lith-core's own unit tests and feature `winrt-fake` (the refcount,
+//! Built on Windows, and on every host for lith-core's own unit tests (the refcount,
 //! QueryInterface, queue and dispatch logic do not depend on the OS; `extern "system"` is the C ABI off Windows).
 
 pub mod bridge;
 pub mod call;
 pub mod delegate;
-#[cfg(any(test, feature = "winrt-fake"))]
+#[cfg(test)]
 pub mod fake;
 pub mod own;
-#[cfg(any(test, feature = "winrt-fake"))]
+#[cfg(test)]
 pub mod fake_com;
 pub mod sta;
 pub mod sys;

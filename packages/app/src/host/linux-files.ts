@@ -12,7 +12,7 @@ import { busError } from "@typelith/bindgen-dbus/errors";
 import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
 import { FileManager1 } from "../gen/linux.gen.js";
 import { entryName, fileUri, oldEntryName } from "./linux-map.js";
-import { deepLinks as links, openItems as items } from "./launches.js";
+import { launches as desktopLaunches } from "./launches.js";
 
 /** The AppImage this program is in, or null. A program that one starts inherits the variables, but is not under its mount. */
 function appImage(): string | null {
@@ -75,5 +75,4 @@ export async function revealFile(pathOrFile: string | Source): Promise<void> {
 revealFile satisfies typeof Contract.revealFile;
 
 export { launched } from "./launches.js";
-export const deepLinks: typeof Contract.deepLinks = opts => links(opts);
-export const openItems: typeof Contract.openItems = opts => items(opts);
+export const launches: typeof Contract.launches = opts => desktopLaunches(opts);

@@ -12,19 +12,20 @@ function mainService(): App.SMAppService {
   return App.SMAppService.mainAppService;
 }
 
-export const autostartStatus: typeof Contract.autostartStatus = async () => {
-  if (!isBundled()) return "unsupported";
+async function get(): Promise<boolean> {
+  if (!isBundled()) throw new PlatformError("UNSUPPORTED_OS", "login items require an application bundle");
   using service = mainService();
   return loginStatus(service.status);
-};
+}
 
-export const setAutostart: typeof Contract.setAutostart = async (enabled, opts) => {
+async function set(enabled: boolean, opts?: { args?: readonly string[] }): Promise<void> {
   if (opts?.args !== undefined) throw new PlatformError("UNSUPPORTED_OPTION", "a macOS login item takes no arguments");
-  if (!isBundled()) return "unsupported";
+  if (!isBundled()) throw new PlatformError("UNSUPPORTED_OS", "login items require an application bundle");
   using service = mainService();
   const state = service.status;
-  // Registering twice fails. A user who disabled the item must approve it in System Settings.
-  if (state === App.SMAppServiceStatusNotFound) return "unsupported";
+  // Registering twice fails.
+  if (state === App.SMAppServiceStatusNotFound) throw new PlatformError("UNSUPPORTED_OS", "login item not found in bundle");
+  if (enabled && state === App.SMAppServiceStatusRequiresApproval) throw new PlatformError("SYSTEM_POLICY", "the login item waits for the approval of the user in System Settings");
   if (enabled && state === App.SMAppServiceStatusNotRegistered) {
     try { service.registerAndReturnError(); } catch (error) { throw objcError(error); }
   }
@@ -40,5 +41,6 @@ export const setAutostart: typeof Contract.setAutostart = async (enabled, opts) 
       throw objcError(error);
     }
   }
-  return loginStatus(service.status);
-};
+}
+
+export const autostart: Contract.Autostart = { get, set };

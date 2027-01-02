@@ -1,23 +1,24 @@
-// One of the two Workers of workers-main.ts: a Runnable, then a callback held by Java until the host sends an activation.
+// One of the two Workers of workers-main.ts: a Runnable, then a callback held by Java until the host starts the application again.
 import { parentPort, workerData } from "lith:worker";
 import { Handler, Looper, Runnable } from "../../../bindgen-android/test-support/src/gen/handler.gen.js";
-import { LapisIntents, LapisIntents_ActivationListener } from "../../../app/src/gen/android.gen.js";
+import { LapisIntents, LapisIntents_LaunchListener } from "../../../app/src/gen/android.gen.js";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const name = String(workerData);
-// Java calls activation listeners in insertion order. B registers only after A has exited,
+// Java calls launch listeners in insertion order. B registers only after A has exited,
 // so delivery to B witnesses the call to A's outstanding proxy in the same dispatch.
 function arm(): void {
-  const listener = LapisIntents_ActivationListener.implement({
-    onActivation(args) {
-      if (args?.[0] !== "release") return;
+  const listener = LapisIntents_LaunchListener.implement({
+    onLaunch() {
+      using intent = LapisIntents.takeNext();
+      if (intent === null || LapisIntents.intentArgs(intent)?.[0] !== "release") return;
       logLine(name + " second");
-      LapisIntents.removeActivationListener(token);
+      LapisIntents.removeListener(token);
       listener.close();
       if (name === "b") parentPort!.close();
     },
   }, 0).ref();
-  const token = LapisIntents.addActivationListener(listener);
+  const token = LapisIntents.addLaunchListener(listener);
 }
 if (name === "a") arm();
 parentPort!.on("message", message => {

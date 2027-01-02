@@ -4,11 +4,11 @@ import { busError, dbusErrorName } from "@typelith/bindgen-dbus/errors";
 import { republish } from "@typelith/bindgen-dbus/service";
 import { hash, toHex } from "lith:crypto";
 import { cwd } from "lith:process";
-import { activationArgs, instanceDigest, primary } from "./instance.js";
+import type { Lease, UserAction } from "@lapisui/capability-types";
+import { activationArgs, instanceDigest } from "./instance.js";
 import type * as Contract from "../contract.d.ts";
 import { Instance } from "../gen/linux.gen.js";
 import { appInfo, launchPath, launched } from "./linux-files.js";
-import { queuedFeed } from "@lapisui/capability-types/feed";
 
 // Encode the program's path for bare applications. Never collapse two punctuation characters to the same bus name.
 function identity(scope?: string): string {
@@ -19,30 +19,33 @@ function identity(scope?: string): string {
   return "org.lapis.Instance.x" + instanceDigest(app, scope);
 }
 
-export async function acquireSingleInstance(opts: { args?: readonly string[]; scope?: string } = {}): Promise<Contract.Instance> {
+function userActionOf(platformData: ReadonlyMap<string, dbus.Variant>): UserAction {
+  for (const key of ["activation-token", "desktop-startup-id"]) {
+    let v = platformData.get(key);
+    while (v?.signature === "v") v = v.get("v");
+    if (v?.signature === "s") {
+      const token = v.get("s");
+      if (token) return { activationToken: token };
+    }
+  }
+  return {};
+}
+
+export async function singleInstance(opts: { args?: readonly string[]; scope?: string } = {}): Promise<Lease | null> {
   const name = identity(opts.scope);
   const path = "/" + name.split(".").join("/");
   try {
     let closed = false;
+    let closing: Promise<void> | undefined;
     let live: { readonly exports: readonly Disposable[]; readonly name: dbus.BusName } | null = null;
-    const activations = queuedFeed<Contract.Activation>(async () => {
-      closed = true;
-      const current = live;
-      live = null;
-      if (current === null) return; // the bus is away, and the name with it
-      try { await current.name.release(); } finally { for (const e of current.exports) e[Symbol.dispose](); }
-    }, { discardOnClose: true });
-    function deliver(args: string[], dir: string): void {
-      launched(args, dir);
-      activations.push({ args });
-    }
+
     function restart(): void {
       void republish(name, async () => {
         if (await own(true)) return;
         console.error(`${name}: another process became the primary instance while the session bus was away`);
-        activations.end();
       }, () => closed);
     }
+
     /** False: another process has the name. */
     async function own(retry: boolean): Promise<boolean> {
       const bus = await sessionBus();
@@ -54,8 +57,8 @@ export async function acquireSingleInstance(opts: { args?: readonly string[]; sc
         exported.push(
           bus.export(path, "org.freedesktop.Application", {
             methods: {
-              Activate: { arguments: ["a{sv}"], return: "", call() { deliver([], "/"); } },
-              Open: { arguments: ["as", "a{sv}"], return: "", call(uris) { deliver(uris, "/"); } },
+              Activate: { arguments: ["a{sv}"], return: "", call(data) { launched([], "/", userActionOf(data)); } },
+              Open: { arguments: ["as", "a{sv}"], return: "", call(uris, data) { launched(uris, "/", userActionOf(data)); } },
               ActivateAction: {
                 arguments: ["s", "av", "a{sv}"], return: "",
                 call() { throw new dbus.DBusError("org.freedesktop.DBus.Error.NotSupported", "No application actions"); },
@@ -64,7 +67,7 @@ export async function acquireSingleInstance(opts: { args?: readonly string[]; sc
           }),
           bus.export(path, "org.lapis.Instance", {
             methods: {
-              Forward: { arguments: ["as", "s"], return: "", call(args, dir) { deliver(args, dir); } },
+              Forward: { arguments: ["as", "s"], return: "", call(args, dir) { launched(args, dir, {}); } },
             },
           }),
         );
@@ -104,11 +107,20 @@ export async function acquireSingleInstance(opts: { args?: readonly string[]; sc
         throw error;
       }
     }
+
     if (!await own(false)) {
       await new Instance(await sessionBus(), name, path).forward(activationArgs(opts.args), cwd());
-      return { isPrimary: false };
+      return null;
     }
-    return primary(activations);
+
+    const close = (): Promise<void> => closing ??= (async () => {
+      closed = true;
+      const current = live;
+      live = null;
+      if (current === null) return; // the bus is away, and the name with it
+      try { await current.name.release(); } finally { for (const e of current.exports) e[Symbol.dispose](); }
+    })();
+    return { close, [Symbol.asyncDispose]: close };
   } catch (error) { throw busError(error); }
 }
-acquireSingleInstance satisfies typeof Contract.acquireSingleInstance;
+singleInstance satisfies typeof Contract.singleInstance;

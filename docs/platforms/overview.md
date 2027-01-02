@@ -54,15 +54,18 @@ Names are `@lapisui/<name>`; a path after the name is a separate entry of the pa
 | no | The platform has such a facility, but the package does not use it yet: every function rejects with `NOT_IMPLEMENTED`. |
 | none | The platform has no such facility: every function rejects with `UNSUPPORTED_OS`. |
 
-Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An implementation can still refuse at run time: without a permission, a device, a system service or a browser API (`UNSUPPORTED_OS` when this machine lacks the service or API), or for an option that the platform cannot honour (`UNSUPPORTED_OPTION`). Three answers are values instead of errors: `canShare()` is `false` where sharing is not implemented, `autostartStatus()` is `"unsupported"` on Android, the Web and macOS outside a bundle, and on Linux `available()` is `false`.
+Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An implementation can still refuse at run time: without a permission, a device, a system service or a browser API (`UNSUPPORTED_OS` when this machine lacks the service or API), or for an option that the platform cannot honour (`UNSUPPORTED_OPTION`). Two answers are values instead of errors: `canShare()` is `false` where sharing is not implemented, and on Linux `available()` is `false`.
 
 | Package | Android | Linux | Windows | macOS | iOS | Web |
 | --- | --- | --- | --- | --- | --- | --- |
 | app | partial | partial | partial | partial | planned | partial |
+| app/dialog | yes | none | yes | yes | planned | yes |
 | app/licenses | yes | yes | yes | yes | yes | yes |
+| app/review | no | none | planned | partial | planned | none |
 | audio | yes | yes | planned | no | planned | yes |
 | audio/record | partial | no | planned | no | planned | partial |
 | background | yes | no | planned | no | planned | no |
+| background/completion | no | yes | yes | yes | planned | none |
 | biometrics | yes | yes | yes | yes | planned | none |
 | bluetooth | yes | yes | planned | yes | planned | yes |
 | browser | yes | partial | partial | no | planned | partial |
@@ -114,11 +117,12 @@ The `capability-platforms` check compares the platform maps and hosts with the t
 
 | Entry | Platform | Rejects |
 | --- | --- | --- |
-| app | Android | `NOT_IMPLEMENTED`: review, completion. `UNSUPPORTED_OS`: badge, reveal |
-| app | Linux | `NOT_IMPLEMENTED`: badge. `UNSUPPORTED_OS`: open settings, review, alert, confirm |
-| app | Windows | `NOT_IMPLEMENTED`: badge, review, deep links, open items. `UNSUPPORTED_OS`: open settings |
-| app | macOS | `openSettings` rejects with `UNSUPPORTED_OS` because macOS has no settings page for a single app. `requestReview` requires a bundle with an App Store receipt or rejects with `UNSUPPORTED_OS`. Login items require a bundle and reject `args` with `UNSUPPORTED_OPTION`. |
-| app | Web | `UNSUPPORTED_OS`: open settings, reveal, deep links, open items, single instance, review, completion |
+| app | Android | `UNSUPPORTED_OS`: badge, reveal, autostart |
+| app | Linux | `NOT_IMPLEMENTED`: badge. `UNSUPPORTED_OS`: open settings |
+| app | Windows | `NOT_IMPLEMENTED`: badge. `UNSUPPORTED_OS`: open settings. `launches` covers command-line and single-instance launches only |
+| app | macOS | `openSettings` rejects with `UNSUPPORTED_OS` because macOS has no settings page for a single app. Login items require a bundle (else `UNSUPPORTED_OS`) and reject `args` with `UNSUPPORTED_OPTION`. |
+| app | Web | `UNSUPPORTED_OS`: dirs, open settings, reveal, single instance, autostart; `launches` requires PWA `window.launchQueue` |
+| app/review | macOS | `requestReview` requires a bundle with an App Store receipt or rejects with `UNSUPPORTED_OS` |
 | audio/record | Android, Web | `NOT_IMPLEMENTED`: `openPcmStream` |
 | browser | Linux, Windows | There is no in-app browser: `open` opens the system browser only with `fallback: "external"`; sign-in uses a loopback redirect |
 | browser | Web | `open` needs `fallback: "external"`; sign-in takes a same-origin fixed redirect |

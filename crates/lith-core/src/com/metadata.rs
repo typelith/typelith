@@ -462,13 +462,28 @@ mod tests {
 
     #[test]
     fn generic_identifiers_are_those_of_the_headers() {
-        // windows.foundation.collections.h and windows.storage.h of the SDK
-        let strings = generic("Windows.Foundation.Collections.IIterable", vec![Type::Text]);
-        assert_eq!(id(&strings).unwrap(), Guid::from_u128(0xe2fcc7c1_3bfc_5a0b_b2b0_72e769d1cb7e));
-        let map = generic("Windows.Foundation.Collections.IMap", vec![Type::Text, Type::Any]);
-        assert_eq!(id(&map).unwrap(), Guid::from_u128(0x1b0d3570_0877_5ec2_8a2c_3b9539506aca));
-        let handler = generic("Windows.Foundation.AsyncOperationCompletedHandler", vec![Type::Named("Windows.Storage.StorageFile".into())]);
-        assert_eq!(id(&handler).unwrap(), Guid::from_u128(0xe521c894_2c26_5946_9e61_2b5e188d01ed));
+        // windows.foundation.h, windows.foundation.collections.h, windows.storage.h and windows.ui.notifications.h of the SDK
+        let named = |name: &str| Type::Named(name.into());
+        let (file, toast) = (named("Windows.Storage.StorageFile"), named("Windows.UI.Notifications.ToastNotification"));
+        let time = Type::Struct("Windows.Foundation.DateTime".into(), vec![("UniversalTime".into(), Type::Scalar(Scalar::Int64).into())].into());
+        for (name, of, expected) in [
+            ("IAsyncOperation", vec![Type::Text], 0x3e1fe603_f897_5263_b328_0806426b8a79),
+            ("IAsyncOperation", vec![Type::Scalar(Scalar::Boolean)], 0xcdb5efb3_5788_509d_9be1_71ccb8a3362a),
+            ("IAsyncOperation", vec![file.clone()], 0x5e52f8ce_aced_5a42_95b4_f674dd84885e),
+            ("AsyncOperationCompletedHandler", vec![file.clone()], 0xe521c894_2c26_5946_9e61_2b5e188d01ed),
+            ("Collections.IIterable", vec![Type::Text], 0xe2fcc7c1_3bfc_5a0b_b2b0_72e769d1cb7e),
+            ("Collections.IVector", vec![Type::Text], 0x98b9acc1_4b56_532e_ac73_03d5291cca90),
+            ("Collections.IVectorView", vec![Type::Text], 0x2f13c006_a03a_5f69_b090_75a43e33423e),
+            ("Collections.IVectorView", vec![file], 0x80646519_5e2a_595d_a8cd_2a24b4067f1b),
+            ("Collections.IMap", vec![Type::Text, Type::Text], 0xf6d1f700_49c2_52ae_8154_826f9908773c),
+            ("Collections.IMap", vec![Type::Text, Type::Any], 0x1b0d3570_0877_5ec2_8a2c_3b9539506aca),
+            ("IReference", vec![time], 0x5541d8a7_497c_5aa4_86fc_7713adbf2a2c),
+            ("TypedEventHandler", vec![toast.clone(), named("Windows.UI.Notifications.ToastDismissedEventArgs")], 0x61c2402f_0ed0_5a18_ab69_59f4aa99a368),
+            ("TypedEventHandler", vec![toast, Type::Any], 0xab54de2d_97d9_5528_b6ad_105afe156530),
+        ] {
+            let t = generic(&format!("Windows.Foundation.{name}"), of);
+            assert_eq!(id(&t).unwrap(), Guid::from_u128(expected), "{t}");
+        }
     }
 
     #[test]

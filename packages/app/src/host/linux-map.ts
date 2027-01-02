@@ -1,6 +1,6 @@
 // Pure helpers of the Linux app host: POSIX locale variables → the Locale contract, XDG paths and the Desktop Entry
 // text of an autostart file (no bus, no files; unit-tested).
-import type { AutostartStatus, Locale } from "../contract.d.ts";
+import type { Locale } from "../contract.d.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -97,10 +97,10 @@ export function starts(text: string, exec: string): boolean {
   return text.split("\n").some(line => line === word || line.startsWith(word + " "));
 }
 
-/** The status of an autostart file's text (undefined = no file). */
-export function autostartStatusOf(text: string | undefined): AutostartStatus {
-  if (text === undefined) return "disabled";
-  return /^Hidden=true$/m.test(text) || /^X-GNOME-Autostart-enabled=false$/m.test(text) ? "disabled" : "enabled";
+/** Whether an autostart file's text is enabled (undefined = no file). */
+export function autostartStatusOf(text: string | undefined): boolean {
+  if (text === undefined) return false;
+  return !(/^Hidden=true$/m.test(text) || /^X-GNOME-Autostart-enabled=false$/m.test(text));
 }
 
 /** A file URI for an absolute path (the characters URL leaves alone in a path but a URI reader would not). */

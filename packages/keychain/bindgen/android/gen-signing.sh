@@ -5,9 +5,9 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
 exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --name android-signing ${1:+--dest "$1"} \
-  --classes 'lith/lapis/LapisHost android/app/KeyguardManager android/content/Context android/os/Build android/os/Build$VERSION android/security/keystore/KeyGenParameterSpec android/security/keystore/KeyGenParameterSpec$Builder android/security/keystore/KeyInfo java/io/File java/io/RandomAccessFile java/lang/Class java/nio/channels/FileChannel java/nio/channels/FileLock java/security/Key java/security/KeyFactory java/security/KeyPair java/security/KeyPairGenerator java/security/KeyStore java/security/KeyStore$LoadStoreParameter java/security/PrivateKey java/security/PublicKey java/security/Signature java/security/cert/Certificate java/security/spec/AlgorithmParameterSpec java/security/spec/ECGenParameterSpec java/security/spec/KeySpec java/util/concurrent/Semaphore java/util/concurrent/TimeUnit' -- \
-  --roots 'LapisHost,KeyguardManager,Context,Build,Build$VERSION,KeyGenParameterSpec,KeyGenParameterSpec$Builder,KeyInfo,File,RandomAccessFile,Class,FileChannel,FileLock,Key,KeyFactory,KeyPair,KeyPairGenerator,KeyStore,KeyStore$LoadStoreParameter,PrivateKey,PublicKey,Signature,Certificate,AlgorithmParameterSpec,ECGenParameterSpec,KeySpec,Semaphore,TimeUnit' \
-  --members LapisHost=lock \
+  --classes 'lith/lapis/LapisHost android/app/KeyguardManager android/content/Context android/os/Build android/os/Build$VERSION android/security/keystore/KeyGenParameterSpec android/security/keystore/KeyGenParameterSpec$Builder android/security/keystore/KeyInfo java/io/File java/io/RandomAccessFile java/lang/Class java/lang/Runnable java/nio/channels/FileChannel java/nio/channels/FileLock java/security/Key java/security/KeyFactory java/security/KeyPair java/security/KeyPairGenerator java/security/KeyStore java/security/KeyStore$LoadStoreParameter java/security/PrivateKey java/security/PublicKey java/security/Signature java/security/cert/Certificate java/security/spec/AlgorithmParameterSpec java/security/spec/ECGenParameterSpec java/security/spec/KeySpec' -- \
+  --roots 'LapisHost,KeyguardManager,Context,Build,Build$VERSION,KeyGenParameterSpec,KeyGenParameterSpec$Builder,KeyInfo,File,RandomAccessFile,Class,Runnable,FileChannel,FileLock,Key,KeyFactory,KeyPair,KeyPairGenerator,KeyStore,KeyStore$LoadStoreParameter,PrivateKey,PublicKey,Signature,Certificate,AlgorithmParameterSpec,ECGenParameterSpec,KeySpec' \
+  --members LapisHost=acquireLock,releaseLock \
   --members KeyguardManager=isDeviceLocked \
   --members Context=getNoBackupFilesDir \
   --members Build=HARDWARE \
@@ -33,6 +33,5 @@ exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --ffi --pkg "$pkg" --n
   --members AlgorithmParameterSpec=- \
   --members 'ECGenParameterSpec=<init>(Ljava/lang/String;)V' \
   --members KeySpec=- \
-  --members 'Semaphore=tryAcquire(JLjava/util/concurrent/TimeUnit;)Z,release()V' \
-  --members TimeUnit=MILLISECONDS \
-  --pool 'Semaphore=tryAcquire(JLjava/util/concurrent/TimeUnit;)Z'
+  --members Runnable=run \
+  --pool 'LapisHost=acquireLock'

@@ -1,4 +1,4 @@
-// The driver of the fake-platform examples of crates/lith-core (jni_loopback, winrt_loopback): one process over two FIFOs,
+// The driver of the fake-platform examples of crates/lith-core (jni_loopback): one process over two FIFOs,
 // synchronous requests (a native call blocks the calling thread), completion and event lines read in between.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";

@@ -1,4 +1,4 @@
-//! The fake Win32 COM half of the fake runtime (`fake.rs`; tests and feature `winrt-fake`): ole32's
+//! The fake Win32 COM half of the fake runtime (`fake.rs`; tests only): ole32's
 //! `CoCreateInstance` / `CoTaskMemAlloc` / `CoTaskMemFree` and the classic COM classes of the `shell` golden of
 //! `lith bindgen winmd` (`tests/bindgen/winmd/golden/shell`, a Win32Metadata subset of `Windows.Win32.UI.Shell`) by the
 //! slots and IIDs of its dispatch table: the Common Item Dialog `FileOpenDialog` (IFileOpenDialog ⊃ IFileDialog ⊃

@@ -6,7 +6,7 @@ import { application, systemService } from "@typelith/bindgen-android/context";
 import { javaError } from "@typelith/bindgen-android/errors";
 import {
   Build, Build_VERSION, Context, ECGenParameterSpec, File, KeyFactory, KeyGenParameterSpec_Builder,
-  KeyInfo, KeyPairGenerator, KeyStore, KeyguardManager, LapisHost, PrivateKey, RandomAccessFile, Signature, TimeUnit,
+  KeyInfo, KeyPairGenerator, KeyStore, KeyguardManager, LapisHost, PrivateKey, RandomAccessFile, Runnable, Signature,
 } from "../../gen/android-signing.gen.js";
 import type { SigningKey } from "../../signing.ts";
 import { KEY_PURPOSE_SIGN, SIGNING_ERRORS, accountFile } from "../android-map.js";
@@ -44,16 +44,15 @@ async function callAsync<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Serializes key creation and deletion across both isolates in this JVM (fair Semaphore on a pool thread, so
- * waiting never blocks the isolate and avoids OverlappingFileLockException / POSIX fcntl close-drop) and across
- * other OS processes (non-blocking FileChannel.tryLock with bounded backoff).
+ * Serializes key creation and deletion across isolates in this JVM (holder-tracked lock on a pool thread, so waiting
+ * never blocks the isolate, avoids OverlappingFileLockException / POSIX fcntl close-drop, and recovers if a Worker
+ * terminates while holding the lock) and across other OS processes (non-blocking FileChannel.tryLock with backoff).
  */
 async function withLock<T>(run: () => T): Promise<T> {
   const deadline = Date.now() + LOCK_TIMEOUT_MS;
-  using sem = LapisHost.lock(SIGNING_LOCK);
-  if (sem === null) throw new PlatformError("INTERNAL");
-  using ms = TimeUnit.MILLISECONDS;
-  if (!(await sem.tryAcquire(LOCK_TIMEOUT_MS, ms))) {
+  using holder = Runnable.implement({ run() {} }, 0);
+  const token = await LapisHost.acquireLock(SIGNING_LOCK, holder, LOCK_TIMEOUT_MS);
+  if (token === 0) {
     throw new PlatformError("INTERNAL", "timed out waiting for signing key lock");
   }
   try {
@@ -83,7 +82,7 @@ async function withLock<T>(run: () => T): Promise<T> {
       raf.close_();
     }
   } finally {
-    sem.release();
+    LapisHost.releaseLock(SIGNING_LOCK, token);
   }
 }
 

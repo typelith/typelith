@@ -1,12 +1,11 @@
-import { PlatformError } from "@lapisui/capability-types";
-import { queuedFeed } from "@lapisui/capability-types/feed";
+import { PlatformError, type Lease } from "@lapisui/capability-types";
 import { dlopen } from "lith:ffi";
 import { constants, lstatSync, mkdirSync, open, unlinkSync, type FileHandle } from "lith:fs";
 import { join } from "lith:path";
 import { cwd, execPath } from "lith:process";
 import { connect, listen, type Socket } from "lith:sockets";
 import type * as Contract from "../contract.d.ts";
-import { activationArgs, instanceDigest, primary } from "./instance.js";
+import { activationArgs, instanceDigest } from "./instance.js";
 import { launched } from "./launches.js";
 import { parseLaunch } from "./macos-map.js";
 import { bundleIdentifier, cacheDirectory } from "./macos-files.js";
@@ -55,21 +54,14 @@ async function forward(path: string, args: readonly string[]): Promise<void> {
   }
 }
 
-function serve(path: string, lock: FileHandle): Contract.Instance {
+function serve(path: string, lock: FileHandle): Lease {
   // Only the owner may remove the socket of a crashed process. Keep the lock file itself so contenders lock the same inode.
   const old = lstatSync(path, { throwIfNoEntry: false });
   if (old?.isSocket()) unlinkSync(path);
   const listener = listen({ path }, { allowHalfOpen: true });
   const readers = new Set<ReadableStreamDefaultReader<Uint8Array>>();
   let closed = false;
-  const activations = queuedFeed<Contract.Activation>(async () => {
-    closed = true;
-    try {
-      await listener.close();
-      for (const reader of readers) await reader.cancel();
-      unlinkSync(path);
-    } finally { await lock.close(); }
-  }, { discardOnClose: true });
+  let closing: Promise<void> | undefined;
 
   async function receive(socket: Socket): Promise<void> {
     const reader = socket.readable.getReader();
@@ -90,8 +82,7 @@ function serve(path: string, lock: FileHandle): Contract.Instance {
       if (closed || expired) return;
       const launch = parseLaunch(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)));
       if (!launch) return;
-      launched(launch.args, launch.from);
-      activations.push({ args: launch.args });
+      launched(launch.args, launch.from, {});
       await socket.writable.getWriter().write(new Uint8Array([1]));
     } finally {
       clearTimeout(timer);
@@ -109,11 +100,20 @@ function serve(path: string, lock: FileHandle): Contract.Instance {
       void receive(socket).catch(() => {});
     }
   }
-  void accept().catch(error => { if (!closed) activations.fail(new PlatformError("INTERNAL", error)); });
-  return primary(activations);
+  void accept().catch(() => {});
+
+  const close = (): Promise<void> => closing ??= (async () => {
+    closed = true;
+    try {
+      await listener.close();
+      for (const reader of readers) await reader.cancel();
+      unlinkSync(path);
+    } finally { await lock.close(); }
+  })();
+  return { close, [Symbol.asyncDispose]: close };
 }
 
-export const acquireSingleInstance: typeof Contract.acquireSingleInstance = async opts => {
+export const singleInstance: typeof Contract.singleInstance = async opts => {
   try {
     const path = endpoint(opts?.scope);
     const lock = await open(path + ".lock", constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW, 0o600);
@@ -121,14 +121,14 @@ export const acquireSingleInstance: typeof Contract.acquireSingleInstance = asyn
     try {
       for (let attempt = 0; ; attempt++) {
         if (system.flock(lock.fd, LOCK_EX | LOCK_NB) === 0) {
-          const instance = serve(path, lock);
+          const lease = serve(path, lock);
           owned = true;
-          return instance;
+          return lease;
         }
         // The winner may still be between the lock and listen(). Retry only before any message was sent.
         try {
           await forward(path, activationArgs(opts?.args));
-          return { isPrimary: false };
+          return null;
         } catch (error) {
           const code = (error as { code?: string }).code;
           if (attempt >= 100 || (code !== "ENOENT" && code !== "ECONNREFUSED")) throw error;

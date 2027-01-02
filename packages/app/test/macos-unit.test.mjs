@@ -56,8 +56,8 @@ test("only a string argument list and absolute working directory are a launch", 
 });
 
 test("registration respects a login item that needs approval", async () => {
-  assert.deepEqual([1n, 0n, 2n, 3n].map(loginStatus),
-    ["enabled", "disabled", "disabled", "unsupported"]);
+  assert.deepEqual([1n, 0n, 2n].map(loginStatus), [true, false, false]);
+  assert.throws(() => loginStatus(3n), { code: "UNSUPPORTED_OS" });
   const state = { status: 0n, calls: [] };
   const host = await importWithStubs(new URL("../src/host/macos-autostart.ts", import.meta.url), {
     "lith:ffi": 'export const objc = { load() {} };',
@@ -72,66 +72,81 @@ test("registration respects a login item that needs approval", async () => {
         close() {}, [Symbol.dispose]() {},
       }; } };`,
   }, state);
-  assert.equal(await host.autostartStatus(), "disabled");
-  await assert.rejects(host.setAutostart(true, { args: [] }), { code: "UNSUPPORTED_OPTION" });
-  assert.equal(await host.setAutostart(true), "enabled");
-  assert.equal(await host.setAutostart(true), "enabled");
+  assert.equal(await host.autostart.get(), false);
+  await assert.rejects(host.autostart.set(true, { args: [] }), { code: "UNSUPPORTED_OPTION" });
+  await host.autostart.set(true);
+  assert.equal(await host.autostart.get(), true);
+  await host.autostart.set(true);
+  assert.equal(await host.autostart.get(), true);
   state.status = 2n;
-  assert.equal(await host.setAutostart(true), "disabled");
-  assert.equal(await host.setAutostart(false), "disabled");
-  assert.equal(await host.setAutostart(false), "disabled");
+  await assert.rejects(host.autostart.set(true), { code: "SYSTEM_POLICY" });
+  assert.equal(await host.autostart.get(), false);
+  await host.autostart.set(false);
+  assert.equal(await host.autostart.get(), false);
+  await host.autostart.set(false);
+  assert.equal(await host.autostart.get(), false);
   state.status = 3n;
-  assert.equal(await host.setAutostart(true), "unsupported");
+  await assert.rejects(host.autostart.get(), { code: "UNSUPPORTED_OS" });
+  await assert.rejects(host.autostart.set(true), { code: "UNSUPPORTED_OS" });
   assert.deepEqual(state.calls, ["register", "unregister"]);
 });
 
 test("desktop actions pass the label, resolved path, buttons and review request to AppKit and StoreKit", async () => {
   const state = { calls: [] };
-  const host = await importWithStubs(new URL("../src/host/macos-desktop.ts", import.meta.url), {
-    "lith:ffi": 'export const objc = { load() {} };',
-    "lith:fs": "export const existsSync = path => path === '/dir/a b' || path === '/app/receipt';",
+  const macGen = `
+    const disposable = o => Object.assign({ close() {}, [Symbol.dispose]() {} }, o);
+    export const NSApplication = { getSharedApplication: async () => disposable({
+      getDockTile: async () => disposable({ setBadgeLabel: async v => { state.calls.push(["badge", v ?? undefined]); } }),
+      getMainWindow: async () => null, getKeyWindow: async () => null, getWindows: async () => [],
+    }) };
+    export const NSWorkspace = { getSharedWorkspace: async () => disposable({
+      activateFileViewerSelectingURLs: async urls => { state.calls.push(["reveal", urls[0].path]); },
+    }) };
+    export const NSURL = { fileURLWithPath: path => disposable({ path }) };
+    export const NSAlert = { init: async () => {
+      let text = "", buttons = 0;
+      return disposable({
+        setMessageText: async m => { text = m; },
+        addButtonWithTitle: async () => { buttons++; return disposable({ setKeyEquivalent: async () => {} }); },
+        runModal: async () => { state.calls.push([text, buttons > 1]); return text === "Yes" ? 1000n : 1001n; },
+      });
+    } };
+    export const NSBundle = { get mainBundle() { return disposable({ appStoreReceiptURL: disposable({ path: "/app/receipt" }) }); } };
+    export const SKStoreReviewController = { requestReview: async () => { state.calls.push(["review"]); } };`;
+  const desktop = await importWithStubs(new URL("../src/host/macos-desktop.ts", import.meta.url), {
+    "lith:fs": "export const existsSync = path => path === '/dir/a b';",
     "lith:path": "export const resolve = path => '/dir/' + path;",
-    "./macos-files.js": 'export const isBundled = () => true;',
-    "../gen/macos.gen.js": `
-      const disposable = o => Object.assign({ close() {}, [Symbol.dispose]() {} }, o);
-      export const NSApplication = { getSharedApplication: async () => disposable({
-        getDockTile: async () => disposable({ setBadgeLabel: async v => { state.calls.push(["badge", v ?? undefined]); } }),
-        getMainWindow: async () => null, getKeyWindow: async () => null, getWindows: async () => [],
-      }) };
-      export const NSWorkspace = { getSharedWorkspace: async () => disposable({
-        activateFileViewerSelectingURLs: async urls => { state.calls.push(["reveal", urls[0].path]); },
-      }) };
-      export const NSURL = { fileURLWithPath: path => disposable({ path }) };
-      export const NSAlert = { init: async () => {
-        let text = "", buttons = 0;
-        return disposable({
-          setMessageText: async m => { text = m; },
-          addButtonWithTitle: async () => { buttons++; return disposable({ setKeyEquivalent: async () => {} }); },
-          runModal: async () => { state.calls.push([text, buttons > 1]); return text === "Yes" ? 1000n : 1001n; },
-        });
-      } };
-      export const NSBundle = { get mainBundle() { return disposable({ appStoreReceiptURL: disposable({ path: "/app/receipt" }) }); } };
-      export const SKStoreReviewController = { requestReview: async () => { state.calls.push(["review"]); } };`,
+    "../gen/macos.gen.js": macGen,
+  }, state);
+  const dialog = await importWithStubs(new URL("../src/host/dialog/macos.ts", import.meta.url), {
+    "../../gen/macos.gen.js": macGen,
+  }, state);
+  const review = await importWithStubs(new URL("../src/host/review/macos.ts", import.meta.url), {
+    "lith:ffi": 'export const objc = { load() {} };',
+    "lith:fs": "export const existsSync = path => path === '/app/receipt';",
+    "../macos-files.js": 'export const isBundled = () => true;',
+    "../../gen/macos.gen.js": macGen,
   }, state);
   for (const count of [NaN, Infinity, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])
-    await assert.rejects(host.setBadge(count), { code: "UNSUPPORTED_OPTION" });
-  for (const count of [0, 42, null]) await host.setBadge(count);
-  for (const path of ["", "\0", "missing"]) await assert.rejects(host.revealFile(path), { code: "UNSUPPORTED_OPTION" });
-  await host.revealFile("a b");
-  await host.alert("Message");
-  assert.equal(await host.confirm("Yes"), true);
-  assert.equal(await host.confirm("No"), false);
-  await host.requestReview();
+    await assert.rejects(desktop.setBadge(count), { code: "UNSUPPORTED_OPTION" });
+  for (const count of [0, 42, null]) await desktop.setBadge(count);
+  for (const path of ["", "\0", "missing"]) await assert.rejects(desktop.revealFile(path), { code: "UNSUPPORTED_OPTION" });
+  await desktop.revealFile("a b");
+  await dialog.alert("Message");
+  assert.equal(await dialog.confirm("Yes"), true);
+  assert.equal(await dialog.confirm("No"), false);
+  await review.requestReview();
   assert.deepEqual(state.calls, [["badge", "0"], ["badge", "42"], ["badge", undefined], ["reveal", "/dir/a b"],
     ["Message", false], ["Yes", true], ["No", true], ["review"]]);
 });
 
-test("the delegate backlog and later notifications share per-consumer acknowledgement", { timeout: 5000 }, async () => {
-  const state = { changes: new Set(), batches: [["example:first", "file:///a%20b", "file:///c"]] };
+test("the delegate backlog and later notifications feed a single launches() reader without losing unread batches", { timeout: 5000 }, async () => {
+  const state = { changes: new Set(), batches: [["example:first", "file:///a%20b", "file:///c"], ["example:queued"]] };
   const host = await importWithStubs(new URL("../src/host/macos-launches.ts", import.meta.url), {
     "./launches.js": true,
+    "./launch-hub.js": true,
     "./instance.js": true,
-    "lith:process": 'export const argv = [], cwd = () => "/";',
+    "lith:process": 'export const argv = [], cwd = () => "/", env = {};',
     "lith:fs": `
       export const existsSync = path => ["/a b", "/c"].includes(path);
       export const statSync = () => ({ size: 1, isFile: () => true });
@@ -149,55 +164,40 @@ test("the delegate backlog and later notifications share per-consumer acknowledg
       }; } };`,
   }, state);
   const read = feed => feed[Symbol.asyncIterator]().next();
-  const live = host.deepLinks({ consumer: "editor", start: "live" });
-  const first = host.deepLinks({ consumer: "editor" });
-  assert.equal((await read(first)).value.url, "example:first");
-  await first.close();
-  const again = host.deepLinks({ consumer: "editor" });
-  const link = (await read(again)).value;
-  assert.equal(link.url, "example:first");
-  await link.ack();
-  await link.ack();
-  await again.close();
-  const after = host.deepLinks({ consumer: "editor" });
-  const other = host.deepLinks({ consumer: "other" });
-  assert.equal((await read(other)).value.url, "example:first");
-  const items = host.openItems({ consumer: "editor" });
-  const opened = (await read(items)).value;
-  assert.deepEqual(opened.selection.files.map(f => f.name), ["a b", "c"]);
-  await opened.selection.close();
-  await opened.selection.close();
-  await assert.rejects(opened.selection.files[0].openStream(), { name: "AbortError" });
-  await items.close();
-  const replay = host.openItems({ consumer: "editor" });
-  const files = (await read(replay)).value;
-  assert.equal(files.selection.files[0].name, "a b");
-  const source = files.selection.files[0];
+  const first = host.launches();
+  const duplicate = host.launches();
+  await assert.rejects(read(duplicate), { code: "SYSTEM_POLICY" });
+
+  const one = (await read(first)).value;
+  assert.deepEqual(one.urls, ["example:first"]);
+  assert.deepEqual(one.files.map(f => f.name), ["a b", "c"]);
+  const source = one.files[0];
   await assert.rejects(source.openStream({ signal: AbortSignal.abort() }), { name: "AbortError" });
   assert.equal(await new Response(await source.openStream()).text(), "1");
   await source.close();
   await source.close();
   await assert.rejects(source.openStream(), { name: "AbortError" });
-  await files.ack();
-  await files.selection.close();
-  const more = host.openItems({ consumer: "editor" });
-  const independent = host.openItems({ consumer: "other" });
-  const original = (await read(independent)).value.selection;
-  assert.equal(original.files.length, 2);
-  await original.close();
+  await one.files[1].close();
+  await first.close();
+  assert.equal(state.changes.size, 0);
+
+  // Closing after reading the first batch left the second batch intact for the next reader.
+  const second = host.launches();
+  const queued = (await read(second)).value;
+  assert.deepEqual(queued.urls, ["example:queued"]);
+  assert.deepEqual(queued.files, []);
+
+  const pending = read(second);
   state.batches.push(["example:second", "file:///c"]);
   for (const change of state.changes) change();
-  for (const feed of [after, other, live]) assert.equal((await read(feed)).value.url, "example:second");
-  for (const feed of [more, replay, independent]) {
-    const selection = (await read(feed)).value.selection;
-    assert.deepEqual(selection.files.map(f => f.name), ["c"]);
-    await selection.close();
-  }
-  for (const feed of [after, other, live, replay, more, independent]) {
-    const pending = read(feed);
-    await feed.close();
-    await feed.close();
-    assert.equal((await pending).done, true);
-  }
+  const live = (await pending).value;
+  assert.deepEqual(live.urls, ["example:second"]);
+  assert.deepEqual(live.files.map(f => f.name), ["c"]);
+  await live.files[0].close();
+
+  const waitEnd = read(second);
+  await second.close();
+  await second.close();
+  assert.equal((await waitEnd).done, true);
   assert.equal(state.changes.size, 0);
 });

@@ -7,7 +7,7 @@
 //   when    check (each time, a few seconds), mr (before a merge), daily or release; each includes those before it
 //   needs   what has to be built or installed. Built here: runtime, lith. A machine has, or an action installs: llvm,
 //           lean, browser, qemu-arm, dbus, android-sdk, android-emulator (a booted one, and the runtime for it),
-//           desktop-services (display and desktop services that a test starts privately), counters (the processor counts instructions for us), desktop (a real session), windows. A suite runs
+//           windows-target (what Rust has for programs of Windows), desktop-services (display and desktop services that a test starts privately), counters (the processor counts instructions for us), desktop (a real session), windows. A suite runs
 //           where all of it is (MACHINES)
 //
 // and one entry, which leads to what runs and to all that it reads (inputs.mjs):
@@ -35,7 +35,7 @@ const inCompiler = name => ({ tests: new RegExp(`^packages/compiler/test/${name}
 
 /** What the machines of the continuous integration have, or get from an action. What none has runs on machines of ours. */
 export const MACHINES = {
-  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk", "desktop-services", "android-emulator"],
+  "linux-x64": ["llvm", "lean", "browser", "qemu-arm", "dbus", "android-sdk", "desktop-services", "android-emulator", "windows-target"],
   "linux-arm64": ["llvm", "lean", "browser", "dbus", "android-sdk", "desktop-services"],
   "macos-arm64": ["llvm", "browser", "dbus", "android-sdk", "desktop-services"],
 };
@@ -109,6 +109,8 @@ export const SUITES = [
   row("lean/proofs", "lean", "the Lean proofs of ABI, types and certificates, and their canaries", { body: "tools/gates/suites/lean.mjs" },
     { needs: ["lean"], reads: ["formal/", "formal/check.sh"], apart: ["run:formal/canaries/guard.sh", "run:formal/stamp.mjs", "run:formal/consumers.mjs", "project:packages/compiler/", "project:packages/compiler/src/", "project:packages/std/", "project:packages/std/macros/"] }),
   row("rust/clippy", "rust", "clippy on the Rust workspace", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/", "clippy.toml", "crates/lith-checker/"] }),
+  // not links: that and what programs do there is product/windows, which no machine of the continuous integration runs
+  row("rust/windows", "rust", "the crates with code for Windows compile for it", { script: "tools/platform-env/windows-check.sh" }, { needs: ["llvm", "windows-target"], reads: ["crates/"] }),
   row("rust/checker", "rust", "cargo tests of the checker", { body: "tools/gates/suites/rust.mjs" }, { reads: ["crates/lith-checker/", "tsrs/", "packages/compiler/src/fe/spec/package-manifest.ts"] }),
   row("build/runtime", "build", "the command line runtime builds without Lapis", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
   row("build/runtime-lapis", "build", "the Lapis runtime shards build", { body: "tools/gates/suites/builds.mjs" }, { reads: ["runtime"] }),
@@ -157,7 +159,7 @@ export const SUITES = [
     "nfc", "notifications", "os-tester", "passkeys", "picker", "play-billing", "sensors", "share", "shortcut", "speech", "storekit", "tray", "video", "webview"),
   { when: "daily", needs: [...BUILT, "dbus", "android-sdk", "desktop-services"] }),
   // the emulator has one screen
-  row("packages/android", "android", "capability packages and Lapis on an Android emulator", { tests: /^packages\/(?:[^/]+\/test\/(?:scanner\.)?android(?:-(?:alarm|body|foreground|handles|jni|lock|rows))?|lapis\/test\/android\/[^/]+|compiler\/test\/driver-android-weave)\.test\./ },
+  row("packages/android", "android", "capability packages and Lapis on an Android emulator", { tests: /^packages\/(?:[^/]+\/test\/(?:scanner\.)?android(?:-(?:alarm|body|foreground|handles|jni|lock|permissions|rows))?|lapis\/test\/android\/[^/]+|compiler\/test\/driver-android-weave)\.test\./ },
     { when: "daily", needs: [...BUILT, "android-emulator"], own: true, single: true }),
   row("compiler/corpus-single", "single corpus", "the trace corpus, development build, each program compiled by itself and not in a bundle with others", corpus(), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),
   row("compiler/corpus-release", "release corpus", "the trace corpus, release build", corpus("--release"), { when: "daily", needs: BUILT, reads: ["tests/trace/"] }),

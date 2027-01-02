@@ -207,7 +207,6 @@ const stubs = new Map([
   ["lith:fs", js(`
     import * as fs from "node:fs";
     import * as promises from "node:fs/promises";
-    import { Writable } from "node:stream";
     export { file, readStream } from "${new URL("../../host-node/src/lith/fs.mjs", import.meta.url).href}";
     export const { readdirSync, realpathSync, writeFileSync } = fs;
     export const statSync = path => fs.existsSync(path) ? fs.statSync(path) : { size: 0, isDirectory: () => false };
@@ -217,7 +216,16 @@ const stubs = new Map([
       throw error;
     }));
     export const rename = (from, to) => (globalThis.__pickerWindows.rename ?? promises.rename)(from, to);
-    export const writeStream = (path, options) => Writable.toWeb(fs.createWriteStream(path, { flags: options?.append ? "a" : "w" }));
+    // An abort ends when the file is closed, as that of lith:fs does. Writable.toWeb of Node ends it before, and Windows lists a removed file until then.
+    export function writeStream(path, options) {
+      let handle;
+      const opened = async () => handle ??= await promises.open(path, options?.append ? "a" : "w");
+      return new WritableStream({
+        async write(chunk) { await (await opened()).write(chunk); },
+        async close() { await (await opened()).close(); },
+        async abort() { await handle?.close(); },
+      });
+    }
   `)],
   ["@typelith/bindgen-windows", js("export const winrtTransport = () => ({});")],
   ["@lapisui/core/window-runtime", js("export const nativeWindow = () => 0n, windowClosing = () => undefined;")],

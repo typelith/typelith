@@ -10,8 +10,6 @@
     ".": "./src/index.ts",
     "./review": "./src/review.ts",
     "./licenses": "./src/licenses.ts",
-    "./locale": "./src/locale.ts",
-    "./completion": "./src/completion.ts",
     "./dialog": "./src/dialog.ts"
   },
   "peerDependencies": {
@@ -29,6 +27,26 @@
       "lith": "./src/host/licenses/native.ts",
       "browser": "./src/host/licenses/web.ts",
       "default": "./src/host/licenses/unsupported.ts"
+    },
+    "#host/review": {
+      "lith-ios": "./src/host/review/unimplemented.ts",
+      "lith-macos": "./src/host/review/macos.ts",
+      "lith-darwin": "./src/host/review/unimplemented.ts",
+      "lith-android": "./src/host/review/unimplemented.ts",
+      "lith-windows": "./src/host/review/unimplemented.ts",
+      "lith-linux": "./src/host/review/unsupported.ts",
+      "browser": "./src/host/review/unsupported.ts",
+      "default": "./src/host/review/unsupported.ts"
+    },
+    "#host/dialog": {
+      "lith-ios": "./src/host/dialog/unimplemented.ts",
+      "lith-macos": "./src/host/dialog/macos.ts",
+      "lith-darwin": "./src/host/dialog/unimplemented.ts",
+      "lith-android": "./src/host/dialog/android.ts",
+      "lith-windows": "./src/host/dialog/windows.ts",
+      "lith-linux": "./src/host/dialog/unsupported.ts",
+      "browser": "./src/host/dialog/web.ts",
+      "default": "./src/host/dialog/unsupported.ts"
     },
     "#host": {
       "lith-ios": "./src/host/unimplemented.ts",

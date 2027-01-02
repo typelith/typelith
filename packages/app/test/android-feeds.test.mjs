@@ -9,41 +9,34 @@ import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 const { host, fixture } = await androidHost(new URL("../src/host/android.ts?feeds", import.meta.url), `
   export const listeners = new Set();
-  const noop = { close() {}, [Symbol.dispose]() {} };
-  export const application = () => ({}), activity = () => null;
+  export const queue = [];
+  const disp = (o = {}) => ({ ...o, close() {}, [Symbol.dispose]() {} });
+  export const application = () => disp(), activity = () => null;
   export class Context {
     getContentResolver() { return null; }
-    registerReceiver(r) { listeners.add(r); return null; }
-    unregisterReceiver(r) { listeners.delete(r); }
+    async registerReceiver(r) { listeners.add(r); return null; }
+    async unregisterReceiver(r) { listeners.delete(r); }
   }
-  export const LapisIntents_Listener = {
-    implement(m) {
-      return Object.assign((id, i) => m.onIntent(id, i), { ref() { return this; }, close() {}, [Symbol.dispose]() {} });
-    },
-  };
-  export const LapisIntents_ActivationListener = {
-    implement(m) { return { onActivation: m.onActivation, ref() { return this; }, close() {}, [Symbol.dispose]() {} }; },
-  };
+  export const LapisIntents_LaunchListener = { implement: impl => disp({ impl, ref() { return this; } }) };
   export const LapisIntents = {
-    addListener(l) { listeners.add(l); return l; },
+    addLaunchListener(l) { listeners.add(l); return l; },
     removeListener(l) { listeners.delete(l); },
-    pendingIds() { listeners.pending = true; return []; },
+    takeNext() { listeners.taken = true; return queue.shift() ?? null; },
+    intentArgs: i => i.args ?? [],
     intentUris: () => [],
     intentText: i => i.text ?? null,
   };
-  export const IntentFilter = { create: () => ({ addAction() {}, close() {}, [Symbol.dispose]() {} }) };
-  const locale = { close() {}, [Symbol.dispose]() {}, toLanguageTag: () => "en-US", getCountry: () => "US" };
+  export const IntentFilter = { create: () => disp({ addAction() {} }) };
+  const locale = disp({ toLanguageTag: () => "en-US", getCountry: () => "US" });
   export const Locale = { getDefault: () => locale };
-  export const TimeZone = { getDefault: () => ({ close() {}, [Symbol.dispose]() {}, getID: () => "UTC" }) };
+  export const TimeZone = { getDefault: () => disp({ getID: () => "UTC" }) };
   export const DateFormat = { is24HourFormat: () => true };
   export const Intent = { ACTION_VIEW: "android.intent.action.VIEW", ACTION_SEND: "android.intent.action.SEND", ACTION_SEND_MULTIPLE: "android.intent.action.SEND_MULTIPLE", FLAG_ACTIVITY_NEW_TASK: 0x10000000 };
-  export const Activity = {}, AlertDialog_Builder = {}, DialogInterface_OnClickListener = {}, DialogInterface_OnCancelListener = {}, DialogInterface_OnDismissListener = {}, R_string = {};
   export const File = {}, LapisDocument = {}, LapisDocument_Callback = {}, Uri = {};
 `);
 
 for (const [name, open] of [
-  ["deepLinks", signal => host.deepLinks({ consumer: "a", start: "live", signal })],
-  ["openItems", signal => host.openItems({ consumer: "a", signal })],
+  ["launches", signal => host.launches({ signal })],
   ["watchLocale", signal => host.watchLocale({ signal })],
 ]) {
   test(`${name}: an abort ends the wait for the next event`, async () => {
@@ -54,21 +47,30 @@ for (const [name, open] of [
     assert.deepEqual(await Promise.race([next, new Promise(resolve => setTimeout(resolve, 1000, "still waiting"))]), { done: true, value: undefined });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(fixture.listeners.size, 0);
-    fixture.listeners.pending = false;
+    fixture.listeners.taken = false;
     assert.equal((await open(caller.signal)[Symbol.asyncIterator]().next()).done, true);
-    assert.equal(fixture.listeners.pending, false, "aborted before the start: nothing is asked for");
+    assert.equal(fixture.listeners.taken, false, "aborted before the start: nothing is asked for");
   });
 }
 
-test("openItems gives a text that was shared without a file", async () => {
-  const feed = host.openItems({ consumer: "t" }), next = feed[Symbol.asyncIterator]().next();
-  const [deliver] = fixture.listeners;
-  const intent = text => ({ text, getAction: () => "android.intent.action.SEND", getType: () => "text/plain", close() {}, [Symbol.dispose]() {} });
-  deliver(1n, intent(undefined));
-  deliver(2n, intent("a note"));
+test("launches delivers shared text, enforces single reader, and preserves unread intents across close", async () => {
+  const intent = text => ({ text, getAction: () => "android.intent.action.SEND", getType: () => "text/plain", getDataString: () => null, close() {}, [Symbol.dispose]() {} });
+  const feed = host.launches();
+  const second = host.launches();
+  await assert.rejects(second[Symbol.asyncIterator]().next(), { code: "SYSTEM_POLICY" });
+  const next = feed[Symbol.asyncIterator]().next();
+  const [listener] = fixture.listeners;
+  fixture.queue.push(intent("a note"), intent("kept for next reader"));
+  listener.impl.onLaunch();
   const { value } = await next;
-  assert.deepEqual([value.text, value.selection.files], ["a note", []]);
+  assert.deepEqual([value.text, value.files, value.urls, value.args], ["a note", [], [], []]);
   await feed.close();
+  assert.equal(fixture.listeners.size, 0);
+
+  const reopened = host.launches();
+  const next2 = await reopened[Symbol.asyncIterator]().next();
+  assert.equal(next2.value.text, "kept for next reader");
+  await reopened.close();
 });
 
 // The firmware's LapisIntents on a plain JVM: what another application hands over must not name what only this one can read.

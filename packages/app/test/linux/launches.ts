@@ -1,32 +1,27 @@
-// Built by ../linux-instance.test.mjs: what the first launch and a later one bring through deepLinks() and openItems().
-import { acquireSingleInstance, deepLinks, openItems, type OpenItems } from "@lapisui/app";
+// Built by ../linux-instance.test.mjs: what the first launch and a later one bring through launches().
+import { launches, singleInstance, type Launch } from "@lapisui/app";
 
-const lease = await acquireSingleInstance();
-if (!lease.isPrimary) console.log("secondary");
+const lease = await singleInstance();
+if (lease === null) console.log("secondary");
 else {
-  const text = async (r: IteratorResult<OpenItems, void>): Promise<string> => {
-    if (r.done === true) return "done";
+  const text = async (launch: Launch): Promise<string> => {
     const out: string[] = [];
-    for (const f of r.value.selection.files) out.push(`${f.name}=${await new Response(await f.openStream()).text()}`);
-    await r.value.ack();
-    return out.join();
+    for (const f of launch.files) {
+      out.push(`${f.name}=${await new Response(await f.openStream()).text()}`);
+      await f.close();
+    }
+    return `${launch.urls.join(",")} ${out.join()}`;
   };
-  const cold = deepLinks({ consumer: "t" });
-  const link = await cold[Symbol.asyncIterator]().next();
-  console.log("cold", link.value?.url);
-  await link.value?.ack();
-  await cold.close();
-  const items = openItems({ consumer: "t" });
-  const files = items[Symbol.asyncIterator]();
-  console.log("cold", await text(await files.next()));
+  const first = launches();
+  const cold = await first[Symbol.asyncIterator]().next();
+  if (cold.done !== true) console.log("cold", await text(cold.value));
+  await first.close();
 
-  const links = deepLinks({ consumer: "t" }); // the acknowledged link does not come again
-  const live = deepLinks({ consumer: "t", start: "live" });
+  const next = launches();
+  const iter = next[Symbol.asyncIterator]();
   console.log("ready");
-  console.log("later", (await links[Symbol.asyncIterator]().next()).value?.url, (await live[Symbol.asyncIterator]().next()).value?.url);
-  console.log("later", await text(await files.next()));
-  await links.close();
-  await live.close();
-  await items.close();
+  const later = await iter.next();
+  if (later.done !== true) console.log("later", await text(later.value));
+  await next.close();
   await lease.close();
 }

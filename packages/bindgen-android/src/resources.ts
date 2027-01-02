@@ -2,16 +2,11 @@ import { PlatformError } from "@typelith/bindgen-runtime/transport";
 
 type RequestPermissions = (names: readonly string[], done: () => void) => boolean;
 
-// Android shows one permission dialog at a time and cancels a request made while another one is open.
-let turn: Promise<void> = Promise.resolve();
-
 export function requestRuntimePermissions(request: RequestPermissions, names: readonly string[], action: string): Promise<void> {
-  const asked = turn.then(() => new Promise<void>((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     if (!request(names, () => resolve()))
       reject(new PlatformError("INTERNAL", "no foreground Activity to " + action));
-  }));
-  turn = asked.catch(() => {});
-  return asked;
+  });
 }
 
 /** Asks for the runtime permissions in `names` that are not granted yet; rejects with PERMISSION_DENIED unless all of them are. */

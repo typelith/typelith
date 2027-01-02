@@ -4,7 +4,6 @@
 import { canDeclareMember, isIdent, ScopeNamer, skipUnsupported, Unsupported } from "../ir.ts";
 import { supportsX64 } from "./win32-data.ts";
 import { E, FD, fullName, MD, PARAM, TD, type Attribute, type Method, type Param, type SigType, type TypeDef, type Winmd } from "./winmd-read.ts";
-import { guidFromParts } from "./winrt-iid.ts";
 
 export interface WindowsClasses { readonly code: string; readonly count: number; readonly skipped: readonly string[] }
 
@@ -28,6 +27,11 @@ interface Shape {
   /** What an operation ends with */
   readonly later?: Shape;
   readonly progress?: Shape;
+}
+/** The identifier that the numbers of a `GuidAttribute` are */
+function guidOf(numbers: readonly number[]): string {
+  const hex = numbers.map((n, i) => (n >>> 0).toString(16).padStart([8, 4, 4][i] ?? 2, "0"));
+  return `${hex.slice(0, 3).join("-")}-${hex.slice(3, 5).join("")}-${hex.slice(5).join("")}`;
 }
 const quoted = (s: string): string => JSON.stringify(s), isText = (s: Shape): boolean => s.text.startsWith('"');
 const plain = (name: string, got: string, given = got): Shape => ({ text: quoted(name), got, given });
@@ -227,8 +231,8 @@ class Emitter {
     if (this.constants.has(name)) return name;
     const e = this.entry(full), id = attribute(e.def.attrs, "GuidAttribute"), base = this.base(full);
     if (id === undefined) throw new Unsupported(`${full} has no identifier`);
-    const of = base === undefined || base === IUNKNOWN ? "" : `, extends: ${this.interface(base)}`, a = id.args as number[];
-    this.constants.set(name, `const ${name} = wincom.find(${quoted(guidFromParts(a[0]!, a[1]!, a[2]!, a.slice(3, 11)).replace(/[{}]/g, ""))}, { name: ${quoted(last(full))}${of} });`);
+    const of = base === undefined || base === IUNKNOWN ? "" : `, extends: ${this.interface(base)}`;
+    this.constants.set(name, `const ${name} = wincom.find(${quoted(guidOf(id.args as number[]))}, { name: ${quoted(last(full))}${of} });`);
     return name;
   }
   base(full: string): string | undefined {
@@ -504,8 +508,8 @@ export function emitWindowsClasses(files: readonly Winmd[], roots: readonly stri
     // Win32Metadata has a class of COM as a struct without fields
     const isClass = full.startsWith(WIN32) && (def.flags & TD.INTERFACE) === 0 && id !== undefined;
     if (!isClass && as !== undefined) throw new Unsupported(`${name} is no class of COM, so it has no =${as}`);
-    const a = id?.args as number[] | undefined, js = last(full);
-    return { root: name, js, full: isClass ? find(as ?? "I" + js) : full, clsid: isClass ? guidFromParts(a![0]!, a![1]!, a![2]!, a!.slice(3, 11)).replace(/[{}]/g, "") : undefined };
+    const js = last(full);
+    return { root: name, js, full: isClass ? find(as ?? "I" + js) : full, clsid: isClass ? guidOf(id!.args as number[]) : undefined };
   });
   const twice = all.find((a, i) => !isIdent(a.js) || all.some((b, j) => j < i && (a.js === b.js || a.full === b.full)));
   if (twice !== undefined) throw new Unsupported(`"${twice.root}" cannot be the name of one class`);

@@ -28,9 +28,9 @@ Features vary across Android, Linux, macOS, Windows and the Web. iOS support is 
 
 | Entry | Platform | Missing |
 | --- | --- | --- |
-| app | Android | In-app review (`requestReview`) and completion tasks (`beginCompletion`) |
 | app | Linux | Launcher badges (`setBadge`) |
+| app/review | Android | In-app review (`requestReview`) |
 
-On macOS, login items need an application bundle. Review requests also need an App Store receipt. On Windows, badges, reviews, deep links and opening items at launch are still planned.
+On macOS, login items need an application bundle and reject `args`. Review requests also need an App Store receipt. On Windows, badges and reviews are still planned, and `launches()` covers command-line and single-instance launches.
 
 On macOS, tests run automatically without a desktop session, and the Dock, login items, dialogs and review prompts still need manual testing.

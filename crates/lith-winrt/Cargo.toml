@@ -15,8 +15,6 @@ doctest = false
 default = []
 # lith:native:winrt (src/export.rs): the #[lith::export] entries WinRtTransport of packages/bindgen-windows calls; lith-prebuild and lith-presentation enable it on Windows.
 native = ["dep:lith"]
-# The fake combase / runtime of lith-core (tests only; also needed to build export on hosts other than Windows)
-winrt-fake = ["lith-core/winrt-fake"]
 
 [dependencies]
 parking_lot.workspace = true

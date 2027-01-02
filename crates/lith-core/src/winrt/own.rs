@@ -23,14 +23,14 @@ pub const E_NOTIMPL: Hresult = 0x8000_4001_u32 as i32;
 pub const E_BOUNDS: Hresult = 0x8000_000b_u32 as i32;
 
 /// Live objects of this module (tests: every reference was given back).
-#[cfg(any(test, feature = "winrt-fake"))]
+#[cfg(test)]
 pub static LIVE: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 fn born() {
-    #[cfg(any(test, feature = "winrt-fake"))]
+    #[cfg(test)]
     LIVE.fetch_add(1, Ordering::SeqCst);
 }
 fn died() {
-    #[cfg(any(test, feature = "winrt-fake"))]
+    #[cfg(test)]
     LIVE.fetch_sub(1, Ordering::SeqCst);
 }
 

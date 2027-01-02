@@ -4,7 +4,7 @@ import { emitExports, lowerC, type SymbolDecl } from "./clang/c.ts";
 import { categoriesOf, emitObjcClasses, parseDeclarations, type Headers, type ObjcClasses, type ObjcNode } from "./clang/objc.ts";
 import { reachable } from "./closure.ts";
 import { emitTs, RUNTIME_FILES, vendoredRuntime } from "./emit-ts.ts";
-import { IrError, ScopeNamer, Unsupported, parseIr, memberId, type Ir } from "./ir.ts";
+import { IrError, ScopeNamer, Unsupported, parseIr, type Ir } from "./ir.ts";
 import { chosen, emitDBusClasses, type DBusClasses } from "./dbus/dbus-emit.ts";
 import { DBusXmlError, parseIntrospection } from "./dbus/dbus-xml.ts";
 import { emitJni, emitJniModule } from "./jvm/jni-emit.ts";
@@ -16,7 +16,6 @@ import { matchingClasses, weave } from "./jvm/jvm-weave.ts";
 import { emitSwift } from "./swift/swift-emit.ts";
 import { lowerSwift, type ApplePlatform, type Lowered } from "./swift/swift-lower.ts";
 import { parseSwiftInterface, SwiftSyntaxError } from "./swift/swift-syntax.ts";
-import { emitWinRtTable, lowerWinmd, WinmdRootError, type WinRtLowered } from "./windows/winmd-lower.ts";
 import { lowerImports } from "./windows/win32.ts";
 import { emitData, lowerData, type DataDecl } from "./windows/win32-data.ts";
 import { emitWindowsClasses, type WindowsClasses } from "./windows/winmd-emit.ts";
@@ -75,15 +74,10 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       --weave (repeatable; <class>#method,… weaves only all overloads of the listed methods, for concrete classes whose methods are empty hooks, such as ConnectivityManager$NetworkCallback) synthesizes a driver-woven forwarding subclass Lith_<class> for an abstract class TS cannot implement directly, such as BroadcastReceiver (abstractCallbacks of the
       driver): the output gets a Lith_<class> class (from(listener) returns a handle of that abstract class whose abstract methods forward to listener), and the module's
       abstractCallbacks lists the owner#method(descriptor)V to weave. Abstract methods must return void and be public; the subclass is added to --roots automatically.
-  lith bindgen winmd <metadata.winmd> [--pointer-width 64] [--cast Class.method=EventArgs|StringMap] [<more.winmd> …] --roots <type name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>]
-      Projects from WinRT .winmd metadata (ECMA-335, no .NET CLR) (runtime class → class, property / event / method, IAsyncOperation → Promise,
-      STA class → Promise): the same .gen.ts and other outputs, plus the dispatch table <file>.winrt.gen.ts (interface IID / parameterized interface PIID, vtable slots,
-      ABI parameters, struct offsets); roots take full WinRT names or short names; members that cannot be projected are listed one by one (including delegates that return a value or take floats / structs or two or more parameters: the runtime has only one kind of delegate). The module name defaults to winrt.
-      For static Win32 DLL exports use the method name or <namespace>.<type>.<method>; they are written to src/gen/windows.gen.ts under the package root.
-      Win32Metadata standard COM (Windows.Win32.winmd): a root is a CLSID name (the interface is I<name>) or <CLSID>=<interface> (such as
-      TaskbarList=ITaskbarList3), create() = CoCreateInstance, and all members run on the STA (Promise).
+  lith bindgen winmd <metadata.winmd> [<more.winmd> …] [--pointer-width 64] --roots <name,…> [--module <module>] [-o <package directory>]
+      The functions of DLLs, by name or <namespace>.<type>.<method>, and the structs, enums and constants of Win32Metadata (Windows.Win32.winmd): src/gen/windows.gen.ts.
   lith bindgen winmd <metadata.winmd> [<more.winmd> …] --ffi --roots <type name,…> [--members <type>=<name,…>]… [--main <type>]… [--implement <interface>]… [-o <output directory>] [--name <file.gen.ts>]
-      Writes only <file>.gen.ts, with a class for each root over winrt and wincom of lith:ffi: no Transport, no call table and no runtime. --main: it belongs to the thread
+      Writes only <file>.gen.ts, with a class for each root over winrt and wincom of lith:ffi. A class of COM is <class>=<interface>, or its name when the interface is I<name>. --main: it belongs to the thread
       with a message loop, and its members return promises. --implement: a function that makes an object with an interface of COM from functions of the program.`;
 
 /** The Clang target of each platform when the command runs on another one. */
@@ -145,8 +139,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   let packageMode = false;
   let ffi = false;
   let timeouts = false;
-  let imports: SymbolDecl[] = [];
-  let data: DataDecl[] = [];
   let library: string | undefined;
   let clangArgs: readonly string[] = [];
   const mainOwners = new Set<string>();
@@ -211,7 +203,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
         target.set(cls, new Set(names.length === 1 && names[0] === "-" ? [] : names));
       }
     }
-    else if ((frontend === "android" || frontend === "winmd") && a === "--cast") {
+    else if (frontend === "android" && a === "--cast") {
       const [lhs, list, ...rest] = value().split("=");
       const targets = (list ?? "").split(",").map(t => t.trim()).filter(t => t !== "");
       const dot = (lhs ?? "").lastIndexOf(".");
@@ -295,7 +287,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   };
   let projection: { doc: unknown; skipped: readonly string[] };
   let notes: readonly string[] = [];
-  let winrt: WinRtLowered | undefined;
   if (frontend === "winmd") {
     const files: Winmd[] = [];
     for (const f of [input, ...more]) {
@@ -304,32 +295,18 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       files.push(parseInput(p, () => readWinmd(host.readFile(p))));
     }
     if (ffi) {
-      if (kind !== undefined || module !== undefined || casts.size > 0) throw new BindgenUsageError("bindgen winmd: --ffi takes --roots, --members, --main, --implement, --name, --package and -o only");
+      if (kind !== undefined || module !== undefined) throw new BindgenUsageError("bindgen winmd: --ffi takes --roots, --members, --main, --implement, --name, --package and -o only");
       const named = roots;
       return writeClasses(host, "winmd", out, packageMode, name ?? "windows.gen.ts", () => emitWindowsClasses(files, named, projected, mains, implemented));
     }
     if (mains.length > 0 || implemented.length > 0) throw new BindgenUsageError("bindgen winmd: --main and --implement need --ffi");
-    try {
-      const imported = lowerImports(files, roots);
-      const lowered = lowerData(files, imported.rest);
-      const { symbols } = imported, rest = lowered.rest;
-      if (symbols.length || lowered.decls.length) {
-        if (name !== undefined) throw new BindgenUsageError("bindgen: DLL imports fix the module filename");
-        if (!rest.length) {
-          if (projected.size) throw new BindgenUsageError("bindgen: --members needs a WinRT root");
-          return writeExports(host, out, "windows", module ?? "win32", symbols, kind, lowered.decls);
-        }
-        packageMode = true;
-        imports = symbols;
-        data = lowered.decls;
-      }
-      winrt = lowerWinmd(files, rest, module ?? "winrt", casts);
-    } catch (e) {
-      if (e instanceof WinmdRootError || e instanceof WinmdFormatError) throw new IrError(`bindgen: ${e.message}`);
-      throw e;
-    }
-    projection = winrt;
-    roots = [...winrt.roots];
+    if (name !== undefined || projected.size > 0) throw new BindgenUsageError("bindgen winmd: --name and --members need --ffi");
+    const named = roots;
+    return parseInput(path, () => {
+      const { symbols, rest } = lowerImports(files, named), data = lowerData(files, rest);
+      if (data.rest.length > 0) throw new IrError(`bindgen winmd: no function of a DLL, struct or constant: ${data.rest.join(", ")} (for classes and interfaces give --ffi)`);
+      return writeExports(host, out, "windows", module ?? "win32", symbols, kind, data.decls);
+    });
   } else if (frontend === "ir") {
     projection = { doc: parseInput(path, () => JSON.parse(decode(host.readFile(path)))), skipped: [] };
   } else if (frontend === "android") {
@@ -379,45 +356,25 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   // Standalone SDK probes and package scaffolds remain self-contained.
   const shared = vendor === undefined ? declaresRuntime(host, dir) : !vendor;
   let code = emitTs(closure, roots, shared, batch);
-  const dispatch = <T>(table: Readonly<Record<string, T>>): Record<string, T> => {
-    const selected: Record<string, T> = {};
-    for (const d of closure.decls) if (d.kind === "class") for (const m of d.methods) {
-      const id = memberId(ir.module, d.name, m.name);
-      const entry = table[id];
-      if (!entry) throw new IrError("missing dispatch entry " + id);
-      selected[id] = entry;
-    }
-    return selected;
-  };
   const requires: Record<string, readonly string[]> = { ...closure.requires };
   const decls = closure.decls.map(d => d.name);
-  code += ffiExports(imports, data, new ScopeNamer(decls));
   if (extraClasses.length) requires.jvmClasses = [...new Set([...(requires.jvmClasses ?? []), ...extraClasses])].sort();
   // A type an emitter refuses must leave the whole earlier binding intact.
   const output: Array<() => void> = [];
   const write = (path: string, data: Uint8Array | string): void => { output.push(() => host.writeFile(path, data)); };
   const mkdirp = (path: string): void => { output.push(() => host.mkdirp(path)); };
   const say = (text: string): void => { output.push(() => host.stdout(text)); };
-  const tableFile = (suffix: string, contents: string): void => {
-    if (packageMode) { code += "\n" + contents; return; }
-    const table = file.replace(/\.gen\.ts$/, suffix);
-    write(host.join(dir, table), contents);
-    say(host.join(dir, table) + "\n");
-  };
   mkdirp(shared ? gen : runtime);
   if (!shared) for (const f of RUNTIME_FILES) write(host.join(runtime, f), vendoredRuntime(decode(host.readFile(host.join(host.compilerSrc, "bindgen", f)))));
-  if (winrt !== undefined) {
-    winrt = { ...winrt, members: dispatch(winrt.members) };
-    const names = new Set(decls);
-    tableFile(".winrt.gen.ts", emitWinRtTable(winrt, names, ir.module, roots));
-  }
   if (frontend === "android") {
     const jdir = host.resolvePath(nativeOut ?? host.join(dir, "android"));
     mkdirp(jdir);
     const table = emitJni(closure, roots);
     write(host.join(jdir, `${ir.module}.gen.jni.json`), table);
     say(`${host.join(jdir, `${ir.module}.gen.jni.json`)}\n`);
-    tableFile(".jni.gen.ts", emitJniModule(table, ir.module));
+    const contents = emitJniModule(table, ir.module), tableFile = host.join(dir, file.replace(/\.gen\.ts$/, ".jni.gen.ts"));
+    if (packageMode) code += "\n" + contents;
+    else { write(tableFile, contents); say(tableFile + "\n"); }
   }
   if (packageMode) {
     // A projected class can own a name that the runtime also exports.
@@ -519,11 +476,8 @@ function relativeTo(from: string, file: string): string {
   return [...a.slice(n).map(() => ".."), ...b.slice(n)].join("/");
 }
 
-const ffiExports = (symbols: readonly SymbolDecl[], data: readonly DataDecl[], scope = new ScopeNamer()): string =>
-  emitExports(symbols, scope) + emitData(data, scope);
-
 function writeExports(host: BindgenHost, out: string, platform: string, module: string, decls: SymbolDecl[], kind: NativeKind | undefined, data: readonly DataDecl[] = []): number {
-  const code = "// SPDX-License-Identifier: MIT\n// Generated by `lith bindgen`. Do not edit: re-run lith bindgen.\n" + ffiExports(decls, data);
+  const scope = new ScopeNamer(), code = "// SPDX-License-Identifier: MIT\n// Generated by `lith bindgen`. Do not edit: re-run lith bindgen.\n" + emitExports(decls, scope) + emitData(data, scope);
   const dir = host.resolvePath(out);
   const file = "src/gen/" + platform + ".gen.ts";
   host.mkdirp(host.join(dir, "src", "gen"));

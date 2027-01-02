@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { assertHost, CAP_TARGETS, listResolvedFiles } from "./support/contracts.mjs";
+import { assertHost, CAP_TARGETS, listResolvedFiles, refusals } from "./support/contracts.mjs";
 
 const cwd = import.meta.dirname;
 const packages = ["app", "browser", "clipboard", "share"];
@@ -34,7 +34,9 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
           const host = await import(new URL("../../" + path, import.meta.url));
           const { canShare, ...rest } = host;
           if (pkg === "share") assert.equal(canShare(), false);
-          for (const fn of Object.values(rest)) await assert.rejects(async () => fn(), { code: "NOT_IMPLEMENTED" });
+          for (const fn of Object.values(rest)) {
+            for (const call of refusals(fn)) await assert.rejects(call, { code: "NOT_IMPLEMENTED" });
+          }
         }
       }
     });
@@ -47,17 +49,17 @@ for (const pkg of packages) {
     const manifest = JSON.parse(readFileSync(resolve(cwd, "../../", pkg, "package.json")));
     assert.equal(manifest.exports["."], "./src/index.ts");
     assert.deepEqual(Object.keys(manifest.exports), pkg === "app"
-      ? [".", "./review", "./licenses", "./locale", "./completion", "./dialog"] : ["."]);
+      ? [".", "./review", "./licenses", "./dialog"] : ["."]);
     for (const path of Object.values(manifest.exports)) {
       const api = await import(new URL("../../" + pkg + "/" + path, import.meta.url));
       for (const [name, fn] of Object.entries(api)) {
         if (name === "PlatformError") continue;
-        if (name === "autostartStatus" || name === "setAutostart") {
-          assert.equal(await fn(), "unsupported");
-        } else if (name === "canShare") {
+        if (name === "canShare") {
           assert.equal(fn(), false);
         } else {
-          await assert.rejects(async () => fn(), (e) => e instanceof PlatformError && e.code === "UNSUPPORTED_OS");
+          for (const call of refusals(fn)) {
+            await assert.rejects(call, (e) => e instanceof PlatformError && e.code === "UNSUPPORTED_OS");
+          }
         }
       }
     }

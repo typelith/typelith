@@ -1,21 +1,21 @@
 // Windows (@lapisui/app): single instance (named mutex + named pipe IPC + AllowSetForegroundWindow),
-// native alert/confirm (TaskDialogIndirect with dynamic ComCtl32 v6 activation context), revealFile
-// (SHOpenFolderAndSelectItems), locale (GetUserDefaultLocaleName / GetLocaleInfoEx), and typed unsupported errors.
+// launches (cold-start argv + single-instance pipe activations), revealFile (SHOpenFolderAndSelectItems),
+// locale (GetUserDefaultLocaleName / GetLocaleInfoEx), and typed unsupported errors.
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, type Feed, type Lease } from "@lapisui/capability-types";
-import { latestFeed, queuedFeed } from "@lapisui/capability-types/feed";
+import { PlatformError, type UserAction } from "@lapisui/capability-types";
+import { latestFeed } from "@lapisui/capability-types/feed";
 import { digest, toHex } from "lith:crypto";
 import { argv } from "lith:process";
-import { existsSync, unlinkSync, writeFileSync } from "lith:fs";
+import { existsSync } from "lith:fs";
 import { resolve } from "lith:path";
 import { Worker } from "lith:worker";
-import { NativeBlock, executableName, fromWide, lastError, readPointer, readU32, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
+import { fromWide, lastError, readU32, wide } from "@typelith/bindgen-windows/win32";
 import {
-  ACTCTXW, ActivateActCtx, AllowSetForegroundWindow, CloseHandle, CoInitializeEx, CoUninitialize, CreateActCtxW,
-  CreateFileW, CreateMutexW, DeactivateActCtx, FlushFileBuffers, GetCurrentProcessId, GetLocaleInfoEx, GetNamedPipeServerProcessId,
-  GetTempPathW, GetUserDefaultLocaleName, ILCreateFromPathW, ILFree, ProcessIdToSessionId, ReleaseActCtx, ReleaseMutex,
-  SHOpenFolderAndSelectItems, WriteFile,
+  AllowSetForegroundWindow, CloseHandle, CoInitializeEx, CoUninitialize, CreateFileW, CreateMutexW,
+  FlushFileBuffers, GetCurrentProcessId, GetLocaleInfoEx, GetNamedPipeServerProcessId, GetUserDefaultLocaleName,
+  ILCreateFromPathW, ILFree, ProcessIdToSessionId, ReleaseMutex, SHOpenFolderAndSelectItems, WriteFile,
 } from "../gen/windows.gen.js";
+import { LaunchHub } from "./launch-hub.js";
 
 const ERROR_ALREADY_EXISTS = 183;
 const ERROR_FILE_NOT_FOUND = 2;
@@ -30,14 +30,15 @@ const COINIT_APARTMENTTHREADED = 0x2;
 const LOCALE_IMEASURE = 0x0000000d;
 const LOCALE_SSHORTTIME = 0x00000079;
 
-const COMCTL6_MANIFEST = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <dependency>
-    <dependentAssembly>
-      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
-    </dependentAssembly>
-  </dependency>
-</assembly>`;
+const winLaunches = new LaunchHub<{ readonly args: readonly string[]; readonly userAction?: UserAction }>({
+  materialize: ({ args, userAction }) => (userAction === undefined ? { args, urls: [], files: [] } : { args, urls: [], files: [], userAction }),
+  init() {
+    const args = argv.slice(2);
+    if (args.length > 0) winLaunches.enqueue({ args, userAction: {} });
+  },
+});
+
+export const launches: typeof Contract.launches = opts => winLaunches.open(opts);
 
 /** `name` as the name of a kernel object, other letters as their code units, so two Chinese names are two programs. */
 function safeId(name: string): string {
@@ -80,7 +81,7 @@ async function sendPipeMessage(pipeName: string, payload: string, allowForegroun
   }
 }
 
-export function makeSingleInstance(appName: () => string): typeof Contract.acquireSingleInstance {
+export function makeSingleInstance(appName: () => string): typeof Contract.singleInstance {
   return async (opts) => {
     const id = safeId(appName() + (opts?.scope === undefined ? "" : "\0" + opts.scope));
     const mutexName = "Local\\LithSingleInstance_" + id;
@@ -97,7 +98,7 @@ export function makeSingleInstance(appName: () => string): typeof Contract.acqui
       CloseHandle(mutex);
       const args = opts?.args ?? argv.slice(2);
       if (!await sendPipeMessage(pipeName, JSON.stringify({ args }), true, Date.now() + LAUNCH_MS)) throw new PlatformError("INTERNAL", "activation delivery failed");
-      return { isPrimary: false };
+      return null;
     }
 
     const worker = new Worker(new URL("./windows-single-instance-thread.ts", import.meta.url), {
@@ -117,12 +118,10 @@ export function makeSingleInstance(appName: () => string): typeof Contract.acqui
         // Its thread did not hear of it, and may sit in a system call that nothing ends: neither close() nor the end of the program waits for it.
         void worker.terminate();
         worker.unref();
-        feed.end();
       }
       ReleaseMutex(mutex);
       CloseHandle(mutex);
     })();
-    const feed = queuedFeed<Contract.Activation>(stop);
 
     worker.on("message", (value: unknown) => {
       const msg = value as { type: string; error?: number; args?: string[] };
@@ -130,13 +129,12 @@ export function makeSingleInstance(appName: () => string): typeof Contract.acqui
         if ((msg.error ?? 0) === 0) ready.resolve();
         else ready.reject(new PlatformError("INTERNAL", new Error("CreateNamedPipeW failed: error " + String(msg.error))));
       } else if (msg.type === "activation") {
-        feed.push({ args: msg.args ?? [] });
+        winLaunches.enqueue({ args: msg.args ?? [], userAction: {} });
       }
     });
     worker.on("error", (err: unknown) => { ready.reject(new PlatformError("INTERNAL", err)); }); // its exit follows
     worker.on("exit", () => {
       gone = true;
-      feed.end();
       ready.reject(new PlatformError("INTERNAL", new Error("single-instance listener exited prematurely")));
       exited.resolve();
     });
@@ -149,72 +147,11 @@ export function makeSingleInstance(appName: () => string): typeof Contract.acqui
       throw e;
     }
     return {
-      isPrimary: true,
-      activations: feed,
       close: stop,
       [Symbol.asyncDispose]: stop,
     };
   };
 }
-
-function tempDir(): string {
-  const buf = new Uint8Array(32768 * 2);
-  const len = GetTempPathW(32768, buf);
-  return len > 0 ? fromWide(buf, len) : "C:\\Windows\\Temp\\";
-}
-
-/** Dialogs take turns: each activates a context on this thread and leaves it after an await, and only the last one activated may leave. */
-let dialogs: Promise<unknown> = Promise.resolve();
-function runTaskDialog(kind: "alert" | "confirm", message: string): Promise<boolean> {
-  const shown = dialogs.then(() => showTaskDialog(kind, message));
-  dialogs = shown.catch(() => {});
-  return shown;
-}
-
-async function showTaskDialog(kind: "alert" | "confirm", message: string): Promise<boolean> {
-  const manifestPath = tempDir().replace(/\\+$/, "") + "\\lith-comctl6-" + String(Date.now()) + "-" + String(Math.floor(Math.random() * 1e6)) + ".manifest";
-  writeFileSync(manifestPath, COMCTL6_MANIFEST);
-  const pathBlock = NativeBlock.of(wide(manifestPath));
-  const act = new Uint8Array(ACTCTXW.size);
-  writeU32(act, ACTCTXW.fields.cbSize.offset, ACTCTXW.size);
-  writePointer(act, ACTCTXW.fields.lpSource.offset, pathBlock.address);
-  const hActCtx = CreateActCtxW(act);
-  pathBlock.free();
-  const cookieOut = new Uint8Array(8);
-  const activated = hActCtx !== 0n && hActCtx !== INVALID_HANDLE_VALUE && ActivateActCtx(hActCtx, cookieOut) !== 0;
-  try {
-    const worker = new Worker(new URL("./windows-dialog-thread.ts", import.meta.url), {
-      workerData: { kind, title: executableName(), message },
-    });
-    const done = Promise.withResolvers<{ ok: boolean; hr: number; accepted: boolean }>();
-    worker.on("message", (v: unknown) => {
-      done.resolve(v as { ok: boolean; hr: number; accepted: boolean });
-    });
-    worker.on("error", (err: unknown) => {
-      done.reject(err);
-    });
-    worker.on("exit", () => {
-      done.reject(new PlatformError("INTERNAL", new Error("TaskDialogIndirect worker exited without replying")));
-    });
-    const res = await done.promise;
-    if (!res.ok) {
-      throw new PlatformError("INTERNAL", new Error("TaskDialogIndirect failed: HRESULT 0x" + (res.hr >>> 0).toString(16)));
-    }
-    return res.accepted;
-  } finally {
-    if (activated) DeactivateActCtx(0, readPointer(cookieOut, 0));
-    if (hActCtx !== 0n && hActCtx !== INVALID_HANDLE_VALUE) ReleaseActCtx(hActCtx);
-    try { unlinkSync(manifestPath); } catch { /* best-effort temp cleanup */ }
-  }
-}
-
-export const alert: typeof Contract.alert = async (message) => {
-  await runTaskDialog("alert", message);
-};
-
-export const confirm: typeof Contract.confirm = async (message) => {
-  return runTaskDialog("confirm", message);
-};
 
 export const revealFile: typeof Contract.revealFile = async (pathOrFile) => {
   if (typeof pathOrFile !== "string") {
@@ -301,21 +238,4 @@ export const watchLocale: typeof Contract.watchLocale = opts => {
 
 export const setBadge: typeof Contract.setBadge = async () => {
   throw new PlatformError("NOT_IMPLEMENTED", new Error("the taskbar badge"));
-};
-
-export const requestReview: typeof Contract.requestReview = async () => {
-  throw new PlatformError("NOT_IMPLEMENTED", new Error("the Microsoft Store review prompt"));
-};
-
-export const beginCompletion: typeof Contract.beginCompletion = async (): Promise<Lease> => {
-  const close = async (): Promise<void> => {};
-  return { close, [Symbol.asyncDispose]: close };
-};
-
-export const deepLinks: typeof Contract.deepLinks = () => {
-  throw new PlatformError("NOT_IMPLEMENTED", new Error("Windows deepLinks cursor requires host protocol activation integration"));
-};
-
-export const openItems: typeof Contract.openItems = () => {
-  throw new PlatformError("NOT_IMPLEMENTED", new Error("Windows openItems cursor requires host shell activation integration"));
 };

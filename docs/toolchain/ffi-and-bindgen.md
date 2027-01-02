@@ -653,7 +653,7 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | Objective-C headers of a framework | `lith bindgen objc <framework\|header> --ffi` |
 | D-Bus introspection XML | `lith bindgen dbus <xml>` (classes over `dbus` of `lith:ffi`) |
 | JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>`; with `--ffi` for any jar, over `jni` |
-| Windows metadata | `lith bindgen winmd <winmd>`; with `--ffi` over `winrt` and `wincom` |
+| Windows metadata | `lith bindgen winmd <winmd> --ffi` for classes and interfaces, over `winrt` and `wincom`; without `--ffi` for functions of DLLs and structs |
 | A prepared declaration IR | `lith bindgen ir <json>` |
 
 All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes, `--weave` for abstract Android classes, `--listener` for a pair of Android methods where one takes back the callback object the other was given, and `--package` for a package layout.

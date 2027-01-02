@@ -3,10 +3,10 @@
 //! `unsafe` seam: combase, vtable calls, HSTRING, the GenericWinRtDelegate, the STA queue); this crate only adapts it to
 //! `#[lith::export]` (feature `native`) and has no `unsafe`.
 //!
-//! The dispatcher exists on Windows (and, for tests, with feature `winrt-fake`); elsewhere this crate is empty. The user's
+//! The dispatcher exists on Windows; elsewhere this crate is empty. The user's
 //! staticlib must name this crate (`pub use lith_winrt;`, as `lapis-prebuild` does on Windows), otherwise rustc does not
 //! link it and the exports are dropped.
 #![forbid(unsafe_code)]
 
-#[cfg(all(feature = "native", any(windows, feature = "winrt-fake")))]
+#[cfg(all(feature = "native", windows))]
 pub mod export;
