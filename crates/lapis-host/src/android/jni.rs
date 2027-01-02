@@ -183,6 +183,8 @@ mod vm {
             }
             ON_WINDOW.store(on_window, Ordering::Release);
             let global = jni.new_global(class);
+            // `jni` of lith:ffi uses this VM and finds the classes of the application by this one
+            lith_core::jni::vm::adopt(jvm, jni, class);
             jni.delete_local(class);
             CLASS.store(global, Ordering::Release);
             ON_EXIT.store(on_exit, Ordering::Release);

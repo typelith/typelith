@@ -843,6 +843,8 @@ mod owned_port;
 #[cfg(all(feature = "napi", any(unix, windows)))]
 #[doc(hidden)]
 pub mod napi_bridge;
+mod reenter;
+pub use reenter::{lend, reenter};
 mod reflection;
 mod io;
 pub use io::OwnedBytes;

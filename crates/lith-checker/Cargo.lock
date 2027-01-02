@@ -1410,6 +1410,7 @@ dependencies = [
  "lith-hot",
  "lith-intl-rt",
  "lith-io",
+ "lith-jni-rt",
  "lith-macros",
  "lith-runtime",
  "parking_lot",
@@ -1634,6 +1635,16 @@ dependencies = [
  "tokio-util",
  "webpki-roots",
  "zstd",
+]
+
+[[package]]
+name = "lith-jni-rt"
+version = "0.1.0"
+dependencies = [
+ "lith-core",
+ "lith-macros",
+ "parking_lot",
+ "tokio",
 ]
 
 [[package]]

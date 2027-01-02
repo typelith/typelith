@@ -9,6 +9,7 @@ import type { MobileCliHost } from "../commands/mobile.ts";
 import type { NativeRequirements } from "../project/app-modules.ts";
 import { ANDROID_ABI, ANDROID_API, androidFirmware, androidJar, jdkTool, MEDIA_CONFIG, sdkTool, weaveCallbacks } from "./mobile.ts";
 import { readZip } from "../../bindgen/jvm/jvm-class.ts";
+import { CALLBACK_CLASS } from "./jni-class.gen.ts";
 
 /** compileSdk / targetSdk of the firmware (it uses the API 33 predictive-back and API 30 insets classes behind SDK_INT checks). */
 export const ANDROID_COMPILE_SDK = 35;
@@ -115,6 +116,9 @@ export async function buildFirmwareDex(host: ApkHost, prefix: string | undefined
   host.removeDir(classes);
   host.mkdirp(classes);
   await must(host, "javac (firmware)", jdkTool(host, "javac"), ["--release", "8", "-proc:none", "-nowarn", "-classpath", compileJar, "-d", classes, ...firmwareSources]);
+  // the class that `jni` of lith:ffi needs, which a desktop gets at run time
+  host.mkdirp(host.join(classes, "lith", "ffi"));
+  host.writeFile(host.join(classes, "lith", "ffi", "Callback.class"), Uint8Array.fromBase64(CALLBACK_CLASS));
   // d8 reads a jar, so nested classes (Outer$Inner) need no listing
   const jar = host.join(dir, "firmware.jar");
   await must(host, "jar (firmware)", jdkTool(host, "jar"), ["cf", jar, "-C", classes, "."]);

@@ -1975,6 +1975,7 @@ dependencies = [
  "lith-hot",
  "lith-intl-rt",
  "lith-io",
+ "lith-jni-rt",
  "lith-macros",
  "lith-runtime",
  "parking_lot",
@@ -2272,6 +2273,16 @@ dependencies = [
  "lith",
  "lith-core",
  "parking_lot",
+]
+
+[[package]]
+name = "lith-jni-rt"
+version = "0.1.0"
+dependencies = [
+ "lith-core",
+ "lith-macros",
+ "parking_lot",
+ "tokio",
 ]
 
 [[package]]

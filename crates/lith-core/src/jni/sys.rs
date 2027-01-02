@@ -145,6 +145,12 @@ impl Env {
         unsafe { (self.fns().DeleteGlobalRef)(self.0, o) }
     }
     /// # Safety
+    /// `o` must be null or a live reference in this VM.
+    pub unsafe fn new_local(self, o: jobject) -> jobject {
+        // SAFETY: `self` is a live `JNIEnv*` and caller guarantees `o`.
+        unsafe { (self.fns().NewLocalRef)(self.0, o) }
+    }
+    /// # Safety
     /// `o` must be a local reference of this thread with no remaining users.
     pub unsafe fn delete_local(self, o: jobject) {
         // SAFETY: `self` is a live `JNIEnv*` and caller guarantees `o` is a live local reference of this thread.
@@ -190,6 +196,62 @@ impl Env {
         unsafe {
             call_a!(self.fns(), self.0, kind, obj, m, args.as_ptr(), [CallObjectMethodA, CallBooleanMethodA, CallByteMethodA, CallCharMethodA, CallShortMethodA, CallIntMethodA, CallLongMethodA, CallFloatMethodA, CallDoubleMethodA, CallVoidMethodA])
         }
+    }
+    /// `CallNonvirtual<kind>MethodA(obj, class, m, args)`: the implementation of `class`, whatever `obj` overrides.
+    /// # Safety
+    /// As [`Env::call`], and `m` must be a method of the live class `class`, of which `obj` is an instance.
+    pub unsafe fn call_nonvirtual(self, kind: u8, obj: jobject, class: jclass, m: jmethodID, args: &[jvalue]) -> jvalue {
+        // SAFETY: `self` is a live `JNIEnv*`; caller guarantees that receiver, class, method, arguments and kind agree.
+        unsafe {
+            let (t, e, a) = (self.fns(), self.0, args.as_ptr());
+            match kind {
+                b'L' => jvalue { l: (t.CallNonvirtualObjectMethodA)(e, obj, class, m, a) },
+                b'Z' => jvalue { z: (t.CallNonvirtualBooleanMethodA)(e, obj, class, m, a) },
+                b'B' => jvalue { b: (t.CallNonvirtualByteMethodA)(e, obj, class, m, a) },
+                b'C' => jvalue { c: (t.CallNonvirtualCharMethodA)(e, obj, class, m, a) },
+                b'S' => jvalue { s: (t.CallNonvirtualShortMethodA)(e, obj, class, m, a) },
+                b'I' => jvalue { i: (t.CallNonvirtualIntMethodA)(e, obj, class, m, a) },
+                b'J' => jvalue { j: (t.CallNonvirtualLongMethodA)(e, obj, class, m, a) },
+                b'F' => jvalue { f: (t.CallNonvirtualFloatMethodA)(e, obj, class, m, a) },
+                b'D' => jvalue { d: (t.CallNonvirtualDoubleMethodA)(e, obj, class, m, a) },
+                _ => { (t.CallNonvirtualVoidMethodA)(e, obj, class, m, a); jvalue { j: 0 } }
+            }
+        }
+    }
+    /// The class of `bytes` in `loader`; null with an exception pending when the VM refuses it. The VM verifies the code.
+    /// # Safety
+    /// `loader` must be a live class loader.
+    pub unsafe fn define_class(self, name: &str, loader: jobject, bytes: &[u8]) -> jclass {
+        let n = cstr(name);
+        // SAFETY: `self` is a live `JNIEnv*`, `n` is NUL-terminated and the VM copies `bytes`.
+        unsafe { (self.fns().DefineClass)(self.0, n.as_ptr(), loader, bytes.as_ptr().cast(), bytes.len() as jsize) }
+    }
+    /// Makes `t` the pending exception, for a native that returns to Java.
+    /// # Safety
+    /// `t` must be a live `java.lang.Throwable`.
+    pub unsafe fn throw(self, t: jthrowable) {
+        // SAFETY: `self` is a live `JNIEnv*` and caller guarantees `t`.
+        unsafe { (self.fns().Throw)(self.0, t) };
+    }
+    /// # Safety
+    /// `o` must be a live object.
+    pub unsafe fn object_class(self, o: jobject) -> jclass {
+        // SAFETY: `self` is a live `JNIEnv*` and caller guarantees `o`.
+        unsafe { (self.fns().GetObjectClass)(self.0, o) }
+    }
+    /// The id of a `java.lang.reflect.Method`.
+    /// # Safety
+    /// `method` must be a live `java.lang.reflect.Method`.
+    pub unsafe fn id_of_reflected(self, method: jobject) -> jmethodID {
+        // SAFETY: `self` is a live `JNIEnv*` and caller guarantees `method`.
+        unsafe { (self.fns().FromReflectedMethod)(self.0, method) }
+    }
+    /// The `java.lang.reflect.Method` of an instance method.
+    /// # Safety
+    /// `m` must be an instance method of the live class `class`.
+    pub unsafe fn to_reflected(self, class: jclass, m: jmethodID) -> jobject {
+        // SAFETY: `self` is a live `JNIEnv*` and caller guarantees `class` and `m`.
+        unsafe { (self.fns().ToReflectedMethod)(self.0, class, m, false) }
     }
     /// `CallStatic<kind>MethodA(class, m, args)`.
     /// # Safety

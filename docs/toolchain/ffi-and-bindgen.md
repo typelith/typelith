@@ -1,11 +1,12 @@
 # FFI and bindgen
 
-This document describes the ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons and D-Bus, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
+This document describes the ways a program reaches native code: `lith:ffi` for C libraries, Node-API addons, D-Bus and Java, and native modules in Rust with `lith bindgen` for platform APIs. It is for people who bind native code.
 
 | Way | Use for | Checked at compile time |
 | --- | --- | --- |
 | `lith:ffi` with a definitions table | An existing C library | Signature shape only |
 | `dbus` of `lith:ffi` | A service on a D-Bus | The types of each signature |
+| `jni` of `lith:ffi` | Classes of Java or Android, and a jar | The types of each signature |
 | `lith:ffi` with a Node-API addon | An existing `.node` file | The export types you write |
 | Native module (Rust) | New capabilities with safe code | Declarations generated from Rust |
 | `lith bindgen` | Platform SDKs (Swift, Android, WinRT, D-Bus, C headers) | Generated from the SDK's metadata |
@@ -108,6 +109,91 @@ Signatures are those of D-Bus, as string literals. The types of arguments and re
 - **Release.** Everything is released with `using`, and when it is collected. An exported object is the exception: it stays, and keeps the program running, until it is disposed of or the connection ends.
 
 `lith bindgen dbus <xml> --ffi --roots <names>` writes a class for each interface, over the same functions. A program that does not use `dbus` contains none of it. `tests/dbus/tour.ts` is a longer example.
+
+## `lith:ffi`: Java
+
+`jni` calls the classes of a Java VM, and makes objects that Java calls.
+
+```ts
+import { jni } from "lith:ffi";
+
+jni.start(); // on a desktop: { classPath: ["lib/barcodes.jar"] } adds jars
+
+const max = jni.find("java.lang.Math").staticMethod("max", { arguments: ["int", "int"], return: "int" });
+console.log(max(3, 4)); // 4
+
+const ArrayList = jni.find("java.util.ArrayList");
+const create = ArrayList.constructorMethod({ arguments: [] });
+const add = ArrayList.method("add", { arguments: ["java.lang.Object"], return: "boolean" });
+const sort = ArrayList.method("sort", { arguments: ["java.util.Comparator?"], return: "void" });
+
+using fruit = create();
+for (const name of ["cherry", "fig"]) add(fruit, name);
+using byLength = jni.find("java.util.Comparator").implement({
+  compare: {
+    arguments: ["java.lang.Object", "java.lang.Object"], return: "int",
+    call(a, b) { return a.as("java.lang.String").length - b.as("java.lang.String").length; },
+  },
+});
+sort(fruit, byLength);
+console.log(fruit.toString()); // [fig, cherry]
+
+const parse = jni.find("java.lang.Integer").staticMethod("parseInt", { arguments: ["java.lang.String"], return: "int" });
+try {
+  parse("seven");
+} catch (e) {
+  if (e instanceof jni.JavaException) console.log(e.name); // java.lang.NumberFormatException
+}
+```
+
+`jni.start()` loads the VM of `JAVA_HOME`, else of the `java` on the `PATH`, and a process can do that once. An application for Android has a VM and does not call it. `jni.running()` says whether there is one. Without one every call is an error that says what to do. `find`, `method` and `field` look nothing up before the first use, so they can stand at the top of a file.
+
+Types are written as in Java, as string literals, with the binary name of a class: `java.util.Map$Entry`. The types of arguments and results follow from them:
+
+| Java | TypeScript |
+| --- | --- |
+| `boolean`, and `byte`, `short`, `int`, `float`, `double` | `boolean`, `number` |
+| `long` | `bigint`; arguments also take safe integers |
+| `char`, `java.lang.String` | `string` |
+| `java.lang.Integer` and the other classes for primitives | as the primitive |
+| `byte[]`, `short[]`, `int[]`, `float[]`, `double[]` | `Uint8Array`, `Int16Array`, `Int32Array`, `Float32Array`, `Float64Array` |
+| `char[]`; `boolean[]`, `long[]`, `T[]` | `string`; array |
+| any other class | `jni.JavaObject`, with the names of its classes as the type argument |
+| a type with `?`, such as `java.lang.String?` | the same, or `null` |
+
+- **Null.** A value is null only where the type says so with `?`. Null that comes for another type is a `TypeError`.
+- **Objects.** An object has the class that it was declared with, and `java.lang.Object`. `as("java.util.List")` gives it another class that it has, and `as("java.lang.String")` or `as("int")` the value that it stands for. An object of a wrong class is a `TypeError`, also when the types were evaded. A string, a boolean and a bigint can be given for a `java.lang.Object`; a number needs its class: `jni.box("java.lang.Integer", 5)`.
+- **Arrays** are copied. For an array that Java fills, make one with `jni.box("byte[]", new Uint8Array(1024))`, pass that, and read it with `as("byte[]")`.
+- **Members.** `constructorMethod`, `method` and `staticMethod` give functions; that of a method takes the object first. `field` and `staticField` give `get` and `set`.
+- **Exceptions.** An exception of Java is a `jni.JavaException`: `name` is its class, `message` its message, `javaStack` what `printStackTrace` prints, and `cause` its cause. An error that a function of the program throws to Java comes out of the outer call as the same object.
+- **Threads.** A call runs on the thread of the program, which waits for it. With `thread: "pool"` it runs on another thread and returns a promise: use that for everything that can block. With `thread: "main"` it runs on the main thread of Android, which windows and views need.
+- **Release.** Objects are released with `using`, with `close`, and when they are collected.
+
+### Java calls the program
+
+`implement` makes an object with functions for the methods of an interface. A method without a function does what the interface itself does. `extend` makes a class that extends another one; `create` makes its objects, and each function gets the object first. `superMethod` calls a method as the parent has it:
+
+```ts
+const superAdd = ArrayList.superMethod("add", { arguments: ["java.lang.Object"], return: "boolean" });
+using Loud = ArrayList.extend({
+  arguments: [], // of the constructor
+  methods: {
+    add: { arguments: ["java.lang.Object"], return: "boolean", call(self, item) { return superAdd(self, item.toString() + "!"); } },
+  },
+});
+using words = Loud.create();
+add(words, "hello");
+console.log(words.toString()); // [hello!]
+```
+
+- **On which thread.** A function always runs on the thread of the program. When Java calls it there, inside a call of the program, it runs at once. Any other thread waits for the program to get to it.
+- **How long.** Such a thread waits 5 seconds, or as long as `timeout` beside `call` says. Then it gets the value of `otherwise`, else a `java.lang.IllegalStateException`, and a warning is printed. This is also what ends the wait when the program is itself inside a call that waits for that thread; give that call `thread: "pool"`. A `void` method with `timeout: 0` does not hold up its caller at all.
+- **Exceptions.** A `jni.JavaException` that a function throws is an exception of that class for Java: `throw new jni.JavaException("java.io.IOException", "no disk")`. Any other error is a `java.lang.RuntimeException`.
+- **Two methods of one name** have different keys, and `name` has the name of the method.
+- **Release.** The functions live until `close` or `using`, or until neither the program nor Java uses the object. After `close`, Java gets a `java.lang.IllegalStateException`. They do not keep the program running; `ref()` does, until `unref()` or `close`.
+- **Android.** `implement` works as on a desktop. `extend` does not yet: Android takes no new classes at run time, and the build does not make them. Write the class in Java there, let it call an interface, and `implement` that interface.
+
+`lith bindgen android <jar> --ffi --roots <names>` writes a class for each Java class, over the same functions, for a jar of any kind. It does not read Kotlin metadata. A program that does not use `jni` contains none of it. `tests/jni/tour.ts` is a longer example.
 
 ## `lith:ffi`: Node-API addons
 
@@ -271,7 +357,7 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | C headers (through Clang's JSON AST) | `lith bindgen c <header> --library <lib> --platform <os>` |
 | Swift interfaces | `lith bindgen swift <interface> --platform ios\|macos` |
 | D-Bus introspection XML | `lith bindgen dbus <xml> --ffi`; without `--ffi` for the Transport of `@typelith/bindgen-dbus` |
-| JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>` |
+| JVM class files, with Kotlin metadata | `lith bindgen android <jar\|aar\|class>`; with `--ffi` for any jar, over `jni` |
 | Windows metadata | `lith bindgen winmd <winmd>` |
 | A prepared declaration IR | `lith bindgen ir <json>` |
 

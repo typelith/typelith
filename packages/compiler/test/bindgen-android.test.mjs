@@ -523,3 +523,41 @@ test("--weave takes a superclass's implementation over an interface's declaratio
   const owner = klass("p/C", ACC.PUBLIC | ACC.ABSTRACT, "p/P", [member(ACC.PUBLIC, "<init>", "()V"), member(ACC.PUBLIC | ACC.ABSTRACT, "go", "()V")], ["p/I"]);
   assert.deepEqual(weave([face, grand, parent, owner], "C").specs, ["p/C#go()V"]);
 });
+
+test("--ffi writes classes over `jni` of lith:ffi", async () => {
+  using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-jni-ffi-"));
+  const root = tmp.path, { lith, messages } = host(root);
+  const args = ["bindgen", "android", join(ANDROID, "sensors.aar"), "--ffi", "--roots", "Sensors,Sensors$Listener,Sensors$Accuracy", "-o", root];
+  assert.equal(await lith(args), 0, messages.join(""));
+  const code = readFileSync(join(root, "android.gen.ts"), "utf8");
+  for (const line of [
+    // a constant, fields, and what @NonNull says
+    "  static readonly MAX_LISTENERS: number = 3;",
+    "  static set tag(value: string | null) { $Sensors_tag.set(value); }",
+    "  get createdAt(): bigint { return $Sensors_createdAt.get(this); }",
+    "  static create(name: string): Sensors { return new Sensors($Sensors_create(name)); }",
+    "  static createStringInt(name: string, rate: number): Sensors { return new Sensors($Sensors_createStringInt(name, rate)); }",
+    "  static lastUnit(): string | null { return $Sensors_lastUnit(); }",
+    "  counts(): jni.Instance<\"java.util.Map\"> | null { return $Sensors_counts(this); }",
+    "  static pick(a: jni.Input<\"java.lang.Object\"> | null): jni.Instance<\"java.lang.Object\"> | null { return $Sensors_pick(a); }",
+    "  snapshot(): Uint8Array { return $Sensors_snapshot(this); }",
+    // the thread of @UiThread, a class among the roots, and a name that every object has
+    'const $Sensors_showPanel = $Sensors.staticMethod("showPanel", { arguments: ["java.lang.String"], return: "void", thread: "main" });',
+    "  static showPanel(title: string): Promise<void> { return $Sensors_showPanel(title); }",
+    "  accuracy(): Sensors_Accuracy { return new Sensors_Accuracy($Sensors_accuracy(this)); }",
+    "  static get HIGH(): Sensors_Accuracy { return new Sensors_Accuracy($Sensors_Accuracy_HIGH.get()); }",
+    "  static values(): (Sensors_Accuracy | null)[] | null { return $Sensors_Accuracy_values()?.map(v => Sensors_Accuracy.$of(v)) ?? null; }",
+    "  close_(): void { $Sensors_close_(this); }",
+    // a listener
+    "    onReading(value: number, unit: string, accuracy: Sensors_Accuracy): void;",
+    "        call(value, unit, accuracy) { methods.onReading(value, unit, new Sensors_Accuracy(accuracy)); } },",
+  ]) assert.ok(code.includes(line + "\n"), line);
+  assert.equal(await lith([...args, "--members", "Sensors=units"]), 0, messages.join(""));
+  assert.doesNotMatch(readFileSync(join(root, "android.gen.ts"), "utf8"), /snapshot|threshold/);
+  for (const [more, said] of [[["--members", "Sensors=typo"], /no member typo/], [["--weave", "Sensors"], /--ffi takes/], [["--jni-out", root], /--ffi takes/]]) {
+    messages.length = 0;
+    assert.equal(await lith([...args, ...more]), 2);
+    assert.match(messages.join(""), said);
+  }
+  assert.equal(existsSync(join(root, "runtime")), false);
+});

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { writeAppBundle } from "../src/driver/commands/mobile.ts";
 import { buildApk, buildFirmwareDex, finishApkBuild, neededLibraries, signingKeystore, weaveBundle, writeStoredZip } from "../src/driver/packaging/apk.ts";
+import { callbackClass } from "../../std/src/lith/jni-class.ts";
 import { readZip } from "../src/bindgen/jvm/jvm-class.ts";
 import { JvmFormatError } from "../src/util/jvm-signature.ts";
 import { parseAppConfig } from "../src/driver/project/lith-config.ts";
@@ -283,13 +284,14 @@ test("a failing SDK tool fails the build naming the tool and its output", async 
 });
 
 test("the firmware is compiled against android-35 and dexed from a jar; the debug key is generated once, locally", async () => {
-  const { host, calls } = recorder();
+  const { host, calls, written } = recorder();
   const dex = await buildFirmwareDex(host, undefined, "w", ["fw/A.java", "fw/B.java"]);
   assert.equal(dex, "w/host-dex/classes.dex");
   // the classes of an earlier build go first: jar packs the whole directory
   assert.deepEqual(calls.shift(), ["removeDir", "w/firmware-classes"]);
   assert.deepEqual(calls.map(c => c[0]), ["/jdk/bin/javac", "/jdk/bin/jar", "d8"]);
   assert.ok(calls[0].includes("/sdk/platforms/android-35/android.jar") && calls[0].includes("fw/A.java"));
+  assert.deepEqual(written.get("w/firmware-classes/lith/ffi/Callback.class"), callbackClass(), "the class of `jni` of lith:ffi is among them, and current (node tools/gen.mjs --only jni-class)");
   await assert.rejects(() => buildFirmwareDex(host, undefined, "w", []), /firmware sources/);
   const fresh = recorder();
   fresh.host.exists = () => false;

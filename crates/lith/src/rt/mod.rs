@@ -144,6 +144,8 @@ extern crate lith_bytes_rt;
 // lith:ffi's entries are in lith-core (kernel/ffi_exports.rs): they call unsafe fns.
 #[cfg(feature = "ffi")]
 extern crate lith_bus_rt;
+#[cfg(feature = "ffi")]
+extern crate lith_jni_rt;
 #[cfg(all(feature = "fs", feature = "tokio"))]
 mod fs;
 #[cfg(all(feature = "fs", feature = "tokio"))]

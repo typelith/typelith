@@ -444,6 +444,78 @@ declare module "lith:internal:system" {
     readonly id: number;
     writable(): (WritableStream<Uint8Array> | undefined);
   }
+  export class JniCall {
+    private constructor();
+    answer(result: JniValues): void;
+    method(): number;
+    object(): number;
+    throw(exception: JniObject): void;
+    values(): JniValues;
+  }
+  export class JniCallback {
+    private constructor();
+    close(): void;
+    id(): number;
+    implement(of: JniClass, failed: JniValues): (JniObject | undefined);
+    object(): JniObject;
+  }
+  export class JniClass {
+    private constructor();
+    static define(name: string, bytes: (ArrayBuffer | Uint8Array), failed: JniValues): (JniClass | undefined);
+    static find(name: string, failed: JniValues): (JniClass | undefined);
+    member(name: string, descriptor: string, kind: number, failed: JniValues): (JniMember | undefined);
+    object(): JniObject;
+  }
+  export class JniFunctions {
+    add(name: string, descriptor: string, patience: number, otherwise: JniValues): void;
+    constructor();
+  }
+  export class JniInbox {
+    private constructor();
+    handler(of: JniClass, functions: JniFunctions, extend: boolean, failed: JniValues): (JniCallback | undefined);
+    keepRunning(keep: boolean): void;
+    static open(class_file: (ArrayBuffer | Uint8Array), receive: (value: number) => void, failed: JniValues): (JniInbox | undefined);
+    take(ticket: number): (JniCall | undefined);
+  }
+  export class JniMember {
+    private constructor();
+    call(values: JniValues, receive: unknown): void;
+    callElsewhere(values: JniValues, main: boolean): Promise<JniValues>;
+  }
+  export class JniObject {
+    private constructor();
+    className(): string;
+    close(): void;
+    convert(descriptor: string): JniValues;
+    exception(): JniValues;
+    isSame(other: JniObject): boolean;
+    static make(values: JniValues, descriptor: string): JniObject;
+  }
+  export class JniValues {
+    boolean(): boolean;
+    elements(): Uint8Array;
+    list(): number;
+    long(): bigint;
+    constructor();
+    number(): number;
+    object(): JniObject;
+    putBoolean(value: boolean): void;
+    putElements(value: (ArrayBuffer | Uint8Array)): void;
+    putList(count: number): void;
+    putLong(value: bigint): void;
+    putNull(): void;
+    putNumber(value: number): void;
+    putObject(object: JniObject): void;
+    putText(value: string): void;
+    takeNull(): boolean;
+    text(): string;
+    threw(): boolean;
+  }
+  export class JniVm {
+    private constructor();
+    static running(): boolean;
+    static start(home: string, class_path: Array<string>, options: Array<string>): void;
+  }
   export class LegacyDecoder {
     private constructor();
     decode(data: (ArrayBuffer | Uint8Array), stream: boolean): (string | undefined);

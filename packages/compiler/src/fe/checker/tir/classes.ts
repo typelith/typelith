@@ -10,14 +10,14 @@
 // not capture locals of that function (TSS1010).
 import * as q from "lith:native:checker";
 import {
-  baseTypesOf, body, combinedNodeFlags, declarations, declaredType, expression, hasModifier, heritageClause, heritageTypes, initializer, isAssignable, isEntityName, isSuperCall, kind, members as membersOf, modifierFlags,
+  aliased, baseTypesOf, body, combinedNodeFlags, declarations, declaredType, expression, hasModifier, heritageClause, heritageTypes, initializer, isAssignable, isEntityName, isSuperCall, kind, members as membersOf, modifierFlags,
   modifiers, nodeFlags, nodeName, parameters, parent, pos, propertyOf, signatureOf, staticBlock, statements, symbolAt, symbolFlags, symbolName, text, typeAt, typeFlags, typeNode, typeOfSymbol, typeSymbol, undefinedType, valueDeclaration,
   type Node, type Sym, type Type,
 } from "../checker.gen.ts";
 import {
   K_ClassDeclaration, K_ClassStaticBlockDeclaration, K_Constructor, K_Decorator, K_ExpressionStatement, K_ExtendsKeyword, K_GetAccessor, K_Identifier, K_MethodDeclaration, K_PrivateIdentifier, K_PropertyAccessExpression,
   K_PropertyDeclaration, K_SemicolonClassElement, K_SetAccessor, MF_Abstract, MF_Accessor, MF_Ambient, MF_ParameterPropertyModifier, MF_Private, MF_Protected, MF_Readonly, MF_Static, NF_Ambient,
-  SF_Alias, SF_Class, TF_Undefined, TF_Unknown, TF_Void,
+  SF_Alias, SF_Class, SF_ValueModule, TF_Undefined, TF_Unknown, TF_Void,
 } from "../flags.gen.ts";
 import {
   ASSERT_AS, HK_BLOCK, HK_EXPR_STMT, HK_LIT_BOOL, HK_LIT_UNDEF, HK_OBJ_ACCESSOR, HK_OBJ_PROP, HK_PROP, HK_RETURN, HK_THIS, TK_ASSIGN, TK_CLASS_EXPR, TK_DECORATOR, TK_FN_EXPR, TK_IDENT, TK_TYPE_ASSERT,
@@ -90,8 +90,13 @@ export function baseClassRef(w: Writer, base: Node): number {
   const c = w.u.c, sym = symbolAt(c, expression(base));
   const ref = sym && symbolFlags(sym) & (SF_Class | SF_Alias) ? w.refOf(sym) : 0;
   if (ref !== 0) return ref;
-  const t = typeAt(c, base), d = t && typeSymbol(t) ? valueDeclaration(typeSymbol(t)) : 0 as Node;
-  return w.refs.get(d) ?? 0;
+  const t = typeAt(c, base), d = t && typeSymbol(t) ? valueDeclaration(typeSymbol(t)) : 0 as Node, own = w.refs.get(d);
+  if (own !== undefined) return own;
+  // `extends ns.Base`: nothing here imports the class itself
+  const e = expression(base), of = kind(e) === K_PropertyAccessExpression ? symbolAt(c, expression(e)) : 0 as Sym, module = of && symbolFlags(of) & SF_Alias ? aliased(c, of) : of;
+  if (!sym || (symbolFlags(sym) & SF_Class) === 0 || !module || (symbolFlags(module) & SF_ValueModule) === 0) return 0;
+  const key = w.moduleOfSymbol(module, e), [as, type] = w.importedAs(sym);
+  return key === "" ? 0 : w.importRef(key, text(nodeName(e)), as, type);
 }
 /** The expression names a class statically: an identifier, or a class in a namespace. */
 function namesClass(w: Writer, e: Node): boolean {

@@ -6,8 +6,9 @@ import { emitTs, RUNTIME_FILES, vendoredRuntime } from "./emit-ts.ts";
 import { IrError, ScopeNamer, Unsupported, parseIr, memberId, type Ir } from "./ir.ts";
 import { emitDBusExportDecls, emitDBusTable, lowerDBus, type DBusLowered } from "./dbus/dbus-lower.ts";
 import { chosen, emitDBusClasses, type DBusClasses } from "./dbus/dbus-emit.ts";
-import { DBusXmlError, parseIntrospection, type DInterface } from "./dbus/dbus-xml.ts";
+import { DBusXmlError, parseIntrospection } from "./dbus/dbus-xml.ts";
 import { emitJni, emitJniModule } from "./jvm/jni-emit.ts";
+import { emitJavaClasses, type JavaClasses } from "./jvm/jvm-emit.ts";
 import { readClasses, type ClassFile } from "./jvm/jvm-class.ts";
 import { JvmFormatError } from "../util/jvm-signature.ts";
 import { lowerJvm, needsMainRelease } from "./jvm/jvm-lower.ts";
@@ -58,6 +59,8 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
                        [--members <class>=<member,…>]… [--cast <class>.<method>=<target class>]…
                        [--weave <abstract class>]… [--listener <class>.<add method>=<remove method>]…
                        [--jvm-class <internal name>]… adds a JVM class used by the implementation outside the projected API.
+  lith bindgen android <.jar|.aar|.class> --ffi --roots <name,…> [--members <class>=<member,…>]… [-o <output directory>] [--name <file.gen.ts>]
+      Writes only <file>.gen.ts, with a class for each root over jni of lith:ffi: no Transport, no call table and no runtime. Kotlin metadata is not read.
       Projects from JVM class files (including Kotlin @kotlin.Metadata nullability / suspend / properties / companion): the same .gen.ts and other outputs, plus the JNI
       call table <jni-out>/<module>.gen.jni.json (read by the generic Call*MethodA dispatcher of lith-core; jni-out defaults to <output directory>/android) and, with the same text,
       <file>.jni.gen.ts (JNI_TABLE, passed to AndroidTransport of @typelith/bindgen-android);
@@ -194,7 +197,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     else if ((frontend === "swift" || frontend === "c") && a === "--platform") platform = value();
     else if (frontend !== "ir" && a === "--module") module = value();
     else if (frontend === "dbus" && a === "--export-decls") exportDecls = true;
-    else if (frontend === "dbus" && a === "--ffi") ffi = true;
+    else if ((frontend === "dbus" || frontend === "android") && a === "--ffi") ffi = true;
     else if (frontend === "android" && a === "--jni-out") nativeOut = value();
     else if ((frontend === "android" || frontend === "winmd" || frontend === "dbus" || frontend === "swift") && (a === "--members" || a === "--members-file")) {
       const source = value();
@@ -332,6 +335,12 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   } else if (frontend === "android") {
     const base = (input.split(/[\\/]/).pop() ?? input).replace(/\.(jar|aar|class)$/, "");
     const classes = parseInput(path, () => readClasses(host.readFile(path), path));
+    if (ffi) {
+      if (kind !== undefined || nativeOut !== undefined || casts.size + weaves.length + listeners.length + extraClasses.length + projected.size > 0)
+        throw new BindgenUsageError("bindgen android: --ffi takes --roots, --members, --name, --package and -o only");
+      const names = roots.map(r => findClass(classes, r, `--roots ${r}`).name), narrowed = narrowMembers(classes, members, mainOwners);
+      return writeClasses(host, "android", out, packageMode, name ?? "android.gen.ts", () => emitJavaClasses(narrowed, names.map(n => narrowed.find(c => c.name === n)!)));
+    }
     const shims = new Map<string, readonly string[]>();
     const woven: ClassFile[] = [];
     for (const owner of weaves) {
@@ -361,7 +370,7 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     if (ffi) {
       if (exportDecls || kind !== undefined) throw new BindgenUsageError("bindgen dbus: --ffi does not go with --export-decls or --kind");
       const named = roots;
-      return parseInput(path, () => writeDBusClasses(host, out, packageMode, name ?? "linux.gen.ts", interfaces, named, projected));
+      return parseInput(path, () => writeClasses(host, "dbus", out, packageMode, name ?? "linux.gen.ts", () => emitDBusClasses(chosen(interfaces, named), projected)));
     }
     const classOf = (i: string): string => i.slice(i.lastIndexOf(".") + 1);
     if (module === undefined) {
@@ -466,9 +475,10 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   return 0;
 }
 
-function writeDBusClasses(host: BindgenHost, out: string, packageMode: boolean, name: string, interfaces: readonly DInterface[], roots: readonly string[], members: ReadonlyMap<string, ReadonlySet<string>>): number {
-  let classes: DBusClasses;
-  try { classes = emitDBusClasses(chosen(interfaces, roots), members); } catch (e) { throw e instanceof Unsupported ? new IrError("bindgen dbus: " + e.message) : e; }
+/** The one file of `--ffi`. */
+function writeClasses(host: BindgenHost, source: string, out: string, packageMode: boolean, name: string, emit: () => DBusClasses | JavaClasses): number {
+  let classes: DBusClasses | JavaClasses;
+  try { classes = emit(); } catch (e) { throw e instanceof Unsupported ? new IrError(`bindgen ${source}: ${e.message}`) : e; }
   const dir = host.resolvePath(out), gen = packageMode ? host.join(dir, "src", "gen") : dir, file = host.join(gen, name);
   host.mkdirp(gen);
   host.writeFile(file, classes.code);

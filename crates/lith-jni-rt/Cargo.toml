@@ -1,0 +1,20 @@
+[package]
+name = "lith-jni-rt"
+description = "Java system module exports (jni of lith:ffi) for the core shard"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+parking_lot = "0.12"
+tokio = { version = "1.54", default-features = false, features = ["sync"] }
+lith-core = { path = "../lith-core", default-features = false, features = ["rt", "tokio", "ffi"] }
+lith-macros = { path = "../lith-macros" }
+
+[lints]
+workspace = true

@@ -1,4 +1,5 @@
-//! The generic Android JNI bridge of `lith bindgen android`. A program's `<Module>.gen.jni.json` tables
+//! Two things: `jni` of `lith:ffi` ([`vm`], [`value`], [`member`], [`callback`], over [`sys`]), and, until the packages leave it,
+//! the rest of this module: the generic Android JNI bridge of `lith bindgen android`. A program's `<Module>.gen.jni.json` tables
 //! (jni-emit.ts) are loaded once; a call names a method id and carries its Bincode-LE arguments, and [`bridge::Bridge`]
 //! performs it by the table's call kind and conversions, caching class GlobalRefs (through the app class loader) and
 //! method / field ids. Callbacks — Java listeners, the main-Looper hop and Kotlin `suspend` continuations — come back
@@ -8,8 +9,12 @@
 //! Compiled on every target (no NDK dependency: the JNI function tables are plain structs of function pointers), so the
 //! dispatcher is tested on a host against a fake env (`fake`, feature `jni-fake` or tests).
 pub mod bridge;
+pub mod callback;
+pub mod member;
 pub mod sys;
 pub mod table;
+pub mod value;
+pub mod vm;
 pub mod wire;
 #[cfg(any(test, feature = "jni-fake"))]
 pub mod fake;
@@ -48,24 +53,9 @@ pub fn current() -> Option<Arc<Bridge>> {
     BRIDGE.read().clone()
 }
 
-struct Attached(Vm);
-impl Drop for Attached {
-    fn drop(&mut self) {
-        self.0.detach();
-    }
-}
-thread_local! {
-    static ATTACHED: std::cell::RefCell<Option<Attached>> = const { std::cell::RefCell::new(None) };
-}
-
 /// The calling thread's env: attached on first use and detached when the thread exits.
 fn env_of(vm: Vm) -> Result<Env, Fail> {
-    if let Some(e) = vm.get_env() {
-        return Ok(e);
-    }
-    let e = vm.attach().ok_or_else(|| Fail::internal("AttachCurrentThread failed"))?;
-    ATTACHED.with(|a| *a.borrow_mut() = Some(Attached(vm)));
-    Ok(e)
+    vm::attached(vm).ok_or_else(|| Fail::internal("AttachCurrentThread failed"))
 }
 
 fn unavailable() -> Fail {

@@ -1,0 +1,17 @@
+a static method: 4
+an object and two overloads: one 2null
+a string, and null: / null
+an array of strings: [ 'a', 'b', 'c' ]
+an array of bytes: Uint8Array(2) [ 195, 169 ]
+a long: 9223372036854775807n
+values as objects: pear 7 java.lang.Integer
+an exception: java.lang.NumberFormatException: For input string: "seven"
+where it was thrown: java.lang.NumberFormatException.forInputString
+an object of another class: TypeError: The object must be java.util.Set, not java.util.ArrayList
+a closed object: TypeError: The Java object is closed
+an interface with a result, on our own thread: [fig, cherry, banana]
+a function that throws: RangeError: these cannot be compared
+the same from a thread pool of Java: answer 1, answer 2
+a library: SEE THE SEA | 3 words, 1 text
+a class that extends it: SEE! SEA!
+the program went on while Java slept: true

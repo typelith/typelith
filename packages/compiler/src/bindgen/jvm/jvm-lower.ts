@@ -16,9 +16,9 @@ export interface Lowered extends Projection<"android"> {
   readonly notes: readonly string[];
 }
 
-const NONNULL = new Set(["Landroidx/annotation/NonNull;", "Landroidx/annotation/RecentlyNonNull;", "Landroid/annotation/NonNull;",
+export const NONNULL = new Set(["Landroidx/annotation/NonNull;", "Landroidx/annotation/RecentlyNonNull;", "Landroid/annotation/NonNull;",
   "Landroid/support/annotation/NonNull;", "Lorg/jetbrains/annotations/NotNull;", "Ljavax/annotation/Nonnull;", "Llombok/NonNull;"]);
-const MAIN = new Set(["Landroidx/annotation/UiThread;", "Landroidx/annotation/MainThread;", "Landroid/annotation/UiThread;",
+export const MAIN = new Set(["Landroidx/annotation/UiThread;", "Landroidx/annotation/MainThread;", "Landroid/annotation/UiThread;",
   "Landroid/annotation/MainThread;", "Landroid/support/annotation/UiThread;", "Landroid/support/annotation/MainThread;"]);
 const PRIM_IR: Readonly<Record<string, string>> = { Z: "bool", B: "i8", C: "u16", S: "i16", I: "i32", J: "i64", F: "f32", D: "f64" };
 const BOXES: Readonly<Record<string, string>> = { "java/lang/Boolean": "Z", "java/lang/Byte": "B", "java/lang/Character": "C",
@@ -47,7 +47,7 @@ export function needsMainRelease(cf: ClassFile): boolean {
   return has(cf.annotations, MAIN) || cf.methods.some(m => (m.access & ACC.PUBLIC) !== 0 && has(m.annotations, MAIN));
 }
 
-const has = (as: readonly Annotation[], set: ReadonlySet<string>): boolean => as.some(a => set.has(a.type));
+export const has = (as: readonly Annotation[], set: ReadonlySet<string>): boolean => as.some(a => set.has(a.type));
 /** Erasure-free JVM spelling of a type (descriptor syntax with generic arguments): what jni-emit.ts reads back. */
 function spell(t: JType): string {
   switch (t.k) {
@@ -691,7 +691,7 @@ function overloads(built: readonly Built[], base: Names): { methods: unknown[]; 
     if (named.has(b)) return;
     const mine = own(b);
     // the first overload has the plain name, unless a base class has it for other parameters
-    let name = i === 0 && fits(b, mine) ? mine : mine + (b.p.field ? "Field" : suffix(b.p.m.desc));
+    let name = i === 0 && fits(b, mine) ? mine : mine + (b.p.field ? "Field" : overloadSuffix(b.p.m.desc));
     if (!isIdent(name)) name = `${name}_`;
     for (let k = 2; taken.has(name) || lease(b, name) || !fits(b, name) || (name !== mine && owned.has(name)); k++) name = `${mine}_${k}`;
     take(b, name);
@@ -728,7 +728,7 @@ interface Pending {
 }
 interface Built { readonly p: Pending; readonly m: Record<string, unknown> }
 const parseArity = (p: Pending): number => (p.field ? (p.base.startsWith("set") ? 1 : 0) : parseMethodType(p.m.desc).params.length);
-function suffix(desc: string): string {
+export function overloadSuffix(desc: string): string {
   const name = (t: JType): string => t.k === "prim" ? PRIM_NAME[t.d] ?? "Void" : t.k === "array" ? name(t.of) + "Array" : t.k === "class" ? simple(t.name).replace(/.*\$/, "") : "Object";
   const ps = parseMethodType(desc).params;
   return ps.length === 0 ? "NoArgs" : ps.map(name).join("");
