@@ -1,5 +1,5 @@
 //! The native keys of `crypto.subtle` (packages/std/src/crypto/subtle*.ts). One entry per algorithm: a program links the ones it names.
-use crate::{invalid, keys, SysError};
+use crate::{invalid, keys, Bytes, OwnedBytes, Pinned, Scope, SysError};
 use lith_crypto::algorithms as alg;
 
 #[lith::class]
@@ -19,25 +19,37 @@ pub struct DerivationKey { key: keys::DerivationKey }
 pub struct PrivateKey { key: keys::PrivateKey }
 lith_core::native_by_value!(MacKey, CipherKey, DerivationKey, PrivateKey);
 
-fn secret(bytes: &[u8]) -> keys::Secret { bytes.to_vec().into() }
+fn secret(bytes: &[u8]) -> keys::Secret { keys::Secret::copy_from_slice(bytes) }
 
 #[lith::methods]
 impl MacKey {
-    pub fn secret(&self) -> Vec<u8> { self.key.secret().to_vec() }
+    #[lith(receiver)]
+    pub fn secret(this: Pinned<MacKey>, scope: &mut Scope<'_>) -> crate::Result<Pinned<Bytes>> {
+        let owned = this.get(scope)?.with(scope, |m| OwnedBytes::copy_zeroizing(m.key.secret()))?;
+        Bytes::from_owned(scope, owned)?.pin()
+    }
     pub fn sign(&self, data: &[u8]) -> Vec<u8> { self.key.sign(data) }
     pub fn verify(&self, data: &[u8], tag: &[u8]) -> bool { self.key.verify(data, tag) }
 }
 
 #[lith::methods]
 impl CipherKey {
-    pub fn secret(&self) -> Vec<u8> { self.key.secret().to_vec() }
+    #[lith(receiver)]
+    pub fn secret(this: Pinned<CipherKey>, scope: &mut Scope<'_>) -> crate::Result<Pinned<Bytes>> {
+        let owned = this.get(scope)?.with(scope, |c| OwnedBytes::copy_zeroizing(c.key.secret()))?;
+        Bytes::from_owned(scope, owned)?.pin()
+    }
     pub fn seal(&self, nonce: &[u8], data: &[u8], aad: &[u8]) -> Result<Vec<u8>, SysError> { self.key.seal(nonce, data, aad).map_err(invalid) }
     pub fn open(&self, nonce: &[u8], data: &[u8], aad: &[u8]) -> Result<Vec<u8>, SysError> { self.key.open(nonce, data, aad).map_err(invalid) }
 }
 
 #[lith::methods]
 impl PrivateKey {
-    pub fn secret(&self) -> Vec<u8> { self.key.secret().to_vec() }
+    #[lith(receiver)]
+    pub fn secret(this: Pinned<PrivateKey>, scope: &mut Scope<'_>) -> crate::Result<Pinned<Bytes>> {
+        let owned = this.get(scope)?.with(scope, |p| OwnedBytes::copy_zeroizing(p.key.secret()))?;
+        Bytes::from_owned(scope, owned)?.pin()
+    }
     pub fn public_key(&self) -> Vec<u8> { self.key.public().to_vec() }
     pub fn sign(&self, data: &[u8]) -> Result<Vec<u8>, SysError> { self.key.sign(data).map_err(invalid) }
 }

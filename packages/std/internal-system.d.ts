@@ -200,11 +200,6 @@ declare module "lith:internal:system" {
     takeStandardOutput(): ReadableStream<Uint8Array>;
     writeChannel(data: Uint8Array): void;
   }
-  export class Cipher {
-    private constructor();
-    open(key: (ArrayBuffer | Uint8Array), nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
-    seal(key: (ArrayBuffer | Uint8Array), nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
-  }
   export class CipherKey {
     private constructor();
     open(nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
@@ -237,11 +232,20 @@ declare module "lith:internal:system" {
   }
   export class Crypto {
     private constructor();
-    static aes128Gcm(): Cipher;
-    static aes256Gcm(): Cipher;
-    static chacha20Poly1305(): Cipher;
-    static ed25519(): SigningAlgorithm;
-    static p256(): SigningAlgorithm;
+    static aes128GcmOpen(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static aes128GcmSeal(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static aes256GcmOpen(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static aes256GcmSeal(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static chacha20Poly1305Open(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static chacha20Poly1305Seal(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static ed25519Generate(): SecretKey;
+    static ed25519PublicKey(key: SecretKey): Uint8Array;
+    static ed25519Sign(key: SecretKey, data: Uint8Array): Uint8Array;
+    static ed25519Verify(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static p256Generate(): SecretKey;
+    static p256PublicKey(key: SecretKey): Uint8Array;
+    static p256Sign(key: SecretKey, data: Uint8Array): Uint8Array;
+    static p256Verify(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
     static randomBytes(length: number): Uint8Array;
     static sha1(): HashAlgorithm;
     static sha256(): HashAlgorithm;
@@ -285,7 +289,8 @@ declare module "lith:internal:system" {
   }
   export class EphemeralKey {
     private constructor();
-    agree(peer: (ArrayBuffer | Uint8Array)): Uint8Array;
+    agree(peer: (ArrayBuffer | Uint8Array)): SecretKey;
+    close(): void;
     publicKey(): Uint8Array;
   }
   export class FileDescriptor {
@@ -351,9 +356,12 @@ declare module "lith:internal:system" {
   export class HashAlgorithm {
     private constructor();
     hash(data: (ArrayBuffer | Uint8Array)): Uint8Array;
-    hkdf(key: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): Uint8Array;
+    hkdf(key: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): SecretKey;
+    hkdfSecret(key: SecretKey, salt: Uint8Array, info: Uint8Array, length: number): SecretKey;
     hmac(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array)): Uint8Array;
-    pbkdf2(password: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), iterations: number, length: number): Uint8Array;
+    hmacSecret(key: SecretKey, data: Uint8Array): Uint8Array;
+    pbkdf2(password: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), iterations: number, length: number): SecretKey;
+    pbkdf2Secret(password: SecretKey, salt: Uint8Array, iterations: number, length: number): SecretKey;
     start(): HashState;
   }
   export class HashState {
@@ -719,12 +727,15 @@ declare module "lith:internal:system" {
     takeInput(): WritableStream<Uint8Array>;
     takeOutput(): ReadableStream<Uint8Array>;
   }
-  export class SigningAlgorithm {
+  export class SecretKey {
     private constructor();
-    generate(): Uint8Array;
-    publicKey(key: (ArrayBuffer | Uint8Array)): Uint8Array;
-    sign(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array)): Uint8Array;
-    verify(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    byteLength(): number;
+    close(): void;
+    equals(other: SecretKey): boolean;
+    exportBytes(): Uint8Array;
+    static fromBytes(bytes: Uint8Array): SecretKey;
+    static generate(length: number): SecretKey;
+    length(): number;
   }
   export class SocketConnection {
     private constructor();

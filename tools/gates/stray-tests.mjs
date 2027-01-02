@@ -67,6 +67,10 @@ export function strayTests(root, tree = tracked(root)) {
       const all = named.get(name(p));
       if (!all) continue;
       const near = posix.join(posix.dirname(from), p), tail = '/' + p.replace(/^(\.{0,2}\/)+/, '');
+      if (p.startsWith('.') && tree.includes(near)) {
+        if (near !== from) stray.delete(near);
+        continue;
+      }
       for (const f of all) {
         // A name that several scripts have says which one only with its directory, or beside the quoted name of that directory
         // (a test that copies it whole).

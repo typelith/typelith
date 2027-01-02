@@ -2047,6 +2047,7 @@ dependencies = [
  "rustix",
  "tokio",
  "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]
@@ -2086,8 +2087,8 @@ dependencies = [
  "lith-core",
  "lith-crypto",
  "lith-macros",
+ "parking_lot",
  "ring",
- "zeroize",
 ]
 
 [[package]]

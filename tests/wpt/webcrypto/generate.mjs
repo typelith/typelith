@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import * as reference from "./reference.mjs";
+import * as reference from "../../../packages/host-node/src/lith/crypto.mjs";
 
 const here = import.meta.dirname;
 const manifestPath = join(here, "../../corpus-ext/expected-totals.json");
@@ -73,9 +73,9 @@ function line(kind, alg, t, group, spec, cls) {
     return [[`console.log(${t.tcId}, ${call});`, `${t.tcId} ${answer}`]];
   }
   if (kind === "aead") {
-    const open = `outcome(() => ${alg}.open(${[t.key, t.iv, t.ct + t.tag, t.aad].map(b).join(", ")}))`;
+    const open = `outcome("${t.key}", k => ${alg}.open(k, ${[t.iv, t.ct + t.tag, t.aad].map(b).join(", ")}))`;
     if (cls === "invalid") return [[`console.log(${t.tcId}, ${open});`, `${t.tcId} reject`]];
-    const seal = `outcome(() => ${alg}.seal(${[t.key, t.iv, t.msg, t.aad].map(b).join(", ")}))`;
+    const seal = `outcome("${t.key}", k => ${alg}.seal(k, ${[t.iv, t.msg, t.aad].map(b).join(", ")}))`;
     return [[`console.log(${t.tcId}, ${seal});`, `${t.tcId} accept:${t.ct + t.tag}`],
       [`console.log(${t.tcId}, ${open});`, `${t.tcId} accept:${t.msg}`]];
   }
@@ -98,6 +98,10 @@ function bytes(hex: string): Uint8Array {
 ${kind === "verify" ? `// Any throw counts as a rejection: the contract is that no invalid input verifies.
 function verdict(f: () => boolean): string {
   try { return f() ? "accept" : "reject"; } catch { return "reject"; }
+}` : kind === "aead" ? `function outcome(hex: string, f: (k: SecretKey) => Uint8Array): string {
+  try { using k = SecretKey.from(bytes(hex)); return "accept:" + toHex(f(k)); } catch { return "reject"; }
+}` : kind === "kdf" ? `function outcome(f: () => SecretKey): string {
+  try { using k = f(); const raw = k.exportBytes(); try { return "accept:" + toHex(raw); } finally { raw.fill(0); } } catch { return "reject"; }
 }` : `function outcome(f: () => Uint8Array): string {
   try { return "accept:" + toHex(f()); } catch { return "reject"; }
 }`}
@@ -128,6 +132,7 @@ for (const [file, spec] of Object.entries(targets)) {
       o.imports.add(alg);
       o.imports.add(spec.kind === "mac" ? "hmac" : spec.kind === "kdf" ? "hkdf" : alg);
       if (spec.kind !== "verify") o.imports.add("toHex");
+      if (spec.kind === "aead" || spec.kind === "kdf") o.imports.add("SecretKey");
       for (const [code, answer] of line(spec.kind, alg, t, group, spec, t.result)) { o.lines.push(code); o.expected.push(answer); }
     }
   }

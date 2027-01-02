@@ -37,6 +37,7 @@ cc = "1"
 [dependencies]
 jni-sys = "0.4.1"
 parking_lot.workspace = true
+zeroize = "1"
 libloading = { version = "0.8.9", optional = true }
 lith-abi = { path = "../lith-abi" }
 bytemuck = { version = "1", optional = true }

@@ -66,7 +66,6 @@ async function run({ id, dir, mode }) {
   const env = { ...process.env };
   const reference = [];
   if (id === "sse-ws/events") reference.push("--experimental-eventsource");
-  if (id.startsWith("webcrypto/wyche-") || id === "webcrypto/agreement") reference.push("--import=" + new URL("../webcrypto/reference.mjs", import.meta.url));
   if (reference.length) env.LITH_REF_NODE_OPTIONS = ((env.LITH_REF_NODE_OPTIONS ?? "") + " " + reference.join(" ")).trim();
   const command = mode === "node" ? ["tests/wpt/temporal/check.mjs", dir]
     : ["tools/corpus/corpus-ext.mjs", "--case", basename(dir) + "/probe", "--mode", mode, "--jobs", String(threads)];

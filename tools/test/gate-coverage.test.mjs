@@ -252,11 +252,13 @@ test('a script in a test directory that nothing runs is an error', () => {
     'packages/a/README.md': 'node test/lost.mjs\n',
     'tests/probe/run.sh': '',
     'tests/probe/forgotten.mjs': '',
-    'tools/main.mjs': 'run(); // forgotten.mjs',
+    'tools/helper.mjs': '',
+    'tools/main.mjs': 'import "./helper.mjs";\nrun(); // forgotten.mjs',
+    'tests/ext/helper.mjs': '',
     'package.json': '{"scripts":{"probe":"bash tests/probe/run.sh"}}',
   };
   for (const [path, text] of Object.entries(files)) write(dir.path, path, text);
-  const tree = Object.keys(files), lost = ['packages/a/test/lost.mjs', 'packages/a/test/lost.test.ts', "packages/a/test/other/main.ts", 'packages/a/test/web/twice.mjs', 'tests/probe/forgotten.mjs'];
+  const tree = Object.keys(files), lost = ['packages/a/test/lost.mjs', 'packages/a/test/lost.test.ts', "packages/a/test/other/main.ts", 'packages/a/test/web/twice.mjs', 'tests/ext/helper.mjs', 'tests/probe/forgotten.mjs'];
   assert.deepEqual(strayTests(dir.path, tree), lost);
   assert.throws(() => checkStrayTests(dir.path, tree, {}), /lost\.mjs: nothing runs this script/);
   checkStrayTests(dir.path, tree, { 'by hand': lost });

@@ -4,7 +4,7 @@ This document lists what `crypto.subtle` supports, where it differs from the spe
 
 The semantics (formats, parameters, errors) are in `packages/std/src/crypto/subtle*.ts`. Keys and primitives are in `crates/lith-crypto-rt`, which uses `ring`. It is a crate of its own, so a program that only computes digests does not link HTTP or TLS.
 
-`lith:crypto` is a separate, smaller interface with hashes, AEAD ciphers and key agreement; see the [standard library overview](overview.md).
+`lith:crypto` is a separate, smaller synchronous interface with hashes, `SecretKey`, KDFs, AEAD ciphers, signatures and key agreement; see the [standard library overview](overview.md).
 
 ## Algorithms
 
@@ -64,10 +64,11 @@ await crypto.subtle.importKey("raw", bytes, algorithm, false, ["sign"]);        
 
 ## Key material
 
-- Keys live in native objects and are cleared when the object is released. A `CryptoKey` cannot be constructed and printing it does not show the key.
+- In `lith:crypto`, `SecretKey.from(bytes)` takes over `bytes`: it copies the content into native memory and zeroes the caller's `Uint8Array`. Ciphers and signing take a `SecretKey` only, and `hkdf`, `pbkdf2`, `x25519().agree` and key generation return a `SecretKey`. `close()` (or `using`) clears a `SecretKey` at once, and releasing the object clears it otherwise; any use after closing throws a `TypeError`. `exportBytes()` is the only way out, and the caller clears the returned `Uint8Array`.
+- Keys of `crypto.subtle` and `SecretKey` live in native pages locked against swap (`mlock`, `VirtualLock`) and omitted from core dumps (`MADV_DONTDUMP`) on a best-effort basis, with small keys sharing locked pages. Neither `CryptoKey` nor `SecretKey` can be constructed directly, posted to a `Worker`, or printed to show key bytes (`SecretKey` prints its length only, and `JSON.stringify` throws a `TypeError`).
 - Error messages are fixed text, with at most the algorithm, usage or format name.
-- Not cleared: the expanded key schedules inside `ring`, arrays that the caller passed in, exported results and strings inside a `jwk`.
-- Every decryption failure is the same `OperationError`.
+- Not cleared: what `ring` holds in its own types and stack frames (expanded key schedules, loaded key pairs, `EphemeralPrivateKey`, the temporary PKCS#8 `Document` and seed or scalar during key generation, and the raw shared secret buffer inside `agree_ephemeral`), arrays passed to `crypto.subtle`, `hmac`, `hkdf` or `pbkdf2`, exported results until the caller zeroes them (their backing block is zeroed when released), and JavaScript strings (including strings inside a `jwk` and string keys or passwords): a JavaScript string cannot be cleared in memory, so a password or key that must be cleared has to be handled as bytes (`Uint8Array` or `SecretKey`).
+- Every decryption failure in `crypto.subtle` is the same `OperationError`.
 
 ## Threads
 

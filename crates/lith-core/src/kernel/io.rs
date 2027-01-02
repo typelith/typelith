@@ -11,6 +11,10 @@ impl OwnedBytes {
     pub fn copy_from_slice(data: &[u8]) -> Self {
         Self::from_vec(data.to_vec())
     }
+    /// Exact-capacity external buffer whose release callback volatile-zeroes the bytes before freeing.
+    pub fn copy_zeroizing(data: &[u8]) -> Self {
+        Self(messaging::zeroizing_external_bytes(data))
+    }
     pub fn from_vec(data: Vec<u8>) -> Self {
         // ExternalBytes carries a length but no spare-capacity field.
         Self(messaging::external_bytes(data.into_boxed_slice().into_vec()))

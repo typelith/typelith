@@ -74,3 +74,4 @@ mod post;
 pub use post::lith_post;
 
 pub mod mem_probe;
+pub mod secret;

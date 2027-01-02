@@ -94,7 +94,7 @@ function moduleBlock(specifier, implFile, dts, fileToSpecifier) {
     const comment = inComment || t.startsWith("/*") || t.startsWith("//") || t.startsWith("*");
     inComment = (inComment || t.startsWith("/*")) && !t.includes("*/");
     if (t === "" || t === "export {};") continue;
-    if (!comment && /^import "\.[^"]*";$/.test(t.trim())) continue;
+    if (!comment && /^import (?:type )?(?:\{ __PlatformObject \} from )?"\.[^"]*";$/.test(t.trim())) continue;
     if (comment) {
       out.push("  " + line);
       continue;
@@ -106,6 +106,8 @@ function moduleBlock(specifier, implFile, dts, fileToSpecifier) {
       // has isolatedModules / verbatimModuleSyntax (tsconfig.subset.json does). This affects only editors and the user's own
       // tsc (same types); the compiler reads the implementation and still inlines it as const enum.
       .replace(/^export const enum /, "export enum ")
+      // __PlatformObject has only @internal members; strip the internal marker base from public class declarations.
+      .replace(/\s+extends __PlatformObject\b/, "")
       .replace(/(\bfrom\s+|\bimport\()"([^"]+)"/g, (_, kw, s) => `${kw}"${mapSpecifier(s)}"`);
     for (const m of code.matchAll(/\b__\w+/g)) problems.push(`${specifier}: the public declarations mention the internal name '${m[0]}'`);
     out.push("  " + code);

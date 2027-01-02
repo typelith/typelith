@@ -50,13 +50,13 @@ import { type Entry } from "#db/app";
 import { type Codec } from "lith:serde";
 export type { Format } from "lith:serde";
 export { type User } from "#db/app";
-import { hash, type Algorithm } from "lith:crypto";
-type T = [q.User, Entry, Codec, typeof import("lith:fs")];
+import { hash, type Algorithm, type SecretKey } from "lith:crypto";
+type T = [q.User, Entry, Codec, SecretKey, typeof import("lith:fs")];
 export const digest = hash("sha256", "abc");`;
   const output = plugin.transform(code, file);
   const js = eraseTypes(file, output?.code ?? code);
   assert.equal(js.problem, undefined);
-  assert.doesNotMatch(js.code, /#db|serde|lith:fs|Algorithm/);
+  assert.doesNotMatch(js.code, /#db|serde|lith:fs|Algorithm|SecretKey/);
   assert.match(js.code, /lith:crypto/);
   assert.equal(plugin.transform('import { codec, type Codec, decode, encode, safeDecode } from "lith:serde";', file), null);
   assert.equal(plugin.transform('export { json, json5, cbor, yaml, toml, dotenv, codec as make } from "lith:serde";', file), null);
@@ -114,6 +114,7 @@ test("dynamic imports check the namespace or each requested member", () => {
     'import("lith:crypto").then(c => c.hmac())',
     'import("lith:crypto").then(({hmac}) => hmac())',
   ]) assert.match(errors(code), /lith:crypto hmac /);
+  assert.match(errors('import { SecretKey } from "lith:crypto"'), /lith:crypto SecretKey does not work in a browser/);
   assert.match(errors('const {hash} = await import("lith:crypto"); hash("sha512", "")'), /hash "sha512"/);
   assert.match(errors('send(await import("lith:path"))'), /namespace passed as a value/);
   assert.match(errors('export const ns = await import("lith:path")'), /namespace passed as a value/);

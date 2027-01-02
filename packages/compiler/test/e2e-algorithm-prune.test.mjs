@@ -9,7 +9,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { availableParallelism, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -22,26 +22,27 @@ const execFileAsync = promisify(execFile);
 const cwd = fileURLToPath(new URL("../../../", import.meta.url));
 const SHA1 = /SHA1|sha1_|_sha1/;
 const SHA512 = /SHA384|SHA512|sha512|sha384/;
+const SECRET_KEY = /lithapp_lith_SecretKey_|lith_core[0-9a-z_]*6secret/;
 const pairs = [
   // descriptor objects of lith:crypto (sha256.hash): SHA-1 and SHA-384/512 are separate ring descriptors and block functions;
-  // also verifies cross-family crypto pruning (no ed25519 / p256 / aes symbols).
+  // also verifies cross-family crypto pruning (no ed25519 / p256 / aes / SecretKey symbols).
   {
     pair: "hash",
     families: { "sha1": SHA1, "sha384/512": SHA512 },
     present: /lithapp_lith_Crypto_sha256/,
-    extraAbsent: /ed25519|p256|aes/i,
+    extraAbsent: /ed25519|p256|aes|chacha|poly1305|x25519|lithapp_lith_SecretKey_|lith_core[0-9a-z_]*6secret/i,
   },
-  { pair: "cipher", families: { "aes256-gcm": /AES_256|aes_gcm_init_256|aes256/, "chacha20-poly1305": /chacha|poly1305/i } },
+  { pair: "cipher", families: { "aes256-gcm": /AES_256|aes_gcm_init_256|aes256/, "chacha20-poly1305": /chacha|poly1305/i }, present: SECRET_KEY },
   // ed25519 alone: no P-256 / ECDSA and no X25519 agreement (ed25519 itself uses SHA-512 and the curve25519 field code)
-  { pair: "sign", families: { "p256/ecdsa": /p256|nistz|ecdsa|p384/i, "x25519": /X25519|x25519_scalar|x25519_public|agreement|Crypto_x25519/ } },
+  { pair: "sign", families: { "p256/ecdsa": /p256|nistz|ecdsa|p384/i, "x25519": /X25519|x25519_scalar|x25519_public|agreement|Crypto_x25519/ }, present: SECRET_KEY },
   {
     pair: "compress",
     families: { "brotli": /brotli/i, "zstd": /zstd/i },
     present: /lithapp_lith_Compress_gzip_sync/,
   },
   // name selection: lith:crypto hash / createHash and the Web crypto.subtle.digest
-  { pair: "hashname", families: { "sha1": SHA1, "sha384/512": SHA512 }, node: hashnameNode },
-  { pair: "web-digest", families: { "sha1": SHA1, "sha384/512": SHA512 }, node: (name) => nodeRun(name) },
+  { pair: "hashname", families: { "sha1": SHA1, "sha384/512": SHA512 }, node: hashnameNode, extraAbsent: SECRET_KEY },
+  { pair: "web-digest", families: { "sha1": SHA1, "sha384/512": SHA512 }, node: (name) => nodeRun(name), extraAbsent: SECRET_KEY },
 ];
 
 // What Node prints: hashname-*.ts import lith:crypto, so the same digests come from node:crypto; web-digest-*.ts run in Node as is.
@@ -66,7 +67,7 @@ function buildOnce(name, mode) {
       await buildProgramAsync(["tests/prune/" + name + ".ts", "--jobs", "2", ...(mode === "release" ? ["--release"] : []), "-o", bin], { cwd });
       const output = runProgram(bin, [], { cwd, timeout: 15000 });
       const { stdout: nmOut } = await execFileAsync("nm", [bin], { encoding: "utf8", maxBuffer: 64 << 20 });
-      return { output, symbols: nmOut.split("\n") };
+      return { output, symbols: nmOut.split("\n"), bytes: statSync(bin).size };
     })());
   }
   return inflight.get(key);
@@ -147,5 +148,14 @@ test("prune CompressionStream gzip (release)", async (t) => {
     assert.ok(retained > 0, `missing ${pattern} in stream-all`);
     assert.deepEqual(hits, []);
   }
+});
+
+test("hash-only program links no SecretKey runtime or pool", async (t) => {
+  const hashRel = await buildOnce("hash-one", "release");
+  const cipherRel = await buildOnce("cipher-one", "release");
+  t.diagnostic(`release bytes: hash-one=${hashRel.bytes} cipher-one=${cipherRel.bytes}`);
+  assert.deepEqual(hashRel.symbols.filter((line) => SECRET_KEY.test(line)), []);
+  assert.ok(cipherRel.symbols.some((line) => SECRET_KEY.test(line)));
+  assert.ok(hashRel.bytes < cipherRel.bytes, `hash-one (${hashRel.bytes}) must stay smaller than cipher-one (${cipherRel.bytes})`);
 });
 });

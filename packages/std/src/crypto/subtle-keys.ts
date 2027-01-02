@@ -219,7 +219,10 @@ class HmacMaterial extends Material {
   override sign(_algorithm: unknown, data: Uint8Array): Uint8Array { return this.#key.sign(data); }
   override verify(_algorithm: unknown, data: Uint8Array, signature: Uint8Array): boolean { return this.#key.verify(data, signature); }
   override bytes(format: string): Uint8Array { return format === "raw" ? this.#key.secret() : super.bytes(format); }
-  override jwk(): JsonWebKey { return { kty: "oct", k: toBase64url(this.#key.secret()), alg: "HS" + this.#digest.jose }; }
+  override jwk(): JsonWebKey {
+    const secret = this.#key.secret();
+    try { return { kty: "oct", k: toBase64url(secret), alg: "HS" + this.#digest.jose }; } finally { secret.fill(0); }
+  }
 }
 
 function hmacKey(digest: Digest, key: MacKey, bits: number, extractable: boolean, usages: string[]): CryptoKey {
@@ -301,7 +304,7 @@ class GcmMaterial extends Material {
   override bytes(format: string): Uint8Array { return format === "raw" ? this.#key.secret() : super.bytes(format); }
   override jwk(): JsonWebKey { 
     const secret = this.#key.secret();
-    return { kty: "oct", k: toBase64url(secret), alg: "A" + secret.length * 8 + "GCM" };
+    try { return { kty: "oct", k: toBase64url(secret), alg: "A" + secret.length * 8 + "GCM" }; } finally { secret.fill(0); }
   }
 }
 
@@ -491,8 +494,7 @@ function schemeJwk(scheme: Scheme, data: unknown, kty: string, extractable: bool
   return jwk;
 }
 function withSecret(jwk: JsonWebKey, secret: Uint8Array): JsonWebKey {
-  jwk.d = toBase64url(secret);
-  return jwk;
+  try { jwk.d = toBase64url(secret); return jwk; } finally { secret.fill(0); }
 }
 function notDerived(): number | null { throw notSupported("Unsupported derived key type"); }
 function noFormat(scheme: Scheme, format: string): DOMException { return notSupported("Unable to import " + scheme.name + " key with format " + format); }
@@ -507,7 +509,11 @@ function ed25519Scheme(): Scheme {
     jose: [name, "EdDSA"],
     rawPublic: true,
     spki: point => writeSpki(OID_ED25519, "", point),
-    pkcs8: key => writePkcs8(OID_ED25519, "", writeCurvePrivate(key.secret())),
+    pkcs8: key => {
+      const secret = key.secret(), inner = writeCurvePrivate(secret);
+      secret.fill(0);
+      try { return writePkcs8(OID_ED25519, "", inner); } finally { inner.fill(0); }
+    },
     publicJwk: jwk,
     privateJwk: key => withSecret(jwk(key.publicKey()), key.secret()),
     verify: (key, data, signature) => WebCrypto.verifyEd25519(key, data, signature),
@@ -585,7 +591,11 @@ function ecdsaScheme(curve: EcdsaCurve): Scheme {
     jose: [curve.jose],
     rawPublic: true,
     spki: point => writeSpki(OID_EC, curve.oid, point),
-    pkcs8: key => writePkcs8(OID_EC, curve.oid, writeEcPrivate(key.secret(), key.publicKey())),
+    pkcs8: key => {
+      const secret = key.secret(), inner = writeEcPrivate(secret, key.publicKey());
+      secret.fill(0);
+      try { return writePkcs8(OID_EC, curve.oid, inner); } finally { inner.fill(0); }
+    },
     publicJwk: jwk,
     privateJwk: key => withSecret(jwk(key.publicKey()), key.secret()),
     verify: curve.verify,
@@ -663,9 +673,15 @@ function rsaImporter(name: string, jose: string, hash: unknown, load: (der: Uint
     jose: [alg],
     rawPublic: false,
     spki: point => writeSpki(OID_RSA, "", point),
-    pkcs8: key => writePkcs8(OID_RSA, "", key.secret()),
+    pkcs8: key => {
+      const secret = key.secret();
+      try { return writePkcs8(OID_RSA, "", secret); } finally { secret.fill(0); }
+    },
     publicJwk: point => rsaJwk(alg, readIntegers(point, 2)),
-    privateJwk: key => rsaJwk(alg, readIntegers(key.secret(), 9).slice(1)),
+    privateJwk: key => {
+      const secret = key.secret();
+      try { return rsaJwk(alg, readIntegers(secret, 9).slice(1)); } finally { secret.fill(0); }
+    },
     verify,
     check: algorithm => {
       if (name === "RSA-PSS" && unsignedLong((algorithm as Params).saltLength, "saltLength") !== digest.size)

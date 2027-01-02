@@ -4,6 +4,7 @@ use ring::{aead, agreement, digest, hkdf, hmac, pbkdf2, rand::SystemRandom, sign
 use ring::error::Unspecified;
 use std::num::NonZeroU32;
 
+#[derive(Clone, Copy)]
 pub struct HashAlgorithm {
     digest: &'static digest::Algorithm,
     mac: hmac::Algorithm,
@@ -47,17 +48,22 @@ impl HashAlgorithm {
     pub fn hmac(&self, key: &[u8], data: &[u8]) -> Vec<u8> {
         hmac::sign(&hmac::Key::new(self.mac, key), data).as_ref().to_vec()
     }
-    pub fn hkdf(&self, key: &[u8], salt: &[u8], info: &[u8], len: usize) -> Result<Vec<u8>, Unspecified> {
+    pub fn hkdf_into(&self, key: &[u8], salt: &[u8], info: &[u8], out: &mut [u8]) -> Result<(), Unspecified> {
         let prk = hkdf::Salt::new(self.hkdf, salt).extract(key);
         let context = [info];
-        let okm = prk.expand(&context, Output(len))?;
+        prk.expand(&context, Output(out.len()))?.fill(out)
+    }
+    pub fn hkdf(&self, key: &[u8], salt: &[u8], info: &[u8], len: usize) -> Result<Vec<u8>, Unspecified> {
         let mut out = vec![0; len];
-        okm.fill(&mut out)?;
+        self.hkdf_into(key, salt, info, &mut out)?;
         Ok(out)
+    }
+    pub fn pbkdf2_into(&self, password: &[u8], salt: &[u8], iterations: NonZeroU32, out: &mut [u8]) {
+        pbkdf2::derive(self.pbkdf2, iterations, salt, password, out);
     }
     pub fn pbkdf2(&self, password: &[u8], salt: &[u8], iterations: NonZeroU32, len: usize) -> Vec<u8> {
         let mut out = vec![0; len];
-        pbkdf2::derive(self.pbkdf2, iterations, salt, password, &mut out);
+        self.pbkdf2_into(password, salt, iterations, &mut out);
         out
     }
 }
@@ -87,7 +93,7 @@ impl Cipher {
 }
 
 pub struct SigningAlgorithm {
-    generate: fn() -> Result<Vec<u8>, Unspecified>,
+    generate: fn() -> Result<ring::pkcs8::Document, Unspecified>,
     load: fn(&[u8]) -> Result<Box<dyn SigningKey>, Unspecified>,
     verify: &'static dyn signature::VerificationAlgorithm,
     /// Public keys the algorithm refuses on top of what ring checks (Node / OpenSSL parity).
@@ -107,7 +113,7 @@ impl SigningKey for signature::EcdsaKeyPair {
 }
 pub fn ed25519() -> SigningAlgorithm {
     SigningAlgorithm {
-        generate: || Ok(signature::Ed25519KeyPair::generate_pkcs8(&SystemRandom::new())?.as_ref().to_vec()),
+        generate: || signature::Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()),
         // OpenSSL and Node export PKCS#8 v1, without the public key that ring's `from_pkcs8` insists on
         load: |key| Ok(Box::new(signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(key)?)),
         verify: &signature::ED25519,
@@ -147,14 +153,16 @@ const fn le(a: u64, b: u64, c: u64, d: u64) -> [u8; 32] {
 pub fn p256() -> SigningAlgorithm {
     use signature::{EcdsaKeyPair, ECDSA_P256_SHA256_FIXED_SIGNING as ALG};
     SigningAlgorithm {
-        generate: || Ok(EcdsaKeyPair::generate_pkcs8(&ALG, &SystemRandom::new())?.as_ref().to_vec()),
+        generate: || EcdsaKeyPair::generate_pkcs8(&ALG, &SystemRandom::new()),
         load: |key| Ok(Box::new(EcdsaKeyPair::from_pkcs8(&ALG, key, &SystemRandom::new())?)),
         verify: &signature::ECDSA_P256_SHA256_FIXED,
         reject_key: |_| false,
     }
 }
 impl SigningAlgorithm {
-    pub fn generate(&self) -> Result<Vec<u8>, Unspecified> { (self.generate)() }
+    pub fn generate_pkcs8(&self) -> Result<ring::pkcs8::Document, Unspecified> {
+        (self.generate)()
+    }
     pub fn public(&self, key: &[u8]) -> Result<Vec<u8>, Unspecified> { Ok((self.load)(key)?.public().to_vec()) }
     pub fn sign(&self, key: &[u8], data: &[u8]) -> Result<Vec<u8>, Unspecified> {
         Ok((self.load)(key)?.sign(data)?.as_ref().to_vec())
@@ -170,8 +178,8 @@ pub fn x25519() -> Result<EphemeralKey, Unspecified> {
 }
 impl EphemeralKey {
     pub fn public(&self) -> Result<Vec<u8>, Unspecified> { Ok(self.0.compute_public_key()?.as_ref().to_vec()) }
-    pub fn agree(self, peer: &[u8]) -> Result<Vec<u8>, Unspecified> {
-        agreement::agree_ephemeral(self.0, &agreement::UnparsedPublicKey::new(&agreement::X25519, peer), |secret| secret.to_vec())
+    pub fn agree_with<R>(self, peer: &[u8], f: fn(&[u8]) -> R) -> Result<R, Unspecified> {
+        agreement::agree_ephemeral(self.0, &agreement::UnparsedPublicKey::new(&agreement::X25519, peer), f)
     }
 }
 
@@ -199,9 +207,10 @@ mod tests {
     #[test]
     fn keys_and_authenticated_messages() {
         for alg in [ed25519(), p256()] {
-            let key = alg.generate().unwrap();
-            let pk = alg.public(&key).unwrap();
-            let sig = alg.sign(&key, b"abc").unwrap();
+            let doc = alg.generate_pkcs8().unwrap();
+            let key = doc.as_ref();
+            let pk = alg.public(key).unwrap();
+            let sig = alg.sign(key, b"abc").unwrap();
             assert!(alg.verify(&pk, b"abc", &sig));
             assert!(!alg.verify(&pk, b"abd", &sig));
         }
@@ -214,6 +223,6 @@ mod tests {
         }
         let (a,b) = (x25519().unwrap(), x25519().unwrap());
         let (ap,bp) = (a.public().unwrap(), b.public().unwrap());
-        assert_eq!(a.agree(&bp).unwrap(), b.agree(&ap).unwrap());
+        assert_eq!(a.agree_with(&bp, <[u8]>::to_vec).unwrap(), b.agree_with(&ap, <[u8]>::to_vec).unwrap());
     }
 }
