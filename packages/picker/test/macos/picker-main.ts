@@ -9,7 +9,7 @@ import { pathToFileURL } from "lith:path";
 const dir = argv[2]!;
 const path = (name: string) => dir + "/" + name;
 const picks = (...paths: string[]) => posixPicker(async () => paths);
-const ids = (accept: FileType["accept"]) => withContentTypes([{ accept }], async types => types.map(t => t.identifier()).join(","));
+const ids = (accept: FileType["accept"]) => withContentTypes([{ accept }], async types => types.map(t => t.identifier).join(","));
 
 async function code(run: () => Promise<unknown>): Promise<string> {
   try { await run(); return "no error"; }
@@ -20,10 +20,8 @@ async function main(): Promise<void> {
   const aborted = new AbortController();
   aborted.abort();
   const cancelled = posixPicker(request => choose(request, aborted.signal));
-  await using none = await cancelled.openFiles();
-  await using noMedia = await cancelled.pickMedia();
-  console.log("cancel", none.files.length, noMedia.files.length, await cancelled.openDirectory() === null,
-    await cancelled.saveFile() === null, await cancelled.exportFile(new Blob(["unused"])));
+  console.log("cancel", await cancelled.openFile() === null, await cancelled.openFiles() === null, await cancelled.pickMedia() === null,
+    await cancelled.openDirectory() === null, await cancelled.saveFile() === null, await cancelled.exportFile(new Blob(["unused"])) === null);
   console.log("options", await code(() => pickMedia({ maxItems: 0 })), await code(() => pickMedia({ mediaTypes: [] })),
     await code(() => pickMedia({ maxItems: 1.5 })));
   console.log("wildcards", await ids({ "image/*": [], "video/*": [], "audio/*": [], "text/*": [] }));
@@ -31,7 +29,8 @@ async function main(): Promise<void> {
     await ids({ "image/png": [], "application/x-no-such-picker-type": [] }) === "");
   const doc = localPath(pathToFileURL(path("100% #.txt")).href);
   const music = path("a.MP3");
-  await using selection = await picks(doc, music).openFiles({ multiple: true });
+  await using selection = await picks(doc, music).openFiles();
+  if (selection === null) throw new Error("missing selection");
   const f = selection.files[0]!;
   console.log("files", selection.files.length, f.name, f.mimeType, f.size, f.replay, new TextDecoder().decode(await f.readBytes(3)),
     await new Response(await f.openStream()).text(), await (await f.asFile())?.text());
@@ -44,9 +43,10 @@ async function main(): Promise<void> {
   await selection.close();
   await selection.close();
   console.log("closed", await code(() => f.asFile()), await code(() => f.createWritable()));
-  console.log("bad", await code(() => picks(doc, music).openFiles()), await code(() => picks(doc, dir).openFiles({ multiple: true })),
+  console.log("bad", await code(() => picks(doc, music).openFile()), await code(() => picks(doc, dir).openFiles()),
     await code(() => picks(doc).openDirectory()), await code(() => picks(dir).saveFile()));
   await using audio = await picks(music).pickMedia({ mediaTypes: ["audio"] });
+  if (audio === null) throw new Error("missing media");
   console.log("media", audio.files[0]!.mimeType, await code(() => picks(music).pickMedia()),
     await code(() => picks(music, music, path("missing")).pickMedia({ mediaTypes: ["audio"], maxItems: 2 })));
 

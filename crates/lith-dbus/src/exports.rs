@@ -1,14 +1,13 @@
-//! Exported objects whose methods are answered later, from any thread: what `@typelith/bindgen-dbus` offers a TS
-//! program that must *be* a D-Bus service (portal-less callbacks such as MPRIS players, a StatusNotifierItem and its
-//! dbusmenu, a BlueZ agent, an `org.freedesktop.Secret.Prompt` listener).
+//! Exported objects whose methods are answered later, from any thread: what `dbus` of `lith:ffi` (`crates/lith-bus-rt`)
+//! offers a program that acts as a D-Bus service (MPRIS players, StatusNotifierItem and its dbusmenu, single-instance apps).
 //!
-//! An [`Exporter`] owns the objects of one [`Client`]: `register` declares an interface at a path (a small text format,
-//! [`parse_interface`]), after which `Introspectable`, `Peer` and `Properties` are answered right here from the declaration
-//! and the property values the owner pushed with [`Exporter::set_property`] (which also emits `PropertiesChanged`), and a
-//! call of a declared method becomes an [`Event::Call`] on the sink (the reader thread must not wait): the owner answers it
-//! whenever it likes with [`Exporter::complete`]. A remote `Properties.Set` of a writable property is checked, stored,
-//! announced with `PropertiesChanged` and handed to the sink as [`Event::Set`]. Signals go out with [`Exporter::emit`],
-//! checked against the declaration. The process keeps one `'static` interface per distinct valid declaration text.
+//! An [`Exporter`] owns the objects of one [`Client`]: [`Exporter::declare`] exports an interface at a path, after which
+//! `Introspectable`, `Peer` and `Properties` are answered right here from the declaration and the property values the
+//! owner pushed with [`Exporter::set_property`] (which also emits `PropertiesChanged`), and a call of a declared method
+//! becomes an [`Event::Call`] on the sink (the reader thread must not wait): the owner answers it whenever it likes with
+//! [`Exporter::complete`]. A remote `Properties.Set` of a writable property is checked, stored, announced with
+//! `PropertiesChanged` and handed to the sink as [`Event::Set`]. Signals go out with [`Exporter::emit`], checked against
+//! the declaration. The process keeps one `'static` interface per distinct valid [`Declaration`].
 use crate::client::{Client, Responder};
 use crate::server::{self, Interface, Method, MethodError, MethodResult, Objects, Property, Routed, Signal};
 use crate::sig;
@@ -37,60 +36,53 @@ fn leak(s: &str) -> &'static str {
     Box::leak(s.to_owned().into_boxed_str())
 }
 
-fn signature(s: &str) -> Result<&str> {
-    let s = if s == "-" { "" } else { s };
-    sig::parse(s)?;
-    Ok(s)
+/// An interface to export. A property says whether others may write it.
+#[derive(Clone, Default, PartialEq, Eq, Hash)]
+pub struct Declaration {
+    pub name: String,
+    /// Name, in-signature, out-signature
+    pub methods: Vec<(String, String, String)>,
+    pub properties: Vec<(String, String, bool)>,
+    pub signals: Vec<(String, String)>,
 }
 
-/// Parses one interface declaration, a line per member (blank lines and `#` comments are skipped):
-/// ```text
-/// interface org.mpris.MediaPlayer2.Player
-/// method Seek x -          # name, in-signature, out-signature ("-" = none)
-/// property Volume d rw     # name, type, "r" / "rw"
-/// signal Seeked x          # name, signature ("-" = none)
-/// ```
-pub fn parse_interface(text: &str) -> Result<&'static Interface> {
-    static INTERFACES: LazyLock<Mutex<HashMap<String, &'static Interface>>> = LazyLock::new(Default::default);
-    let mut interfaces = INTERFACES.lock();
-    if let Some(&interface) = interfaces.get(text) {
-        return Ok(interface);
-    }
-    let bad = |line: &str, why: &str| Error::Invalid(format!("interface declaration: {why}: \"{line}\""));
-    let (mut name, mut methods, mut properties, mut signals) = (None, Vec::new(), Vec::new(), Vec::new());
-    for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
-        let t: Vec<&str> = line.split_whitespace().collect();
-        match t[..] {
-            ["interface", n] if name.is_none() => {
-                if !crate::wire::valid_interface(n) {
-                    return Err(bad(line, "not an interface name"));
-                }
-                name = Some(n);
-            }
-            ["method" | "property" | "signal", n, ..] if !crate::wire::valid_member(n) => return Err(bad(line, "not a member name")),
-            ["method", n, i, o] => methods.push((n, signature(i)?, signature(o)?)),
-            ["property", n, s, access] if matches!(access, "r" | "rw") => {
-                if sig::parse(s)?.len() != 1 {
-                    return Err(bad(line, "a property has one complete type"));
-                }
-                properties.push((n, s, access == "rw"));
-            }
-            ["signal", n, s] => signals.push((n, signature(s)?)),
-            _ => return Err(bad(line, "unknown or malformed line")),
+impl Declaration {
+    fn check(&self) -> Result<()> {
+        if !crate::wire::valid_interface(&self.name) {
+            return Err(Error::Invalid(format!("\"{}\" is not an interface name", self.name)));
         }
+        let members = self.methods.iter().map(|m| &m.0).chain(self.properties.iter().map(|p| &p.0)).chain(self.signals.iter().map(|s| &s.0));
+        for member in members {
+            if !crate::wire::valid_member(member) {
+                return Err(Error::Invalid(format!("\"{member}\" is not a member name")));
+            }
+        }
+        for s in self.methods.iter().flat_map(|m| [&m.1, &m.2]).chain(self.signals.iter().map(|s| &s.1)) {
+            sig::parse(s)?;
+        }
+        self.properties.iter().try_for_each(|p| sig::Sig::parse_single(&p.1).map(drop))
     }
-    let name = name.ok_or_else(|| Error::Invalid("interface declaration: no `interface` line".into()))?;
-    let methods = methods.into_iter().map(|(n, i, o)| Method { name: leak(n), args: leak(i), out: leak(o) });
-    let properties = properties.into_iter().map(|(n, s, write)| Property { name: leak(n), sig: leak(s), write });
-    let signals = signals.into_iter().map(|(n, s)| Signal { name: leak(n), sig: leak(s) });
-    let interface: &'static Interface = Box::leak(Box::new(Interface {
-        name: leak(name),
-        methods: Box::leak(methods.collect::<Box<[_]>>()),
-        properties: Box::leak(properties.collect::<Box<[_]>>()),
-        signals: Box::leak(signals.collect::<Box<[_]>>()),
-    }));
-    interfaces.insert(text.to_owned(), interface);
-    Ok(interface)
+
+    /// The `'static` form that the server works with: one for each distinct declaration, for the life of the process.
+    fn interface(&self) -> Result<&'static Interface> {
+        static INTERFACES: LazyLock<Mutex<HashMap<Declaration, &'static Interface>>> = LazyLock::new(Default::default);
+        let mut interfaces = INTERFACES.lock();
+        if let Some(&interface) = interfaces.get(self) {
+            return Ok(interface);
+        }
+        self.check()?;
+        let methods = self.methods.iter().map(|(n, i, o)| Method { name: leak(n), args: leak(i), out: leak(o) });
+        let properties = self.properties.iter().map(|(n, s, write)| Property { name: leak(n), sig: leak(s), write: *write });
+        let signals = self.signals.iter().map(|(n, s)| Signal { name: leak(n), sig: leak(s) });
+        let interface: &'static Interface = Box::leak(Box::new(Interface {
+            name: leak(&self.name),
+            methods: Box::leak(methods.collect::<Box<[_]>>()),
+            properties: Box::leak(properties.collect::<Box<[_]>>()),
+            signals: Box::leak(signals.collect::<Box<[_]>>()),
+        }));
+        interfaces.insert(self.clone(), interface);
+        Ok(interface)
+    }
 }
 
 struct Pending {
@@ -276,12 +268,16 @@ impl Exporter {
         Exporter { reg }
     }
 
-    /// Exports `interface` (a declaration, [`parse_interface`]) at `path` (an object may have several interfaces).
-    pub fn register(&self, path: &str, declaration: &str) -> Result<&'static Interface> {
+    /// Exports an interface at `path`.
+    pub fn declare(&self, path: &str, declaration: &Declaration) -> Result<&'static Interface> {
+        self.add(path, declaration.interface()?)
+    }
+
+    /// An object may have several interfaces, each once.
+    fn add(&self, path: &str, interface: &'static Interface) -> Result<&'static Interface> {
         if !crate::wire::valid_path(path) {
             return Err(Error::Invalid(format!("\"{path}\" is not an object path")));
         }
-        let interface = parse_interface(declaration)?;
         let mut s = self.reg.state.lock();
         let id = s.last_registration + 1;
         let list = s.objects.entry(path.to_owned()).or_default();
@@ -293,13 +289,22 @@ impl Exporter {
         Ok(interface)
     }
 
-    /// Removes every interface of `path` (its property values are dropped, calls still waiting are answered `UnknownMethod`).
-    pub fn unregister(&self, path: &str) {
+    /// Removes one interface of `path` (its property values are dropped, calls still waiting are answered `UnknownMethod`).
+    pub fn withdraw(&self, path: &str, interface: &str) {
+        self.remove(path, |name| name == interface);
+    }
+
+    fn remove(&self, path: &str, gone: impl Fn(&str) -> bool) {
         let mut s = self.reg.state.lock();
-        s.objects.remove(path);
-        s.props.retain(|(p, _, _), _| p != path);
-        let of_path = |p: &mut Option<Pending>| p.take_if(|p| p.call.path.as_deref() == Some(path));
-        let unanswered: Vec<Pending> = s.pending.values_mut().filter_map(of_path).collect();
+        if let Some(list) = s.objects.get_mut(path) {
+            list.retain(|r| !gone(r.interface.name));
+            if list.is_empty() {
+                s.objects.remove(path);
+            }
+        }
+        s.props.retain(|(p, i, _), _| p != path || !gone(i));
+        let of_it = |p: &mut Option<Pending>| p.take_if(|p| p.call.path.as_deref() == Some(path) && gone(p.interface.name));
+        let unanswered: Vec<Pending> = s.pending.values_mut().filter_map(of_it).collect();
         drop(s);
         drop(unanswered);
     }
@@ -319,14 +324,20 @@ impl Exporter {
 
     /// Sets a declared property's value (carrying any descriptors referenced by `value`) and emits `PropertiesChanged`.
     pub fn set_property_with_fds(&self, path: &str, interface: &str, name: &str, value: Value, fds: Vec<Fd>) -> Result<()> {
+        self.store(path, interface, name, value.clone(), fds.clone())?;
+        self.reg.changed(path, interface, name, &value, &fds);
+        Ok(())
+    }
+
+    /// Sets a declared property's value and tells nobody: for the value an object starts with.
+    pub fn store(&self, path: &str, interface: &str, name: &str, value: Value, fds: Vec<Fd>) -> Result<()> {
         let i = self.find(path, interface)?;
         let p = i.property(name).ok_or_else(|| Error::Invalid(format!("{interface} declares no property {name}")))?;
         let got = sig::print(&[value.sig()]);
         if got != p.sig {
             return Err(Error::Invalid(format!("{interface}.{name} is {}, got {got}", p.sig)));
         }
-        self.reg.state.lock().props.insert((path.to_owned(), interface.to_owned(), name.to_owned()), (value.clone(), fds.clone()));
-        self.reg.changed(path, interface, name, &value, &fds);
+        self.reg.state.lock().props.insert((path.to_owned(), interface.to_owned(), name.to_owned()), (value, fds));
         Ok(())
     }
 
@@ -350,18 +361,31 @@ mod tests {
     use super::*;
     use crate::conn::FrameState;
 
+    fn method_decl(name: &str, args: &str, out: &str) -> Declaration {
+        Declaration { name: "org.example.X".into(), methods: vec![(name.into(), args.into(), out.into())], ..Default::default() }
+    }
+
     #[test]
-    fn valid_interfaces_are_shared_by_declaration_text() {
-        let text = "interface org.example.X\nmethod Wait - -";
-        let first = parse_interface(text).unwrap();
-        assert!(std::ptr::eq(first, parse_interface(text).unwrap()));
-        assert!(!std::ptr::eq(first, parse_interface("interface org.example.X\nmethod Wait s -").unwrap()));
-        for member in ["method Get-Item - -", "signal a\"b -", "property 1st s r"] {
-            assert!(parse_interface(&format!("interface org.example.X\n{member}")).is_err(), "{member}");
+    fn valid_interfaces_are_shared_by_declaration() {
+        let decl = method_decl("Wait", "", "");
+        let first = decl.interface().unwrap();
+        assert!(std::ptr::eq(first, decl.interface().unwrap()));
+        assert!(!std::ptr::eq(first, method_decl("Wait", "s", "").interface().unwrap()));
+        for bad in [
+            method_decl("Get-Item", "", ""),
+            Declaration { name: "org.example.X".into(), signals: vec![("a\"b".into(), String::new())], ..Default::default() },
+            Declaration { name: "org.example.X".into(), properties: vec![("1st".into(), "s".into(), false)], ..Default::default() },
+        ] {
+            assert!(bad.interface().is_err());
         }
-        let invalid = "interface org.example.X\nmethod Wait - -\nproperty Count ii r";
+        let invalid = Declaration {
+            name: "org.example.X".into(),
+            methods: vec![("Wait".into(), String::new(), String::new())],
+            properties: vec![("Count".into(), "ii".into(), false)],
+            signals: Vec::new(),
+        };
         for _ in 0..2 {
-            assert!(parse_interface(invalid).is_err());
+            assert!(invalid.interface().is_err());
         }
     }
 
@@ -369,14 +393,15 @@ mod tests {
     fn a_call_whose_object_goes_away_while_it_is_routed_is_answered_at_once() {
         let (client, far) = crate::client::tests::pair();
         let ex = Exporter::new(client.clone(), Box::new(|e| if matches!(e, Event::Call { .. }) { panic!("{e:?}") }));
+        let decl = method_decl("Wait", "", "");
         for again in [false, true] {
-            ex.register("/x", "interface org.example.X\nmethod Wait - -").unwrap();
+            ex.declare("/x", &decl).unwrap();
             let mut call = Message::method_call(None, "/x", Some("org.example.X"), "Wait");
             call.serial = 7;
             let (last_registration, Routed::Call { interface, method, .. }) = ex.reg.route(&call) else { panic!("not routed") };
-            ex.unregister("/x");
+            ex.withdraw("/x", "org.example.X");
             if again {
-                ex.register("/x", "interface org.example.X\nmethod Wait - -").unwrap();
+                ex.declare("/x", &decl).unwrap();
             }
             assert_eq!(ex.reg.pend(&call, last_registration, interface, method, crate::client::tests::responder(&client, &call)), None);
             assert!(ex.reg.state.lock().pending.is_empty());
@@ -391,7 +416,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let tx = Mutex::new(tx);
         let ex = Exporter::new(client, Box::new(move |e| _ = tx.lock().send(e)));
-        ex.register("/x", "interface org.example.X\nmethod Read - i").unwrap();
+        ex.declare("/x", &method_decl("Read", "", "i")).unwrap();
         let mut call = Message::method_call(None, "/x", None, "Read");
         call.serial = 7;
         std::io::Write::write_all(&mut far, &call.encode().unwrap()).unwrap();
@@ -405,7 +430,7 @@ mod tests {
     fn call_ids_wrap_within_nonzero_u32_without_colliding_with_pending_calls() {
         let (client, _far) = crate::client::tests::pair();
         let ex = Exporter::new(client.clone(), Box::new(|_| {}));
-        let iface = ex.register("/x", "interface org.example.X\nmethod Wait - -").unwrap();
+        let iface = ex.declare("/x", &method_decl("Wait", "", "")).unwrap();
         let method = iface.method("Wait").unwrap();
         let mut call = Message::method_call(None, "/x", Some("org.example.X"), "Wait");
         call.serial = 1;

@@ -1,5 +1,5 @@
 // E2E test program for @lapisui/audio main entry (0 microphone permissions).
-import { PlatformError, openAudioPlayer } from "@lapisui/audio";
+import { PlatformError, open } from "@lapisui/audio";
 import { existsSync, writeFile } from "lith:fs";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
@@ -44,15 +44,16 @@ async function main(): Promise<void> {
     // Network media: http:// is refused with its reason, https:// reaches the server (it speaks no TLS, so opening fails afterwards).
     const refused: Record<string, string[]> = {};
     for (const url of ["http://127.0.0.1:18081/a.mp3", "https://127.0.0.1:18081/a.mp3"]) {
-      await openAudioPlayer(url).then(p => p.close(), (e: unknown) => { refused[url.split(":")[0]!] = e instanceof PlatformError ? [e.code, e.message] : [String(e)]; });
+      await open(url).then(p => p.close(), (e: unknown) => { refused[url.split(":")[0]!] = e instanceof PlatformError ? [e.code, e.message] : [String(e)]; });
     }
     logLine("network " + JSON.stringify(refused));
 
-    const player = await openAudioPlayer(wavPath);
+    const player = await open(wavPath);
+    const readStatus = async () => { await using f = player.status(); return (await f[Symbol.asyncIterator]().next()).value!.state; };
     const tracks = player.tracks()[Symbol.asyncIterator]();
     const initial = (await tracks.next()).value;
     const seen: string[] = [];
-    const told = (async () => { for await (const now of player.changes()) seen.push(now.state); })();
+    const told = (async () => { for await (const now of player.status()) seen.push(now.state); })();
     await player.setNowPlaying({ title: "LithTrackE2E", artist: "LithArtist", album: "LithAlbum" });
     await player.play();
     logLine("playing " + JSON.stringify({ wavPath, connection: player.connection() }));
@@ -68,7 +69,7 @@ async function main(): Promise<void> {
     }
     await player.seek(1.5);
     await player.pause();
-    logLine("paused " + JSON.stringify({ badSeek, seen, status: (await player.status()).state }));
+    logLine("paused " + JSON.stringify({ badSeek, seen, status: await readStatus() }));
     await sleep(1500);
 
     // To the end, which the host test looks up in the media session.
@@ -79,7 +80,7 @@ async function main(): Promise<void> {
     await player.seek(14);
     const changed = (await tracks.next()).value;
     const after = await player.progress();
-    logLine("progress " + JSON.stringify({ initial, before, changed, after, status: (await player.status()).state }));
+    logLine("progress " + JSON.stringify({ initial, before, changed, after, status: await readStatus() }));
     while (seen.at(-1) !== "ended") await sleep(100);
     logLine("ended " + JSON.stringify({ seen }));
     while (!existsSync("/data/local/tmp/lith-audio-inspected")) await sleep(100);

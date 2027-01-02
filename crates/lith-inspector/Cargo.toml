@@ -6,6 +6,9 @@ publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+lapis = []
+
 [dependencies]
 parking_lot = "0.12"
 lith-core = { path = "../lith-core", default-features = false }

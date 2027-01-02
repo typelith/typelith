@@ -1,16 +1,27 @@
 # @typelith/bindgen-dbus
 
-Install this only with modules that `lith bindgen dbus` generates: it performs their D-Bus calls.
+Shared helpers for Linux modules that call D-Bus over `dbus` of `lith:ffi`: lazy shared connections, signal loops, `PlatformError` mapping, XDG desktop portal requests and service identity.
 
 ## Install
 
 ```sh
-npm install @typelith/bindgen-dbus@latest @typelith/bindgen-runtime@latest
+npm install @typelith/bindgen-dbus@latest
 ```
 
 `lith`, the Typelith toolchain, compiles it: [Getting started](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#installation) says how to install it.
 
 ## Example
+
+The generated module imports `lith:ffi`, which a project opens in `compilerOptions.lib`. Add to the options of `lith init`:
+
+```json
+// tsconfig.json
+{
+  "compilerOptions": { "lib": ["esnext", "lith.web", "lith", "lith.ffi"] }
+}
+```
+
+A package that other projects install has `"lith": { "ffi": true }` in its `package.json` instead.
 
 Describe the interface:
 
@@ -33,14 +44,12 @@ lith bindgen dbus peer.xml --roots Peer -o src/peer
 
 ```ts
 // src/main.ts
-import { DBusTransport } from "@typelith/bindgen-dbus";
-import { DBUS_MEMBERS } from "./peer/linux.dbus.gen.js";
-import { installTransport, Peer } from "./peer/linux.gen.js";
+import { sessionBus } from "@typelith/bindgen-dbus/bus";
+import { Peer } from "./peer/linux.gen.js";
 
-await using transport = new DBusTransport(DBUS_MEMBERS);
-installTransport(transport);
-await using bus = Peer.proxy({ kind: "session" }, "org.freedesktop.DBus", "/org/freedesktop/DBus");
-console.log((await bus.getMachineId()).length > 0);
+const bus = await sessionBus();
+const peer = new Peer(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus");
+console.log((await peer.getMachineId()).length > 0);
 ```
 
 It asks the session bus for the ID of the machine and prints `true`.

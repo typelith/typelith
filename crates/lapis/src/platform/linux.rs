@@ -25,8 +25,8 @@ pub struct Window {
 }
 
 impl Window {
-    pub fn open(w: i32, h: i32, clear: u32) -> Result<Self, &'static str> {
-        let inner = linux::Window::open(w, h, clear)?;
+    pub fn open_with(w: i32, h: i32, clear: u32, custom_title_bar: bool) -> Result<Self, &'static str> {
+        let inner = linux::Window::open_with(w, h, clear, custom_title_bar)?;
         let control = Self::active_control()?;
         inner.set_title_label(menu_label);
         Ok(Window {
@@ -52,6 +52,14 @@ impl Window {
     #[cfg(feature = "rt")]
     pub fn activate(&self, action: Option<&str>) -> bool {
         self.inner.activate(action)
+    }
+    #[cfg(feature = "rt")]
+    pub fn set_state(&self, state: u8) -> bool {
+        self.inner.set_state(state)
+    }
+    #[cfg(feature = "rt")]
+    pub fn resize(&self, w: i32, h: i32) -> bool {
+        self.inner.resize(w, h)
     }
     pub(super) fn control(&self) -> &SurfaceControl {
         &self.control

@@ -8,11 +8,20 @@ use syn::punctuated::Punctuated;
 use syn::{FnArg, GenericArgument, ItemFn, Pat, PathArguments, ReturnType, Type};
 // Splitting a system provider into a separate codegen crate must not change
 // its module, class identities, or ABI symbol names.
+/// The crate that is compiled. In `typelith` the crates of this repository are directories of one package, which its build script names.
+pub(crate) fn package() -> String {
+    if let Ok(root) = std::env::var("CRATES_OF_TYPELITH") {
+        // not `file()`, which has the name that --remap-path-prefix gives
+        let file = proc_macro::Span::call_site().local_file().expect("a macro of this crate is used in a file").canonicalize().unwrap();
+        let inside = file.strip_prefix(std::path::Path::new(&root).canonicalize().unwrap()).expect("the file is in a crate of typelith");
+        return inside.iter().next().unwrap().to_str().unwrap().into();
+    }
+    std::env::var("CARGO_PKG_NAME").expect("Cargo sets it")
+}
 pub(crate) fn export_package() -> String {
-    match std::env::var("CARGO_PKG_NAME").as_deref() {
-        Ok("lith-intl-rt" | "lith-bytes-rt" | "lith-crypto-rt") => "lith".into(),
-        Ok(name) => name.into(),
-        Err(_) => "app".into(),
+    match package() {
+        name if matches!(name.as_str(), "lith-intl-rt" | "lith-bytes-rt" | "lith-crypto-rt" | "lith-bus-rt" | "lith-jni-rt" | "lith-objc-rt" | "lith-com-rt") => "lith".into(),
+        name => name,
     }
 }
 
@@ -50,7 +59,7 @@ pub(crate) fn path(ty: &Type) -> Option<&syn::PathSegment> {
 pub(crate) fn argument(ty: &Type, index: usize) -> syn::Result<&Type> {
     if let Some(p) = path(ty) {
         if let PathArguments::AngleBracketed(args) = &p.arguments {
-            if let Some(GenericArgument::Type(ty)) = args.args.iter().nth(index) {
+            if let Some(ty) = args.args.iter().filter_map(|a| if let GenericArgument::Type(t) = a { Some(t) } else { None }).nth(index) {
                 return Ok(ty);
             }
         }
@@ -87,7 +96,7 @@ pub(crate) fn kind(ty: &Type) -> syn::Result<String> {
         "Bytes" => Ok("{\"kind\":\"bytes\"}".into()),
         "Any" => Ok("{\"kind\":\"any\"}".into()),
         "Opaque" => Ok("{\"kind\":\"opaque\"}".into()),
-        "Pinned" | "SendPinned" => kind(argument(ty, 0)?),
+        "Pinned" | "SendPinned" | "Managed" => kind(argument(ty, 0)?),
         "Function" => {
             let args = argument(ty, 0)?;
             let args = if let Type::Tuple(tuple) = args {
@@ -281,6 +290,19 @@ fn gen_binding_in(f: ItemFn, method: Option<Method>, options: ExportOptions) -> 
             }
             conversions.push(quote! {
                 let #n = __values.next().expect("checked argc").downcast::<#class>()?;
+            });
+            arguments.push(quote!(#n));
+            continue;
+        }
+        // `Managed<'_, T>` of a synchronous entry is the argument itself, which the entry scope roots: no pin lease per call.
+        if path(ty).is_some_and(|p| p.ident == "Managed") {
+            if asynchronous {
+                return Err(error(ty, "Managed<T> lives as long as a synchronous call; use SendPinned<T>"));
+            }
+            let item = argument(ty, 0)?;
+            let cast = if path(item).is_some_and(|p| p.ident == "Any") { quote!() } else { quote!(.downcast::<#item>()?) };
+            conversions.push(quote! {
+                let #n = __values.next().expect("checked argc")#cast;
             });
             arguments.push(quote!(#n));
             continue;
@@ -710,6 +732,9 @@ mod tests {
         assert!(tokens.contains("downcast :: < lith :: Opaque < f64 > >"), "{tokens}");
         assert!(tokens.contains("Utf16Arg :: new ()") && tokens.contains(". decode_into (__values . next ()"), "{tokens}");
         assert_eq!(tokens.matches("Pinned").count(), 2, "only the owned Pinned parameter (signature + decode): {tokens}");
+        let tokens = gen(syn::parse_quote!(pub fn g(scope: &mut lith::Scope<'_>, a: lith::Managed<'_, lith::String>) -> f64 { todo!() }), ExportOptions::default()).unwrap().to_string();
+        assert!(tokens.contains("downcast :: < lith :: String > ()") && !tokens.contains("Pinned"), "{tokens}");
+        assert!(gen(syn::parse_quote!(pub async fn g(a: lith::Managed<'_, lith::String>) -> f64 { todo!() }), ExportOptions::default()).is_err());
     }
     #[test]
     fn shared_bytes_use_a_whole_value_and_support_arrays() {

@@ -132,12 +132,7 @@ const TYPE_SPECIFIERS = new Set(["inout", "__owned", "__shared", "consuming", "b
 class Parser {
   readonly toks: Tok[];
   i = 0;
-  readonly modules: ReadonlyMap<string, string>;
-  constructor(toks: Tok[], modules: ReadonlyMap<string, string> = new Map()) { this.toks = toks; this.modules = modules; }
-
-  qualify(parts: string[]): void {
-    if (parts.length > 1) parts[0] = this.modules.get(parts[0]!) ?? parts[0]!;
-  }
+  constructor(toks: Tok[]) { this.toks = toks; }
 
   peek(o = 0): Tok | undefined { return this.toks[this.i + o]; }
   at(t: string, o = 0): boolean { return this.toks[this.i + o]?.t === t; }
@@ -323,7 +318,6 @@ class Parser {
       }
       break;
     }
-    this.qualify(parts);
     return normalize(parts, args);
   }
   postfix(t: SType): SType {
@@ -402,10 +396,9 @@ class Parser {
         this.next();
         const nameParts = [this.identifier()];
         while (kw.t === "extension" && this.eat(".")) nameParts.push(this.identifier());
-        this.qualify(nameParts);
         const generics = this.generics();
         const inherits: SType[] = [];
-        if (this.eat(":")) { do inherits.push(this.type()); while (this.eat(",")); }
+        if (this.eat(":")) { do { this.eat("nonisolated"); inherits.push(this.type()); } while (this.eat(",")); }
         const where = this.whereClause();
         this.expect("{");
         const members = this.decls("}");
@@ -521,11 +514,10 @@ function normalize(parts: readonly string[], args: readonly SType[]): SType {
 }
 
 /** Reads a Swift textual interface. */
-export function parseSwiftInterface(src: string, reexports: readonly string[] = [], module?: string): SInterface {
+export function parseSwiftInterface(src: string): SInterface {
   const flags = /^\/\/ swift-module-flags:(.*)$/m.exec(src)?.[1] ?? "";
   const moduleName = /(?:^|\s)-module-name\s+(\S+)/.exec(flags)?.[1];
-  const owner = module ?? moduleName;
-  const p = new Parser(tokenize(src), owner === undefined ? new Map() : new Map(reexports.map(m => [m, owner] as const)));
+  const p = new Parser(tokenize(src));
   const all = p.decls(undefined);
   const imports = all.filter(d => d.k === "skipped" && d.what === "import").map(d => (d as { name: string }).name);
   return { moduleName, imports, decls: all.filter(d => !(d.k === "skipped" && d.what === "import")) };

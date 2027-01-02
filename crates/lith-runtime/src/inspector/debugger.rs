@@ -297,10 +297,12 @@ impl Debugger {
         self.scripts.get(&(url.to_owned(), image))
     }
     /// Source table: `(scriptId, url)` of a frame's parsed script.
+    #[cfg(feature = "lapis")]
     pub(super) fn script_of_url(&self, url: &str, image: u64) -> Option<(String, String)> {
         self.script_by_url(url, image)
             .map(|s| (s.id.clone(), s.url.clone()))
     }
+    #[cfg(feature = "lapis")]
     pub(super) fn source_line(&self, script_id: &str, line: u32) -> Option<String> {
         let script = self.scripts.values().find(|s| s.id == script_id)?;
         script.source.lines().nth(line as usize).map(str::to_owned)

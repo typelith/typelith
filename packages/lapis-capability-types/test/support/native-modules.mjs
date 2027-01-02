@@ -1,4 +1,4 @@
-// The native application modules (`lith:native:<name>`: lith:native:dbus, …) the way the driver derives them: from the
+// The native application modules (`lith:native:<name>`: lith:native:secret-service, …) the way the driver derives them: from the
 // shard catalog of the toolchain prefix (installedIndex → appModulesOf), written as content-addressed .d.ts by
 // the driver's own writeAppModules. Tests that compile Lapis packages through the frontend or the checker without the driver pass
 // these (the `appModules` of a ProjectSpec, or the .d.ts files as extra roots). Prefix: LITH_HOME, else out/toolchain/<triple>
@@ -17,10 +17,7 @@ const LITH = resolve(import.meta.dirname, "../../../..");
 
 const CROSS_HOST_DECLS = [
   { specifier: "lith:native:av", ownerPackage: "@lapisui/audio", file: join(LITH, "packages/audio/types/lith-native-av.d.ts") },
-  { specifier: "lith:native:dbus", ownerPackage: "@typelith/bindgen-dbus", file: join(LITH, "packages/bindgen-dbus/types/lith-native-dbus.d.ts") },
-  { specifier: "lith:native:winrt", ownerPackage: "@typelith/bindgen-windows", file: join(LITH, "packages/bindgen-windows/types/lith-native-winrt.d.ts") },
-  { specifier: "lith:native:swift", ownerPackage: "@typelith/bindgen-darwin", file: join(LITH, "packages/bindgen-darwin/types/lith-native-swift.d.ts") },
-  { specifier: "lith:native:jni", ownerPackage: "@typelith/bindgen-android", file: join(LITH, "packages/bindgen-android/types/lith-native-jni.d.ts") },
+  { specifier: "lith:native:secret-service", ownerPackage: "@lapisui/keychain", file: join(LITH, "packages/keychain/types/lith-native-secret-service.d.ts") },
 ];
 
 /** @returns {{ specifier: string, ownerPackage?: string, file: string, hash: string }[]} the driver's AppModuleFile list */
@@ -38,7 +35,7 @@ export function nativeAppModules(root = LITH) {
   if (!index) throw new Error(`${prefix} has no shard catalog for ${triple}: build the toolchain prefix (node tools/lith-native.mjs prefix)`);
   const written = writeAppModules(host, dir, appModulesOf(index.rows));
   const have = new Set(written.map((m) => m.specifier));
-  // Cross-host native facades (dbus, winrt, jni) may be absent from this liblith.a; supply the checked-in facades.
+  // Native facades of another system may be absent from this liblith.a; supply the checked-in ones.
   for (const extra of CROSS_HOST_DECLS) {
     if (have.has(extra.specifier) || !existsSync(extra.file)) continue;
     written.push({ specifier: extra.specifier, ownerPackage: extra.ownerPackage, file: extra.file, hash: sha256Utf8(readFileSync(extra.file, "utf8")) });

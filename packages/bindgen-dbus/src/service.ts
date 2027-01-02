@@ -10,7 +10,7 @@ export function sandboxId(): string | null {
  *  windows (lapis-host). An installed program has a .desktop file of this name. */
 export const programName = (): string => basename(execPath);
 
-/** For an export the bus dropped (`ExportHandler.ended`): runs `publish` until it succeeds or `stopped`, once a second for ten minutes.
+/** For an export the bus dropped (`Exported.closed`): runs `publish` until it succeeds or `stopped`, once a second for ten minutes.
  *  A bus that was restarted is back within seconds; one that is gone for good (the end of the session) must not keep the program alive. */
 export async function republish(what: string, publish: () => Promise<void>, stopped: () => boolean): Promise<void> {
   let failure: unknown;

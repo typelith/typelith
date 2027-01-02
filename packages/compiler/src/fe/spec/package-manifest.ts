@@ -9,6 +9,9 @@ export const MANIFEST_FIELDS = [
 /** Tables of which only a directory counts (`file:`, `link:`): it is where the package is found. What a range led to is compared by content. */
 export const DEPENDENCY_TABLES = ["dependencies", "devDependencies", "peerDependencies"] as const;
 
+/** These belong to a package entry, not to the declarations of a binding. */
+export const ANDROID_FIELDS = ["permissions", "components", "queries"] as const;
+
 export type Manifest = { readonly [field in (typeof MANIFEST_FIELDS)[number] | (typeof DEPENDENCY_TABLES)[number]]?: unknown };
 
 export function record(value: unknown): Record<string, unknown> | undefined {

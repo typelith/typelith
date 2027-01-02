@@ -5,7 +5,7 @@ import { posix } from "node:path";
 import * as ts from "../lib/typescript.mjs";
 
 // Data is itself. Of JSON only what configures a build leads further; what a package.json says, inputs.mjs reads
-const SCRIPT = /\.[cm]?[jt]sx?$/, CONFIGURES = /(?:\.(?:sh|ya?ml|toml|nix|gradle|html|ps1|lean)|(?:^|\/)(?:tsconfig[\w.-]*|lith-native|suite)\.json)$/;
+const SCRIPT = /\.[cm]?[jt]sx?$/, CONFIGURES = /(?:\.(?:sh|ya?ml|toml|nix|gradle|html|ps1|lean)|(?:^|\/)(?:tsconfig[\w.-]*|suite)\.json)$/;
 // In a string: a native module, a scoped package, a path, a file name
 const TOKEN = /\blith:native:\w+|@[\w-]+\/[\w./-]*\w|(?:\.{0,2}\/)?[\w.@-]+(?:\/[\w.@-]+)+\/?|[\w-]+(?:\.[\w-]+)*\.\w{1,6}\b/g;
 // In a shell script: the command that a program in quotes is given, `"$lith" bindgen swift`

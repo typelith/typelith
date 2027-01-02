@@ -1,0 +1,67 @@
+no VM: false Error: There is no Java VM in this process: call jni.start() first
+no Java: Error: The directory given to jni.start() is /no/java/here, which has no Java VM (libjvm.so)
+twice: true Error: This process has a Java VM already, and can have only one
+an option: yes
+true 127 é -32768 2147483647 9007199254740993 0.1 -0.0 😀
+false -128 x 0 -1 5 NaN Infinity null
+out of range: TypeError: Argument 2 of org.example.words.Cases.all must be byte | TypeError: Argument 3 of org.example.words.Cases.all must be char | TypeError: Argument 5 of org.example.words.Cases.all must be int | TypeError: Argument 6 of org.example.words.Cases.all must be long
+fields: true -1 é -2 -3 -9223372036854775808n 0.5 true null
+fields: false 5 z 6 7 8n 9.5 1e-9 set
+overloads: int long java.lang.String java.lang.Boolean java.lang.Long null java.lang.Short [I
+refused: TypeError: Argument 1 of org.example.words.Cases.overload must be java.lang.Object; make one of a number with jni.box("java.lang.Integer", 5) | TypeError: Argument 1 of org.example.words.Cases.overload must be int | TypeError: Argument 1 of org.example.words.Cases.overload must be java.lang.Object, and not null: "java.lang.Object?" takes null | java.lang.NoSuchMethodError: org.example.words.Cases.overload(Ljava/util/List;)Ljava/lang/String; | TypeError: Argument 1 of org.example.words.Cases.overload must be java.lang.Object
+nested arrays: [ Int32Array(2) [ 2, 4 ], Int32Array(0) [] ]
+an array that Java changes: [ Int32Array(1) [ 10 ] ]
+[ true, false ]
+Uint8Array(1) [ 255 ]
+ab
+Int16Array(1) [ -1 ]
+[ -1n, 5n ]
+Float32Array(1) [ 0.5 ]
+Float64Array(1) [ 0.1 ]
+[ 'a', null ]
+[ 1, 2 ]
+null where it is not expected: TypeError: The result of java.lang.System.getenv is null: its type has to be "java.lang.String?"
+any string comes back: true
+an object of another class, against the types: TypeError: The object of org.example.words.Cases.i must be org.example.words.Cases, not java.lang.String
+as another type: TypeError: The object must be java.util.List, not org.example.words.Cases | TypeError: The object must be java.lang.Integer, not org.example.words.Cases | true
+the class itself: class org.example.words.Cases
+TypeError: "java/lang/String" is not a type of Java as it is written here: "int", "java.lang.String", "java.util.Map$Entry", "byte[]", and "java.lang.String?" for one that can be null
+TypeError: "int?" is not a type of Java as it is written here: "int", "java.lang.String", "java.util.Map$Entry", "byte[]", and "java.lang.String?" for one that can be null
+TypeError: "" is not a type of Java as it is written here: "int", "java.lang.String", "java.util.Map$Entry", "byte[]", and "java.lang.String?" for one that can be null
+TypeError: "void[]" is not a type of Java as it is written here: "int", "java.lang.String", "java.util.Map$Entry", "byte[]", and "java.lang.String?" for one that can be null
+TypeError: "java.util.List<String>" is not a type of Java as it is written here: "int", "java.lang.String", "java.util.Map$Entry", "byte[]", and "java.lang.String?" for one that can be null
+what is not there: java.lang.ClassNotFoundException: no.such.Class | java.lang.NoSuchMethodError: org.example.words.Cases.nope()V
+through functions: false -127 中 32766 -2147483647 9223372036854775806 3.0 1.0E299 null 2 5
+a default method: a listener without a name
+inherited defaults: hix2 okx3 java.lang.IllegalStateException: The program has no function for org.example.words.Cases$Derived.value
+methods of Object: true true true
+no function: java.lang.IllegalStateException: The program has no function for org.example.words.Cases$Everything.b
+a wrong result: java.lang.RuntimeException: TypeError: The result of run must be int
+no such method: java.lang.NoSuchMethodError: org.example.words.Cases$Work.walk()V
+an exception of Java: java.io.IOException: no disk
+before and after close: result 1
+before and after close: java.lang.IllegalStateException: The program has closed this object, or has ended
+after close, with otherwise: result 7
+after close, without a result: nothing
+after close, hashCode: java.lang.IllegalStateException: The program has closed this object, or has ended
+after close, a default method: hix2
+calls inside calls: result 45
+the same error: true
+the same JavaException: true true
+called by the constructor: 1099511627776 0.5 text org.example.words.Cases$Early
+its methods: true 42
+an abstract super: java.lang.AbstractMethodError
+not to be overridden: TypeError: org.example.words.Cases$Early.fixed cannot be overridden: it is final
+not to be overridden: TypeError: org.example.words.Cases$Early.hidden cannot be overridden: it is neither public nor protected
+one class for one shape: true
+it would wait for itself: -1 java.lang.IllegalStateException: The program did not answer org.example.words.Cases$Work.run within 50 ms
+and from the pool: 42
+many at once: 1560
+an exception through a thread: java.io.IOException: no disk
+the main thread of Android: main of Android
+one that nobody waits for: 1
+released: true true
+deep in TypeScript: 416675000
+too deep in Java: java.lang.StackOverflowError
+and still there: 100
+called at the end: 7

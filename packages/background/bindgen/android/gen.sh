@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Regenerate the JobScheduler binding and its manifest requirements.
+# Regenerates src/gen/android.gen.ts of @lapisui/background over `jni` of `lith:ffi` on LapisJobService.
+# LapisJobService stays in firmware Java because Android instantiates the JobService and Boot receiver by name.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module background_android ${1:+--dest "$1"} \
-  --require permissions=android.permission.RECEIVE_BOOT_COMPLETED,android.permission.ACCESS_NETWORK_STATE \
-  --require 'components=service:lith.lapis.LapisJobService:permission=android.permission.BIND_JOB_SERVICE;process=:task;exported=true;backgroundTasks=true,receiver:lith.lapis.LapisJobService$Boot:exported=false;action=android.intent.action.BOOT_COMPLETED' \
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" ${1:+--dest "$1"} \
   --classes 'lith/lapis/LapisJobService lith/lapis/LapisJobService$StopListener' -- \
-  --roots LapisJobService --members LapisJobService=schedule,cancel,begin
+  --roots 'LapisJobService,LapisJobService$StopListener' \
+  --members LapisJobService=schedule,cancel,begin \
+  --members 'LapisJobService$StopListener'=onStop \
+  --pool LapisJobService=schedule,cancel

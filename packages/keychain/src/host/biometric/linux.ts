@@ -14,4 +14,4 @@ export const setPassword: typeof Contract.setPassword = reject;
 
 export const setBytes: typeof Contract.setBytes = reject;
 
-export const deleteItem: typeof Contract.deleteItem = reject;
+export const remove: typeof Contract.remove = reject;

@@ -189,7 +189,7 @@ for (const mode of ["dev", "release"]) {
       "edited 15 changed by lith",
       "truth-edited changed by lith",
       "truth-cancel-driven True",
-      "count 0",
+      "cancelled",
       "truth-save-driven True",
       "saved saved-output.txt",
       "truth-saved-content True saved-by-lith-picker",
@@ -207,7 +207,6 @@ const stubs = new Map([
   ["lith:fs", js(`
     import * as fs from "node:fs";
     import * as promises from "node:fs/promises";
-    import { Writable } from "node:stream";
     export { file, readStream } from "${new URL("../../host-node/src/lith/fs.mjs", import.meta.url).href}";
     export const { readdirSync, realpathSync, writeFileSync } = fs;
     export const statSync = path => fs.existsSync(path) ? fs.statSync(path) : { size: 0, isDirectory: () => false };
@@ -217,19 +216,38 @@ const stubs = new Map([
       throw error;
     }));
     export const rename = (from, to) => (globalThis.__pickerWindows.rename ?? promises.rename)(from, to);
-    export const writeStream = (path, options) => Writable.toWeb(fs.createWriteStream(path, { flags: options?.append ? "a" : "w" }));
+    // An abort ends when the file is closed, as that of lith:fs does. Writable.toWeb of Node ends it before, and Windows lists a removed file until then.
+    export function writeStream(path, options) {
+      let handle;
+      const opened = async () => handle ??= await promises.open(path, options?.append ? "a" : "w");
+      return new WritableStream({
+        async write(chunk) { await (await opened()).write(chunk); },
+        async close() { await (await opened()).close(); },
+        async abort() { await handle?.close(); },
+      });
+    }
   `)],
-  ["@typelith/bindgen-windows", js("export const winrtTransport = () => ({});")],
-  ["@lapisui/core/window-runtime", js("export const currentLifecycle = () => undefined;")],
+  ["lith:ffi", js(`
+    class WinrtError extends Error { constructor(hresult, message = "") { super(message); this.hresult = hresult >>> 0; } }
+    globalThis.__pickerWindows.WinrtError = WinrtError;
+    export const winrt = { WinrtError };
+  `)],
+  ["@lapisui/core/window-runtime", js("export const nativeWindow = () => 0n, windowClosing = () => undefined;")],
   ["../gen/win32/windows.gen.js", js("export const GetWindow = () => 0n, PostMessageW = () => 0;")],
-  ["../gen/windows.winrt.gen.js", js("export const dummy = 0;")],
   ["../gen/windows.gen.js", js(`
     const fake = globalThis.__pickerWindows;
-    const item = path => ({ async getDisplayName() { return path; }, async close() {} });
-    const dialog = { async getOptions() { return 0; }, async setOptions() {}, async setFileName(name) { fake.suggested = name; }, async setFileTypes(types) { fake.types = types; }, async show() {}, async close() {} };
-    export const installTransport = () => {};
+    const disp = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() { this.close(); } });
+    const item = path => disp({ async getDisplayName() { return path; } });
+    const dialog = {
+      async getOptions() { return 0; }, async setOptions() {}, async setFileName(name) { fake.suggested = name; },
+      async setFileTypes(_count, types) { fake.types = types; },
+      async show() { if (fake.cancel) throw new fake.WinrtError(0x800704c7, "cancelled"); },
+      close() {}, [Symbol.dispose]() { this.close(); },
+    };
+    export const FILEOPENDIALOGOPTIONS = { FOS_OVERWRITEPROMPT: 2, FOS_NOCHANGEDIR: 8, FOS_PICKFOLDERS: 32, FOS_FORCEFILESYSTEM: 64, FOS_ALLOWMULTISELECT: 512, FOS_PATHMUSTEXIST: 2048, FOS_FILEMUSTEXIST: 4096 };
+    export const SIGDN = { SIGDN_FILESYSPATH: -2147123200 };
     export const FileOpenDialog = { async create() { return { ...dialog, async getResults() {
-      return { async getCount() { return fake.picked.length; }, async getItemAt(i) { return item(fake.picked[i]); }, async close() {} };
+      return disp({ async getCount() { return fake.picked.length; }, async getItemAt(i) { return item(fake.picked[i]); } });
     } }; } };
     export const FileSaveDialog = { async create() { return { ...dialog, async getResult() { return item(fake.target); } }; } };
   `)],
@@ -238,7 +256,7 @@ const stubs = new Map([
 async function windowsHost() {
   const hook = registerHooks({
     resolve(specifier, context, next) {
-      if (context.parentURL?.includes("/picker/src/host/")) {
+      if (/\/(?:picker\/src\/host\/|bindgen-windows\/src\/errors\.ts)/.test(context.parentURL)) {
         const target = stubs.get(specifier);
         if (target !== undefined) return { url: target, shortCircuit: true };
         if (/^\.\/.*\.js$/.test(specifier)) return next(specifier.slice(0, -3) + ".ts", context);
@@ -256,7 +274,7 @@ async function windowsHost() {
 test("Windows picker keeps old MIME table and dotfile rule", async () => {
   const mod = await windowsHost();
   fake.picked = ["C:\\dir\\.txt", "C:\\dir\\a.svg", "C:\\dir\\sample.txt"];
-  const sel = await mod.openFiles({ multiple: true });
+  const sel = await mod.openFiles();
   assert.deepEqual(
     sel.files.map(f => [f.name, f.mimeType]),
     [
@@ -266,6 +284,22 @@ test("Windows picker keeps old MIME table and dotfile rule", async () => {
     ],
   );
   await sel.close();
+  const single = await mod.openFile();
+  assert.equal(single.name, ".txt");
+  await single.close();
+  fake.picked = [];
+  assert.equal(await mod.openFile(), null);
+  assert.equal(await mod.openFiles(), null);
+  assert.equal(await mod.pickMedia(), null);
+  fake.cancel = true;
+  try {
+    assert.equal(await mod.openFile(), null);
+    assert.equal(await mod.openFiles(), null);
+    assert.equal(await mod.openDirectory(), null);
+    assert.equal(await mod.saveFile(), null);
+  } finally {
+    fake.cancel = false;
+  }
 });
 
 /** The save dialog answers a file the user already has. */
@@ -404,15 +438,17 @@ test("on Windows too, what leads out of a chosen directory is not in it", async 
   const { openDirectory } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
     "lith:fs": `export const readdirSync = () => ["a.txt", "in", "out", "self", "beside"], statSync = () => ({ size: 1, isDirectory: () => false });
       export const realpathSync = path => state.real[path];`,
-    "@typelith/bindgen-windows": `export const winrtTransport = () => ({});`,
-    "@lapisui/core/window-runtime": `export const currentLifecycle = () => undefined;`,
+    "@typelith/bindgen-windows/errors": `export const windowsError = error => error;`,
+    "@lapisui/core/window-runtime": `export const nativeWindow = () => 0n, windowClosing = () => undefined;`,
     "./desktop-file.js": `export const desktopFile = (path, name) => ({ path, name }), selection = () => {};`,
     "./saved-file.js": `export const exportTo = 0, savedFile = 0;`,
     "../gen/win32/windows.gen.js": `export const GetWindow = 0, PostMessageW = 0;`,
-    "../gen/windows.winrt.gen.js": ``,
-    "../gen/windows.gen.js": `export const installTransport = () => {}, FileSaveDialog = {};
-      export const FileOpenDialog = { async create() { return { async getOptions() { return 0; }, async setOptions() {}, async show() {}, async close() {},
-        async getResult() { return { async getDisplayName() { return "C:\\\\c"; }, async close() {} }; } }; } };`,
+    "../gen/windows.gen.js": `
+      export const FILEOPENDIALOGOPTIONS = { FOS_PICKFOLDERS: 32, FOS_FORCEFILESYSTEM: 64, FOS_PATHMUSTEXIST: 2048, FOS_NOCHANGEDIR: 8 };
+      export const SIGDN = { SIGDN_FILESYSPATH: -2147123200 };
+      export const FileSaveDialog = {};
+      export const FileOpenDialog = { async create() { return { async getOptions() { return 0; }, async setOptions() {}, async show() {}, close() {}, [Symbol.dispose]() {},
+        async getResult() { return { async getDisplayName() { return "C:\\\\c"; }, close() {}, [Symbol.dispose]() {} }; } }; } };`,
   }, state);
   const root = await openDirectory();
   const entries = await Array.fromAsync(root.entries());

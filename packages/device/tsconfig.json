@@ -3,17 +3,10 @@
   "compilerOptions": {
     "module": "NodeNext", "target": "ESNext", "types": [],
     "noEmit": true, "erasableSyntaxOnly": true,
-    "allowImportingTsExtensions": true,
-    // @typelith/bindgen-dbus imports lith:native:dbus, which only exists inside a lith build: the contract tests' type facade stands in for the checker
-    "paths": { "@typelith/bindgen-dbus": ["../lapis-capability-types/test/support/dbus.d.ts"] }
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src/**/*.ts",
-    "../bindgen-android/types/lith-native-jni.d.ts",
-    "../bindgen-darwin/types/lith-native-swift.d.ts",
-    "../bindgen-dbus/types/lith-native-dbus.d.ts",
-    "../lapis-capability-types/test/support/dbus.d.ts",
-    "../bindgen-windows/types/lith-native-winrt.d.ts",
     "../std/lith-modules.d.ts"
   ]
 }

@@ -1,2 +1,2 @@
-Device=claim,listEnrolledFingers,onVerifyStatus,proxy,release,verifyStart,verifyStop
-Manager=getDefaultDevice,proxy
+Device=claim,listEnrolledFingers,onVerifyStatus,release,verifyStart,verifyStop
+Manager=getDefaultDevice

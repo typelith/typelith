@@ -1,3 +1,5 @@
+import type { Lease } from "@lapisui/capability-types";
+
 /** On Android a named lapis.app.json backgroundTasks module exports its TaskEntry
  * as default or as its only named function. It runs without UI or GPU in a fresh
  * :task process. The window may run concurrently. Coordinate shared file writes
@@ -26,3 +28,7 @@ export interface ScheduleOptions {
  * (An iOS build accepts `backgroundTasks` in lapis.app.json and declares them, but nothing runs them.) */
 export declare function schedule(id: string, options?: ScheduleOptions): Promise<void>;
 export declare function cancel(id: string): Promise<void>;
+
+/** Begins a short completion activity to finish work (e.g. flushing a save) before suspension or idle sleep.
+ *  Close the returned Lease when finished. On Linux and Windows processes are not suspended, so the Lease is empty. */
+export declare function begin(name: string): Promise<Lease>;

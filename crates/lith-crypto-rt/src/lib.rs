@@ -3,13 +3,21 @@
 #![forbid(unsafe_code)]
 
 extern crate self as lith;
-pub use lith_core::kernel::{__native, Any, Error, Managed, Pinned, Promise, Result, Scope, SysError, ValueCodec, View};
+pub use lith_core::kernel::{__native, Any, Bytes, Error, Managed, OwnedBytes, Pinned, Promise, Result, Scope, SysError, ValueCodec, View, ViewMut};
 pub use lith_macros::{class, methods};
 
 mod crypto;
+mod digest;
 mod keys;
 mod webcrypto;
 
 fn invalid(_: impl std::fmt::Debug) -> SysError {
     SysError::new("ERR_CRYPTO_OPERATION_FAILED", "crypto", "Invalid key, parameters or authentication tag")
+}
+
+fn closed_key() -> Error {
+    Error::Type {
+        expected: "open SecretKey",
+        actual: "closed SecretKey".into(),
+    }
 }

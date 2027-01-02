@@ -1,7 +1,7 @@
 //! D-Bus messages (spec "Message Format"): the 12-byte fixed header (endianness, type, flags, version 1, body length,
 //! serial), the header fields `a(yv)`, padding to 8 and the body. A message is written little-endian; one of either byte
 //! order is read and keeps its body bytes as they came (with `big_endian`), so a body can be converted without a copy
-//! through `Value`s ([`crate::bincode`]). Required fields per type are checked both ways, names are validated, unknown
+//! through `Value`s. Required fields per type are checked both ways, names are validated, unknown
 //! header fields are skipped (as the spec requires) and a message is at most 128 MiB.
 use crate::sig;
 use crate::wire::{self, valid_bus_name, valid_interface, valid_member, valid_path, Decoder, Encoder, Value};
@@ -41,7 +41,6 @@ pub struct Message {
     pub signature: String,
     pub unix_fds: Option<u32>,
     /// The descriptors travelling with the message (`h` body values index this list; `UNIX_FDS` is its length).
-    #[cfg(unix)]
     pub fds: Vec<crate::fd::Fd>,
     pub body: Vec<u8>,
     /// The byte order of `body` (always little-endian for a message built here).
@@ -79,7 +78,6 @@ impl Message {
     }
 
     /// Attaches the descriptors the body's `h` values index (sets `UNIX_FDS`).
-    #[cfg(unix)]
     pub fn with_fds(mut self, fds: Vec<crate::fd::Fd>) -> Self {
         self.unix_fds = if fds.is_empty() { None } else { Some(fds.len() as u32) };
         self.fds = fds;
@@ -276,8 +274,7 @@ impl Message {
 
     /// One received frame. A body that does not match its signature (dbus-daemon forwards an `h` beyond the descriptors
     /// sent) loses that message, not the connection: a reply becomes an error for its call, anything else is None.
-    #[cfg(unix)]
-    pub(crate) fn receive(buf: &[u8], fds: Vec<std::os::fd::OwnedFd>) -> Result<Option<Message>> {
+    pub(crate) fn receive(buf: &[u8], fds: Vec<crate::socket::OwnedFd>) -> Result<Option<Message>> {
         let mut m = Message::decode_header(buf)?;
         if let Err(bad) = m.check_body() {
             if m.reply_serial.is_none() { return Ok(None); }
@@ -291,8 +288,7 @@ impl Message {
     }
 
     /// Takes ownership only when the header accounts for every received descriptor.
-    #[cfg(unix)]
-    fn attach(mut self, fds: Vec<std::os::fd::OwnedFd>) -> Result<Message> {
+    fn attach(mut self, fds: Vec<crate::socket::OwnedFd>) -> Result<Message> {
         let n = self.unix_fds.unwrap_or(0) as usize;
         if fds.len() != n { return Err(Error::Wire(format!("the message announces {n} fds, {} arrived", fds.len()))); }
         self.fds = fds.into_iter().map(crate::fd::Fd::new).collect();

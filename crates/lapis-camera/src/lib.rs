@@ -6,7 +6,10 @@ mod android;
 lith::native_module!(name = "camera", owner = "@lapisui/camera");
 
 #[cfg(target_os = "macos")]
-lith::manifest!(r#"{"k":"link","os":"macos","framework":"CoreMedia"}"#);
+lith::manifest!(
+    r#"{"k":"link","os":"macos","framework":"AVFoundation"}"#,
+    r#"{"k":"link","os":"macos","framework":"CoreMedia"}"#
+);
 
 /// Registers the shared frame sink. False on every system but Android.
 #[lith::export]

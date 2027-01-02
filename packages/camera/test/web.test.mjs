@@ -1,8 +1,8 @@
 import "../../host-node/src/ts-loader.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { open } from "../src/host/web.ts";
-import { showPreview } from "../src/host/preview/web.ts";
+import { open, permission } from "../src/host/web.ts";
+import { show } from "../src/host/preview/web.ts";
 import { scan } from "../src/host/scanner/web.ts";
 
 function setup(play) {
@@ -24,7 +24,7 @@ test("failed preview startup releases the camera", async () => {
   assert.equal(state.stops, 1);
 });
 
-test("scanner borrows preview and capture survives session disposal", async () => {
+test("scanner borrows preview, supports AbortSignal, and capture survives session disposal", async () => {
   const state = setup(() => {});
   const session = await open();
   assert.equal(session.preview.kind, "web");
@@ -35,10 +35,13 @@ test("scanner borrows preview and capture survives session disposal", async () =
       return [{ format: "qr_code", rawValue: "ok" }];
     }
   };
-  const codes = await scan(session);
+  const codes = scan(session);
   const iterator = codes[Symbol.asyncIterator]();
   assert.deepEqual((await iterator.next()).value, { format: "qr_code", value: "ok" });
   await codes.close();
+  const ac = new AbortController();
+  ac.abort();
+  assert.equal((await scan(session, { signal: ac.signal })[Symbol.asyncIterator]().next()).done, true);
   const photo = await session.capture();
   await session.close();
   await session[Symbol.asyncDispose]();
@@ -47,7 +50,7 @@ test("scanner borrows preview and capture survives session disposal", async () =
   assert.equal(await new Response(await photo.openStream()).text(), "png");
 });
 
-test("the preview fills its element until it is hidden, and mirrors a camera that looks at the user", async () => {
+test("the preview fills its element until it is disposed, and mirrors a camera that looks at the user", async () => {
   for (const [facing, mirrored] of [["user", true], ["environment", false]]) {
     const state = setup(() => {});
     const session = await open({ facing });
@@ -55,12 +58,20 @@ test("the preview fills its element until it is hidden, and mirrors a camera tha
     video.style = {};
     video.srcObject.getVideoTracks = () => [{ getSettings: () => ({ facingMode: facing }) }];
     video.remove = () => { children.length = 0; };
-    const hide = showPreview(session, { prepend: child => children.unshift(child) });
+    const hide = show(session, { prepend: child => children.unshift(child) });
     assert.deepEqual(children, [video]);
     assert.match(video.style.cssText, /object-fit:cover/);
     assert.equal(video.style.cssText.includes("scaleX(-1)"), mirrored);
-    hide();
+    hide[Symbol.dispose]();
     assert.deepEqual(children, []);
     await session.close();
   }
+});
+
+test("camera web permission.request() returns granted or denied", async () => {
+  const state = setup(() => {});
+  assert.equal(await permission.request(), "granted");
+  assert.equal(state.stops, 1);
+  navigator.mediaDevices = { async getUserMedia() { throw Object.assign(new Error("denied"), { name: "NotAllowedError" }); } };
+  assert.equal(await permission.request(), "denied");
 });

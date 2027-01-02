@@ -1,7 +1,7 @@
 // `lith bindgen android` readers: the JVM class file format (JVMS §4: constant pool, access flags,
 // fields, methods, the `Signature`, `ConstantValue`, `Exceptions` and `Runtime(In)Visible(Parameter)Annotations`
 // attributes) and the zip container of `.jar` / `.aar` (stored and deflate entries, inflated by the host, #compress; an `.aar`'s `classes.jar`
-// and `libs/*.jar` are read as nested jars). Pure: bytes in, plain data out; nothing here interprets the API (jvm-lower.ts).
+// and `libs/*.jar` are read as nested jars). Pure: bytes in, plain data out; nothing here interprets the API (jvm-emit.ts).
 import { crc32, inflateRaw } from "#compress";
 import { compareLex } from "../../hir/ids.ts";
 import { JvmFormatError } from "../../util/jvm-signature.ts";

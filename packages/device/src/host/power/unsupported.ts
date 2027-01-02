@@ -1,8 +1,10 @@
 import type * as Contract from "../../power/contract.ts";
-import { PlatformError } from "@lapisui/capability-types";
+import { PlatformError, type Feed } from "@lapisui/capability-types";
+import { latest } from "@lapisui/capability-types/feed";
 
-export const powerStatus: typeof Contract.powerStatus = async () => { throw new PlatformError("UNSUPPORTED_OS"); };
+async function reject(): Promise<never> { throw new PlatformError("UNSUPPORTED_OS"); }
+function feed<T>(opts?: { signal?: AbortSignal }): Feed<T> { return latest<T>(reject, opts?.signal); }
 
-export const watchPower: typeof Contract.watchPower = () => { throw new PlatformError("UNSUPPORTED_OS"); };
-
-export const keepAwake: typeof Contract.keepAwake = async () => { throw new PlatformError("UNSUPPORTED_OS"); };
+export const status: typeof Contract.status = reject;
+export const watch: typeof Contract.watch = feed;
+export const keepAwake: typeof Contract.keepAwake = reject;

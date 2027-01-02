@@ -19,6 +19,13 @@ impl Drop for IsolateReference {
         unsafe { abi::lithrt_isolate_reference_release(self.raw.as_ptr()) }
     }
 }
+/// The tests have no runtime, and no test has a reference to an isolate. But they reach types that hold one, and the linker of Windows asks for
+/// every function that is named, also where nothing calls it.
+#[cfg(test)]
+#[unsafe(no_mangle)]
+extern "C" fn lithrt_isolate_reference_release(_: *mut abi::IsolateReference) {
+    unreachable!("the tests of lith-core have no runtime")
+}
 impl Scope<'_> {
     pub fn isolate_reference(&self) -> Result<IsolateReference> {
         self.state.heap()?;
@@ -50,6 +57,12 @@ unsafe extern "C" fn release_bytes(owner: *mut std::ffi::c_void) {
     // SAFETY: raw owner came from exactly one Box<Vec<u8>>, transferred with payload.
     drop(unsafe { Box::from_raw(owner.cast::<Vec<u8>>()) });
 }
+unsafe extern "C" fn release_zeroizing_bytes(owner: *mut std::ffi::c_void) {
+    use zeroize::Zeroize;
+    // SAFETY: raw owner came from exactly one Box<Box<[u8]>> in zeroizing_external_bytes.
+    let mut boxed = unsafe { Box::from_raw(owner.cast::<Box<[u8]>>()) };
+    boxed.zeroize();
+}
 pub(super) fn external_bytes(bytes: Vec<u8>) -> abi::ExternalBytes {
     let mut owner = Box::new(bytes);
     abi::ExternalBytes {
@@ -57,6 +70,17 @@ pub(super) fn external_bytes(bytes: Vec<u8>) -> abi::ExternalBytes {
         length: owner.len(),
         owner: Box::into_raw(owner).cast(),
         release: Some(release_bytes),
+    }
+}
+pub(super) fn zeroizing_external_bytes(data: &[u8]) -> abi::ExternalBytes {
+    let mut slice = vec![0u8; data.len()].into_boxed_slice();
+    slice.copy_from_slice(data);
+    let mut owner = Box::new(slice);
+    abi::ExternalBytes {
+        data: owner.as_mut_ptr(),
+        length: owner.len(),
+        owner: Box::into_raw(owner).cast(),
+        release: Some(release_zeroizing_bytes),
     }
 }
 impl Payload {

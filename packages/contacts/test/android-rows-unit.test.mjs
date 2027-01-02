@@ -23,45 +23,51 @@ test("the plan touches only rows whose value changed", () => {
 /** The host over a provider whose batch and queries are given; `calls` has what it was asked to change. */
 const provider = (tag, batch, answers) => androidHost(new URL(`../src/host/full/android.ts?${tag}`, import.meta.url), `
   export const calls = [];
-  const close = async () => {};
+  const dispose = { close() {}, [Symbol.dispose]() {} };
   const answers = ${JSON.stringify(answers)};
-  const cursor = rows => { let i = 0; return { moveToFirst: () => rows.length > 0, moveToNext: () => ++i < rows.length, getColumnIndex: c => 0,
-    isNull: c => rows[i][c] === null, getLong: c => BigInt(rows[i][c]), getString: c => rows[i][c], close_() {}, close }; };
-  const resolver = { close, query: () => { const rows = answers.shift(); return rows === null ? undefined : cursor(rows); },
-    insert() { calls.push("insert"); return { close }; }, delete_(uri, where, args) { calls.push(["delete", ...args]); return 1; },
-    applyBatch(authority, operations) { calls.push("batch of " + operations.length); ${batch} } };
-  export const fullApplicationContext = () => ({ checkSelfPermission: () => 0, getContentResolver: () => resolver });
-  export const Uri = { parse: () => ({ close }) }, ContentUris = { parseId: () => 7n }, LapisHost = {};
-  export const ContentValues = { init: () => ({ close, size: () => 1, putNull() {}, putStringLong() {}, putStringString() {}, putStringInteger() {} }) };
-  const builder = () => ({ close, withValues() {}, withValueBackReference() {}, withSelection() {}, withExpectedCount() {}, build: () => ({ close }) });
+  const cursor = rows => { let i = 0; return { ...dispose, moveToFirst: () => rows.length > 0, moveToNext: () => ++i < rows.length, getColumnIndex: () => 0,
+    isNull: c => rows[i][c] === null, getLong: c => BigInt(rows[i][c]), getString: c => rows[i][c], close_() {} }; };
+  const resolver = {
+    ...dispose,
+    query: () => { const rows = answers.shift(); return rows === null ? null : cursor(rows); },
+    insert() { calls.push("insert"); return { ...dispose }; },
+    delete_(uri, where, args) { calls.push(["delete", ...args]); return 1; },
+    applyBatch(authority, operations) { calls.push("batch of " + operations.items.length); ${batch} },
+  };
+  export const application = () => ({}), hasPermission = () => true, permissionAsked = () => false, requestPermissions = async () => {};
+  export class Context { getContentResolver() { return resolver; } }
+  export const ArrayList = { create: () => { const items = []; return { ...dispose, items, add(x) { items.push(x); return true; } }; } };
+  export const Uri = { parse: () => ({ ...dispose }) }, ContentUris = { parseId: () => 7n };
+  export const ContentValues = { create: () => ({ ...dispose, size: () => 1, putNull() {}, putStringLong() {}, put() {}, putStringInteger() {} }) };
+  const builder = () => ({ ...dispose, withValues: () => ({ ...dispose }), withValueBackReference: () => ({ ...dispose }), withSelection: () => ({ ...dispose }), withExpectedCount: () => ({ ...dispose }), build: () => ({ ...dispose }) });
   export const ContentProviderOperation = { newInsert: builder, newUpdate: builder, newDelete: builder };
 `);
 const data = { displayName: "Eva", phones: ["1"], emails: [] };
 
 test("a provider that fails is heard of, and nothing is written outside the batch", async () => {
   const { host, fixture } = await provider("update", `throw new Error("disk full");`, [[["Ada", 10]], [[1, 10, MIME_NAME, "Ada"]]]);
-  await assert.rejects(host.updateContact("5", data), /disk full/);
+  await assert.rejects(host.update("5", data), /disk full/);
   assert.deepEqual(fixture.calls, ["batch of 2"]);
 
   // Null name_raw_contact_id falls back to the existing MIME_NAME row's rawId instead of raw_contact_id = 0.
   const { host: nullRawHost, fixture: nullRawFix } = await provider("null-raw", `return [];`, [[["Ada", null]], [[1, 10, MIME_NAME, "Ada"]]]);
-  await nullRawHost.updateContact("5", data);
+  await nullRawHost.update("5", data);
   assert.deepEqual(nullRawFix.calls, ["batch of 2"]);
 });
 
 test("a new contact whose id cannot be found is taken back", async () => {
   for (const [tag, answer] of [["none", []], ["silent", null]]) {
-    const { host, fixture } = await provider(tag, `return [{ uri: () => ({ close }), close }];`, [answer]);
-    await assert.rejects(host.createContact(data), { code: "INTERNAL" });
+    const { host, fixture } = await provider(tag, `return [{ uri: { ...dispose }, ...dispose }];`, [answer]);
+    await assert.rejects(host.create(data), { code: "INTERNAL" });
     assert.deepEqual(fixture.calls, ["batch of 3", ["delete", "7"]]);
   }
-  const { host } = await provider("found", `return [{ uri: () => ({ close }), close }];`, [[[42]]]);
-  assert.equal((await host.createContact(data)).id, "42", "the contact's id, not the raw contact's 7");
+  const { host } = await provider("found", `return [{ uri: { ...dispose }, ...dispose }];`, [[[42]]]);
+  assert.equal((await host.create(data)).id, "42", "the contact's id, not the raw contact's 7");
 });
 
 test("a query the provider does not answer is not an empty address book", async () => {
   for (const [tag, answers] of [["names", [null]], ["phones", [[], null]], ["mail", [[], [], null]]]) {
     const { host } = await provider(`list-${tag}`, "", answers);
-    await assert.rejects(host.listContacts(), { code: "INTERNAL" });
+    await assert.rejects(host.list(), { code: "INTERNAL" });
   }
 });

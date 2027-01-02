@@ -14,22 +14,22 @@ Follow [Getting started](https://github.com/typelith/typelith/blob/main/docs/get
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
-import { getPermission } from "@lapisui/camera";
+import { Text, Window } from "@lapisui/core";
+import { permission } from "@lapisui/camera";
 
-const permission = await getPermission();
-const app = render(() => <Text>Camera permission: {permission}</Text>, { width: 480, height: 320 });
-await app.closed;
+const state = await permission.get();
+const win = Window.open(() => <Text>Camera permission: {state}</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms
 
-Capture, preview and scanning work on Android, macOS and the Web. Linux provides only `getPermission()`. Windows and iOS support is planned. The installed toolchain builds for Linux, macOS and the Web. Android needs a [toolchain built from source](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#building-from-source), and there is none for Windows yet. See [Platforms](https://github.com/typelith/typelith/blob/main/docs/platforms/overview.md#capability-packages) for details.
+Capture, preview and scanning work on Android, macOS and the Web. Linux provides only `permission`. Windows and iOS support is planned. The installed toolchain builds for Linux, macOS and the Web. Android needs a [toolchain built from source](https://github.com/typelith/typelith/blob/main/docs/getting-started.md#building-from-source), and there is none for Windows yet. See [Platforms](https://github.com/typelith/typelith/blob/main/docs/platforms/overview.md#capability-packages) for details.
 
 | Entry | Platform | Missing |
 | --- | --- | --- |
-| camera | Linux | `open` cannot request permission or start a camera session |
-| camera/preview | Linux | Live preview (`showPreview`) |
+| camera | Linux | `open` cannot start a camera session |
+| camera/preview | Linux | Live preview (`show`) |
 | camera/scanner | Linux | Barcode scanning (`scan`) |
 
 [Media](https://github.com/typelith/typelith/blob/main/docs/platforms/media.md#camera) shows how to open the camera, show the preview and scan.

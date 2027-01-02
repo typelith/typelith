@@ -1,5 +1,5 @@
 // @lapisui/browser on Android: end to end on the emulator. test/android/browser-main.ts is built
-// into a signed APK (dev and release) and started; it opens a URL through openInApp. The platform's ActivityTaskManager is the ground
+// into a signed APK (dev and release) and started; it opens a URL through open. The platform's ActivityTaskManager is the ground
 // truth: the resumed activity and the VIEW intent it was started with (`dumpsys activity`). The AOSP emulator image has no Custom Tabs
 // provider, so the app takes the `fallback: "external"` path and the system's default browser (WebView Shell) opens the URL. A Custom
 // Tabs provider (Chrome) is not on the image: the "in-app" path is not exercised here (NOT RUN: it needs an image with Chrome).
@@ -41,7 +41,7 @@ for (const mode of ["dev", "release"]) {
     }
   });
 
-  test(`a lith APK completes openAuthSession (fixed custom-scheme and loopback 127.0.0.1) (${mode})`, { skip }, async () => {
+  test(`a lith APK completes signIn (fixed custom-scheme and loopback 127.0.0.1) (${mode})`, { skip }, async () => {
     const appId = `${APP}.auth`;
     const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/auth-main.ts"), appId, name: "E2EBrowserAuth", mode, schemes: ["lithauth"] });
     try {
@@ -55,22 +55,18 @@ for (const mode of ["dev", "release"]) {
         sawBrowser = shell("dumpsys", "activity", "activities").includes("org.chromium.webview_shell");
         if (!sawBrowser) shell("sleep", "0.5");
       }
-      assert.ok(sawBrowser, "system browser launched for openAuthSession fixed redirect");
+      assert.ok(sawBrowser, "system browser launched for signIn fixed redirect");
       const cb = adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "'lithauth://callback?code=ok123&state=st-fixed-1'");
       assert.equal(cb.status, 0, cb.stderr);
-      assert.deepEqual(JSON.parse(waitLog(afterPrefix("fixed "), "fixed")), {
-        status: "success",
-        url: "lithauth://callback?code=ok123&state=st-fixed-1",
-      });
+      assert.equal(JSON.parse(waitLog(afterPrefix("fixed "), "fixed")), "lithauth://callback?code=ok123&state=st-fixed-1");
 
       // 2. Loopback redirect: browser loads http://127.0.0.1:<port>/oauth/cb?code=lb-ok&state=st-loop-2 directly from lith:http!
       const lbUri = waitLog(afterPrefix("loopback_uri "), "loopback_uri");
       assert.match(lbUri, /^http:\/\/127\.0\.0\.1:\d+\/oauth\/cb$/);
       const lb = JSON.parse(waitLog(afterPrefix("loopback "), "loopback"));
-      assert.equal(lb.result.status, "success");
-      assert.match(lb.result.url, /\/oauth\/cb\?code=lb-ok&state=st-loop-2$/);
+      assert.match(lb.result, /\/oauth\/cb\?code=lb-ok&state=st-loop-2$/);
 
-      assert.deepEqual(JSON.parse(waitLog(afterPrefix("cancelled "), "cancelled")), { status: "cancelled" });
+      assert.equal(JSON.parse(waitLog(afterPrefix("cancelled "), "cancelled")), null);
       waitLog(ls => ls.includes("done") || undefined, "done");
     } finally {
       shell("input", "keyevent", "KEYCODE_HOME");
@@ -97,13 +93,13 @@ test("a sign-in whose Worker is terminated frees its redirect, and the late answ
     assert.ok(!logLines().some(l => l.startsWith("mine ")), "the program's sign-in still waits: " + logLines().at(-1));
     assert.match(shell("dumpsys", "activity", "activities"), new RegExp(`topResumedActivity=.*${appId}/`), "the application is in front");
     shell(answer("of-the-program"));
-    assert.deepEqual(JSON.parse(waitLog(afterPrefix("mine "), "the program's sign-in")), { status: "success", url: "lithauth://callback?code=1&state=of-the-program" });
+    assert.equal(JSON.parse(waitLog(afterPrefix("mine "), "the program's sign-in")), "lithauth://callback?code=1&state=of-the-program");
     waitLog(ls => ls.includes("second waiting") || undefined, "the second Worker's sign-in");
     shell(answer("of-the-second"));
     waitLog(ls => ls.includes("ready") || undefined, "a sign-in after the second Worker");
-    assert.ok(logLines().includes(`second ${JSON.stringify({ status: "success", url: "lithauth://callback?code=1&state=of-the-second" })}`));
+    assert.ok(logLines().includes(`second ${JSON.stringify("lithauth://callback?code=1&state=of-the-second")}`));
     shell(answer("last"));
-    assert.equal(JSON.parse(waitLog(afterPrefix("last "), "the last sign-in")).status, "success");
+    assert.equal(JSON.parse(waitLog(afterPrefix("last "), "the last sign-in")), "lithauth://callback?code=1&state=last");
     waitLog(ls => ls.includes("done") || undefined, "done");
     shell("sleep", "1");
     assert.deepEqual(logLines().filter(l => l.startsWith("router ")), [], "an answer to a sign-in is no link to open");

@@ -55,6 +55,7 @@ export class Writer {
   readonly externals = new Set<string>();
   /** The addresses of static assets that the file imports */
   readonly assets = new Map<Sym, string>();
+  nativeSymbol: Sym | undefined;
   /** The type that an expression is written with */
   readonly override = new Map<Node, number>();
 

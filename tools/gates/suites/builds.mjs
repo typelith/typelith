@@ -13,7 +13,7 @@ function native(command) {
 export const suites = {
   "build/runtime": () => {
     prepareQuickjs(root);
-    return run("cargo", ["build", "--locked", "-p", "lith-prebuild", "--profile", "lith", "--target", hostTriple, "--config", "crates/lith-prebuild/liblith.toml"]);
+    return run("cargo", ["build", "--locked", "-p", "lith-prebuild", "--no-default-features", "--profile", "lith", "--target", hostTriple, "--config", "crates/lith-prebuild/liblith.toml"]);
   },
   "build/runtime-lapis": () => script("tools/lith-native.mjs", ["lapis-archive"]),
   "build/lith": () => native("build"),

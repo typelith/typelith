@@ -26,8 +26,8 @@ export function passwords(keychain?: bigint, verify?: () => Promise<void>): type
     setBytes,
     getPassword: async (account, opts) => passwordOf(await getBytes(account, opts)),
     setPassword: (account, password, opts) => withPassword(password, bytes => setBytes(account, bytes, opts)),
-    deleteItem: async (account, opts) => removeSecret(await item(account, opts)),
+    remove: async (account, opts) => removeSecret(await item(account, opts)),
   };
 }
 
-export const { getBytes, getPassword, setBytes, setPassword, deleteItem } = passwords();
+export const { getBytes, getPassword, setBytes, setPassword, remove } = passwords();

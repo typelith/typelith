@@ -4,7 +4,7 @@ import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types
 import { Worker } from "lith:worker";
 
 export type Operation =
-  | { kind: "supported" }
+  | { kind: "available" }
   | { kind: "create"; request: Contract.PublicKeyCreationOptions }
   | { kind: "authenticate"; request: Contract.PublicKeyRequestOptions };
 
@@ -21,6 +21,6 @@ async function run<T>(operation: Operation): Promise<T> {
   return done.promise;
 }
 
-export const isPasskeySupported: typeof Contract.isPasskeySupported = () => run<boolean>({ kind: "supported" });
-export const createPasskey: typeof Contract.createPasskey = request => run<Contract.RegistrationCredential>({ kind: "create", request });
-export const authenticatePasskey: typeof Contract.authenticatePasskey = request => run<Contract.AuthenticationCredential>({ kind: "authenticate", request });
+export const available: typeof Contract.available = () => run<boolean>({ kind: "available" });
+export const create: typeof Contract.create = request => run<Contract.RegistrationCredential | null>({ kind: "create", request });
+export const authenticate: typeof Contract.authenticate = request => run<Contract.AuthenticationCredential | null>({ kind: "authenticate", request });

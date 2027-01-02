@@ -1,5 +1,5 @@
 // E2E program for @lapisui/passkeys on Android (CredentialManager probe + typed error when Play services absent).
-import { authenticatePasskey, createPasskey, isPasskeySupported } from "@lapisui/passkeys";
+import { authenticate, available, create } from "@lapisui/passkeys";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
@@ -7,14 +7,14 @@ async function code(f: () => Promise<unknown>): Promise<unknown> {
 }
 
 async function main(): Promise<void> {
-  const supported = await isPasskeySupported();
-  const createCode = await code(() => createPasskey({
+  const supported = await available();
+  const createCode = await code(() => create({
     challenge: new Uint8Array([1, 2, 3, 4]),
     rp: { id: "example.com", name: "Example" },
     user: { id: new Uint8Array([9, 8]), name: "ada", displayName: "Ada" },
     pubKeyCredParams: [{ type: "public-key", alg: -7 }],
   }));
-  const authCode = await code(() => authenticatePasskey({
+  const authCode = await code(() => authenticate({
     challenge: new Uint8Array([5, 6, 7, 8]),
     rpId: "example.com",
   }));

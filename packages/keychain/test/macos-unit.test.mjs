@@ -18,8 +18,8 @@ test("Security status codes and Touch ID outcomes", () => {
   for (const interaction of ["allow", "requireUnlocked"])
     assert.throws(() => checkStatus(-25308, interaction), { code: "LOCKED" });
   assert.throws(() => checkStatus(-50), { code: "INTERNAL", message: "-50", cause: "-50" });
-  assert.equal(verified("authenticated"), undefined);
-  for (const [outcome, code] of [["failed", "PERMISSION_DENIED"], ["locked-out", "PERMISSION_DENIED"], ["cancelled", "USER_CANCELLED"]])
+  assert.equal(verified(true), undefined);
+  for (const [outcome, code] of [[false, "PERMISSION_DENIED"], [null, "USER_CANCELLED"]])
     assert.throws(() => verified(outcome), { code });
   assert.throws(() => verified("unknown"), { code: "INTERNAL" });
   assert.equal(application("org.example", "/dir/program"), "org.example");
@@ -27,39 +27,59 @@ test("Security status codes and Touch ID outcomes", () => {
   assert.throws(() => application("", ""), { code: "INTERNAL" });
 });
 
-test("only deny suppresses item approval and a lock during lookup still gives LOCKED", async () => {
-  const state = { allowed: 1, reads: [], unlocked: 1 };
+test("only deny suppresses item approval, a lock during lookup still gives LOCKED, and access holds objc_sync", async () => {
+  const state = { allowed: 1, reads: [], unlocked: 1, syncLog: [], depth: 0, lockClass: null };
   const { readSecret } = await importWithStubs(new URL("../src/host/macos-store.ts", import.meta.url), {
     "lith:process": 'export const execPath = "/program";',
-    "@typelith/bindgen-darwin/cf": `
+    "@lapisui/capability-types/cf": `
       export const constant = x => x, dictionary = () => 1n, set = () => {}, setString = () => {}, setList = () => {}, release = () => {};`,
     "lith:ffi": `
-      export const dlopen = () => ({ lib: { getSymbol: () => 1n }, functions: {
-        SecKeychainGetUserInteractionAllowed(out) { out[0] = state.allowed; return 0; },
-        SecKeychainSetUserInteractionAllowed(value) { state.allowed = value; return 0; },
-        SecKeychainGetStatus(ref, out) { out[0] = state.unlocked; return 0; },
-        SecItemCopyMatching() {
-          state.reads.push(state.allowed);
-          if (state.lock) state.unlocked = 0;
-          return state.status;
-        },
-      } });`,
+      export const dlopen = (path) => {
+        if (path.includes("libobjc")) return { lib: {}, functions: {
+          objc_getClass(name) { state.lockClass = name; return 0x1234n; },
+          objc_sync_enter(obj) { state.syncLog.push(["enter", obj]); state.depth++; return 0; },
+          objc_sync_exit(obj) { state.syncLog.push(["exit", obj]); state.depth--; return 0; },
+        } };
+        return { lib: { getSymbol: () => 1n }, functions: {
+          SecKeychainGetUserInteractionAllowed(out) { state.syncLog.push(["getAllowed", state.depth]); out[0] = state.allowed; return 0; },
+          SecKeychainSetUserInteractionAllowed(value) { state.syncLog.push(["setAllowed", value, state.depth]); state.allowed = value; return 0; },
+          SecKeychainGetStatus(ref, out) { state.syncLog.push(["getStatus", state.depth]); out[0] = state.unlocked; return 0; },
+          SecItemCopyMatching() {
+            state.syncLog.push(["copy", state.depth]);
+            state.reads.push(state.allowed);
+            if (state.lock) state.unlocked = 0;
+            return state.status;
+          },
+        } };
+      };`,
   }, state);
   const read = interaction => readSecret({ service: "s", account: "a", keychain: 1n, interaction });
   state.status = -128;
   assert.throws(() => read("requireUnlocked"), { code: "USER_CANCELLED" });
+  assert.equal(state.depth, 0);
+  state.syncLog.length = 0;
   state.status = -25308;
   assert.throws(() => read("deny"), { code: "PERMISSION_DENIED" });
   assert.equal(state.allowed, 1);
+  assert.equal(state.depth, 0);
+  assert.ok(state.lockClass, "must lock on a shared Objective-C class");
+  assert.deepEqual(state.syncLog[0], ["enter", 0x1234n]);
+  assert.deepEqual(state.syncLog.at(-1), ["exit", 0x1234n]);
+  assert.ok(state.syncLog.slice(1, -1).every(e => e.at(-1) === 1), "every Security call must run inside objc_sync");
   state.lock = true;
   assert.throws(() => read("deny"), { code: "LOCKED" });
   assert.equal(state.allowed, 1);
+  assert.equal(state.depth, 0);
   assert.throws(() => read("requireUnlocked"), { code: "LOCKED" });
+  assert.equal(state.depth, 0);
   assert.deepEqual(state.reads, [1, 0, 0]);
   state.unlocked = 1;
   state.status = missing;
   assert.throws(() => read("requireUnlocked"), { code: "LOCKED" });
+  assert.equal(state.depth, 0);
+  state.syncLog.length = 0;
   assert.equal(read("allow"), null);
+  assert.deepEqual(state.syncLog, [["enter", 0x1234n], ["copy", 1], ["exit", 0x1234n]]);
   assert.deepEqual(state.reads, [1, 0, 0, 1, 1]);
 });
 
@@ -104,7 +124,7 @@ const store = `
   }`;
 
 test("Touch ID gates every operation, before access and only after option checks", async () => {
-  const state = { calls: 0, items: [], buffers: [], outcome: "authenticated" };
+  const state = { calls: 0, items: [], buffers: [], outcome: true };
   const host = await importWithStubs(new URL("../src/host/biometric/macos.ts", import.meta.url), {
     "../macos.js": true,
     "./macos-store.js": store,
@@ -119,28 +139,30 @@ test("Touch ID gates every operation, before access and only after option checks
   for (const call of [
     opts => api.getPassword("a", opts), opts => api.getBytes("a", opts),
     opts => api.setPassword("a", "test", opts), opts => api.setBytes("a", Uint8Array.of(0), opts),
-    opts => api.deleteItem("a", opts),
+    opts => api.remove("a", opts),
   ]) {
     await assert.rejects(call({ interaction: "deny" }), { code: "PERMISSION_DENIED" });
     for (const accessibility of ["whenUnlocked", "whenUnlockedThisDeviceOnly"])
       await assert.rejects(call({ accessibility }), { code: "UNSUPPORTED_OPTION" });
   }
   assert.equal(state.calls, 0);
-  state.outcome = "cancelled";
+  state.outcome = null;
   await assert.rejects(api.getBytes("a"), { code: "USER_CANCELLED" });
+  state.error = new PlatformError("LOCKED");
+  await assert.rejects(api.getBytes("a"), { code: "PERMISSION_DENIED" });
   state.error = new PlatformError("HARDWARE_UNAVAILABLE", "detail");
   await assert.rejects(api.getBytes("a"), e => e === state.error && e.code === "HARDWARE_UNAVAILABLE" && e.cause === "detail");
   state.error = new Error("LocalAuthentication failed");
   await assert.rejects(api.getBytes("a"), e => e instanceof PlatformError && e.code === "INTERNAL" && e.cause === state.error);
   assert.equal(state.items.length, 0);
   state.error = undefined;
-  state.outcome = "authenticated";
+  state.outcome = true;
   await api.setPassword("a", "test", { accessibility: "afterFirstUnlock" });
   assert.equal(await api.getPassword("a", { accessibility: "afterFirstUnlockThisDeviceOnly" }), "test");
   await api.setBytes("a", Uint8Array.of(0));
   assert.equal((await api.getBytes("a"))[0], 0);
-  await api.deleteItem("a");
-  assert.equal(state.calls, 8);
+  await api.remove("a");
+  assert.equal(state.calls, 9);
   assert.equal(state.items.length, 5);
   for (const item of state.items) assert.deepEqual(item, { account: "a", service: "program:biometric", interaction: "allow", keychain: 1n });
 });
@@ -151,14 +173,14 @@ test("a duplicate signing key is read back and both candidates are wiped", async
     "../macos-store.js": store,
   }, state);
   const keys = host.signing(2n);
-  const [one, two] = await Promise.all([keys.createSigningKey("id"), keys.createSigningKey("id")]);
+  const [one, two] = await Promise.all([keys.createKey("id"), keys.createKey("id")]);
   assert.equal(state.duplicates, 1);
   assert.deepEqual(one, two);
-  assert.deepEqual(await keys.getSigningKey("id"), one);
+  assert.deepEqual(await keys.getKey("id"), one);
   assert.equal(one.protection, "keychain");
   state.saved[0] = 0;
-  await assert.rejects(keys.createSigningKey("id"), { code: "KEY_INVALIDATED" });
-  await keys.deleteSigningKey("id");
+  await assert.rejects(keys.createKey("id"), { code: "KEY_INVALIDATED" });
+  await keys.removeKey("id");
   await assert.rejects(keys.sign("id", Uint8Array.of(1)), { code: "KEY_INVALIDATED" });
   for (const item of state.items) {
     assert.equal(item.keychain, 2n);

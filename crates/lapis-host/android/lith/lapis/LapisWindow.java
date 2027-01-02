@@ -12,36 +12,32 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.ArrayList;
 
 /**
- * What {@code @lapisui/window} needs from Android for the application's window, the {@link LapisActivity}: its title, capture
- * protection, focus / blur / resize, and (for {@code @lapisui/device}'s keepAwake) the screen staying on. Closing belongs to the shared session (Back asks it, and it finishes the Activity). The
- * title and the protection are the window's: they outlive one Activity instance and are applied again to a recreated one.
+ * Window-level settings for {@link LapisActivity}: title, capture protection, system bar appearance, and
+ * (for {@code @lapisui/device}'s keepAwake) keeping the screen on. Closing belongs to the shared session
+ * (Back asks it, and it finishes the Activity). Title and capture protection outlive one Activity instance
+ * and are applied again to a recreated one.
  */
 public final class LapisWindow {
     private LapisWindow() {}
 
-    public interface EventListener {
-        void onEvent(String kind);
-    }
-
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final CopyOnWriteArrayList<EventListener> listeners = new CopyOnWriteArrayList<>();
     // Main thread only.
     private static String title;
     private static boolean secure;
-    private static int awake;
+    /** Who keeps the screen on: callbacks of {@code lith:ffi}, which tell whether their program or Worker still runs. */
+    private static final ArrayList<Object> awake = new ArrayList<>();
+    private static final Runnable KEEP_SCREEN_ON = LapisWindow::keepScreenOn;
     /** The application's color scheme; until it has one, the system's. */
     private static Boolean dark;
-    private static boolean focused;
-    private static final Runnable BLUR = () -> { focused = false; emit("blur"); };
 
     /** From onCreate, before the Activity shows anything. */
     static void apply(Activity a) {
         if (title != null) label(a);
         if (secure) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        if (awake > 0) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (!awake.isEmpty()) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         bars(a);
     }
 
@@ -74,47 +70,24 @@ public final class LapisWindow {
         }
     }
 
-    /** One more (true) or one less reason to keep the screen on while the window is visible. */
-    public static boolean keepScreenOn(boolean more) {
+    /** The screen stays on while the window is visible, until {@code holder} lets go of it or ends. */
+    public static boolean keepScreenOn(Object holder, boolean on) {
         return onMain(() -> {
-            awake += more ? 1 : -1;
-            Activity a = LapisNative.activity;
-            if (a == null) return;
-            if (awake > 0) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (on) awake.add(holder);
+            else awake.removeIf(h -> h == holder); // not equals, which a holder that has ended does not answer
+            keepScreenOn();
         });
     }
 
-    static void closed() {
-        listeners.clear();
-    }
-
-    static void emit(String kind) {
-        for (EventListener l : listeners) l.onEvent(kind);
-    }
-
-    /**
-     * While the screen turns the system takes the focus away and gives it back (130 to 170 ms on API 35). The user never left, so
-     * a loss in the foreground is reported once it has lasted; one that goes with a pause is reported at once.
-     */
-    static void focusChanged(boolean has, boolean resumed) {
-        MAIN.removeCallbacks(BLUR);
-        if (has == focused) return;
-        if (has) {
-            focused = true;
-            emit("focus");
-        } else if (resumed) MAIN.postDelayed(BLUR, 400);
-        else BLUR.run();
-    }
-
-    static void paused() {
-        if (!MAIN.hasCallbacks(BLUR)) return;
-        MAIN.removeCallbacks(BLUR);
-        BLUR.run();
-    }
-
-    public static void addEventListener(EventListener listener) {
-        listeners.add(listener);
+    /** Nobody tells that a Worker has ended, so this looks again while somebody keeps the screen on. */
+    private static void keepScreenOn() {
+        awake.removeIf(h -> !LapisOwner.isAlive(h));
+        MAIN.removeCallbacks(KEEP_SCREEN_ON);
+        if (!awake.isEmpty()) MAIN.postDelayed(KEEP_SCREEN_ON, 5000);
+        Activity a = LapisNative.activity;
+        if (a == null) return;
+        if (!awake.isEmpty()) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     public static boolean setTitle(String value) {

@@ -51,7 +51,7 @@ test('a public package lists whole and partial gaps on Linux, macOS and Android'
   assert.deepEqual(problems(['location'], withGaps('| location/background | macOS | Background watching |')),
     ['@lapisui/location/README.md: list what is missing for location/background on Android']);
   // An entry that is not exported is not published.
-  assert.deepEqual(problems(['location'], manifest => { publish(manifest); delete manifest.exports['./background']; }),
+  assert.deepEqual(problems(['location'], manifest => { publish(manifest); delete manifest.exports["./background"]; delete manifest.lith.android["./background"]; }),
     [`${DOCUMENT}: no package has the entry location/background`, `${DOCUMENT}: a note on location/background Android, which the table does not call partial`]);
   assert.deepEqual(problems(['tray'], publish), ['@lapisui/tray/README.md: list what is missing for tray on macOS']);
   assert.deepEqual(problems(['passkeys'], publish), ['@lapisui/passkeys/README.md: list what is missing for passkeys on macOS']);
@@ -85,4 +85,12 @@ test('a stub is found by what it does, not by the name of its file', () => {
   assert.deepEqual(linux('export { has } from "./unimplemented.js";\nexport const clear = async () => 1;'), [says('partial'), ...missing]);
   assert.deepEqual(linux('export const has = async (kind) => { if (kind) throw new PlatformError("NOT_IMPLEMENTED"); return true; };'), [says('partial'), ...missing]);
   assert.deepEqual(linux('const no = () => unsupported();\nexport const has = no;\nexport const canRead = () => false;'), [says('none')]);
+  assert.deepEqual(linux('import { latest } from "@lapisui/capability-types/feed";\nexport const has = opts => latest(async () => unsupported(), opts?.signal);'), [says('none')]);
+  assert.deepEqual(linux('const no = async () => unsupported();\nexport const permission = { get: no, request: no };'), [says('none')]);
+});
+
+test('a published entry declares each Android permission it asks for once', () => {
+  const camera = change => problems(['camera'], manifest => change(manifest.lith.android['.'].permissions));
+  assert.match(camera(list => list.push(list[0])).join(), /duplicate.*android.permission.CAMERA/);
+  assert.match(camera(list => list.pop()).join(), /missing.*android.permission.CAMERA/);
 });

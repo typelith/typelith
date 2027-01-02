@@ -1,6 +1,6 @@
 import type * as Contract from "../contract.d.ts";
 import { mediaRequest, PlatformError, unsupported, webError, type MediaRequest, type PlaybackStatus } from "@lapisui/capability-types";
-import { latest, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
+import { latest, queued, queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
 import { connectionOf, progressOf, statusOf } from "@lapisui/capability-types/playback-web";
 
 let owner: (() => void) | undefined;
@@ -18,9 +18,9 @@ function release(audio: HTMLAudioElement) {
   audio.load();
 }
 
-export const openAudioPlayer: typeof Contract.openAudioPlayer = async source => {
+export const open: typeof Contract.open = async source => {
   const open = new AbortController(), events = new EventTarget();
-  const readers = new Set<EventFeed<Contract.PlaybackCommand>>();
+  const readers = new Set<(command: Contract.PlaybackCommand) => void>();
   const session = globalThis.navigator?.mediaSession;
   let artwork: string | undefined;
   let audio = element(source), track = 0;
@@ -35,7 +35,7 @@ export const openAudioPlayer: typeof Contract.openAudioPlayer = async source => 
     for (const command of ["next", "previous"] as const) {
       try {
         session?.setActionHandler?.(command === "next" ? "nexttrack" : "previoustrack",
-          enabled ? () => { for (const feed of readers) feed.push(command); } : null);
+          enabled ? () => { for (const push of readers) push(command); } : null);
       } catch { /* Some browsers implement only a subset of the actions. */ }
     }
   }
@@ -123,7 +123,7 @@ export const openAudioPlayer: typeof Contract.openAudioPlayer = async source => 
   async function close() {
     if (open.signal.aborted) return;
     open.abort();
-    for (const feed of readers) void feed.close();
+    readers.clear();
     forget(new PlatformError("HARDWARE_UNAVAILABLE"));
     release(audio);
     clearSession();
@@ -175,18 +175,28 @@ export const openAudioPlayer: typeof Contract.openAudioPlayer = async source => 
         });
       });
     },
-    tracks() {
-      check();
-      return latest<number>(async (emit, signal) => {
+    tracks(options) {
+      return latest<number>(async (emit, signal, end) => {
+        check();
+        open.signal.addEventListener("abort", end, { once: true, signal });
         events.addEventListener("track", () => emit(track), { signal });
         emit(track);
-      }, open.signal);
+      }, options?.signal);
     },
-    commands() {
-      check();
-      const feed: EventFeed<Contract.PlaybackCommand> = queuedFeed(() => { readers.delete(feed); buttons(); }, { discardOnClose: true });
-      readers.add(feed);
-      buttons();
+    commands(options) {
+      if (open.signal.aborted) return queued<Contract.PlaybackCommand>(async () => { check(); }, options?.signal);
+      const push = (command: Contract.PlaybackCommand) => { feed.push(command); };
+      const closeFeed = () => { void feed.close(); };
+      const feed: EventFeed<Contract.PlaybackCommand> = queuedFeed(() => {
+        open.signal.removeEventListener("abort", closeFeed);
+        readers.delete(push);
+        buttons();
+      }, { discardOnClose: true, signal: options?.signal });
+      if (!feed.closed) {
+        readers.add(push);
+        buttons();
+        open.signal.addEventListener("abort", closeFeed, { once: true });
+      }
       return feed;
     },
     async setNowPlaying(metadata) {
@@ -207,18 +217,18 @@ export const openAudioPlayer: typeof Contract.openAudioPlayer = async source => 
         throw webError(error);
       }
     },
-    async status() { check(); return status(); },
-    changes() {
-      check();
-      return latest<PlaybackStatus>(async (emit, signal) => {
+    status(options) {
+      return latest<PlaybackStatus>(async (emit, signal, end) => {
+        check();
         let last: string | undefined;
         const update = () => {
           const now = status();
           if (now.state !== last) { last = now.state; emit(now); }
         };
+        open.signal.addEventListener("abort", end, { once: true, signal });
         events.addEventListener("status", update, { signal });
         update();
-      }, open.signal);
+      }, options?.signal);
     },
   };
 };

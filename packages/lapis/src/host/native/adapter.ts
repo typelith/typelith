@@ -22,7 +22,8 @@ import {
   attrId, attrName, FIXED_ATTRS, ATTR_CLASS, ATTR_CLIP_PATH, ATTR_CLIP_RULE, ATTR_DEFAULT_VALUE, ATTR_DISABLED, ATTR_HORIZONTAL,
   ATTR_KEYBOARD_AVOIDANCE, ATTR_MAX_LENGTH, ATTR_NAME, ATTR_PLACEHOLDER, ATTR_READ_ONLY, ATTR_SIZE, ATTR_TAB_INDEX, ATTR_TYPE, ATTR_VALUE,
 } from '../../dom/attr-ids.js';
-import { WindowState } from '../../window/window.js';
+import { WindowState, windowStateOf } from '../../window/window.js';
+import { ensureWindowRegistered, type Window } from '../../window/window-class.js';
 import type { RenderRoot, RenderOptions } from '../../window/window.js';
 import type { Element, DOMRect, Event, ListAlign } from '../../dom/dom-types.js';
 import { NativeAnchor } from '../window/anchors.js';
@@ -216,7 +217,7 @@ export class NativeHost extends MountHost<number> implements NativeTree {
   private readonly hints=new Map<number,Map<string,string>>();
   private readonly stopWindowKeys:()=>void;
   readonly a11y:NativeAccessibility;
-  constructor(public root:number){
+  constructor(public root:number, private readonly attachedWindow?: Window){
     super();
     this.layoutRoot = root;
     this.a11y=new NativeAccessibility(this,{now:():number=>this.now(),timer:(fn:()=>void,ms:number):number=>this.timer(fn,ms),cancelTimer:(id:number):void=>this.cancelTimer(id)});
@@ -252,8 +253,11 @@ export class NativeHost extends MountHost<number> implements NativeTree {
   }
   private stopWindow:(()=>void)|undefined;
   createWindow(options:RenderOptions):WindowState {
+    ensureWindowRegistered();
     // Metrics come from run() / setViewport / DeviceScale; without run() the options (or defaults) stand.
-    const state=new WindowState(options,()=>this.element(I.inputState().root||this.root),()=>this.element(this.layers().top));
+    const rootEl=()=>this.element(I.inputState().root||this.root), topEl=()=>this.element(this.layers().top);
+    const state=this.attachedWindow ? windowStateOf(this.attachedWindow) : new WindowState(options,rootEl,topEl);
+    if(this.attachedWindow)state.bindSurface(rootEl,topEl);
     const sync=():void=>{
       const st=I.inputState();
       if(st.width>0)state.update({...st.environment,innerWidth:st.width,innerHeight:st.height,devicePixelRatio:st.scale});

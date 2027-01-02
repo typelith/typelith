@@ -1,9 +1,0 @@
-PowerManager#getBatteryStatus
-PowerManager#getPowerSupplyStatus
-PowerManager#getRemainingChargePercent
-PowerManager#onBatteryStatusChanged
-PowerManager#offBatteryStatusChanged
-PowerManager#onPowerSupplyStatusChanged
-PowerManager#offPowerSupplyStatusChanged
-PowerManager#onRemainingChargePercentChanged
-PowerManager#offRemainingChargePercentChanged

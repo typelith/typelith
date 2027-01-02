@@ -19,12 +19,12 @@ function snapshot(b: Battery): Contract.PowerStatus {
   return { batteryLevel: b.level, charging: b.charging, thermal: "unknown" };
 }
 
-export async function powerStatus() {
+export async function status() {
   return snapshot(await battery());
 }
-powerStatus satisfies typeof Contract.powerStatus;
+status satisfies typeof Contract.status;
 
-export function watchPower() {
+export function watch(opts?: { signal?: AbortSignal }) {
   return latest<Contract.PowerStatus>(async (emit, signal) => {
     const b = await battery();
     if (signal.aborted) return;
@@ -32,9 +32,9 @@ export function watchPower() {
     b.addEventListener("levelchange", update, { signal });
     b.addEventListener("chargingchange", update, { signal });
     update();
-  });
+  }, opts?.signal);
 }
-watchPower satisfies typeof Contract.watchPower;
+watch satisfies typeof Contract.watch;
 
 export async function keepAwake(opts?: { signal?: AbortSignal }): Promise<Contract.WakeLock> {
   const signal = opts?.signal;

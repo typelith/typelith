@@ -6,11 +6,14 @@
   "type": "module",
   "description": "Types and errors that the capability packages of Lapis UI share",
   "files": ["src"],
+  "lith": { "ffi": true },
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*"
   },
   "exports": {
+    "./cf": "./src/cf.ts",
     "./feed": "./src/feed.ts",
+    "./objc": "./src/objc.ts",
     "./playback-web": "./src/playback-web.ts",
     ".": "./src/index.ts"
   }

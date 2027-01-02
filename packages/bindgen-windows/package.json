@@ -6,13 +6,12 @@
   "type": "module",
   "files": ["src"],
   "lith": { "ffi": true },
-  "description": "The Windows Transport of `lith bindgen winmd` modules: performs a .winrt.gen.ts dispatch table over lith:native:winrt (crates/lith-winrt, lith-core's WinRT dispatcher)",
+  "description": "UTF-16 text, native memory, struct fields and errors for modules that call the functions and classes of lith bindgen winmd",
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./transport": "./src/transport.ts",
+    "./errors": "./src/errors.ts",
     "./win32": "./src/win32.ts"
   },
   "scripts": {

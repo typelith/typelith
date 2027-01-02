@@ -60,7 +60,7 @@ test("Clang header → package module → native calls, globals and one CF relea
     assert.match(text, /getUint8\(0\) !== 0/);
     assert.match(text, /function make\(a0: boolean\)/);
   });
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(dir, "lith-native.json"))).modules), [file]);
+  assert.equal(code.split(JSON.stringify(lib)).length, 2, "the library is named only at its constructor");
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "c-probe", type: "module" }));
   writeFileSync(join(dir, "main.ts"), `import { count, releases, acquire, echo, alias, class_ } from "./src/gen/${os}.gen.js";
       console.log(echo(255) === 255, alias(), class_());
@@ -74,7 +74,8 @@ test("Clang header → package module → native calls, globals and one CF relea
     compilerOptions: { lib: ["esnext", "lith.web", "lith", "lith.ffi"] }, files: ["main.ts"],
   }));
   for (const mode of ["--dev", "--release"]) {
-    assert.equal(await lith(["build", mode, "--project", project, "-o", exe, "--jobs", "4"]), 0, messages.join(""));
+    assert.equal(await lith(["build", mode, "--requirements", join(dir, "needs.json"), "--project", project, "-o", exe, "--jobs", "4"]), 0, messages.join(""));
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, "needs.json"))), { libraries: [lib] });
     assert.equal(execFileSync(exe, { encoding: "utf8" }), "true 42 1\n5n 0 true\n1\n");
   }
 });

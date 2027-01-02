@@ -1,35 +1,36 @@
-import { createAndroidBinding } from "@typelith/bindgen-android";
+// Android: @lapisui/background over `jni` of `lith:ffi` on LapisJobService (JobService + Boot BroadcastReceiver).
 import { PlatformError } from "@lapisui/capability-types";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
 import type * as Contract from "../contract.d.ts";
-import { LapisJobService, installTransport } from "../gen/android.gen.js";
-import { JNI_TABLE } from "../gen/android.jni.gen.js";
+import { LapisJobService, LapisJobService_StopListener } from "../gen/android.gen.js";
 import { jobOptions, taskEntry, validId } from "./android-map.js";
-
-const bind = createAndroidBinding(JNI_TABLE, installTransport);
 
 function check(status: number): void {
   if (status !== 0) throw new PlatformError(status === 1 ? "UNSUPPORTED_OPTION" : "SYSTEM_POLICY");
 }
 
-export const schedule: typeof Contract.schedule = async (id, options) => {
+export const schedule: typeof Contract.schedule = (id, options) => {
   validId(id);
   const job = jobOptions(options);
-  bind();
-  check(LapisJobService.schedule(id, job.delay, job.period, job.network, job.charging, job.media));
+  return javaCallAsync(async () => {
+    check(await LapisJobService.schedule(id, job.delay, job.period, job.network, job.charging, job.media));
+  });
 };
 
-export const cancel: typeof Contract.cancel = async id => {
+export const cancel: typeof Contract.cancel = id => {
   validId(id);
-  bind();
-  check(LapisJobService.cancel(id));
+  return javaCallAsync(async () => { check(await LapisJobService.cancel(id)); });
 };
 
-/** Called by the generated task root. The JNI listener keeps even an idle promise alive. */
+/** Called by the generated task root. The ref'd JNI listener keeps even an idle promise alive until the job stops. */
 export async function run(module: object): Promise<void> {
   const entry = taskEntry(module);
   const controller = new AbortController();
-  bind();
-  const id = LapisJobService.begin(() => controller.abort());
+  // onStopJob runs on the :task process main thread and then awaits done.await(); timeout: 0 avoids blocking it.
+  using stopListener = LapisJobService_StopListener.implement({
+    onStop() { controller.abort(); },
+  }, 0).ref();
+  const id = LapisJobService.begin(stopListener);
   if (!id) throw new PlatformError("INTERNAL", "No active background task");
   await entry({ id, signal: controller.signal });
 }

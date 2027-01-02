@@ -1,6 +1,6 @@
 // The page touch-selection.test.mjs selects on: two messages, a code block, a link and an element with a long press of its own.
 // It prints where they are (device pixels), what is selected and what was clicked.
-import { Link, Scroll, Text, View, Window, press, render } from "@lapisui/core";
+import { Link, Scroll, Text, View, Window, press, requestAnimationFrame } from "@lapisui/core";
 import type { Element } from "@lapisui/core";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
@@ -28,9 +28,9 @@ function Page() {
 }
 
 async function main(): Promise<void> {
-  const app = render(() => <Page />, { clearColor: 0xf3f6f5ff });
-  await app.nextFrame();
-  await app.nextFrame();
+  const win = Window.open(() => <Page />, { clearColor: 0xf3f6f5ff });
+  await win.opened;
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   for (const [name, e] of at) {
     const b = e.getBoundingClientRect();
     logLine("place " + name + " " + [b.left, b.top, b.width, b.height, scale].map(n => Math.round(n * 100) / 100).join(" "));

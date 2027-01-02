@@ -19,6 +19,7 @@ pub struct Config {
     /// Initial event capacity and pressure threshold for frame coalescing.
     pub event_capacity: u32,
     pub input_capacity: u32,
+    pub custom_title_bar: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -32,6 +33,7 @@ impl Default for Config {
             ring_bytes: 4 * 1024 * 1024,
             event_capacity: EVENT_CAP,
             input_capacity: INPUT_CAP,
+            custom_title_bar: false,
         }
     }
 }

@@ -2,12 +2,13 @@ import test from 'node:test';
 import { lapisBoundary } from '../gates/boundaries.mjs';
 import { checkResults, records } from '../gates/acceptance.mjs';
 import assert from 'node:assert/strict';
-import { dirname, join } from 'node:path';
+import { dirname, join, win32 } from 'node:path';
 import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { TEMP } from '../lib/temp-dir.mjs';
 import * as ts from '../lib/typescript.mjs';
-import { nodePlan, cargoPlan, discoverCargo, exactlyOnce, selectedTests, testDiscovery, tracked } from '../gates/test-files.mjs';
+import { nodePlan, cargoPlan, discoverCargo, exactlyOnce, formalTests, selectedTests, testDiscovery, tracked } from '../gates/test-files.mjs';
+import { gitName } from '../gates/tracked.mjs';
 import { SUITES, suiteById } from '../gates/catalogue.mjs';
 import { needsLapisBuild } from '../gates/suites/node.mjs';
 import { byHand, checkStrayTests, strayTests } from '../gates/stray-tests.mjs';
@@ -55,6 +56,13 @@ test('a nested tracked test cannot disappear from the plan or run twice', () => 
   assert.throws(() => exactlyOnce(files, { node: [] }), /unassigned/);
   assert.throws(() => exactlyOnce(files, { node: files, formal: files }), /node \+ formal/);
   exactlyOnce(files, { node: files });
+});
+
+test('the plan names a test as git does, also where paths have backslashes', () => {
+  const root = join(import.meta.dirname, '../..'), formal = formalTests(root, win32);
+  assert.ok(formal.includes('formal/canaries/diagnostic.test.mjs'));
+  assert.deepEqual(formal, formalTests(root));
+  for (const file of ['tools\\test\\a.test.mjs', 'C:\\work\\tools\\test\\a.test.mjs', 'tools/test/a.test.mjs']) assert.equal(gitName('C:\\work', file, win32), 'tools/test/a.test.mjs');
 });
 
 test('editor and camera tests each require the archive-derived Lapis declarations', () => {
@@ -252,11 +260,13 @@ test('a script in a test directory that nothing runs is an error', () => {
     'packages/a/README.md': 'node test/lost.mjs\n',
     'tests/probe/run.sh': '',
     'tests/probe/forgotten.mjs': '',
-    'tools/main.mjs': 'run(); // forgotten.mjs',
+    'tools/helper.mjs': '',
+    'tools/main.mjs': 'import "./helper.mjs";\nrun(); // forgotten.mjs',
+    'tests/ext/helper.mjs': '',
     'package.json': '{"scripts":{"probe":"bash tests/probe/run.sh"}}',
   };
   for (const [path, text] of Object.entries(files)) write(dir.path, path, text);
-  const tree = Object.keys(files), lost = ['packages/a/test/lost.mjs', 'packages/a/test/lost.test.ts', "packages/a/test/other/main.ts", 'packages/a/test/web/twice.mjs', 'tests/probe/forgotten.mjs'];
+  const tree = Object.keys(files), lost = ['packages/a/test/lost.mjs', 'packages/a/test/lost.test.ts', "packages/a/test/other/main.ts", 'packages/a/test/web/twice.mjs', 'tests/ext/helper.mjs', 'tests/probe/forgotten.mjs'];
   assert.deepEqual(strayTests(dir.path, tree), lost);
   assert.throws(() => checkStrayTests(dir.path, tree, {}), /lost\.mjs: nothing runs this script/);
   checkStrayTests(dir.path, tree, { 'by hand': lost });

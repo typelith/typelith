@@ -279,9 +279,10 @@ fn invalid_vectors_still_reject() {
 #[test]
 fn generated_keys_round_trip() {
     let alg = ed25519();
-    let key = alg.generate().unwrap();
-    let pk = alg.public(&key).unwrap();
-    let sig = alg.sign(&key, b"abc").unwrap();
+    let doc = alg.generate_pkcs8().unwrap();
+    let key = doc.as_ref();
+    let pk = alg.public(key).unwrap();
+    let sig = alg.sign(key, b"abc").unwrap();
     assert!(alg.verify(&pk, b"abc", &sig));
 }
 
@@ -290,9 +291,10 @@ fn generated_keys_round_trip() {
 #[ignore = "benchmark: run by hand"]
 fn bench_10k_verifies() {
     let alg = ed25519();
-    let key = alg.generate().unwrap();
-    let pk = alg.public(&key).unwrap();
-    let sig = alg.sign(&key, b"abc").unwrap();
+    let doc = alg.generate_pkcs8().unwrap();
+    let key = doc.as_ref();
+    let pk = alg.public(key).unwrap();
+    let sig = alg.sign(key, b"abc").unwrap();
     let start = std::time::Instant::now();
     for _ in 0..10_000 {
         assert!(alg.verify(&pk, b"abc", &sig));

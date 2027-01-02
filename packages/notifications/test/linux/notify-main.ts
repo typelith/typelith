@@ -1,14 +1,14 @@
 // Built by ../linux.test.mjs with `lith build` and run against a real org.freedesktop.Notifications server (dunst) on a
 // private session bus: permission, a channel, a notice shown twice (the second replaces the first), then the first
 // Interaction the user triggers on it.
-import { PlatformError, canRequireAuthentication, cancel, createChannel, interactions, getPermission, requestPermission, show } from "@lapisui/notifications";
+import { PlatformError, canRequireAuthentication, cancel, createChannel, interactions, permission, show } from "@lapisui/notifications";
 import { icon, notIcon } from "../icon-source.js";
 
 async function main(): Promise<void> {
-  console.log("permission", await getPermission(), await requestPermission());
+  console.log("permission", await permission.get(), await permission.request());
   await createChannel({ id: "urgent", name: "Urgent", importance: "high" });
   console.log("authentication", await canRequireAuthentication());
-  const feed = await interactions();
+  const feed = interactions();
   await show({ id: "n1", title: "first <b>title</b>", body: "a & b", channelId: "urgent", actions: [{ id: "open", title: "Open", replyPlaceholder: "say" }] });
   await show({ id: "n1", title: "second <b>title</b>", body: "a & b", channelId: "urgent", icon, actions: [{ id: "allow", title: "Allow", authenticationRequired: true }, { id: "open", title: "Open", replyPlaceholder: "say" }] });
   try {
@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   else {
     const i = first.value;
     console.log("interaction", i.notificationId, String(i.actionId), String(i.reply));
-    await i.ack();
+    await i.finish();
   }
   await feed.close();
   console.log("closed", (await it.next()).done === true);

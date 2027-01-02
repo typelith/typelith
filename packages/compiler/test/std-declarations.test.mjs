@@ -64,6 +64,15 @@ test('editor declarations retain all re-exported glob signatures and the Web Fil
   assert.doesNotMatch(fs, /from "\.\.\/|lith:internal:/);
 });
 
+test('crypto declarations expose SecretKey with private constructor and strip __PlatformObject base', async () => {
+  const declarations = await generateModulesDts();
+  const crypto = declarations.match(/declare module "lith:crypto" \{([\s\S]*?)\n\}/)?.[1];
+  assert.ok(crypto);
+  assert.match(crypto, /export class SecretKey implements Disposable \{/);
+  assert.match(crypto, /private constructor\(\);/);
+  assert.doesNotMatch(crypto, /__PlatformObject|from "\.\.\/|lith:internal:/);
+});
+
 test('std runtime regressions: worker Listeners, ListFormat IteratorClose, CompressionStream cancel, SetRecord validation', async () => {
   // 1) lith/worker.ts: LIFO off() and once() re-entrant fired guard
   let portCb = null;

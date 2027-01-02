@@ -7,11 +7,12 @@ import { existsSync, mkdirSync } from "lith:fs";
 import { homedir } from "lith:os";
 import { join, resolve } from "lith:path";
 import { env, execPath } from "lith:process";
+import { sessionBus } from "@typelith/bindgen-dbus/bus";
+import { withBusError } from "@typelith/bindgen-dbus/errors";
 import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
 import { FileManager1 } from "../gen/linux.gen.js";
-import { SESSION, busError } from "./linux-dbus.js";
 import { entryName, fileUri, oldEntryName } from "./linux-map.js";
-import { deepLinks as links, openItems as items } from "./launches.js";
+import { launches as desktopLaunches } from "./launches.js";
 
 /** The AppImage this program is in, or null. A program that one starts inherits the variables, but is not under its mount. */
 function appImage(): string | null {
@@ -65,14 +66,9 @@ export async function revealFile(pathOrFile: string | Source): Promise<void> {
   if (typeof pathOrFile !== "string") throw new PlatformError("UNSUPPORTED_OPTION", "a Source has no path to reveal");
   const path = resolve(pathOrFile);
   if (!existsSync(path)) throw new PlatformError("UNSUPPORTED_OPTION", `no such file: ${path}`);
-  try {
-    await FileManager1.proxy(SESSION, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1").showItems([fileUri(path)], "");
-  } catch (error) {
-    throw busError(error);
-  }
+  await withBusError(async () => new FileManager1(await sessionBus(), "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1").showItems([fileUri(path)], ""));
 }
 revealFile satisfies typeof Contract.revealFile;
 
 export { launched } from "./launches.js";
-export const deepLinks: typeof Contract.deepLinks = opts => links(opts);
-export const openItems: typeof Contract.openItems = opts => items(opts);
+export const launches: typeof Contract.launches = opts => desktopLaunches(opts);

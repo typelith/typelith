@@ -13,14 +13,14 @@ export function privateHome(dir) {
   return env;
 }
 
-export function build(dir, main) {
+export function build(dir, main, extraLib = []) {
   const exe = join(dir, "probe");
   const project = join(dir, "tsconfig.json");
   writeFileSync(project, JSON.stringify({
     extends: resolve(import.meta.dirname, "../../../tsconfig/tsconfig.json"),
     compilerOptions: {
       module: "NodeNext", allowImportingTsExtensions: true, noEmit: true,
-      customConditions: ["typelith", "lith"], lib: ["esnext", "lith.web", "lith"],
+      customConditions: ["typelith", "lith"], lib: ["esnext", "lith.web", "lith", ...extraLib],
     },
     files: [main],
   }));

@@ -4,13 +4,29 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "ffi": true,
+    "android": {
+      ".": {
+        "queries": [
+          "action:android.intent.action.TTS_SERVICE"
+        ]
+      },
+      "./recognize": {
+        "permissions": [
+          "android.permission.RECORD_AUDIO"
+        ],
+        "queries": [
+          "action:android.speech.RecognitionService"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./recognize": "./src/recognize.ts"
   },
   "dependencies": {
-    "@typelith/bindgen-runtime": "workspace:*",
-    "@typelith/bindgen-darwin": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*"
   },

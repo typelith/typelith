@@ -4,11 +4,8 @@
 use crate::message::{Message, MessageType, PREFIX};
 use crate::wire::Value;
 use crate::{auth, Error, Result};
-use crate::fd::Fd;
-use lith_core::platform::fdpass;
 use std::collections::VecDeque;
-use std::os::fd::OwnedFd;
-use std::os::unix::net::UnixStream;
+use crate::socket::{self, current_uid, OwnedFd, UnixStream};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -102,9 +99,6 @@ fn open_one(a: &Address) -> std::io::Result<UnixStream> {
     }
 }
 
-/// SASL EXTERNAL requires the effective identity, independent of procfs.
-pub fn current_uid() -> Option<u32> { Some(nix::unistd::geteuid().as_raw()) }
-
 /// Never read past a frame boundary. All SCM_RIGHTS received with these bytes
 /// belong to this frame, including when its type is unknown or decoding fails.
 #[derive(Default)]
@@ -128,7 +122,7 @@ impl FrameState {
                 }
             }
             self.buf.resize(end.min(at + 65536), 0);
-            let result = fdpass::recv(stream, &mut self.buf[at..], &mut self.fds);
+            let result = socket::recv(stream, &mut self.buf[at..], &mut self.fds);
             self.buf.truncate(at + result.as_ref().copied().unwrap_or(0));
             if result? == 0 { return Err(Error::Io("the connection closed".into())); }
         }
@@ -140,8 +134,7 @@ pub fn send_bytes(stream: &UnixStream, unix_fd: bool, m: &Message, bytes: &[u8])
     if !m.fds.is_empty() && !unix_fd {
         return Err(Error::Unsupported("the bus did not agree to unix file descriptors on this connection".into()));
     }
-    let fds: Vec<_> = m.fds.iter().map(Fd::as_fd).collect();
-    fdpass::send_all(stream, bytes, &fds)?;
+    socket::send_all(stream, bytes, &m.fds)?;
     Ok(())
 }
 
@@ -318,6 +311,7 @@ impl Connection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Fd;
 
     #[test]
     fn a_body_that_does_not_fit_its_signature_loses_its_message_only() {

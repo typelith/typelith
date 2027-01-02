@@ -370,7 +370,10 @@ impl Fake {
         Fake { sock: None, connected, log, dir }
     }
     fn open(&mut self, w: i32, h: i32) -> Window {
-        let window = Window::open(w, h, 0xff00_00ff).expect("Wayland window");
+        self.open_with(w, h, false)
+    }
+    fn open_with(&mut self, w: i32, h: i32, custom_title_bar: bool) -> Window {
+        let window = Window::open_with(w, h, 0xff00_00ff, custom_title_bar).expect("Wayland window");
         self.sock = Some(self.connected.recv().unwrap());
         window
     }
@@ -587,7 +590,8 @@ fn a_window_nobody_decorates_has_a_title_bar_of_its_own() {
     window.close();
 }
 
-/// An app that draws the title bar has the whole window: the bar is gone, the rim still resizes, and the app's own pointer moves it.
+/// An app that opens with customTitleBar has the whole window from the first commit: no desktop bar is ever shown, the rim still
+/// resizes, the app's own pointer moves it, and set_state / resize control xdg_toplevel and publish window_state.
 #[test]
 #[ignore = "NOT RUN: no libwayland-client.so.0 on the gate hosts: cargo test -p lapis-host --test linux_wayland_window -- --ignored --test-threads=1"]
 fn an_app_may_draw_the_title_bar() {
@@ -595,15 +599,13 @@ fn an_app_may_draw_the_title_bar() {
     let mut server = Fake::start("a", [WINDOW.to_vec(), SUBSURFACES.to_vec()].concat(), POINTER);
     let session = Arc::new(lapis_host::session::WindowHostEndpoint::default());
     let _scope = lapis_host::session::enter(session.clone());
-    let window = server.open(296, 200);
+    let window = server.open_with(296, 200, true);
     let [content, bar, frame] = server.surfaces();
-    assert!(window.title_bar(TitleBar::App));
-    assert_eq!(server.request("xdg_surface", 3, 1), [0, 0, 296, 200]);
-    assert_eq!(server.request("wl_subsurface", 1, 2), [negative(8), negative(8)]);
+    assert_eq!(server.request("xdg_surface", 3, 0), [0, 0, 296, 200]);
+    assert_eq!(server.requests("wl_subsurface", 1), [[0, negative(30)], [negative(8), negative(8)]]);
     assert_eq!(window.device_size(), Some((296, 200)));
-    until("one more picture", || window.take_exposed().then_some(()));
-    // The bar shows no buffer any more.
-    until("the bar to go", || {
+    // The bar never shows a buffer.
+    until("the bar to stay hidden", || {
         let log = server.log.lock().unwrap();
         log.requests.iter().rfind(|r| (r.1, r.2) == (bar, 1)).is_some_and(|r| r.3[0] == 0).then_some(())
     });
@@ -617,55 +619,72 @@ fn an_app_may_draw_the_title_bar() {
     });
     heard(lapis_host::IN_DOWN);
     assert!(server.requests("xdg_toplevel", 5).is_empty());
-    window.title_bar(TitleBar::Move);
+    assert!(window.title_bar(TitleBar::Move));
     assert_eq!(server.request("xdg_toplevel", 5, 0)[1], 10);
     heard(lapis_host::IN_CANCEL);
-    window.title_bar(TitleBar::Menu);
+    assert!(window.title_bar(TitleBar::Menu));
     assert_eq!(server.request("xdg_toplevel", 4, 0)[2..], [100, 10]);
 
-    window.title_bar(TitleBar::Maximize);
+    assert!(window.set_state(1));
     server.request("xdg_toplevel", 9, 0);
     server.configure(800, 600, &[1, 4]);
-    until("the whole window", || (window.device_size() == Some((800, 600))).then_some(()));
-    assert_eq!(server.request("xdg_surface", 3, 2), [0, 0, 800, 600]);
-    window.title_bar(TitleBar::Maximize);
+    until("maximized window and state", || {
+        (window.device_size() == Some((800, 600)) && session.metrics().is_some_and(|m| m.window_state == 1)).then_some(())
+    });
+    assert_eq!(server.request("xdg_surface", 3, 1), [0, 0, 800, 600]);
+
+    assert!(window.set_state(3));
+    server.request("xdg_toplevel", 11, 0);
+    server.configure(1280, 720, &[1, 2, 4]);
+    until("fullscreen window and state", || {
+        (window.device_size() == Some((1280, 720)) && session.metrics().is_some_and(|m| m.window_state == 3)).then_some(())
+    });
+
+    assert!(window.set_state(0));
+    server.request("xdg_toplevel", 12, 0);
     server.request("xdg_toplevel", 10, 0);
     server.configure(0, 0, &[4]);
-    until("the size from before", || (window.device_size() == Some((296, 200))).then_some(()));
-    window.title_bar(TitleBar::Minimize);
+    until("the size from before", || {
+        (window.device_size() == Some((296, 200)) && session.metrics().is_some_and(|m| m.window_state == 0)).then_some(())
+    });
+    assert!(window.set_state(2));
     server.request("xdg_toplevel", 13, 0);
 
     // The bottom right corner of a frame without a bar.
     server.press(frame, 296 + 10, 200 + 10, BTN_LEFT, 2000);
     assert_eq!(server.request("xdg_toplevel", 6, 0)[2], 10);
 
-    // Back while maximized: the window keeps its size, and the content makes room.
-    server.configure(800, 600, &[1, 4]);
-    until("the whole window", || (window.device_size() == Some((800, 600))).then_some(()));
-    window.title_bar(TitleBar::System);
-    until("room for the bar", || (window.device_size() == Some((800, 570))).then_some(()));
+    // Programmatic resize updates content, window geometry and metrics.
+    assert!(window.resize(420, 310));
+    until("resized content", || {
+        (window.device_size() == Some((420, 310)) && session.metrics().is_some_and(|m| (m.width, m.height) == (420., 310.))).then_some(())
+    });
+
     window.close();
-    assert!(!window.title_bar(TitleBar::App));
+    assert!(!window.title_bar(TitleBar::Move));
+    assert!(!window.set_state(1));
+    assert!(!window.resize(100, 100));
 }
 
-/// A compositor that decorates is told that the app does, and gets its bar back.
+/// A compositor that decorates is asked for client-side mode before the first commit, so the desktop's bar is never seen.
 #[test]
 #[ignore = "NOT RUN: no libwayland-client.so.0 on the gate hosts: cargo test -p lapis-host --test linux_wayland_window -- --ignored --test-threads=1"]
 fn an_app_may_draw_the_title_bar_where_the_compositor_does() {
-    use lapis_host::linux::TitleBar;
     let mut server = Fake::start("d", [WINDOW.to_vec(), SUBSURFACES.to_vec(), vec![("zxdg_decoration_manager_v1", 1)]].concat(), POINTER);
     let session = Arc::new(lapis_host::session::WindowHostEndpoint::default());
     let _scope = lapis_host::session::enter(session.clone());
-    let window = server.open(296, 200);
-    let mode = |n| server.request("zxdg_toplevel_decoration_v1", 1, n);
-    assert_eq!(mode(0), [2]);
-    window.title_bar(TitleBar::App);
-    assert_eq!((mode(1), server.request("xdg_surface", 3, 0)), (vec![1], vec![0, 0, 296, 200]));
+    let window = server.open_with(296, 200, true);
+    assert_eq!(server.requests("zxdg_toplevel_decoration_v1", 1), [[1]], "client-side from the start, never server-side");
+    assert_eq!(server.request("xdg_surface", 3, 0), [0, 0, 296, 200]);
+    let content = server.surfaces()[0];
+    let log = server.log.lock().unwrap();
+    let mode_at = log.requests.iter().position(|r| (r.0, r.2) == ("zxdg_toplevel_decoration_v1", 1)).unwrap();
+    let first_commit = log.requests.iter().position(|r| (r.1, r.2) == (content, 6)).unwrap();
+    assert!(mode_at < first_commit, "client-side mode precedes the initial commit");
+    drop(log);
     let frame = server.surfaces()[2];
     server.press(frame, 2, 2, BTN_LEFT, 1000);
     assert_eq!(server.request("xdg_toplevel", 6, 0)[2], 5);
-    window.title_bar(TitleBar::System);
-    assert_eq!(mode(2), [2]);
     assert_eq!(window.device_size(), Some((296, 200)));
     window.close();
 }
@@ -886,6 +905,9 @@ fn a_cancelled_finger_of_the_bar_is_forgotten() {
 #[test]
 #[ignore = "NOT RUN: no libwayland-client.so.0 on the gate hosts: cargo test -p lapis-host --test linux_wayland_window -- --ignored --test-threads=1"]
 fn a_compositor_without_viewporter_gets_no_title_bar() {
+    let server_err = Fake::start("vr", [WINDOW.to_vec(), vec![("wl_subcompositor", 1)]].concat(), POINTER);
+    assert_eq!(Window::open_with(296, 200, 0xff00_00ff, true).err(), Some(lapis_host::linux::ERR_UNSUPPORTED_TITLE_BAR));
+    drop(server_err);
     let mut server = Fake::start("v", [WINDOW.to_vec(), vec![("wl_subcompositor", 1)]].concat(), POINTER);
     let window = server.open(296, 200);
     server.request("xdg_surface", 4, 0);
@@ -897,14 +919,20 @@ fn a_compositor_without_viewporter_gets_no_title_bar() {
 #[test]
 #[ignore = "NOT RUN: no libwayland-client.so.0 on the gate hosts: cargo test -p lapis-host --test linux_wayland_window -- --ignored --test-threads=1"]
 fn a_compositor_that_decorates_is_asked_for_nothing_more() {
+    use lapis_host::linux::TitleBar;
     let globals = [WINDOW.to_vec(), SUBSURFACES.to_vec(), vec![("zxdg_decoration_manager_v1", 1)]].concat();
     let mut server = Fake::start("d", globals, POINTER);
     let window = server.open(296, 200);
+    assert!(!window.title_bar(TitleBar::Move));
     server.request("xdg_surface", 4, 0);
     assert_eq!(window.device_size(), Some((296, 200)));
     server.configure(400, 300, &[1, 4]);
     until("the size as configured", || (window.device_size() == Some((400, 300))).then_some(()));
     server.request("xdg_surface", 4, 1);
+    server.configure(0, 0, &[4]);
+    until("restored floating size", || (window.device_size() == Some((296, 200))).then_some(()));
+    assert!(window.resize(340, 220));
+    until("resized floating window", || (window.device_size() == Some((340, 220))).then_some(()));
     let log = server.log.lock().unwrap();
     assert!(!log.objects.values().any(|i| *i == "wl_subcompositor" || *i == "wl_subsurface"));
     assert!(log.requests.iter().all(|r| !(r.0 == "xdg_surface" && r.2 == 3)), "no window geometry");

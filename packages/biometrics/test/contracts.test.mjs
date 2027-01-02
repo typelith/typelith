@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assertHost, CAP_TARGETS, listResolvedFiles } from "../../lapis-capability-types/test/support/contracts.mjs";
+import { assertHost, CAP_TARGETS, listResolvedFiles, refusals } from "../../lapis-capability-types/test/support/contracts.mjs";
 
 const entries = {
   biometrics: ["index"],
@@ -17,7 +17,7 @@ const entries = {
 // not here (their @typelith/bindgen-dbus import only exists inside a lith build). `null` = not importable under Node.
 const implemented = {
   linux: { "audio/index": null, "biometrics/index": null, "notifications/index": null, "camera/index": null, "bluetooth/index": null, "location/index": null, "location/background": "UNSUPPORTED_OS" },
-  // Swift bindings, covered on a Mac by packages/bindgen-darwin/test/packages.test.mjs
+  // Objective-C bindings, covered on a Mac by packages/lapis-capability-types/test/macos-packages.test.mjs
   macos: { "camera/index": null, "camera/preview": null, "camera/scanner": null, "biometrics/index": null, "notifications/index": null,
     "notifications/alarm": null, "location/index": null, "bluetooth/index": null },
   windows: { "biometrics/index": null, "notifications/index": null },
@@ -59,15 +59,15 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
             if (real === null) {
               // Real Linux hosts go through the generated D-Bus bindings; real Android hosts through JNI (packages/<pkg>/test/android.test.mjs).
               if (os === "linux") {
-                assert.ok(files.some(f => f.endsWith("/packages/bindgen-dbus/src/index.ts")));
+                assert.ok(files.some(f => f.endsWith("/packages/bindgen-dbus/src/bus.ts")));
                 const entry = pkg === "audio" ? "/src/host/mpris.ts" : "/src/gen/linux.gen.ts";
                 assert.ok(files.some(f => f.endsWith("/packages/" + pkg + entry)));
               }
               continue;
             }
             const host = await import(new URL("../../" + path, import.meta.url));
-            for (const fn of Object.values(host)) {
-              await assert.rejects(async () => fn(), { code: real ?? (os === "unsupported" ? "UNSUPPORTED_OS" : "NOT_IMPLEMENTED") });
+            for (const call of Object.values(host).flatMap(refusals)) {
+              await assert.rejects(call, { code: real ?? (os === "unsupported" ? "UNSUPPORTED_OS" : "NOT_IMPLEMENTED") });
             }
           }
         }
@@ -91,9 +91,10 @@ for (const [pkg, names] of Object.entries(entries)) {
       const api = await import(new URL(path, base));
       for (const [name, fn] of Object.entries(api)) {
         if (name === "PlatformError") continue;
-        assert.ok(!seen.has(name), name);
+        // location and location/background share permission/watch; notifications and notifications/alarm share cancel
+        assert.ok(pkg === "location" || pkg === "notifications" || !seen.has(name), name);
         seen.add(name);
-        await assert.rejects(async () => fn(), (e) => e instanceof api.PlatformError && e.code === "UNSUPPORTED_OS");
+        for (const call of refusals(fn)) await assert.rejects(call, (e) => e instanceof api.PlatformError && e.code === "UNSUPPORTED_OS");
       }
     }
   });

@@ -13,11 +13,8 @@
       "DOM.Iterable"
     ]
   },
-  "files": [
-    "../bindgen-android/types/lith-native-jni.d.ts",
-    "../bindgen-darwin/types/lith-native-swift.d.ts"
-  ],
   "include": [
-    "src/*.ts"
+    "src/*.ts",
+    "../std/lith-modules.d.ts"
   ]
 }

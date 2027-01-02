@@ -1,6 +1,6 @@
 // Synthesis: Android and macOS. Recognition: Android. Elsewhere NOT_IMPLEMENTED, except recognition on Linux, which has no system
 // recognizer: UNSUPPORTED_OS.
-import type { Feed, Lease } from "@lapisui/capability-types";
+import type { Feed, Lease, Permission } from "@lapisui/capability-types";
 
 /** Synthesis needs no microphone or recognition grant. */
 export interface Voice {
@@ -13,7 +13,7 @@ export interface Utterance extends Lease {
   readonly finished: Promise<void>;
 }
 /** Empty on a device without a speech engine. */
-export declare function listVoices(): Promise<readonly Voice[]>;
+export declare function voices(): Promise<readonly Voice[]>;
 /** `finished` rejects with UNSUPPORTED_OPTION when the device has no such voice, or none for the language, and with HARDWARE_UNAVAILABLE
  * when it has no speech engine. */
 export declare function speak(text: string, options?: { voiceId?: string; language?: string }): Promise<Utterance>;
@@ -35,7 +35,6 @@ export interface Transcript {
   readonly text: string;
   readonly final: boolean;
 }
-export declare function getPermissions(): Promise<Permissions>;
-export declare function requestPermissions(): Promise<Permissions>;
+export declare const permission: Permission<Permissions>;
 /** Closing the feed stops capture and releases the audio session. */
-export declare function recognize(options: RecognitionOptions): Promise<Feed<Transcript>>;
+export declare function recognize(options: RecognitionOptions & { signal?: AbortSignal }): Feed<Transcript>;

@@ -13,3 +13,9 @@ export const PostThreadMessageW = $fn($lib0.getSymbol("PostThreadMessageW"), {"a
 export const HOT_KEY_MODIFIERS = { MOD_ALT: 1, MOD_CONTROL: 2, MOD_NOREPEAT: 16384, MOD_SHIFT: 4, MOD_WIN: 8 } as const;
 export const PEEK_MESSAGE_REMOVE_TYPE = { PM_NOREMOVE: 0, PM_REMOVE: 1, PM_NOYIELD: 2, PM_QS_INPUT: 67567616, PM_QS_POSTMESSAGE: 9961472, PM_QS_PAINT: 2097152, PM_QS_SENDMESSAGE: 4194304 } as const;
 export const MSG = { size: 48, align: 8, fields: { hwnd: { offset: 0, size: 8, type: "pointer" }, message: { offset: 8, size: 4, type: "uint32" }, wParam: { offset: 16, size: 8, type: "uint64" }, lParam: { offset: 24, size: 8, type: "int64" }, time: { offset: 32, size: 4, type: "uint32" }, pt: { offset: 36, size: 8, type: "POINT" } } } as const;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

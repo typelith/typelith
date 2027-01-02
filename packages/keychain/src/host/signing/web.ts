@@ -53,12 +53,12 @@ async function describe(pair: CryptoKeyPair): Promise<SigningKey> {
   } catch (error) { throw failure(error); }
 }
 
-export async function getSigningKey(id: string): Promise<SigningKey | null> {
+export async function getKey(id: string): Promise<SigningKey | null> {
   const pair = await access(id);
   return pair && describe(pair);
 }
-export async function createSigningKey(id: string): Promise<SigningKey> {
-  const existing = await getSigningKey(id);
+export async function createKey(id: string): Promise<SigningKey> {
+  const existing = await getKey(id);
   if (existing) return existing;
   try {
     const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
@@ -72,4 +72,4 @@ export async function sign(id: string, data: Uint8Array): Promise<Bytes> {
   try { return new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, message)); }
   catch (error) { throw failure(error); }
 }
-export async function deleteSigningKey(id: string): Promise<void> { await access(id, null); }
+export async function removeKey(id: string): Promise<void> { await access(id, null); }

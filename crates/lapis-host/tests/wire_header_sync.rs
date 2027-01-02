@@ -27,10 +27,14 @@ fn headers_compile_as_strict_c11() {
 #include "lith_wire.gen.h"
 #include "apple_vk.h"
 #include "keys.h"
+#include "metrics.h"
 _Static_assert(K_MENU == K_ENTER + 41, "K_MENU matches ContextMenu index");
 _Static_assert(LITH_APPKIT_FN_KEY_MIN == 0xF700 && LITH_APPKIT_FN_KEY_MAX == 0xF8FF, "AppKit PUA");
 _Static_assert(KEY_PLATFORM == 0x100 && KEY_ASK == 0x200 && KEY_COMPOSING == 0x400 && KEY_DEFAULT_ONLY == 0x800, "key flags");
-int lith_wire_probe(void) { return IN_BARRIER + LITH_BARRIER_CONTEXT_MENU + kVK_ContextualMenu; }
+int lith_wire_probe(void) {
+    LithViewMetrics m = { .titleBarLeft = 72.0f, .titleBarHeight = 28.0f };
+    return (int)m.titleBarLeft + IN_BARRIER + LITH_BARRIER_CONTEXT_MENU + kVK_ContextualMenu;
+}
 "#,
     )
     .unwrap();

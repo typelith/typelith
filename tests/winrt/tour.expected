@@ -1,0 +1,20 @@
+a static property: true
+a constructor, properties and a method: example.org 8080 https://example.org:8080/c?d=é
+a number, and null: 42n null
+a struct: { A: 255, R: 1, G: 2, B: 3 }
+and another one, in an object: { X: 1, Y: 2, Width: 3.5, Height: 4 }
+arrays: 0102fe Uint8Array(3) [ 1, 2, 254 ]
+lists and dates: [ 'en-US', 'de-DE' ] 2024-03-01T12:00:00.250Z
+a map that is an object: Ada 36 null
+and its copy: [ 'age', 'name', 'title' ]
+an interface of COM, by its identifier: true
+an error: WinrtError 0x83750007, with a message
+a wrong declaration: TypeError: Windows.Foundation.Uri.CombineUri: argument 1 is String, and is declared as Int32
+a closed object: TypeError: The object is closed
+a cast: {"a":1} TypeError: The object is no Windows.Foundation.Uri
+an event, until its subscription ends: [ 'city' ]
+an operation, and a delegate: [ 'called by a thread of the pool' ]
+a function that throws: RangeError: this work cannot be done
+an operation that is cancelled: Error: no longer needed
+an interface in TypeScript: [ 'from', 'TypeScript' ]
+the program went on while a call took long: 16 true

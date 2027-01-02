@@ -1,2 +1,0 @@
-Camera=accessCamera,getIsCameraPresent,openPipeWireRemote,proxy
-Request=dbusClose,onResponse,proxy

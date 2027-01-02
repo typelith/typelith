@@ -3,9 +3,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 
-const names = "ACTCTXW, ActivateActCtx, AllowSetForegroundWindow, CoInitializeEx, CoUninitialize, CreateActCtxW, DeactivateActCtx, GetLocaleInfoEx, GetTempPathW, GetUserDefaultLocaleName, ILCreateFromPathW, ILFree, ReleaseActCtx, SHOpenFolderAndSelectItems";
+const names = "AllowSetForegroundWindow, CoInitializeEx, CoUninitialize, GetLocaleInfoEx, GetUserDefaultLocaleName, ILCreateFromPathW, ILFree, SHOpenFolderAndSelectItems";
 /** `state.gaps`: how often the pipe is not there when it is opened. */
 const load = state => importWithStubs(new URL("../src/host/windows-extra.ts", import.meta.url), {
+  "./launch-hub.js": true,
+  "lith:process": "export const argv = ['node', 'app'];",
   "lith:worker": `
     export class Worker {
       #on = {};
@@ -17,8 +19,7 @@ const load = state => importWithStubs(new URL("../src/host/windows-extra.ts", im
     }`,
   "@typelith/bindgen-windows/win32": `
     const view = b => new DataView(b.buffer, b.byteOffset);
-    export const wide = text => text, fromWide = String, lastError = () => state.error, readU32 = (b, at) => view(b).getUint32(at, true);
-    export const NativeBlock = {}, executableName = () => "app.exe", readPointer = () => 0n, writePointer = () => {}, writeU32 = () => {};`,
+    export const wide = text => text, fromWide = String, lastError = () => state.error, readU32 = (b, at) => view(b).getUint32(at, true);`,
   "../gen/windows.gen.js": `
     export const ${names.split(", ").map(name => name + " = () => 0").join(", ")};
     export const GetCurrentProcessId = () => 9, ProcessIdToSessionId = (pid, out) => { new DataView(out.buffer).setUint32(out.byteOffset, state.session ?? 1, true); return 1; };
@@ -30,12 +31,16 @@ const load = state => importWithStubs(new URL("../src/host/windows-extra.ts", im
 
 test("a launch and a close that come while the pipe is made anew wait for it", async () => {
   const state = { mutexes: new Set(), gaps: 0 };
-  const acquire = (await load(state)).makeSingleInstance(() => "app");
+  const mod = await load(state);
+  const acquire = mod.makeSingleInstance(() => "app");
   const first = await acquire();
-  const items = first.activations[Symbol.asyncIterator]();
+  assert.notEqual(first, null);
+  const feed = mod.launches();
+  const items = feed[Symbol.asyncIterator]();
   state.gaps = 3;
-  assert.deepEqual(await acquire({ args: ["x"] }), { isPrimary: false });
-  assert.deepEqual((await items.next()).value, { args: ["x"] });
+  assert.equal(await acquire({ args: ["x"] }), null);
+  assert.deepEqual((await items.next()).value.args, ["x"]);
+  await feed.close();
   state.gaps = 150;
   await first.close();
   assert.ok(!process.getActiveResourcesInfo().includes("Timeout"), "nothing keeps the program running");
@@ -47,7 +52,7 @@ test("programs whose names have other letters are not one program", async () => 
   const { makeSingleInstance } = await load(state);
   const prefix = "界".repeat(40);
   for (const name of ["笔记", "日历", "a_b", "a~b", "a/b", "plain app-1", prefix, prefix + "A.exe", prefix + "B.exe"]) {
-    assert.equal((await makeSingleInstance(() => name)()).isPrimary, true, name);
+    assert.notEqual(await makeSingleInstance(() => name)(), null, name);
   }
   assert.ok(state.mutexes.has("Local\\LithSingleInstance_plain app-1"), "a plain name stays as it was");
 });
@@ -55,7 +60,7 @@ test("programs whose names have other letters are not one program", async () => 
 test("close() ends within its time when the pipe refuses it, and lets the program go on meanwhile", async () => {
   const state = { mutexes: new Set(), gaps: 0 };
   const first = await (await load(state)).makeSingleInstance(() => "app")();
-  const next = first.activations[Symbol.asyncIterator]().next();
+  assert.notEqual(first, null);
   state.denied = true;
   const start = Date.now();
   let ticks = 0;
@@ -64,34 +69,33 @@ test("close() ends within its time when the pipe refuses it, and lets the progra
   clearInterval(timer);
   assert.ok(Date.now() - start < 6000);
   assert.ok(ticks > 20, `other work ran meanwhile: ${ticks}`);
-  assert.deepEqual([state.released, state.terminated, state.unref, await next], [true, true, true, { done: true, value: undefined }]);
+  assert.deepEqual([state.released, state.terminated, state.unref], [true, true, true]);
 });
 
-test("two dialogs take turns, so their activation contexts leave in the order they came", async () => {
-  const state = { stack: [], next: 0n, early: 0, workers: [] };
-  const host = await importWithStubs(new URL("../src/host/windows-extra.ts", import.meta.url), {
-    "lith:fs": "export const writeFileSync = () => {}, unlinkSync = () => {}, existsSync = () => false;",
-    "lith:worker": `export class Worker { #on = {}; constructor() { state.workers.push(() => this.#on.message({ ok: true, accepted: true })); } on(e, f) { this.#on[e] = f; } }`,
-    "@typelith/bindgen-windows/win32": `
-      export const wide = text => text, fromWide = () => "C:\\\\t", lastError = () => 0, readU32 = () => 0, executableName = () => "app.exe";
-      export const NativeBlock = { of: () => ({ free() {} }) }, writePointer = () => {}, writeU32 = () => {};
-      export const readPointer = b => new DataView(b.buffer).getBigUint64(0, true);`,
-    "../gen/windows.gen.js": `
-      export const ${names.split(", ").filter(n => !/actctx/i.test(n)).map(n => n + " = () => 0").join(", ")};
-      export const CreateFileW = () => 0n, WriteFile = () => 0, CloseHandle = () => 1, ReleaseMutex = () => 1, CreateMutexW = () => 1n, GetNamedPipeServerProcessId = () => 0, FlushFileBuffers = () => 1;
-      export const GetCurrentProcessId = () => 0, ProcessIdToSessionId = () => 1;
-      export const ACTCTXW = { size: 64, fields: { cbSize: { offset: 0 }, lpSource: { offset: 8 } } }, CreateActCtxW = () => 1n, ReleaseActCtx = () => {};
-      export const ActivateActCtx = (ctx, out) => { const cookie = ++state.next; state.stack.push(cookie); new DataView(out.buffer).setBigUint64(0, cookie, true); return 1; };
-      export const DeactivateActCtx = (flags, cookie) => { if (state.stack.at(-1) !== cookie) state.early++; state.stack.splice(state.stack.indexOf(cookie), 1); };`,
-  }, state);
-  const both = [host.alert("a"), host.confirm("b")];
-  for (let shown = 0; shown < 2; shown++) {
-    while (state.workers.length === 0) await new Promise(resolve => setImmediate(resolve));
-    state.workers.shift()();
+test("the context for a dialog is on its own thread, from before the library is loaded until the dialog is closed", async () => {
+  const state = { log: [], replies: [] };
+  for (const hr of [0, -1]) {
+    await importWithStubs(new URL("../src/host/windows-dialog-thread.ts", import.meta.url), {
+      "lith:worker": `export const workerData = { kind: "confirm", title: "app", message: "b" }, parentPort = { postMessage: m => state.replies.push(m), close() {} };`,
+      "@typelith/bindgen-windows/win32": `
+        export const wide = text => text, readI32 = () => 1, writePointer = () => {}, writeU32 = () => {}, NativeBlock = { of: () => ({ address: 1n, free() {} }) };
+        export const fromWide = () => "C:\\\\t", lastError = () => 0, readPointer = () => 7n;`,
+      "./windows-common-controls.js": true,
+      "lith:fs": "export const writeFileSync = () => {}, unlinkSync = () => {};",
+      "../gen/windows.gen.js": `
+        export const GetTempPathW = () => 3, ACTCTXW = { size: 56, fields: { cbSize: { offset: 0 }, lpSource: { offset: 8 } } };
+        export const CreateActCtxW = () => 5n, ActivateActCtx = () => { state.log.push("enter"); return 1; };
+        export const DeactivateActCtx = (flags, cookie) => { state.log.push("leave " + cookie); }, ReleaseActCtx = context => { state.log.push("release " + context); };`,
+      "../gen/dialog/windows.gen.js": `
+        state.log.push("load");
+        export const TASKDIALOGCONFIG = { size: 160, fields: new Proxy({}, { get: () => ({ offset: 0 }) }) }, TASKDIALOG_COMMON_BUTTON_FLAGS = {};
+        export const TaskDialogIndirect = () => { state.log.push("show"); return ${hr}; };`,
+    }, state);
   }
-  assert.deepEqual(await Promise.all(both), [undefined, true]);
-  assert.equal(state.early, 0);
-  await assert.rejects(host.revealFile("no\\such\\file"), { code: "UNSUPPORTED_OPTION" });
+  assert.deepEqual(state.log, Array(2).fill(["enter", "load", "show", "leave 7", "release 5"]).flat());
+  assert.deepEqual(state.replies.map(r => r.ok), [true, false]);
+  const extra = await load({ mutexes: new Set(), gaps: 0 });
+  await assert.rejects(extra.revealFile("no\\such\\file"), { code: "UNSUPPORTED_OPTION" });
 });
 
 test("an autostart command longer than the Run key takes is refused", async () => {
@@ -104,9 +108,9 @@ test("an autostart command longer than the Run key takes is refused", async () =
       export const ${registry.split(", ").map(n => n + " = () => 2").join(", ")};
       export const FOLDERID_LocalAppData = 0, FOLDERID_RoamingAppData = 0, RegSetKeyValueW = () => { state.written++; return 0; };
       export const GetModuleFileNameW = (m, buffer) => { return 1; };`,
-    "./windows-extra.js": "export const alert = 0, beginCompletion = 0, confirm = 0, deepLinks = 0, locale = 0, openItems = 0, requestReview = 0, revealFile = 0, setBadge = 0, watchLocale = 0, makeSingleInstance = () => 0;",
+    "./windows-extra.js": "export const launches = 0, locale = 0, revealFile = 0, setBadge = 0, watchLocale = 0, makeSingleInstance = () => 0;",
   }, state);
-  await assert.rejects(host.setAutostart(true, { args: ["x".repeat(260)] }), { code: "UNSUPPORTED_OPTION" });
+  await assert.rejects(host.autostart.set(true, { args: ["x".repeat(260)] }), { code: "UNSUPPORTED_OPTION" });
   assert.equal(state.written, 0);
 });
 

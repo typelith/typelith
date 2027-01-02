@@ -1,16 +1,38 @@
-//! Persistent keys of Web Crypto: each holds its algorithm, so only the constructor a program calls is linked.
-//! Secret bytes are cleared when the key is dropped. ring keeps its expanded keys (key schedules, Montgomery forms) in
-//! types it does not clear.
+//! Persistent keys of Web Crypto and `SecretKey` of `lith:crypto`: each Web Crypto key holds its algorithm, so only the
+//! constructor a program calls is linked. Secret bytes live in locked, `MADV_DONTDUMP` pages (`lith_core::secret::Secret`)
+//! and are cleared on close or drop. ring keeps its expanded keys, key pairs and stack buffers in types it does not clear.
 use lith_crypto::algorithms::{self as alg, Cipher, HashAlgorithm};
+use parking_lot::Mutex;
 use ring::{error::Unspecified, hmac, rand::SystemRandom, signature::{self, KeyPair}};
-use std::num::NonZeroU32;
-use zeroize::Zeroizing;
+use std::{num::NonZeroU32, sync::Arc};
 
-pub type Secret = Zeroizing<Vec<u8>>;
+pub use lith_core::secret::Secret;
 
 pub fn random(len: usize) -> Result<Secret, Unspecified> {
-    let mut out = Zeroizing::new(vec![0; len]);
-    if lith_crypto::fill_random(&mut out) { Ok(out) } else { Err(Unspecified) }
+    Secret::try_init(len, |out| if lith_crypto::fill_random(out) { Ok(()) } else { Err(Unspecified) })
+}
+
+/// Shared secret slot for `lith:crypto`'s `SecretKey`: `close` clears it immediately when idle,
+/// while an in-flight operation holding an `Arc<Secret>` share finishes before the last drop zeroes it.
+pub struct SecretSlot {
+    len: usize,
+    secret: Mutex<Option<Arc<Secret>>>,
+}
+impl SecretSlot {
+    pub fn new(secret: Secret) -> Self {
+        Self { len: secret.len(), secret: Mutex::new(Some(Arc::new(secret))) }
+    }
+    pub fn generate(len: usize) -> Result<Self, Unspecified> {
+        Ok(Self::new(random(len)?))
+    }
+    pub fn byte_length(&self) -> usize { self.len }
+    pub fn close(&self) {
+        let taken = self.secret.lock().take();
+        drop(taken);
+    }
+    pub fn share(&self) -> Option<Arc<Secret>> {
+        self.secret.lock().clone()
+    }
 }
 
 pub struct MacKey { secret: Secret, key: hmac::Key }
@@ -40,9 +62,9 @@ impl CipherKey {
 
 /// The input of HKDF and PBKDF2, which name their digest at the derivation.
 #[derive(Clone)]
-pub struct DerivationKey(Secret);
+pub struct DerivationKey(Arc<Secret>);
 impl DerivationKey {
-    pub fn new(secret: Secret) -> Self { Self(secret) }
+    pub fn new(secret: Secret) -> Self { Self(Arc::new(secret)) }
     pub fn hkdf(&self, hash: HashAlgorithm, salt: &[u8], info: &[u8], len: usize) -> Result<Vec<u8>, Unspecified> { hash.hkdf(&self.0, salt, info, len) }
     pub fn pbkdf2(&self, hash: HashAlgorithm, salt: &[u8], iterations: NonZeroU32, len: usize) -> Vec<u8> { hash.pbkdf2(&self.0, salt, iterations, len) }
 }
@@ -80,11 +102,16 @@ fn generate_ecdsa(alg: &'static signature::EcdsaSigningAlgorithm, scalar_len: us
     // RFC 5915 inside PKCS#8 as ring writes it: … scalar, [1] { BIT STRING { 0, point } }. The key pair check below
     // rejects any other layout.
     const HEADERS: usize = 5;
-    let doc = signature::EcdsaKeyPair::generate_pkcs8(alg, &SystemRandom::new())?;
-    let (head, public) = doc.as_ref().split_at_checked(doc.as_ref().len().wrapping_sub(2 * scalar_len + 1)).ok_or(Unspecified)?;
-    let end = head.len().checked_sub(HEADERS).ok_or(Unspecified)?;
-    let scalar = head.get(end.wrapping_sub(scalar_len)..end).ok_or(Unspecified)?;
-    ecdsa(alg, Zeroizing::new(scalar.to_vec()), public)
+    lith_core::secret::zeroize_after(
+        || signature::EcdsaKeyPair::generate_pkcs8(alg, &SystemRandom::new()),
+        |doc| {
+            let doc = doc.as_ref().map_err(|_| Unspecified)?;
+            let (head, public) = doc.as_ref().split_at_checked(doc.as_ref().len().wrapping_sub(2 * scalar_len + 1)).ok_or(Unspecified)?;
+            let end = head.len().checked_sub(HEADERS).ok_or(Unspecified)?;
+            let scalar = head.get(end.wrapping_sub(scalar_len)..end).ok_or(Unspecified)?;
+            ecdsa(alg, Secret::copy_from_slice(scalar), public)
+        },
+    )
 }
 /// `public` is the uncompressed point; ring has no way to derive it from the scalar.
 pub fn p256(secret: Secret, public: &[u8]) -> Result<PrivateKey, Unspecified> { ecdsa(&signature::ECDSA_P256_SHA256_FIXED_SIGNING, secret, public) }
@@ -141,7 +168,7 @@ pub fn verify_ed25519(public: &[u8], data: &[u8], sig: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn secret(b: &[u8]) -> Secret { Zeroizing::new(b.to_vec()) }
+    fn secret(b: &[u8]) -> Secret { Secret::copy_from_slice(b) }
 
     #[test]
     fn generated_keys_sign_and_reload() {

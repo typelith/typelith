@@ -1,12 +1,13 @@
 import type { App } from '../runtime/runtime.js';
 import type { RenderOptions } from './window.js';
-import type { Child } from '../types.js';
 import type { Element, DOMRect } from '../dom/dom-types.js';
 import type { PresentedState } from '../host/protocol/presented.js';
 
 export interface WindowOptions extends RenderOptions {
+  title?: string;
   width?: number;
   height?: number;
+  customTitleBar?: boolean;
   clearColor?: number;
   cacheDir?: string;
 }
@@ -14,15 +15,6 @@ export interface NativeTestOptions extends WindowOptions {
   checksum?: boolean;
   /** Frame pacing. The default 'step' is deterministic; 'vsync' paces the same test by the display (windowed hardware acceptance). */
   mode?: 'step' | 'vsync';
-}
-export type SceneFactory = (id: number) => () => Child;
-
-/** The window owns the vsync pump. nextFrame observes it without scheduling a second frame. */
-export interface WindowApp extends App {
-  readonly closed: Promise<void>;
-  close(): void;
-  nextFrame(): Promise<void>;
-  capture(path: string): void;
 }
 
 /** Headless IME driver: simulates the platform's marked text sequence; delta batches are delivered after each call (dispatching composition* / beforeinput / input). */

@@ -14,12 +14,14 @@ npm install @lapisui/biometrics@latest @lapisui/core@latest @lapisui/compiler@la
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 import { authenticate } from "@lapisui/biometrics";
 
-const unlock = async (): Promise<void> => { console.log(await authenticate({ reason: "Unlock the notes" })); };
-const app = render(() => <Text onClick={() => { void unlock(); }}>Unlock</Text>, { width: 480, height: 320 });
-await app.closed;
+const unlock = async (): Promise<void> => {
+  if (await authenticate({ reason: "Unlock the notes" })) console.log("unlocked");
+};
+const win = Window.open(() => <Text onClick={() => { void unlock(); }}>Unlock</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms

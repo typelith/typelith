@@ -14,10 +14,10 @@ test("the wish told to the portal has the XKB names of the keys", () => {
 async function x11Host() {
   const state = { connections: [], grabbed: [] };
   const host = await importWithStubs(new URL(`../src/host/linux.ts?x11=${Math.random()}`, import.meta.url), {
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => undefined;",
+    "@lapisui/core/window-runtime": "export const windowClosing = () => undefined;",
     "lith:process": `export const env = { DISPLAY: ":99" };`,
-    "./app.js": "export const registerAppShortcut = undefined;",
-    "./portal.js": "export const portalHasGlobalShortcuts = undefined, registerPortal = undefined;",
+    "./app.js": "export const openAppShortcut = undefined;",
+    "./portal.js": "export const portalHasGlobalShortcuts = undefined, openPortal = undefined;",
     "./x11.js": `
       export const CONTROL = 4, SHIFT = 1, MOD1 = 8, MOD4 = 64, LOCKS = [0], LOCK_BITS = 18;
       export class X11Error extends Error {}
@@ -34,7 +34,7 @@ async function x11Host() {
         close() { this.closed = true; }
       }`,
   }, state);
-  return { state, register: accelerator => host.registerShortcut(accelerator, () => {}, { scope: "global" }) };
+  return { state, register: accelerator => host.open(accelerator, { scope: "global" }) };
 }
 
 test("of two registrations of one combination at once one is refused, and one that fails leaves the other its connection", async () => {

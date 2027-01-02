@@ -20,3 +20,9 @@ export const ReleaseMutex = $fn($lib1.getSymbol("ReleaseMutex"), {"arguments":["
 export const CloseHandle = $fn($lib1.getSymbol("CloseHandle"), {"arguments":["pointer"],"return":"int32"} as const);
 export const OpenInputDesktop = $fn($lib2.getSymbol("OpenInputDesktop"), {"arguments":["uint32","int32","uint32"],"return":"pointer"} as const);
 export const CloseDesktop = $fn($lib2.getSymbol("CloseDesktop"), {"arguments":["pointer"],"return":"int32"} as const);
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "keychain_signing_windows",
+  "lith:requirements": {
+  },
+};

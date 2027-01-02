@@ -44,6 +44,10 @@ pub struct State {
     pub to_manager: Vec<(u32, u32, [u32; 5])>,
     /// window → the cursor it was given last (0: the parent's)
     pub cursors: HashMap<u32, u32>,
+    /// cursor id → the cursor-font glyph it was created with
+    pub cursor_glyphs: HashMap<u32, u16>,
+    /// window → properties present when the window was first mapped
+    pub props_at_map: HashMap<u32, HashMap<u32, (u32, Vec<u8>)>>,
     /// SetInputFocus fails: a window manager has not mapped the window yet
     pub refuse_focus: bool,
     dead: bool,
@@ -162,10 +166,25 @@ impl State {
             4 => self.destroy(u32at(r, 4)),
             8 => {
                 let window = u32at(r, 4);
+                self.props_at_map.entry(window).or_insert_with(|| {
+                    self.props
+                        .iter()
+                        .filter(|((w, _), _)| *w == window)
+                        .map(|((_, a), (ty, _, data))| (*a, (*ty, data.clone())))
+                        .collect()
+                });
                 let mut e = vec![19, 0, 0, 0];
                 e.extend(words(&[window, window]));
                 self.notify(window, EventMask::STRUCTURE_NOTIFY, &e);
                 self.expose(window);
+            }
+            12 => {
+                let (window, mask) = (u32at(r, 4), u32::from(u16at(r, 8)));
+                if mask & 12 == 12 {
+                    let w = u32at(&r[12..], (mask & 3).count_ones() as usize * 4) as u16;
+                    let h = u32at(&r[12..], (mask & 7).count_ones() as usize * 4) as u16;
+                    self.resize(window, w, h);
+                }
             }
             16 => {
                 let n = u16at(r, 4) as usize;
@@ -254,6 +273,9 @@ impl State {
                 self.post(client, error);
             }
             43 => self.reply(client, 0, &words(&[ROOT]), &[]),
+            94 => {
+                self.cursor_glyphs.insert(u32at(r, 4), u16at(r, 16));
+            }
             98 => {
                 let n = u16at(r, 4) as usize;
                 let known = &r[8..8 + n] == b"XKEYBOARD";
@@ -325,6 +347,25 @@ impl State {
         e.extend(words(&[1, ROOT, window, 0, 0, 0]));
         e.extend(state.to_le_bytes());
         e.push(1);
+        self.post_owner(window, e);
+    }
+    pub fn motion(&mut self, window: u32, time: u32, root: (i16, i16), at: (i16, i16)) {
+        self.pointer_event(6, 0, window, time, root, at, 1);
+    }
+    pub fn button(&mut self, window: u32, detail: u8, time: u32, root: (i16, i16), at: (i16, i16), down: bool) {
+        self.pointer_event(if down { 4 } else { 5 }, detail, window, time, root, at, 1);
+    }
+    pub fn leave(&mut self, window: u32, time: u32, root: (i16, i16), at: (i16, i16)) {
+        self.pointer_event(8, 0, window, time, root, at, 0);
+    }
+    fn pointer_event(&mut self, code: u8, detail: u8, window: u32, time: u32, root: (i16, i16), at: (i16, i16), tail: u8) {
+        let mut e = vec![code, detail, 0, 0];
+        e.extend(words(&[time, ROOT, window, 0]));
+        for v in [root.0, root.1, at.0, at.1] {
+            e.extend(v.to_le_bytes());
+        }
+        e.extend(0u16.to_le_bytes());
+        e.push(tail);
         self.post_owner(window, e);
     }
 }

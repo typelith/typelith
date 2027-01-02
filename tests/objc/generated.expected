@@ -1,0 +1,10 @@
+[
+  'start at line 1, the same parser: true',
+  '<a> null b,c',
+  'text',
+  '<d> null ',
+  'true',
+  'no error'
+]
+[ 'false', 'an error' ]
+false

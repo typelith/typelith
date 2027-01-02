@@ -202,6 +202,7 @@ export const SEC_PARAMS = 14 as const;
  * entry of a namespace and key wins.
  */
 export const SEC_COLLECTIONS = 15 as const;
+export const SEC_NATIVE = 16 as const;
 
 
 

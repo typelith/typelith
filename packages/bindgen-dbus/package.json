@@ -5,16 +5,18 @@
   "private": false,
   "type": "module",
   "files": ["src"],
-  "description": "The D-Bus Transport of `lith bindgen dbus` modules: performs a .dbus.gen.ts member table over lith:native:dbus (crates/lith-dbus)",
+  "lith": {
+    "ffi": true
+  },
+  "description": "Shared D-Bus helpers over `dbus` of `lith:ffi` (connections, signal loops, error mapping, XDG desktop portals and service identity)",
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*"
   },
   "exports": {
+    "./bus": "./src/bus.ts",
     "./errors": "./src/errors.ts",
-    "./service": "./src/service.ts",
     "./portal": "./src/portal.ts",
-    "./codec": "./src/codec.ts",
-    ".": "./src/index.ts"
+    "./service": "./src/service.ts"
   },
   "scripts": {
     "test": "node --test --test-concurrency=2 test/*.test.mjs"

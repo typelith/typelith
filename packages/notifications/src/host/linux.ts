@@ -1,17 +1,18 @@
-// Linux: org.freedesktop.Notifications on the session bus. The proxy comes from ../gen/linux.gen.ts (`lith
-// bindgen dbus` of bindgen/linux/org.freedesktop.Notifications.xml) and runs through @typelith/bindgen-dbus. The specification has no
+// Linux: org.freedesktop.Notifications on the session bus. The class comes from ../gen/linux.gen.ts (`lith
+// bindgen dbus` of bindgen/linux/org.freedesktop.Notifications.xml). The specification has no
 // permission model (always "granted" while a server is there; no server → UNSUPPORTED_OS), no channels (a channel is
 // its importance → the urgency hint), and no durable cold-start journal: an Interaction is delivered to the live feed
-// and `ack` only ends it. Inline replies have no spec equivalent: such an action is a plain button (reply null).
+// and `finish` only ends it. Inline replies have no spec equivalent: such an action is a plain button (reply null).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
-import { Notifications, type DBusMatch } from "../gen/linux.gen.js";
+import { aborted, queued } from "@lapisui/capability-types/feed";
+import { listen as listenSignals, sessionBus } from "@typelith/bindgen-dbus/bus";
+import { withBusError } from "@typelith/bindgen-dbus/errors";
 import { programName } from "@typelith/bindgen-dbus/service";
-import { SESSION, busError } from "./linux-dbus.js";
+import { Notifications } from "../gen/linux.gen.js";
 import { iconUrl } from "./icon-file.js";
 import { shownActions } from "./actions.js";
 import { clicked, hasWindow, manual, watchWindow } from "./click.js";
-import { type EventFeed, queuedFeed } from "@lapisui/capability-types/feed";
 import { actionIdOf, actionList, bodyFor, hintsOf } from "./linux-map.js";
 
 const DEST = "org.freedesktop.Notifications";
@@ -24,28 +25,19 @@ const noticeIds = new Map<number, string>();
 let delivery = 0;
 let inFlightShows = 0;
 
-function server(): Notifications {
-  return Notifications.proxy(SESSION, DEST, PATH);
+async function server(): Promise<Notifications> {
+  return new Notifications(await sessionBus(), DEST, PATH);
 }
 
-async function guarded<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    throw busError(error);
-  }
-}
-
-export async function getPermission(): Promise<Contract.NotificationPermission> {
-  await guarded(() => server().getServerInformation());
-  return "granted";
-}
-getPermission satisfies typeof Contract.getPermission;
-
-export async function requestPermission(): Promise<Contract.NotificationPermission> {
-  return getPermission();
-}
-requestPermission satisfies typeof Contract.requestPermission;
+export const permission: typeof Contract.permission = {
+  async get() {
+    await withBusError(async () => (await server()).getServerInformation());
+    return "granted";
+  },
+  async request() {
+    return permission.get();
+  },
+};
 
 export async function createChannel(channel: Contract.Channel): Promise<void> {
   if (channel.id === "") throw new PlatformError("UNSUPPORTED_OPTION");
@@ -75,12 +67,13 @@ async function present(notice: Contract.Notice): Promise<void> {
   }
   const actions = shownActions(notice, false);
   const icon = notice.icon === undefined ? "" : await iconUrl(notice.icon);
-  await guarded(async () => {
+  await withBusError(async () => {
     watchWindow(() => { void release(); });
     inFlightShows++;
     try {
       if (hasWindow()) await listen();
-      const proxy = server();
+      else if (clicks !== undefined) await clicks.ready.catch(() => {});
+      const proxy = await server();
       const capabilities = await proxy.getCapabilities();
       const id = await proxy.notify(
         programName(), serverIds.get(notice.id) ?? 0, icon, notice.title.toWellFormed(), bodyFor(notice.body ?? "", capabilities),
@@ -103,7 +96,7 @@ async function withdraw(id: string): Promise<void> {
   if (shown === undefined) return;
   serverIds.delete(id);
   // Until the server has done it, a button may have been pressed.
-  try { await guarded(() => server().closeNotification(shown)); } finally {
+  try { await withBusError(async () => (await server()).closeNotification(shown)); } finally {
     noticeIds.delete(shown);
     if (noticeIds.size === 0) void release();
   }
@@ -111,27 +104,32 @@ async function withdraw(id: string): Promise<void> {
 
 /** What the server reports, as long as somebody needs it: a feed, or a window that a click brings to the front. An open match keeps the program running. */
 class Clicks {
-  readonly feeds = new Set<EventFeed<Contract.Interaction>>();
+  readonly feeds = new Set<(item: Contract.Interaction) => void>();
   readonly #tokens = new Map<number, string>();
-  readonly #matches: DBusMatch[] = [];
+  readonly #stop = new AbortController();
   #closed = false;
 
   async open(): Promise<void> {
-    const proxy = server();
+    const proxy = await server();
     await proxy.getServerInformation(); // no server (AddMatch would still succeed): UNSUPPORTED_OS
+    if (this.#closed) return;
+    const signal = this.#stop.signal;
     // The server sends the token first, and only if it has one.
-    this.#matches.push(await proxy.onActivationToken((id, token) => { if (noticeIds.has(id)) this.#tokens.set(id, token); }));
-    this.#matches.push(await proxy.onActionInvoked((id, key) => this.#invoked(id, key)));
+    void listenSignals(proxy.onActivationToken({ signal }), ([id, token]) => {
+      if (noticeIds.has(id)) this.#tokens.set(id, token);
+    });
+    void listenSignals(proxy.onActionInvoked({ signal }), ([id, key]) => {
+      this.#invoked(id, key);
+    });
     // A closed notification's id names nothing any more; after a restart of the server it may name another application's.
-    this.#matches.push(await proxy.onNotificationClosed(id => {
+    void listenSignals(proxy.onNotificationClosed({ signal }), ([id]) => {
       const notice = noticeIds.get(id);
       if (notice === undefined) return;
       noticeIds.delete(id);
       this.#tokens.delete(id);
       if (serverIds.get(notice) === id) serverIds.delete(notice);
       if (noticeIds.size === 0) void release();
-    }));
-    if (this.#closed) await this.close();
+    });
   }
   #invoked(id: number, key: string): void {
     const notificationId = noticeIds.get(id);
@@ -142,22 +140,22 @@ class Clicks {
     const actionId = actionIdOf(key);
     clicked(actionId, userAction);
     const deliveryId = `${id}:${delivery++}`;
-    for (const feed of this.feeds) feed.push({ deliveryId, notificationId, actionId, reply: null, userAction, ack: async () => {} });
+    for (const emit of this.feeds) emit({ deliveryId, notificationId, actionId, reply: null, userAction, finish: async () => {} });
   }
   async close(): Promise<void> {
     this.#closed = true;
-    for (const match of this.#matches.splice(0)) await match.close();
+    this.#stop.abort();
   }
 }
 let clicks: { readonly it: Clicks; readonly ready: Promise<void> } | undefined;
 
-async function listen(feed?: EventFeed<Contract.Interaction>): Promise<void> {
+async function listen(emit?: (item: Contract.Interaction) => void): Promise<void> {
   if (clicks === undefined) {
     const it = new Clicks();
     clicks = { it, ready: it.open() };
   }
   const current = clicks;
-  if (feed) current.it.feeds.add(feed);
+  if (emit) current.it.feeds.add(emit);
   try {
     await current.ready;
   } catch (error) {
@@ -174,20 +172,18 @@ async function release(): Promise<void> {
   await it.close();
 }
 
-export async function interactions(options: Contract.InteractionOptions = {}): Promise<Feed<Contract.Interaction>> {
-  const feed: EventFeed<Contract.Interaction> = queuedFeed<Contract.Interaction>(async () => {
-    manual.delete(feed);
-    clicks?.it.feeds.delete(feed);
-    await release();
-  }, { discardOnClose: true });
-  if (options.activateWindow === false) manual.add(feed);
-  try {
-    await guarded(() => listen(feed));
-  } catch (error) {
-    manual.delete(feed);
-    throw error;
-  }
-  return feed;
+export function interactions(options: Contract.InteractionOptions = {}): Feed<Contract.Interaction> {
+  return queued(async (emit, signal) => {
+    if (options.activateWindow === false) manual.add(emit);
+    try {
+      await withBusError(() => listen(emit));
+      await aborted(signal);
+    } finally {
+      manual.delete(emit);
+      clicks?.it.feeds.delete(emit);
+      await release();
+    }
+  }, options.signal, { discardOnClose: true });
 }
 interactions satisfies typeof Contract.interactions;
 

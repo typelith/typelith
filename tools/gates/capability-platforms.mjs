@@ -10,6 +10,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parse, SyntaxKind } from "../lib/typescript.mjs";
+import { parseLithConfig } from "../../packages/compiler/src/driver/project/lith-config.ts";
+import { androidPermission } from "../../packages/compiler/src/driver/project/android.ts";
 
 export const DOCUMENT = "docs/platforms/overview.md";
 const MISSING = "NOT_IMPLEMENTED", ABSENT = "UNSUPPORTED_OS";
@@ -57,16 +59,24 @@ export class Hosts {
     for (const { dir, manifest } of this.#packages.values()) {
       const entries = new Map(), maps = new Map(Object.entries(manifest.imports ?? {}).filter(([, map]) => byPlatform(map)));
       if (!maps.size) continue;
-      for (const target of Object.values(manifest.exports ?? {})) {
+      for (const [sub, target] of Object.entries(manifest.exports ?? {})) {
         if (typeof target !== "string") continue; // a part for one platform, or built code: no entry of a capability
         for (const specifier of this.#module(join(dir, target)).specifiers) {
           const map = maps.get(specifier);
-          if (map) entries.set([manifest.name.split("/").at(-1), ...specifier.slice(1).split("/").filter(part => part !== "host")].join("/"), { map, dir });
+          if (map) entries.set([manifest.name.split("/").at(-1), ...specifier.slice(1).split("/").filter(part => part !== "host")].join("/"), { map, dir, sub });
         }
       }
-      if (entries.size) found.push({ name: manifest.name, dir, isPrivate: manifest.private === true, entries });
+      if (entries.size) found.push({ name: manifest.name, manifest, dir, isPrivate: manifest.private === true, entries });
     }
     return found.sort((a, b) => a.name < b.name ? -1 : 1);
+  }
+
+  permissions({ map, dir }) {
+    const names = new Set();
+    walk(this.#module(join(dir, choose(map, PLATFORMS.Android))).tree, node => {
+      if (node.kind === SyntaxKind.StringLiteral && node.text.startsWith("android.permission.")) names.add(node.text);
+    });
+    return names;
   }
 
   /** "yes", "partial", "no" or "none", and whether something of it is only not written yet. */
@@ -133,16 +143,34 @@ export class Hosts {
     return out;
   }
 
-  /** What a name is: the codes of a function that can only throw, "constant" for one that only answers a literal, or undefined. */
+  /** What a name is: the codes of a function or object of functions that can only throw, "constant" for one that only answers a literal, or undefined. */
   #value(module, name) {
     if (module.stubs.has(name)) return module.stubs.get(name);
     module.stubs.set(name, undefined); // a function that calls itself
     let value;
     const local = bare(module.locals.get(name)), imported = module.imports.get(name);
-    if (local) value = local.kind === SyntaxKind.Identifier ? this.#value(module, local.text) : FUNCTIONS.has(local.kind) ? this.#function(module, local) : undefined;
+    if (local) value = this.#expr(module, local);
     else if (imported) value = this.#exports(this.#resolve(module.file, imported.from)).get(imported.name);
     module.stubs.set(name, value);
     return value;
+  }
+
+  #expr(module, node) {
+    if (node.kind === SyntaxKind.Identifier) return this.#value(module, node.text);
+    if (FUNCTIONS.has(node.kind)) return this.#function(module, node);
+    if (node.kind === SyntaxKind.ObjectLiteralExpression && node.properties.length > 0) {
+      const codes = new Set();
+      for (const prop of node.properties) {
+        let member;
+        if (prop.kind === SyntaxKind.ShorthandPropertyAssignment) member = this.#value(module, prop.name.text);
+        else if (prop.kind === SyntaxKind.PropertyAssignment) member = this.#expr(module, bare(prop.initializer));
+        else if (prop.kind === SyntaxKind.MethodDeclaration) member = this.#function(module, prop);
+        if (!(member instanceof Set)) return undefined;
+        for (const code of member) codes.add(code);
+      }
+      return codes;
+    }
+    return undefined;
   }
 
   #function(module, fn) {
@@ -165,11 +193,22 @@ export class Hosts {
     return !answers && ends && codes.size ? codes : undefined;
   }
 
-  /** The codes of a call that does not come back. */
+  /** The codes of a call that does not come back, or of a feed whose start only throws. */
   #thrown(module, node) {
     if (node.kind !== SyntaxKind.CallExpression || node.expression.kind !== SyntaxKind.Identifier) return undefined;
     const value = this.#value(module, node.expression.text);
-    return value instanceof Set ? value : undefined;
+    if (value instanceof Set) return value;
+    const imported = module.imports.get(node.expression.text);
+    if (imported && node.arguments.length >= 1 && (imported.name === "latest" || imported.name === "queued")
+      && this.#resolve(module.file, imported.from) === join(this.root, "packages/lapis-capability-types/src/feed.ts")) {
+      const start = bare(node.arguments[0]);
+      if (start.kind === SyntaxKind.Identifier) {
+        const startValue = this.#value(module, start.text);
+        return startValue instanceof Set ? startValue : undefined;
+      }
+      if (FUNCTIONS.has(start.kind)) return this.#function(module, start);
+    }
+    return undefined;
   }
 
   #code(node) {
@@ -230,8 +269,29 @@ function checkReadme(name, dir, gaps, problems) {
 export function checkCapabilityPlatforms(root, text = readFileSync(join(root, DOCUMENT), "utf8"), hosts = new Hosts(root)) {
   const problems = [], rows = new Map(table(text, "Package").map(row => [row.Package, row]));
   const notes = new Set(table(text, "Entry").flatMap(row => row.Platform.split(", ").map(platform => row.Entry + " " + platform)));
-  for (const { name, dir, isPrivate, entries } of hosts.capabilities()) {
+  for (const { name, manifest, dir, isPrivate, entries } of hosts.capabilities()) {
     const gaps = new Map();
+    if (!isPrivate) {
+      const file = name + "/package.json";
+      try {
+        const android = parseLithConfig(file, manifest)?.android;
+        for (const entry of android?.keys() ?? []) {
+          const names = new Set();
+          // Read the original list too. The driver takes a union, which hides repetitions.
+          for (const permission of manifest.lith.android[entry].permissions ?? []) {
+            const key = androidPermission(permission)[1];
+            if (names.has(key)) problems.push(`${file} ${entry}: duplicate permission ${key}`);
+            names.add(key);
+          }
+        }
+        for (const host of entries.values()) {
+          const granted = android?.get(host.sub)?.permissions ?? [];
+          for (const key of hosts.permissions(host)) {
+            if (!granted.some(p => androidPermission(p)[1] === key)) problems.push(`${file} ${host.sub}: missing permission ${key}`);
+          }
+        }
+      } catch (error) { problems.push(error.message); }
+    }
     for (const [entry, host] of entries) {
       const row = rows.get(entry);
       if (!row) problems.push(`${DOCUMENT} has no row for ${entry} (${name})`);

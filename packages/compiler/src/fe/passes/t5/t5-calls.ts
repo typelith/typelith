@@ -25,7 +25,7 @@ import {
 import {
   BOP_ADD, BOP_LT, BOP_LE, BOP_GT, BOP_GE, HK_UNARY, UOP_POS, UOP_NEG, UOP_BIT_NOT, UOP_NOT, FLAG_PURE_CALL, FLAG_TDZ_CHECK, FLAG_TDZ_EARLY, HK_CALL_DIRECT, HK_NEW_DIRECT, HK_CALL_CLOSURE, HK_CALL_METHOD, HK_EXPR_STMT, FLAG_PROP_SET_PRIVATE, FLAG_PROP_SET_STATIC_DATA, FLAG_PROP_SET_SUPER, HK_PROP_SET, HK_ELEM_SET, BOP_IN, CONV_COERCE, CONV_CHECK, CONV_WIDEN, FLAG_CALL_OPEN_KEY, FLAG_CALL_SPREAD, FLAG_CALL_THIS, HK_ARRAY_LIT, HK_OBJ_ACCESSOR, HK_BINARY, HK_ELEM, HK_GLOBAL_GET, HK_LIT_NULL, HK_LIT_BOOL, HK_LIT_NUM, HK_LIT_STR,
   CONV_COERCE_DEFAULT, FLAG_JOIN_EVAL_PAIR, HK_STR_JOIN, HK_BLOCK, HK_CONVERT, HK_LET, HK_OBJ_PROP, HK_RETURN,
-  HK_OBJECT_LIT, HK_PROP, HK_SUPER_CTOR, HK_THIS, NK_NONE, TK_ARROW_FN, TK_ASSIGN, TK_CALL, TK_CLASS_DECL,
+  HK_OBJECT_LIT, HK_PROP, HK_CLOSURE, HK_SUPER_CTOR, HK_THIS, NK_NONE, TK_ARROW_FN, TK_ASSIGN, TK_CALL, TK_CLASS_DECL,
   TK_CLASS_EXPR, TK_DELETE, TK_DYNAMIC_IMPORT, TK_FN_EXPR, TK_FUNC_DECL, TK_IDENT, TK_NEW, TK_OBJ_METHOD,
   TK_OBJ_SPREAD, TK_PRIVATE_NAME, TK_REGEX, TK_SPREAD, TK_SUPER_PROP, VAR_CONST, type ConvKind,
 } from "../../../hir/schema.ts";
@@ -1863,13 +1863,23 @@ class T5Binder extends T5Containers {
     const resolution = this.memberAt(rawObj, propName);
     const bound = this.lowerStaticProperty(id, rawObj, resolution);
     if (bound !== undefined) return bound;
+    const obj = this.visitExpr(rawObj);
     if (this.std && resolution.fallback !== "own") {
+      // A declared function's data slots (TSS1066) cannot shadow an inherited method. A namespace
+      // import gives us the function only after visiting the receiver.
+      const ref = work.kindOf(obj) === HK_CLOSURE ? asDefRef(work.slotA(obj)) : staticRef;
+      const fn = ref === undefined ? undefined : this.program.decls.resolveAndGet(work.resolveDefKey(ref));
+      if (fn?.kind === DECL_FUNC && !(fn.flags & DECL_FLAG_AMBIENT) &&
+          hasDeclaredDataProperty(this.typeTable, this.program, work.moduleKey, this.importer, objTy, propName)) {
+        work.setSlotA(id, obj);
+        return asExprId(id);
+      }
       const setup: StmtId[] = [];
-      const recv = this.snapshot(this.visitExpr(rawObj), setup);
+      const recv = this.snapshot(obj, setup);
       work.freeNode(id);
       return this.ed.blockExpr(resTy, setup, this.readMember(resTy, recv, propStr, resolution));
     }
-    work.setSlotA(id, this.visitExpr(rawObj));
+    work.setSlotA(id, obj);
     return asExprId(id);
   }
 

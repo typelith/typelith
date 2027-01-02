@@ -43,13 +43,13 @@ import { FuncEmitter, scalarLeaf } from "../functions/m5-function.ts";
 import type { RtBindingTable } from "./rt-signature.ts";
 import { METHOD_OWNER_TYPES, TO_PRIMITIVE_METHODS, closureProp, defaultValueText, libraryFunctions, reflectMembers, rowlessStaticMethods, staticThunkCall, staticTypeMembers, typeMembers, type StaticTypeMember, type ClassRow, type ReflectMember, type ShapeRow, type TableInput, type TypeMember } from "../objects/m5-members.ts";
 import { emitNativeStub, intlDataDefs, PLATFORM_SYMBOLS, platformSymbolDefs, loadNativeField, nativeEntriesOf, type IntlDataFile, type NativeBindings, type NativeClasses } from "./m5-native-app.ts";
-import { closureCallFn, dispatchFn, emitHotAdapters, emitPatchSelectors, instanceofValueFn, propFn } from "../objects/m5-tables.ts";
+import { closureCallFn, dispatchFn, emitHotAdapters, emitPatchSelectors, HOT_CONSTRUCTORS, instanceofValueFn, patchConstructors, propFn } from "../objects/m5-tables.ts";
 import { emitClosureThunk, emitMethodClosureThunk, emitMethodThunk } from "../functions/m5-thunks.ts";
 import { constructorClasses, emitNoCtorThunk, NO_CTOR_THUNK, reflectGlobalRows, reflectGlobals, reflectInstanceMembers, reflectReadNames, reflectStaticRows, type ReflectRow } from "../objects/m5-reflect.ts";
 import { CG_CALL, CG_RAISE, HOT_PATCHED, INSTANCEOF_VALUE_FN, TYPE_COUNT, TYPE_INFOS, llGlobal, llStr, patchSymbols, sym } from "../ir/m5-mangle.ts";
 import {
   NUM_GOFF, NUM_GOFF_TDZ, NUM_PRE, NUM_PRE_END, NUM_SLOT, NUM_TYID, UnitBuilder, staticStringDef, llBytes,
-  type ClassValueRef, type EmittedUnit, type ShapeRef, type UnitSymbolTable,
+  type ClosureTypeRef, type ClassValueRef, type EmittedUnit, type ShapeRef, type UnitSymbolTable,
 } from "../ir/m5-unit.ts";
 import { pushAll, pushTo } from "../../hir/tree/arrays.ts";
 import { METHOD_OWNERS } from "../../hir/shared/method-owners.ts";
@@ -171,12 +171,11 @@ export interface ReplacementUnit extends EmittedUnit {
   /** The patch registers a globals image (`lithrt_image_register`) for module globals the running image lacks. */
   readonly registersImage: boolean;
   readonly addedGlobals: readonly string[];
-  /** Functions whose closures this patch defines. Their own properties live in the patch image, so it can serve one isolate only. */
+  /** Owners of new static closures. Their own properties live in the patch image, so it can serve one isolate only. */
   readonly addedClosures: readonly string[];
   readonly memberOwners: readonly string[];
   readonly unresolved: readonly { readonly symbol: string }[];
-  /** The root must rebuild a missing or reflection-only class value. */
-  readonly constructorIssue: string | undefined;
+  readonly classIssue: { readonly code: string; readonly symbol: string } | undefined;
 }
 
 /** Assemble one batch. Only Engine-HotReload decides the order of effects and which abort paths exist. */
@@ -198,6 +197,7 @@ export function emitReplacementUnit(
   refresh = false,
   // Of a program with line tables: the patched functions get theirs, and keep frame pointers.
   lineTables = false,
+  root?: ProgramView,
 ): ReplacementUnit {
   if (!Number.isSafeInteger(epoch) || epoch <= 0 || (!refresh && changed.length === 0 && !layouts?.size)) throw new Error("invalid replacement batch");
   const unit = new UnitBuilder(`patch$v${epoch}`, rt, { dev: true, remote: true, hot: true, generations, framePointers: lineTables });
@@ -286,7 +286,8 @@ export function emitReplacementUnit(
   const cg = new CodeGen(unit);
   const saved = Array.from(constants ?? [], def =>
     cg.imageSlot(unit.useNumber(NUM_GOFF, def, "", sym.goff(def))));
-  const data = known === undefined ? { types: [], image: [], headers: [], addedGlobals: [], addedClosures: [], classes: [] } : patchData(unit, view, known, added, freshMethods, previous ? patchSymbols(previous) : sym);
+  const data = known === undefined ? { types: [], image: [], headers: [], addedGlobals: [], addedClosures: [], classes: [], issue: undefined }
+    : patchData(unit, view, known, added, freshMethods, previous ? patchSymbols(previous) : sym, publish, root);
   const registersImage = data.image.length > 0;
   const slots: readonly { readonly slot: string; readonly replacement: string }[] = publish;
   if (new Set(slots.map(s => s.slot)).size !== slots.length) throw new Error("duplicate patch slot");
@@ -331,7 +332,8 @@ export function emitReplacementUnit(
   // Only the root can add constructor rows or replace a read-only closure's throwing thunk with a factory.
   const needsFactory = emitted.symbols.classValues.find(c => known?.(sym.noCtorThunk(c.key)));
   const constructorIssue = readsConstructor ? "constructor" : needsFactory?.cls ?? (known?.(constructorRead) ? data.classes[0] : undefined);
-  return { ...emitted, added, unresolved, registersImage, memberOwners, addedGlobals: data.addedGlobals, addedClosures: data.addedClosures, constructorIssue };
+  const classIssue = constructorIssue === undefined ? data.issue : { code: "constructor_read", symbol: constructorIssue };
+  return { ...emitted, added, unresolved, registersImage, memberOwners, addedGlobals: data.addedGlobals, addedClosures: data.addedClosures, classIssue };
 }
 
 /** Calls the parameterless function `def`: `%failed` is whether it threw. */
@@ -413,9 +415,98 @@ function memberEmitter(unit: UnitBuilder, view: ProgramView, live: (d: string) =
   return { fieldPredicate, memberItem };
 }
 
+function devGlobalSlots(view: ProgramView): Map<string, number> {
+  const slots = new Map<string, number>();
+  for (const { defKey } of view.globals()) {
+    if (view.reachableDefs === undefined || view.reachableDefs.has(defKey)) slots.set(defKey, slots.size);
+  }
+  return slots;
+}
+
+function kindsArray(unit: UnitBuilder, name: string, kinds: readonly number[]): string {
+  if (!kinds.length) return "null";
+  unit.defineGlobal("", `@${name} = private unnamed_addr constant [${kinds.length} x i8] [${kinds.map(k => `i8 ${k}`).join(", ")}]`);
+  return `@${name}`;
+}
+
+// A class value has one identity even if several modules supplied a factory for it.
+function closureThunk(unit: UnitBuilder, values: ReadonlyMap<string, ClassValueRef>, def: string): string {
+  const entry = values.get(def)?.factory ?? def;
+  return entry === "" ? emitNoCtorThunk(unit)
+    : unit.useExternFn(unit.sym.cthunk(entry, REPKEY_DEFAULT_OPEN), unit.codec.word, ["ptr", "ptr", unit.codec.word, "ptr", "i32"]);
+}
+
+function closureEmitter(unit: UnitBuilder, input: Pick<TableInput, "view" | "classValues" | "stdMethodClosures">,
+    live: (d: string) => boolean, memberName: (name: string) => string, globalSlot: ReadonlyMap<string, number>) {
+  const { view, classValues } = input;
+  const staticItems = (rows: readonly StaticTypeMember[], prefix: string): string[] =>
+    rows.map((m, k) => {
+      if (m.kind === "field") {
+        const slot = globalSlot.get(m.defKey);
+        if (slot === undefined) throw new MirIce(unit.name, -1, `static field ${m.defKey} has no global slot`);
+        return memberInfo(unit, memberName(m.name), slot, m.flags);
+      }
+      if (m.kind === "method") {
+        const value = live(m.defKey) ? `ptrtoint (ptr ${llGlobal(unit.sym.sclo(m.defKey))} to ${unit.codec.word})` : "0";
+        return memberInfo(unit, memberName(m.name), 0, m.flags, { value });
+      }
+      const adapter = (def: string | undefined, kind: "get" | "set"): string => {
+        if (def === undefined || !live(def)) return "null";
+        const symbol = `lith_s${kind}.${prefix}.${k}`;
+        const cg = new CodeGen(unit);
+        cg.startLabel("entry");
+        cg.line(`%p = inttoptr ${unit.codec.word} %self to ptr`);
+        const argv = cg.assign(`alloca ${unit.codec.word}, align ${unit.codec.align}`);
+        if (kind === "set") cg.line(`store ${unit.codec.word} %v, ptr ${argv}, align ${unit.codec.align}`);
+        cg.line(`ret ${unit.codec.word} ${staticThunkCall(cg, def, argv, kind === "set" ? 1 : 0)}`);
+        unit.define(symbol, { ret: unit.codec.word, params: ["ptr %iso", `${unit.codec.word} %self`, ...(kind === "set" ? [`${unit.codec.word} %v`] : [])], linkage: "private" }, [...cg.lines, "}"].join("\n"));
+        return llGlobal(symbol);
+      };
+      return memberInfo(unit, memberName(m.name), 0, m.flags, { getter: adapter(m.getter, "get"), setter: adapter(m.setter, "set") });
+    });
+  return (c: ClosureTypeRef, k: number, pre: number, rows: readonly StaticTypeMember[], extra: string[]): string => {
+    const kinds = kindsArray(unit, `closure.kinds.${k}`, [SLOT_KIND_NONE, ...Array<number>(CLOSURE_PREFIX_SLOTS - 1 + c.captures).fill(SLOT_KIND_VALUE)]);
+    const fn = `@closure.fn.${k}`;
+    const name = closureProp(input, c.defKey, "name")?.str ?? "";
+    const length = closureProp(input, c.defKey, "length")?.num ?? 0;
+    const cv = classValues.get(c.defKey);
+    const info = view.fnInfo(c.defKey);
+    const ownPrototype = cv !== undefined || info?.ownPrototype === true;
+    // Library classes are functions of the engine in JavaScript, not classes.
+    const cls = cv === undefined ? undefined : view.classInfo(cv.cls);
+    const isClass = cls !== undefined && splitModuleKey(cls.moduleKey as ModuleKey).pkg !== "std";
+    const baseName = isClass && cls.superDef !== undefined ? view.classInfo(cls.superDef)?.name : undefined;
+    const typeName = !isClass ? memberName(info?.constructorName ?? "Function") : baseName ? memberName(baseName) : "null";
+    unit.defineGlobal("", `${fn} = private constant ${LL_FUNCTION_INFO} { ptr ${memberName(name)}, i32 ${length}, i32 ${(ownPrototype ? FUNCTION_OWN_PROTOTYPE : 0) | (isClass ? FUNCTION_CLASS : 0)} }`);
+    const statics = staticItems(rows, `closure.statics.${k}`);
+    pushAll(statics, extra);
+    const sptr = statics.length === 0 ? "null" : `@closure.statics.${k}`;
+    if (statics.length > 0) unit.defineGlobal("", `${sptr} = private constant [${statics.length} x ${unit.codec.layout.LL_MEMBER_INFO}] [${statics.join(", ")}]`);
+    return `${LL_TYPE_INFO} { i32 ${OBJECT_KIND_CLOSURE}, i32 0, i32 ${CLOSURE_PREFIX_SLOTS + c.captures}, ptr ${kinds}, ptr ${typeName}, i32 ${pre}, i32 ${pre < 0 ? -1 : pre + 1}, i32 0, i32 ${statics.length}, ptr null, ptr ${sptr}, ptr ${fn}, ptr null }`;
+  };
+}
+
 /** Append only metadata absent from the running image; all ids are filled at idle. */
-function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string) => boolean, added: string[], freshMethods: ReadonlyMap<string, MirFunc>, prior: typeof sym): { types: string[]; image: string[]; headers: string[]; addedGlobals: string[]; addedClosures: string[]; classes: string[] } {
+function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string) => boolean, added: string[], freshMethods: ReadonlyMap<string, MirFunc>,
+    prior: typeof sym, publish: { slot: string; replacement: string }[], root: ProgramView | undefined) {
   const live = (d: string): boolean => view.reachableDefs === undefined || view.reachableDefs.has(view.canonical(d));
+  const types: string[] = [], image: string[] = [], headers: string[] = [];
+  const values = unit.symbolTable().classValues.filter(c => !known(unit.sym.sclo(c.key)));
+  const classValues = new Map(values.map(c => [c.key, c]));
+  const staticRows = new Map<string, StaticTypeMember[]>();
+  const globalSlot = root && values.length ? devGlobalSlots(root) : new Map<string, number>();
+  const reject = (code: string, symbol: string) =>
+    ({ types, image, headers, addedGlobals: [], addedClosures: [], classes: [], issue: { code, symbol } });
+  for (const cv of values) {
+    const rows = staticTypeMembers(view, cv.cls);
+    staticRows.set(cv.key, rows);
+    for (const m of rows) {
+      // MEMBER_GLOBAL can address only the original isolate globals, never a later image.
+      if (m.kind === "field" && !globalSlot.has(m.defKey)) return reject("static_field", m.defKey);
+      if (m.kind === "method" && live(m.defKey)) unit.useStaticClosure(m.defKey, unit.sym.sclo(m.defKey));
+    }
+  }
+  if (values.length) publish.push(patchConstructors(unit, values, headers));
   const classes = new Map<string, ClassView>();
   const methodClosures = new Set<string>();
   // A fresh class has no resident switch rows. Its adapters use the same typed thunks and
@@ -423,7 +514,8 @@ function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string)
   for (const ref of unit.numberReferences()) {
     if ((ref.kind !== NUM_TYID && ref.kind !== NUM_PRE) || known(ref.symbol) || classes.has(ref.defKey)) continue;
     const cls = view.classInfo(ref.defKey);
-    if (cls === undefined || (cls.superDef !== undefined && !known(prior.tyid(cls.defKey)))) continue;
+    if (cls === undefined) continue;
+    if (cls.superDef !== undefined && !known(prior.tyid(cls.defKey))) return reject("inheritance", cls.defKey);
     classes.set(cls.defKey, cls);
     for (const m of cls.methods) {
       if (m.isStatic || m.isAbstract || !live(m.defKey)) continue;
@@ -440,17 +532,16 @@ function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string)
   }
   const symbols = unit.symbolTable();
   const shapes = new Map(symbols.shapes.filter(s => !known(unit.sym.tyid(s.key))).map(s => [s.key, s]));
-  const closures = new Map(symbols.closureTypes.filter(c => !known(unit.sym.tyid(c.defKey))).map(c => [c.defKey, c]));
-  const noRows: TableInput = { view, classes: [], shapes: [], closures: [], classValueClosures: [], classValues: new Map(), globalSlot: new Map(), nativeClasses: new Map() };
+  const closures = symbols.closureTypes.filter(c => !known(unit.sym.tyid(c.defKey)) && !known(unit.sym.sclo(c.defKey)));
+  const noRows: TableInput = { view, classes: [], shapes: [], closures: [], classValueClosures: [], classValues, globalSlot, nativeClasses: new Map() };
   emitPatchSelectors(unit, noRows, symbols, known, added);
   const globals = unit.numberReferences().filter(r => (r.kind === NUM_GOFF || r.kind === NUM_GOFF_TDZ) && !known(r.symbol));
   const rows: string[] = [];
   const ids: string[] = [];
-  const types: string[] = [], image: string[] = [], headers: string[] = [];
   const define = (symbol: string, text: string): string => { unit.defineGlobal(symbol, text); return llGlobal(symbol); };
   const array = (symbol: string, ty: string, values: readonly string[]): string => values.length === 0 ? "null" :
     define(symbol, `${llGlobal(symbol)} = private constant [${values.length} x ${ty}] [${values.join(", ")}]`);
-  const kinds = (values: readonly number[]) => array(`patch.kinds.${rows.length}`, "i8", values.map(v => `i8 ${v}`));
+  const kinds = (values: readonly number[]) => kindsArray(unit, `patch.kinds.${rows.length}`, values);
   const { memberItem } = memberEmitter(unit, view, live, name => unit.strConst(name), methodClosures);
   const parents: string[] = [];
   for (const logical of classes.values()) {
@@ -478,10 +569,9 @@ function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string)
     rows.push(objectTypeRow(sh.slotCount, kinds(Array<number>(sh.slotCount).fill(SLOT_KIND_VALUE)), unit.strConst("Object"), ptr, members.length));
     ids.push(unit.sym.tyid(sh.key));
   }
-  for (const c of closures.values()) {
-    const info = view.fnInfo(c.defKey);
-    const fn = array(`patch.fn.${rows.length}`, LL_FUNCTION_INFO, [`${LL_FUNCTION_INFO} { ptr ${unit.strConst(info?.name ?? "")}, i32 ${closureProp({ view, classValues: new Map(), stdMethodClosures: new Map() }, c.defKey, "length")?.num ?? 0}, i32 ${info?.ownPrototype ? FUNCTION_OWN_PROTOTYPE : 0} }`]);
-    rows.push(closureTypeRow(c.captures, kinds([SLOT_KIND_NONE, ...Array<number>(CLOSURE_PREFIX_SLOTS - 1 + c.captures).fill(SLOT_KIND_VALUE)]), unit.strConst(info?.constructorName ?? "Function"), -1, 0, "null", fn));
+  const closureRow = closureEmitter(unit, noRows, live, name => unit.strConst(name), globalSlot);
+  for (const c of closures) {
+    rows.push(closureRow(c, rows.length, -1, staticRows.get(c.defKey) ?? [], []));
     ids.push(unit.sym.tyid(c.defKey));
   }
   const globalsRow = rows.length;
@@ -559,8 +649,8 @@ function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string)
   const addedClosures: string[] = []; // detour-ok: result list, read once by HotImageState
   for (const d of symbols.staticClosures) {
     if (known(unit.sym.sclo(d))) continue;
-    addedClosures.push(d);
-    const thunk = unit.useExternFn(unit.sym.cthunk(d, REPKEY_DEFAULT_OPEN), unit.codec.word, ["ptr", "ptr", unit.codec.word, "ptr", "i32"]);
+    addedClosures.push(classValues.get(d)?.cls ?? d);
+    const thunk = closureThunk(unit, classValues, d);
     const symbol = unit.sym.sclo(d);
     define(symbol, `${llGlobal(symbol)} = global { i32, i32, ptr, ${unit.codec.word} } { i32 ${IMMORTAL_COUNT}, i32 0, ptr ${thunk}, ${unit.codec.word} 0 }, align ${unit.codec.align}`);
     added.push(symbol);
@@ -573,14 +663,11 @@ function patchData(unit: UnitBuilder, view: ProgramView, known: (symbol: string)
       `  store i32 %clohdr${n}, ptr %cloptr${n}, align 4`,
     );
   }
-  return { types, image, headers, addedGlobals: globals.map(r => view.canonical(r.defKey)), addedClosures, classes: [...classes.values()].filter(c => c.literalKeys === undefined).map(c => c.defKey) };
+  return { types, image, headers, addedGlobals: globals.map(r => view.canonical(r.defKey)), addedClosures, classes: [...classes.values()].filter(c => c.literalKeys === undefined).map(c => c.defKey), issue: undefined };
 }
 
 function objectTypeRow(slots: number, kinds: string, name: string, members: string, count: number, flags: number = TYPE_FLAG_ANONYMOUS, pre = -1): string {
   return `${LL_TYPE_INFO} { i32 ${OBJECT_KIND_OBJECT}, i32 ${flags}, i32 ${slots}, ptr ${kinds}, ptr ${name}, i32 ${pre}, i32 ${pre < 0 ? -1 : pre + 1}, i32 ${count}, i32 0, ptr ${members}, ptr null, ptr null, ptr null }`;
-}
-function closureTypeRow(captures: number, kinds: string, name: string, pre: number, count: number, statics: string, fn: string): string {
-  return `${LL_TYPE_INFO} { i32 ${OBJECT_KIND_CLOSURE}, i32 0, i32 ${CLOSURE_PREFIX_SLOTS + captures}, ptr ${kinds}, ptr ${name}, i32 ${pre}, i32 ${pre < 0 ? -1 : pre + 1}, i32 0, i32 ${count}, ptr null, ptr ${statics}, ptr ${fn}, ptr null }`;
 }
 
 /** Emit demanded adapters beside their implementations, so LLVM can inline across the boundary. */
@@ -726,11 +813,9 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   const base = input.view;
   const live = (def: string): boolean => base.reachableDefs === undefined || base.reachableDefs.has(base.canonical(def));
   let cachedClasses: readonly ClassView[] | undefined;
-  let cachedGlobals: ReturnType<ProgramView["globals"]> | undefined;
   let cachedStdGlobals: ReadonlyMap<string, string> | undefined;
   const view: ProgramView = overrideProgramView(base, {
     allClasses: () => (cachedClasses ??= base.allClasses().filter(c => live(c.defKey))),
-    globals: () => (cachedGlobals ??= base.globals().filter(g => live(g.defKey))),
     stdGlobalClasses: () => (cachedStdGlobals ??= new Map([...base.stdGlobalClasses()].filter(([, d]) => live(d)))), // detour-ok: memoize filtered stdGlobalClasses once per emitProgRoot
   });
   const [rootName, dispatchName, readName, writeName] = PROG_ROOT_UNITS;
@@ -832,12 +917,10 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   // std `@reflect` global classes (lith-core takes `Error` through lithrt_reflect_global to call `fromNative`): their class values are needed
   // (static closure + closure type row with statics). If the program never used one as a value there is no `@new` factory, and the code is the throw-only NO_CTOR_THUNK
   const stdGlobals = reflectGlobals(view);
-  const reflectOnly = new Set<string>();
   for (const cls of unnamedClassValues(view, classes, demands)) {
     const key = sym.ctorKey(cls);
     if (!classValues.has(key)) {
       classValues.set(key, { key, cls, factory: "" });
-      reflectOnly.add(key);
     }
     staticClosures.add(key);
     if (!closureSlots.has(key)) closureSlots.set(key, 0);
@@ -862,12 +945,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   for (const s of shapeRows) otherType.set(s.key, s.typeId);
   for (const c of closureRows) otherType.set(c.defKey, c.typeId);
 
-  const globalSlot = layout?.globals ?? new Map<string, number>(); // detour-ok: dev assigns slots here, release reuses its numbered layout
-  if (!input.numbering) {
-    for (const g of view.globals()) {
-      if (view.reachableDefs === undefined || view.reachableDefs.has(g.defKey)) globalSlot.set(g.defKey, globalSlot.size);
-    }
-  }
+  const globalSlot = layout?.globals ?? devGlobalSlots(base);
   const tdzList = [...tdzFlags].sort();
   const tdzSlot = input.numbering?.tdz ?? new Map<string, number>();
   if (input.numbering === undefined) tdzList.forEach((d, k) => tdzSlot.set(d, globalSlot.size + k));
@@ -882,11 +960,6 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     const row = boundBuiltin.get(t);
     typeRows.push(row === undefined ? builtinRow : `${LL_TYPE_INFO} { i32 ${OBJECT_KIND_BUILTIN}, i32 0, i32 0, ptr null, ptr null, i32 ${row.pre}, i32 ${row.preEnd}, i32 0, i32 0, ptr null, ptr null, ptr null, ptr null }`);
   }
-  const kindsArray = (name: string, kinds: readonly number[]): string => {
-    if (kinds.length === 0) return "null";
-    defs.push(`@${name} = private unnamed_addr constant [${kinds.length} x i8] [${kinds.map((k) => `i8 ${k}`).join(", ")}]`);
-    return `@${name}`;
-  };
   // Reflect member table (TypeInfo.members, lithrt_reflect_*; the member set comes from m5-members.ts) and the FunctionInfo of closure rows; names are static strings shared by equal names
   const memberNames = new Map<string, string>();
   const memberName = (text: string): string => {
@@ -899,40 +972,10 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     return at;
   };
   const { fieldPredicate, memberItem } = memberEmitter(unit, view, live, memberName, staticClosures);
-  // Static member rows of class values: a static field reads a global slot (MEMBER_GLOBAL, slot is the global slot number), a static method's value is its static closure, a static accessor calls its closure entry
-  // through an adapter entry `(iso, class value) -> Value` (this_val is the class value); same-named `@reflect` rows carry MethodInfo
   // `@reflect` trampoline rows (m5-reflect.ts) follow the property rows: they carry MEMBER_REFLECT and are operation rows of lithrt_reflect_*, not properties
   // (object/ext.rs ignores them)
   const reflectItem = (r: { readonly name: string; readonly slot?: number; readonly flags: number; readonly methodInfo?: string | undefined; readonly valueType?: number | undefined }): string =>
     memberInfo(unit, memberName(r.name), r.slot ?? 0, r.flags, { info: r.methodInfo, accepts: fieldPredicate(r.valueType) });
-  const staticItems = (rows: readonly StaticTypeMember[], reflect: readonly ReflectRow[], prefix: string): string[] => {
-    const items = rows.map((m, k) => {
-      if (m.kind === "field") {
-        const slot = globalSlot.get(m.defKey);
-        if (slot === undefined) throw ice(`static field ${m.defKey} has no global slot`);
-        return memberInfo(unit, memberName(m.name), slot, m.flags);
-      }
-      if (m.kind === "method") {
-        const value = live(m.defKey) ? `ptrtoint (ptr ${llGlobal(sym.sclo(m.defKey))} to ${unit.codec.word})` : "0";
-        return memberInfo(unit, memberName(m.name), 0, m.flags, { value });
-      }
-      const adapter = (def: string | undefined, kind: "get" | "set"): string => {
-        if (def === undefined || !live(def)) return "null";
-        const symbol = `lith_s${kind}.${prefix}.${k}`;
-        const cg = new CodeGen(unit);
-        cg.startLabel("entry");
-        cg.line(`%p = inttoptr ${unit.codec.word} %self to ptr`);
-        const argv = cg.assign(`alloca ${unit.codec.word}, align ${unit.codec.align}`);
-        if (kind === "set") cg.line(`store ${unit.codec.word} %v, ptr ${argv}, align ${unit.codec.align}`);
-        cg.line(`ret ${unit.codec.word} ${staticThunkCall(cg, def, argv, kind === "set" ? 1 : 0)}`);
-        unit.define(symbol, { ret: unit.codec.word, params: ["ptr %iso", `${unit.codec.word} %self`, ...(kind === "set" ? [`${unit.codec.word} %v`] : [])], linkage: "private" }, [...cg.lines, "}"].join("\n"));
-        return llGlobal(symbol);
-      };
-      return memberInfo(unit, memberName(m.name), 0, m.flags, { getter: adapter(m.getter, "get"), setter: adapter(m.setter, "set") });
-    });
-    for (const r of reflect) items.push(reflectItem(r));
-    return items;
-  };
   const hotMembers: string[] = [];
   const membersArray = (name: string, members: readonly TypeMember[], reflect: readonly ReflectMember[] = [], owner?: string): { readonly ptr: string; readonly count: number } => {
     // The write trampoline of a `@reflect` field merges into its data row (one row per property, ext.rs reads it by slot); method / accessor trampolines are separate operation rows
@@ -954,7 +997,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   const staticExtBase = globalSlot.size + tdzSlot.size;
   const globalKinds = Array<number>(staticExtBase + staticClosures.size).fill(SLOT_KIND_VALUE);
   for (const slot of tdzSlot.values()) globalKinds[slot] = SLOT_KIND_BOOLEAN;
-  const gkinds = kindsArray("globals.kinds", globalKinds);
+  const gkinds = kindsArray(unit, "globals.kinds", globalKinds);
   // Reflect member rows (`@reflect`, m5-reflect.ts): MemberInfo carries MethodInfo
   const reflectArray = (name: string, rows: readonly ReflectRow[]): string => {
     if (rows.length === 0) return "null";
@@ -993,7 +1036,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     // Native classes: lithrt_native_type finds the Native row by name, layout and tracing belong to Rust's vtable (no TS slots): slot count 0, no slot kind table
     const kind = input.nativeClasses?.has(cls.defKey) === true ? OBJECT_KIND_NATIVE : OBJECT_KIND_OBJECT;
     const kinds = kind === OBJECT_KIND_NATIVE ? [] : words.map(repSlotKind);
-    const kptr = kindsArray(`class.kinds.${k}`, kinds);
+    const kptr = kindsArray(unit, `class.kinds.${k}`, kinds);
     const nameSym = `@class.name.${k}`;
     defs.push(staticStringDef(nameSym, cls.name, "private unnamed_addr"));
     // Native classes also carry the lith-macros qualified name (lithrt_native_type finds the row by it, NativeClassInfo.typeName)
@@ -1024,31 +1067,16 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   let pre = counter;
   defs.push(staticStringDef("@shape.name", "Object", "private unnamed_addr"));
   shapeRows.forEach((sh, k) => {
-    const kptr = kindsArray(`shape.kinds.${k}`, Array<number>(sh.slotCount).fill(SLOT_KIND_VALUE));
+    const kptr = kindsArray(unit, `shape.kinds.${k}`, Array<number>(sh.slotCount).fill(SLOT_KIND_VALUE));
     const m = membersArray(`shape.members.${k}`, sh.fields.map(({ name, slot }) => ({ kind: "data", name, slot, flags: 0, valueType: undefined })));
     typeRows[sh.typeId] = objectTypeRow(sh.slotCount, kptr, "@shape.name", m.ptr, m.count);
   });
-  const fnInput = { view, classValues, stdMethodClosures };
+  const closureRow = closureEmitter(unit, { view, classValues, stdMethodClosures }, live, memberName, globalSlot);
   let nextStaticExtSlot = staticExtBase;
   closureRows.forEach((c, k) => {
-    // Closure row: slot 0 describes the code word (SlotKind::None), then ext and one Value slot per capture
-    const kptr = kindsArray(`closure.kinds.${k}`, [SLOT_KIND_NONE, ...new Array<number>(CLOSURE_PREFIX_SLOTS - 1 + c.captures).fill(SLOT_KIND_VALUE)]);
-    // FunctionInfo: name / length of the function value (same runtime entries as Function.prototype.name / length and the property tables, closureProp in m5-members.ts)
-    const fn = `@closure.fn.${k}`;
-    const name = closureProp(fnInput, c.defKey, "name")?.str ?? "";
-    const length = closureProp(fnInput, c.defKey, "length")?.num ?? 0;
     const cv = classValues.get(c.defKey);
-    const info = view.fnInfo(c.defKey);
-    const ownPrototype = cv !== undefined || info?.ownPrototype === true;
-    // Library classes are functions of the engine in JavaScript, not classes.
-    const cls = cv === undefined ? undefined : view.classInfo(cv.cls);
-    const isClass = cls !== undefined && splitModuleKey(cls.moduleKey as ModuleKey).pkg !== "std";
-    const baseName = isClass && cls.superDef !== undefined ? view.classInfo(cls.superDef)?.name : undefined;
-    const typeName = !isClass ? memberName(info?.constructorName ?? "Function") : baseName ? memberName(baseName) : "null";
-    defs.push(`${fn} = private constant ${LL_FUNCTION_INFO} { ptr ${memberName(name)}, i32 ${length}, i32 ${(ownPrototype ? FUNCTION_OWN_PROTOTYPE : 0) | (isClass ? FUNCTION_CLASS : 0)} }`);
-    // statics of the class-value row: static members of the class (staticTypeMembers); `@reflect` static methods also get reflect trampolines (lithrt_reflect_call, m5-reflect.ts)
-    const rows = staticRows.get(c.defKey);
-    const statics = rows === undefined ? [] : staticItems(rows, reflectStaticRows(unit, view, defs, rows, k, needProp), `closure.statics.${k}`);
+    const rows = staticRows.get(c.defKey) ?? [];
+    const statics = reflectStaticRows(unit, view, defs, rows, k, needProp).map(reflectItem);
     if (staticClosures.has(c.defKey)) {
       // Static closures hold their own-property ext table in a per-isolate Globals slot.
       const extSlot = nextStaticExtSlot++;
@@ -1058,10 +1086,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
       const base = parent === undefined ? "0" : `ptrtoint (ptr ${llGlobal(sym.sclo(sym.ctorKey(parent)))} to ${unit.codec.word})`;
       statics.push(memberInfo(unit, "null", extSlot, MEMBER_GLOBAL | MEMBER_HIDDEN | MEMBER_NON_ENUMERABLE, { value: base }));
     }
-    const sptr = statics.length === 0 ? "null" : `@closure.statics.${k}`;
-    if (statics.length > 0) defs.push(`${sptr} = private constant [${statics.length} x ${unit.codec.layout.LL_MEMBER_INFO}] [${statics.join(", ")}]`);
-    typeRows[c.typeId] = closureTypeRow(c.captures, kptr, typeName, pre, statics.length, sptr, fn);
-    pre++;
+    typeRows[c.typeId] = closureRow(c, k, pre++, rows, statics);
   });
   if (nextStaticExtSlot !== staticExtBase + staticClosures.size) {
     throw ice(`static closure ext slot count mismatch: assigned ${nextStaticExtSlot - staticExtBase}, expected ${staticClosures.size}`);
@@ -1069,8 +1094,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   for (const d of [...staticClosures].sort()) {
     const tid = otherType.get(d);
     if (tid === undefined) throw ice(`static closure ${d} has no type row`);
-    // The code of a class value is the closure entry of its `@new` factory
-    const thunk = reflectOnly.has(d) ? emitNoCtorThunk(unit) : unit.useExternFn(sym.cthunk(classValues.get(d)?.factory ?? d, "default"), unit.codec.word, ["ptr", "ptr", unit.codec.word, "ptr", "i32"]);
+    const thunk = closureThunk(unit, classValues, d);
     // A shared .data.rel.ro would root every adapter when just one closure survives.
     const symbol = sym.sclo(d);
     const group = unit.elfComdat(symbol);
@@ -1165,7 +1189,8 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
   // Publish the complete hot class numbering, including rows with no epoch-0 references.
   if (unit.hot) {
     unit.defineGlobal(HOT_PATCHED, `${llGlobal(HOT_PATCHED)} = hidden global i32 0, align 4`);
-    hotMembers.push(HOT_PATCHED);
+    unit.defineGlobal(HOT_CONSTRUCTORS, `${llGlobal(HOT_CONSTRUCTORS)} = hidden global ptr null`);
+    hotMembers.push(HOT_PATCHED, HOT_CONSTRUCTORS);
   }
   if (unit.hot) for (const cls of classes) {
     if (!cls.literalKeys) {
@@ -1233,7 +1258,7 @@ export function emitProgRoot(input: ProgRootInput): EmittedUnit[] {
     for (const name of [CG_RAISE, INSTANCEOF_VALUE_FN, TYPE_INFOS, TYPE_COUNT, "lithprog_report"]) addresses.set(name, llGlobal(name));
     for (const s of numberDefs.keys()) addresses.set(s, llGlobal(s));
     for (const d of staticClosures) addresses.set(sym.sclo(d), llGlobal(sym.sclo(d)));
-    for (const key of reflectOnly) addresses.set(sym.noCtorThunk(key), llGlobal(NO_CTOR_THUNK));
+    for (const { key, factory } of classValues.values()) if (!factory) addresses.set(sym.noCtorThunk(key), llGlobal(NO_CTOR_THUNK));
     addresses.set(CG_CALL, unit.useExternFn(CG_CALL, unit.codec.word, ["ptr", "ptr", unit.codec.word, "ptr", "i32"]));
     for (const s of tables.keys()) addresses.set(s, unit.useExternAddress(s));
     for (const s of props.keys()) addresses.set(s, unit.useExternAddress(s));

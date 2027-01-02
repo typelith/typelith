@@ -79,11 +79,12 @@ The input method is off in password fields on Linux and Windows. On Android the 
 | `src/native`, `src/web` | Platform surfaces |
 
 ```ts
+import { Window } from "@lapisui/core";
 import { editor } from "@lapisui/editor";
 
 const schema = editor.schema(spec);
 const doc = schema.doc(blocks);
-render(() => editor.Editor({ schema, doc, now: () => Date.now() }, (view) => { /* keep the view */ }), options);
+Window.open(() => editor.Editor({ schema, doc, now: () => Date.now() }, (view) => { /* keep the view */ }), options);
 ```
 
 The exact signature is `EditorAPI` in `packages/lapis-editor/src/api/index.ts`.

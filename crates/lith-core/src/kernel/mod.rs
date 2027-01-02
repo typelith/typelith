@@ -187,9 +187,6 @@ impl Drop for Scope<'_> {
     }
 }
 impl<'h> Scope<'h> {
-    pub(crate) fn raw_isolate(&self) -> *mut abi::Isolate {
-        self.state.iso
-    }
     pub fn immediate(&self, value: Immediate) -> Managed<'h, Any> {
         self.wrap(value.raw())
     }
@@ -829,6 +826,8 @@ pub use real::raise;
 pub use bridge::{NativeValue, PinLease, RuntimeBridge};
 #[doc(hidden)]
 pub mod class;
+mod codec;
+pub use codec::*;
 mod function;
 pub use function::*;
 #[cfg(feature = "tokio")]
@@ -841,6 +840,8 @@ mod owned_port;
 #[cfg(all(feature = "napi", any(unix, windows)))]
 #[doc(hidden)]
 pub mod napi_bridge;
+mod reenter;
+pub use reenter::{lend, reenter};
 mod reflection;
 mod io;
 pub use io::OwnedBytes;

@@ -1,0 +1,19 @@
+[package]
+name = "lith-com-rt"
+description = "Windows system module exports (winrt and wincom of lith:ffi) for the core shard"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+tokio = { version = "1.54", default-features = false, features = ["sync"] }
+lith-core = { path = "../lith-core", default-features = false, features = ["rt", "tokio", "ffi"] }
+lith-macros = { path = "../lith-macros" }
+
+[lints]
+workspace = true

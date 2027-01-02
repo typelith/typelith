@@ -1,13 +1,13 @@
-import type { Feed, Lease, OwnedSource } from "@lapisui/capability-types";
+import type { Feed, Lease, OwnedSource, Permission } from "@lapisui/capability-types";
 
 // Implemented on Android, macOS and the Web. iOS and Windows reject with NOT_IMPLEMENTED.
-// Linux has getPermission only. Use showPreview from @lapisui/camera/preview to display
+// Linux has permission only. Use show from @lapisui/camera/preview to display
 // the live image. Native frames go directly to an external texture.
 export interface CameraSession extends Lease {
   readonly preview: { readonly kind: "external-texture" | "web" };
   capture(): Promise<OwnedSource>;
 }
-export declare function getPermission(): Promise<"prompt" | "granted" | "denied">;
+export declare const permission: Permission;
 /**
  * Asks for permission if needed. PERMISSION_DENIED means the user declined or the system no longer asks.
  * On macOS, a missing NSCameraUsageDescription gives BUNDLE_REQUIRED. Interruption or disconnection ends
@@ -21,6 +21,6 @@ export declare function open(options?: { facing?: "user" | "environment" }): Pro
 export interface Barcode { format: string; value: string }
 /**
  * Reads the codes the camera sees; on Android QR codes only (`qr_code`). It looks only while the feed's reader waits: leaving the loop after the first code,
- * or closing the feed, stops it. It ends when the session is closed.
+ * aborting `signal`, or closing the feed stops it. It ends when the session is closed.
  */
-export declare function scan(session: CameraSession, formats?: readonly string[]): Promise<Feed<Barcode>>;
+export declare function scan(session: CameraSession, options?: { formats?: readonly string[]; signal?: AbortSignal }): Feed<Barcode>;

@@ -20,6 +20,7 @@ import {
   SEC_EXPANSIONS,
   SEC_PARAMS,
   SEC_COLLECTIONS,
+  SEC_NATIVE,
   SEC_EXPORTS,
   SEC_EXTRA,
   SEC_IMPORTS,
@@ -58,6 +59,7 @@ import {
   EXPORT_STRIDE,
   IMPORT_STRIDE,
   TreeSeg,
+  WorkStringTable, type NativeBinding,
   type ReadableSeg,
   type ReadonlyStringTable,
   type TreeStage,
@@ -90,6 +92,7 @@ export const LTRE_PACKET_SCHEMA: SegWirePacketSchema = {
     { id: SEC_EXPANSIONS, name: "SEC_EXPANSIONS", required: false, layout: { kind: "i32", stride: 2 } },
     { id: SEC_PARAMS, name: "SEC_PARAMS", required: false, layout: { kind: "i32-var", minWords: (n) => n + 1 } },
     { id: SEC_COLLECTIONS, name: "SEC_COLLECTIONS", required: false, layout: { kind: "i32", stride: 3 } },
+    { id: SEC_NATIVE, name: "SEC_NATIVE", required: false, layout: { kind: "strings" } },
   ],
 };
 
@@ -112,6 +115,7 @@ export interface RawWireInput {
   readonly expansionWords: Int32Array;
   readonly paramWords?: Int32Array | undefined;
   readonly collectionWords?: Int32Array | undefined;
+  readonly native?: NativeBinding | undefined;
 }
 
 function findModuleKeyStrId(strings: ReadonlyStringTable, moduleKey: ModuleKey): StrId {
@@ -180,6 +184,8 @@ export function encodeRawWire(input: RawWireInput, shared = false): AlignedBuffe
     specs.push(wordSection(SEC_COLLECTIONS, collections, collections.length / 3));
   }
 
+  if (input.native) specs.push(stringSection(SEC_NATIVE, nativeStrings(input.native)));
+
   return encodeSectionPacket(LTRE_PACKET_SCHEMA, [
     input.stage === "hir" ? STAGE_HIR : STAGE_TIR,
     input.hasMacroCalls ? LTRE_HDR_FLAG_HAS_MACROS : 0,
@@ -209,6 +215,7 @@ export function encodeTreeSeg(seg: ReadableSeg, shared = false, typeWords = seg.
       expansionWords: collectExpansionsFromSeg(seg),
       paramWords: (seg as { readonly paramWords?: Int32Array | undefined }).paramWords,
       collectionWords: seg.collectionWords,
+      native: seg instanceof TreeSeg ? seg.native : undefined,
     },
     shared,
   );
@@ -273,6 +280,7 @@ export function decodeTreeSeg(input: AlignedBuffer8 | Uint8Array): TreeSeg {
     expansionWords: packet.i32(SEC_EXPANSIONS) ?? new Int32Array(0),
     paramWords: packet.i32(SEC_PARAMS),
     collectionWords: packet.i32(SEC_COLLECTIONS),
+    native: readNative(packet.strings(SEC_NATIVE)),
   });
 }
 
@@ -466,4 +474,26 @@ export function compactWorkSeg(work: WorkSeg, targetStage: TreeStage, shared = f
     seg.rememberTypes(live);
   }
   return seg;
+}
+
+// A TIR can outlive the checker snapshot. Keep its build inputs in a separate string section so that lowering
+// drops them all at once. An empty string ends each list (the checker rejects empty requirements).
+function nativeStrings(binding: NativeBinding): WorkStringTable {
+  const rows = [binding.platform ?? "", binding.module ?? "", binding.kind ?? ""];
+  for (const name of Object.keys(binding.requires)) rows.push(name, ...binding.requires[name]!, "");
+  return WorkStringTable.fromRows(rows);
+}
+
+function readNative(table: ReadonlyStringTable | undefined): NativeBinding | undefined {
+  if (!table) return undefined;
+  let at = 1;
+  const next = (): string => table.get(asStrId(at++));
+  const platform = next() || undefined, module = next() || undefined, kind = next() || undefined;
+  const requires: Record<string, string[]> = {};
+  while (at < table.count) {
+    const key = next(), values: string[] = [];
+    for (let v = next(); v !== ""; v = next()) values.push(v);
+    requires[key] = values;
+  }
+  return { platform, module, kind, requires };
 }

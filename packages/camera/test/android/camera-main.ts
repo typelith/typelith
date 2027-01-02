@@ -1,5 +1,5 @@
 // E2E program for @lapisui/camera (CameraX-free Camera2 open + still JPEG capture).
-import { open, getPermission, type CameraSession } from "@lapisui/camera";
+import { open, permission, type CameraSession } from "@lapisui/camera";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
@@ -40,11 +40,11 @@ function shown(jpeg: Uint8Array): { width: number; height: number } {
 }
 
 async function main(): Promise<void> {
-  logLine("before " + (await getPermission()));
+  logLine("before " + (await permission.get()));
   let session: CameraSession | undefined;
   for (let attempt = 1; session === undefined && attempt <= 2; attempt++) {
     try { session = await open({ facing: "environment" }); }
-    catch (e) { logLine(`refused ${attempt} ${(e as { code?: string }).code ?? String(e)} ${await getPermission()}`); }
+    catch (e) { logLine(`refused ${attempt} ${(e as { code?: string }).code ?? String(e)} ${await permission.get()}`); }
   }
   if (session === undefined) return;
   logLine("opened " + session.preview.kind);

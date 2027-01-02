@@ -1,11 +1,11 @@
 const published = [];
 let previousGlobals;
 
-export function publishTestWindow(view, Window, WindowView) {
+export function publishTestWindow(view, Window) {
   const globals = globalThis;
   if (published.length === 0) {
     // A real browser window is never replaced.
-    if (globals.window !== undefined && !(globals.window instanceof WindowView)) return () => {};
+    if (globals.window !== undefined && !(globals.window instanceof Window)) return () => {};
     previousGlobals = { window: globals.window, Window: globals.Window, hadWindow: 'window' in globals, hadClass: 'Window' in globals };
   }
   published.push(view);

@@ -11,8 +11,8 @@ repository.workspace = true
 lith-core = { path = "../lith-core", default-features = false, features = ["rt", "tokio"] }
 lith-crypto = { path = "../lith-crypto" }
 lith-macros = { path = "../lith-macros" }
+parking_lot.workspace = true
 ring = "0.17"
-zeroize = "1"
 
 [lints]
 workspace = true

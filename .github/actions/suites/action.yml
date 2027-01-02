@@ -43,6 +43,9 @@ runs:
         if [ -n "$TOOLCHAIN" ]; then node tools/ci/toolchain.mjs unpack "$RUNNER_TEMP/toolchain.tar"
         else node tools/lith-native.mjs prefix
         fi
+    - if: contains(fromJSON(inputs.job).needs, 'windows-target')
+      shell: bash
+      run: rustup target add x86_64-pc-windows-msvc
     - if: contains(fromJSON(inputs.job).needs, 'qemu-arm')
       shell: bash
       run: |

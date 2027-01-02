@@ -1,4 +1,4 @@
-// What updateContact does with a contact's numbers or addresses on macOS. A row holds more than the value the API shows
+// What update() does with a contact's numbers or addresses on macOS. A row holds more than the value the API shows
 // (its label), so one whose value stays is kept, and one edited in place keeps the rest.
 
 /** For each wanted value: the old row it comes from (none: a new one), and whether its value changes. */

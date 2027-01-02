@@ -311,6 +311,10 @@ unsafe extern "C" fn lith_session_close(s: *const WindowHostEndpoint) {
     // The container has already unmounted or UIKit disconnected the scene.
     if let Some(s) = s.as_ref() { s.finish_close(); }
 }
+#[no_mangle]
+unsafe extern "C" fn lith_session_wake(s: *const WindowHostEndpoint) {
+    if let Some(s) = s.as_ref() { s.wake(); }
+}
 
 #[cfg(any(target_os = "ios", test))]
 #[no_mangle]

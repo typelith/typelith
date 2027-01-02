@@ -31,7 +31,7 @@ function checkout() {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
-  const stamp = () => stampShards(shards, "packer", { plain: "p" }, ["manifest.json", "shards/core.a"], archiveSources(root));
+  const stamp = () => stampShards(shards, "packer", { plain: "p" }, ["manifest.json", "shards/core.a"], archiveSources(root), { lapis: true });
   stamp();
   return { root, shards, core, put, stamp, [Symbol.dispose]: () => dir[Symbol.dispose]() };
 }
@@ -45,12 +45,21 @@ function builder(c, body = "build();") {
     const calls = readFileSync("calls", "utf8").trim().split("\\n");
     function build() {
       writeFileSync(${JSON.stringify(c.core)}, "new");
-      stampShards(${JSON.stringify(c.shards)}, "packer", { plain: "p" }, ["manifest.json", "shards/core.a"], archiveSources(process.cwd()));
+      stampShards(${JSON.stringify(c.shards)}, "packer", { plain: "p" }, ["manifest.json", "shards/core.a"], archiveSources(process.cwd()), { lapis: true });
     }
     ${body}
   `);
   return () => existsSync(join(c.root, "calls")) ? readFileSync(join(c.root, "calls"), "utf8").trim().split("\n") : [];
 }
+
+test("command line and Lapis runtimes cannot share a stamp or a release component", async () => {
+  using c = checkout();
+  const { componentInputs } = await import("../build/component-inputs.mjs");
+  const cli = { lapis: false };
+  assert.notEqual(componentInputs(c.root, cli).runtime, componentInputs(c.root, { lapis: true }).runtime);
+  stampShards(c.shards, "packer", {}, ["manifest.json", "shards/core.a"], archiveSources(c.root), cli);
+  assert.equal(staleArchives(c.root)[0].why, "built with other runtime features");
+});
 
 test("an object of no known package stops an archive, and so does a listed one that is gone", { skip: process.platform === "win32" && "ELF and Mach-O objects of clang" }, () => {
   using dir = mkdtempDisposableSync(join(tmpdir(), "without-package-"));
@@ -393,7 +402,7 @@ test("node --test stops at an old archive before it compiles or starts anything"
     else symlinkSync(join(LITH, "packages", name), join(c.root, "packages", name));
   }
   const shards = dirname(dirname(c.core));
-  stampShards(shards, "packer", { plain: "p" }, ["manifest.json", "shards/core.a"], archiveSources(c.root));
+  stampShards(shards, "packer", { plain: "p" }, ["manifest.json", "shards/core.a"], archiveSources(c.root), { lapis: true });
   writeFileSync(c.types, "the ABI of another branch");
   const env = { ...apart(c.root), LITH_STALE_ARCHIVES: "fail" };
   for (const key of ["LITH_ARCHIVES_CHECKED", "NODE_TEST_CONTEXT", "LITH_HOME", "LITH_LIBLITH_A"]) delete env[key];
@@ -416,5 +425,5 @@ test("only tests that build programs ask", () => {
   assert.deepEqual(asks, [true, false, false]);
   assert.equal(usesArchives(join(LITH, "packages/compiler/test/driver-link-dsym.test.mjs")), false);
   assert.equal(usesArchives(join(LITH, "packages/compiler/test/e2e-index-nullish.test.mjs")), true);
-  assert.equal(usesArchives(join(LITH, "packages/window/test/linux.test.mjs")), true);
+  assert.equal(usesArchives(join(LITH, "packages/lapis/test/linux.test.mjs")), true);
 });

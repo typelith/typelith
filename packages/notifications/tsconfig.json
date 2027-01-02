@@ -15,6 +15,6 @@
     ]
   },
   "include": [
-    "src/*.ts", "../bindgen-dbus/types/lith-native-dbus.d.ts", "../bindgen-darwin/types/lith-native-swift.d.ts", "../std/lith-modules.d.ts"
+    "src/*.ts", "../std/lith-modules.d.ts"
   ]
 }

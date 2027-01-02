@@ -13,7 +13,7 @@ import { writeFileAtomicSync } from "../../packages/host-node/src/atomic-file.mj
 import { contentHash, sourceFiles } from "./native-stamp.mjs";
 
 // What each is built from besides its own directory: the compiler transforms the sources of those after it.
-const packages = { "lapis-compiler": [], lapis: ["lapis-compiler"], "lapis-primitives": ["lapis-compiler", "lapis"], "lapis-kit": ["lapis-compiler", "lapis"] };
+const packages = { "bindgen-runtime": [], "lapis-compiler": [], lapis: ["bindgen-runtime", "lapis-compiler"], "lapis-primitives": ["bindgen-runtime", "lapis-compiler", "lapis"], "lapis-kit": ["bindgen-runtime", "lapis-compiler", "lapis"] };
 export const outputStamp = (root, name) => join(root, "out/package-outputs", name + ".json");
 
 /** What one of them is built from; `others`: see `sourceFiles`. The archives the declarations come from are checked on their own. */

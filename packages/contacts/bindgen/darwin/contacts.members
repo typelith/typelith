@@ -1,9 +1,0 @@
-CNContactStore=init,authorizationStatus,requestAccess,unifiedContacts,unifiedContact,containers,execute
-CNContact=identifier,givenName,middleName,familyName,organizationName,phoneNumbers,emailAddresses,predicateForContactsInContainer
-CNMutableContact=init,setGivenName,setMiddleName,setFamilyName,setPhoneNumbers,setEmailAddresses,identifier
-CNSaveRequest=init,add,update,delete_
-CNContainer=identifier
-CNPhoneNumber=initStringValue,stringValue
-CNLabeledValue_CNPhoneNumber=value,init,settingValue
-CNLabeledValue_NSString=value,init,settingValue
-Lith_Mutable_CNContact=of

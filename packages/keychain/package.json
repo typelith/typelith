@@ -4,8 +4,17 @@
   "license": "MPL-2.0",
   "type": "module",
   "description": "Password storage, biometric access and signing keys for Lapis UI programs",
-  "files": ["src", "lith-native.json"],
-  "lith": { "ffi": true },
+  "files": ["src"],
+  "lith": {
+    "ffi": true,
+    "android": {
+      "./biometric": {
+        "permissions": [
+          "android.permission.USE_BIOMETRIC"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./biometric": "./src/biometric.ts",
@@ -44,10 +53,8 @@
     }
   },
   "dependencies": {
-    "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/biometrics": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
-    "@typelith/bindgen-darwin": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*",
     "@typelith/bindgen-windows": "workspace:*"

@@ -1,7 +1,7 @@
 // @lapisui/device/power on Android: end to end on a real device.
 //   e2e: test/android/power-main.ts is built into a signed APK with `lith build --apk` (dev and release), installed with adb,
 //   started, and what it logs through android.util.Log (tag LithE2E, over the real JNI bridge) must equal what the platform says:
-//   `dumpsys battery set …` feeds the real BatteryService (the sticky ACTION_BATTERY_CHANGED broadcast and, for watchPower, a woven
+//   `dumpsys battery set …` feeds the real BatteryService (the sticky ACTION_BATTERY_CHANGED broadcast and, for watch, a woven
 //   BroadcastReceiver carry it to the app), `cmd thermalservice override-status` the real ThermalManagerService (PowerManager
 //   thermal status through the `--cast`ed getSystemService), `dumpsys window` shows the window keeping the screen on during keepAwake. Needs adb, an Android *emulator* (ANDROID_SERIAL=emulator-…; a physical device is never touched unless
 //   LITH_ANDROID_TEST_ALLOW_DEVICE=1) and a toolchain prefix with the Android liblith. Otherwise NOT RUN with the reason, never passed.
@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { statusOf } from "../src/host/network/android-map.ts";
@@ -46,11 +47,11 @@ for (const mode of ["dev", "release"]) {
       assert.doesNotMatch(shell("dumpsys", "package", POWER_APP), /ACCESS_NETWORK_STATE/, "/power asks for no permission");
       const truth = platformBattery();
       assert.deepEqual([truth.level, truth.status, platformThermal()], [42, 3, 3], "the platform took the battery and thermal state");
-      // powerStatus(): the sticky broadcast + PowerManager.getCurrentThermalStatus
+      // status(): the sticky broadcast + PowerManager.getCurrentThermalStatus
       const status = JSON.parse(waitLog(afterPrefix("power "), "power"));
       assert.deepEqual(status, expected(truth, 3));
       assert.equal(status.thermal, "serious");
-      // watchPower(): the first snapshot is the sticky one, then one per broadcast the BatteryService sends
+      // watch(): the first snapshot is the sticky one, then one per broadcast the BatteryService sends
       assert.deepEqual(JSON.parse(waitLog(afterPrefix("watch "), "the first watch snapshot")), expected(truth, 3));
       // keepAwake(): the window manager keeps the screen on
       waitLog(ls => ls.includes("awake held") || undefined, "awake held");
@@ -79,6 +80,24 @@ for (const mode of ["dev", "release"]) {
     }
   });
 }
+
+test("the screen may turn off again when the Worker that kept it on has ended", { skip }, async () => {
+  const id = "dev.typelith.e2ewake", SEEN = "/data/local/tmp/lith-wake-seen";
+  const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/wake-main.ts"), appId: id, name: "E2EWake", mode: "release",
+    extraFiles: { "wake-worker.ts": readFileSync(join(PKG, "test/android/wake-worker.ts"), "utf8") } });
+  try {
+    installAndStart(built.apk, id, { before: () => shell("rm", "-f", SEEN) });
+    waitLog(ls => ls.includes("held") || undefined, "held");
+    until(() => keepsScreenOn() || undefined, "the window manager holds the screen on for the application");
+    shell("touch", SEEN);
+    waitLog(ls => ls.includes("ended") || undefined, "ended");
+    until(() => !keepsScreenOn() || undefined, "the screen may turn off again");
+  } finally {
+    shell("rm", "-f", SEEN);
+    stopApp(id);
+    built.cleanup();
+  }
+});
 
 /** Ground truth: ConnectivityService's default network, from `dumpsys connectivity`: null (none) or its capability names. */
 function platformNetwork() {

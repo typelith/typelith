@@ -8,8 +8,10 @@ import type { StyleProperty, StyleValue } from '../../styling/style.js';
 import { ResizeHub } from '../../runtime/resize.js';
 import { acquireWebWindow, releaseWebWindow, webImages } from './web-window.js';
 import type { WebWindow, WindowSource } from './web-window.js';
-import { WindowState } from '../../window/window.js';
+import { WindowState, windowStateOf } from '../../window/window.js';
+import { ensureWindowRegistered, type Window } from '../../window/window-class.js';
 import { missingNavigation } from '../../window/window-navigation.js';
+import type { WindowOptions } from '../../window/surface.js';
 import type { RenderRoot, RenderOptions } from '../../window/window.js';
 import type { ThemeData } from '../../window/window.js';
 declare function setTimeout(fn:()=>void,ms:number):number;
@@ -28,6 +30,7 @@ import type { AnchorPlacement, ElementKind, UiEventName } from '../protocol/cont
 import { registerFrameRequester, motionValue, type MotionValue } from '../../motion/values.js';
 import { currentWindowKeys, type WindowKeyEvent, type WindowKeys } from '../input/window-keys.js';
 import { WebFieldFilters, webFieldAttribute } from './web-input.js';
+import { canOpenWebWindow, openWebWindow } from './web-open.js';
 import type { ImageSource } from '../../graphics/assets.js';
 
 /** Run the callback once with the next frame's time in milliseconds and return a handle. */
@@ -170,9 +173,17 @@ export class WebHost extends MountHost<BrowserNode> {
   private browserResize: BrowserResize | undefined;
   private webWindow: WebWindow | undefined;
   createWindow(options:RenderOptions):WindowState {
+    ensureWindowRegistered();
     const doc=this.root.ownerDocument, win=doc.defaultView;
-    if(!win)return new WindowState(options,()=>doc.body,()=>this.layers().top,missingNavigation);
-    this.webWindow=acquireWebWindow(win,doc,options,()=>doc.body,()=>this.layers().top);
+    if(!win){
+      if(this.attachedWindow){
+        const state=windowStateOf(this.attachedWindow);
+        state.bindSurface(()=>doc.body,()=>this.layers().top,missingNavigation);
+        return state;
+      }
+      return new WindowState(options,()=>doc.body,()=>this.layers().top,missingNavigation);
+    }
+    this.webWindow=acquireWebWindow(win,doc,options,()=>doc.body,()=>this.layers().top,this.attachedWindow);
     if(win.ResizeObserver)this.browserResize=new win.ResizeObserver(entries=>{
       if(entries.some(entry=>entry.target.isConnected&&!this.exiting.has(entry.target)&&(entry.contentRect.width!==0||entry.contentRect.height!==0))) {
         this.deliverResize();
@@ -308,7 +319,7 @@ export class WebHost extends MountHost<BrowserNode> {
   };
   private readonly windowKeys: WindowKeys;
   private readonly stopWindowKeys: () => void;
-  constructor(readonly root:BrowserNode) {
+  constructor(readonly root:BrowserNode, private readonly attachedWindow?: Window) {
     super();this.roots=[root];this.events=new Dispatcher(n=>n.parentNode,n=>n,()=>this.context?.owner?.disposed===true);
     root.addEventListener('transitionrun',this.transitionRun,{capture:true});
     this.windowKeys = currentWindowKeys();
@@ -894,5 +905,10 @@ export function renderSelected(fn: () => Child, target: Element, options?: Rende
   const root = target as BrowserNode;
   return renderHost(fn, new WebHost(root), root, options);
 }
-export function renderScenes(): never { throw new Error('renderScenes requires a native scene host'); }
+export function canOpenHostWindow(): boolean {
+  return canOpenWebWindow();
+}
+export function openHostWindow(win: Window, view: (win: Window) => Child, options: WindowOptions, explicitView: boolean): void {
+  openWebWindow((root, attached) => new WebHost(root, attached), win, view, options, explicitView);
+}
 export function renderNativeTest(): never { throw new Error('renderNativeTest requires the native Lapis runtime'); }

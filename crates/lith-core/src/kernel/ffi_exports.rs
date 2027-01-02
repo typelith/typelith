@@ -42,7 +42,7 @@ fn ffi_close(scope: &mut Scope<'_>, library: &Opaque<Library>) -> Result<()> {
 /// The address of `name` into `out` (two words).
 #[lith_macros::export_native(krate = crate::kernel::export_glue, package = "lith")]
 fn ffi_symbol(scope: &mut Scope<'_>, library: &Opaque<Library>, name: String, out: ViewMut<u32>) -> Result<()> {
-    let bits = library.get(scope)?.symbol(&name)?;
+    let bits = library.get_mut(scope)?.address(&name)?;
     out.copy_from(scope, &words(bits))
 }
 

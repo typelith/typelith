@@ -23,7 +23,7 @@ import { argvAt, emitFlatArgv, emitPackRest, emitStackRestore } from "../functio
 import { funcSigOf } from "../../mir/ir/type-class.ts";
 import { instanceMember } from "../../mir/ir/own-name.ts";
 import type { ProgramView } from "../../mir/ir/program-view.ts";
-import { NUM_PRE, NUM_PRE_END, type UnitBuilder, type UnitSymbolTable } from "../ir/m5-unit.ts";
+import { NUM_PRE, NUM_PRE_END, type ClassValueRef, type UnitBuilder, type UnitSymbolTable } from "../ir/m5-unit.ts";
 
 /**
  * The type switch of a table. Rows that read the same way share one label (a `switch` with several
@@ -142,15 +142,16 @@ function coldArgs(cg: CodeGen, argc: number, argv: string): string {
   return argv;
 }
 
+function enterPatchedType(cg: CodeGen, patched: string, resident: string): void {
+  cg.line(`%base = load i32, ptr ${cg.unit.useExternData(TYPE_COUNT, "i32")}, align 4`);
+  cg.line("%patched = icmp uge i32 %tid, %base");
+  cg.enterIf("%patched", patched, resident);
+}
+
 /** A write of `name` by the metadata of the receiver: all of a name that is new in a patch (`fresh`), else only for a type of a patch. */
 function hotWrite(cg: CodeGen, name: string, fresh: boolean): void {
   const unit = cg.unit;
-  if (!fresh) {
-    cg.line(`%base = load i32, ptr ${unit.useExternData(TYPE_COUNT, "i32")}, align 4`);
-    cg.line("%patched = icmp uge i32 %tid, %base");
-    cg.line("br i1 %patched, label %dynamic, label %original");
-    cg.startLabel("dynamic");
-  }
+  if (!fresh) enterPatchedType(cg, "dynamic", "original");
   const set = unit.useExternFn(SET_PROPERTY, "i32", ["ptr", cg.codec.word, "ptr", cg.codec.word]);
   cg.line(`%dynamic.result = call i32 ${set}(ptr %iso, ${cg.codec.word} %self, ptr ${unit.strConst(name)}, ${cg.codec.word} %v)`);
   cg.line("ret i32 %dynamic.result");
@@ -619,6 +620,32 @@ function storeValue(cg: CodeGen, p: string): void {
   cg.release(old);
 }
 
+// An old caller can receive a new constructor. Extend the root switch on a miss,
+// publishing the head with the function slots so an aborted initializer restores it.
+export const HOT_CONSTRUCTORS = "lith_hot_constructors";
+const CONSTRUCTOR_ROW = "{ ptr, ptr, ptr, ptr }";
+
+export function patchConstructors(unit: UnitBuilder, values: readonly ClassValueRef[], headers: string[]) {
+  const slot = unit.useExternData(HOT_CONSTRUCTORS, "ptr", true);
+  let replacement = "null";
+  for (const [i, cv] of values.entries()) {
+    const ctor = llGlobal(unit.sym.sclo(cv.key));
+    const lo = unit.useNumber(NUM_PRE, cv.cls, "", sym.pre(cv.cls));
+    const hi = unit.useNumber(NUM_PRE_END, cv.cls, "", sym.preEnd(cv.cls));
+    const name = `patch.ctor.${i}`, row = llGlobal(name);
+    unit.defineGlobal(name, `${row} = private global ${CONSTRUCTOR_ROW} { ptr ${replacement}, ptr ${ctor}, ptr ${lo}, ptr ${hi} }`);
+    if (i === 0) headers.push(`  %prior.ctors = load ptr, ptr ${slot}`, `  store ptr %prior.ctors, ptr ${row}`);
+    replacement = row;
+  }
+  return { slot, replacement };
+}
+
+function instanceResult(cg: CodeGen, pre: string, end: string): void {
+  const r = cg.tmp();
+  instanceTest(cg, r, "%x", pre, end);
+  cg.line(`ret ${cg.codec.word} ${cg.assign(`select i1 ${r}, ${cg.codec.word} ${cg.codec.yes}, ${cg.codec.word} ${cg.codec.no}`)}`);
+}
+
 /**
  * `x instanceof k` with a runtime class value k (`(iso, x, k)`, result VAL_TRUE / VAL_FALSE, exception VAL_EXCEPTION): find which class's static closure k is
  * by its type number, then check whether the preorder number of x is in that class's interval (as monomorphic instanceof). Another function k gives false (lith functions have no
@@ -638,17 +665,9 @@ export function instanceofValueFn(unit: UnitBuilder, input: TableInput): string 
     cases.push({ typeId: c.typeId, label: `k${c.typeId}` });
     bodies.push(() => {
       cg.startLabel(`k${c.typeId}`);
-      const r = cg.tmp();
-      const out = cg.tmp();
-      let pre = String(row.pre), end = String(row.preEnd);
-      if (unit.dev) {
-        pre = cg.tmp(); end = cg.tmp();
-        cg.line(`${pre} = load i32, ptr ${unit.useNumber(NUM_PRE, row.cls.defKey, "", sym.pre(row.cls.defKey))}, align 4`);
-        cg.line(`${end} = load i32, ptr ${unit.useNumber(NUM_PRE_END, row.cls.defKey, "", sym.preEnd(row.cls.defKey))}, align 4`);
-      }
-      instanceTest(cg, r, "%x", pre, end);
-      cg.line(`${out} = select i1 ${r}, ${cg.codec.word} ${cg.codec.yes}, ${cg.codec.word} ${cg.codec.no}`);
-      cg.line(`ret ${cg.codec.word} ${out}`);
+      const d = row.cls.defKey;
+      instanceResult(cg, unit.dev ? cg.number(NUM_PRE, d, "", sym.pre(d)) : String(row.pre),
+        unit.dev ? cg.number(NUM_PRE_END, d, "", sym.preEnd(d)) : String(row.preEnd));
     });
   }
   typeSwitch(cg, cases);
@@ -657,6 +676,19 @@ export function instanceofValueFn(unit: UnitBuilder, input: TableInput): string 
   const [isFn, isStr, isBig, prim] = [cg.tmp(), cg.tmp(), cg.tmp(), cg.tmp()];
   cg.line(`${isFn} = call zeroext i1 ${unit.useRt("lithrt_value_is_function")}(ptr ${cg.heap()}, ${cg.codec.word} %self)`);
   cg.enterIf(isFn, "fn", "notfn");
+  if (unit.hot) {
+    // Workers can still call the root during a main-only edit. Only patched closures need the list.
+    enterPatchedType(cg, "lookup", "absent");
+    const head = cg.assign(`load ptr, ptr ${llGlobal(HOT_CONSTRUCTORS)}`);
+    cg.continueAt("search");
+    cg.line(`%row = phi ptr [ ${head}, %lookup ], [ %next, %check ]`);
+    cg.enterIf(cg.assign("icmp ne ptr %row, null"), "check", "absent");
+    const field = (i: number) => cg.assign(`load ptr, ptr ${cg.assign(`getelementptr ${CONSTRUCTOR_ROW}, ptr %row, i32 0, i32 ${i}`)}`);
+    cg.line("%next = load ptr, ptr %row");
+    cg.enterIf(cg.assign(`icmp eq ptr %p, ${field(1)}`), "found", "search");
+    instanceResult(cg, cg.assign(`load i32, ptr ${field(2)}`), cg.assign(`load i32, ptr ${field(3)}`));
+    cg.startLabel("absent");
+  }
   cg.line(`ret ${cg.codec.word} ${cg.codec.no}`);
   cg.startLabel("notfn");
   cg.line(`${isStr} = call zeroext i1 ${unit.useRt("lithrt_value_is_string")}(${cg.codec.word} %self)`);

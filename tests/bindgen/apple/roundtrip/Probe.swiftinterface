@@ -18,3 +18,33 @@ public struct Ticks : _Concurrency.AsyncSequence {
 }
 public func ticks() -> Probe.Ticks
 @_Concurrency.MainActor public func onMain() -> Swift.Int32
+public func words(_ n: Swift.Int) -> _Concurrency.AsyncStream<Swift.Int>
+public enum Level {
+  case low, middle, high
+}
+public struct Limits {
+  public let least: Swift.Int
+  public let most: Swift.Int
+  public init(least: Swift.Int, most: Swift.Int)
+}
+public enum Shape {
+  case circle(radius: Swift.Double)
+  case box(Probe.Limits)
+  case named(Swift.String, at: Probe.Level)
+  case nothing
+}
+public enum Trouble : Swift.Error {
+  case lost
+  case broken(Probe.Level, why: Swift.String)
+  case below(Foundation.URLError)
+}
+public func next(_ level: Probe.Level) -> Probe.Level
+public func area(_ shape: Probe.Shape) -> Swift.String
+public func unit(_ name: Swift.String) -> Probe.Shape?
+public func tighten(_ l: Probe.Limits) -> Probe.Limits
+public func half(_ n: Swift.Int32?) -> Swift.Int32?
+public func table(_ all: [Swift.String : Swift.Double?]) -> [Swift.String : [Swift.Double]?]
+public func sizes(_ all: [Swift.Int?]) -> [Swift.Bool]
+public func lateRefusal(_ which: Swift.Int32) async throws
+public func overload(_ url: Foundation.URL) -> Swift.String
+@available(macOS 99.0, *) public func onlyLater()

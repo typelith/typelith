@@ -108,7 +108,7 @@ Handles have a 24-bit slot and a 29-bit generation. A lookup with the wrong gene
 
 A session has one of three frame modes: `Step` (a frame runs only on request; no window; reproducible), `Vsync` (the display drives frames; opens a window) and `Free`. In `Vsync` mode the UI thread waits for a port notification; at most one wake is unacknowledged. `UiApp.frameAsync()` lets timers, IO and microtasks run first.
 
-Each window root has its own session. If a window cannot be opened, the reason is printed and the session renders offscreen. On UIKit, `renderScenes` gives each scene its own root.
+Each window root has its own session. If a window cannot be opened, `win.opened` rejects and the reason is printed if nobody awaits it. On UIKit, system-opened scenes run the main window's view, each with its own `Window` and root.
 
 ## Renderers
 

@@ -1,5 +1,5 @@
 // The window idle-e2e.mjs watches: nothing happens in it but what a single timer starts (LITH_E2E_CASE).
-import { Show, View, render, type ScrollElement, Scroll } from "@lapisui/core";
+import { Show, View, Window, type ScrollElement, Scroll } from "@lapisui/core";
 import { motionValue } from "@lapisui/core/motion";
 import { signal } from "@lapisui/core/signals";
 import * as process from "lith:process";
@@ -20,7 +20,7 @@ function App() {
   </View>;
 }
 
-render(App, { width: 400, height: 300 });
+Window.open(App, { width: 400, height: 300 });
 setTimeout(async () => {
   console.log("start");
   if (which === "animate") {

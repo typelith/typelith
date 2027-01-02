@@ -1,6 +1,6 @@
-// E2E program for @lapisui/media-library (0-perm saveToLibrary + failed-stream orphan cleanup) and /manage (list/open/delete).
-import { saveToLibrary } from "@lapisui/media-library";
-import { type AssetInfo, assetInfo, deleteAsset, getPermission, listAssets, openAsset } from "@lapisui/media-library/manage";
+// E2E program for @lapisui/media-library (0-perm save + failed-stream orphan cleanup) and /manage (list/open/remove).
+import { save } from "@lapisui/media-library";
+import { type AssetInfo, info, list, open, permission, remove } from "@lapisui/media-library/manage";
 import type { Source } from "@lapisui/capability-types";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
@@ -30,10 +30,10 @@ async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> 
 }
 
 async function main(): Promise<void> {
-  const permBefore = await getPermission();
+  const permBefore = await permission.get();
   logLine("perm_before " + JSON.stringify(permBefore));
 
-  // 1. Zero-permission saveToLibrary into Pictures/LithE2E
+  // 1. Zero-permission save into Pictures/LithE2E
   const prefix = "lith-e2e-pixel-" + Date.now() + "-";
   const okSource = (name: string): Source => ({
     name,
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
     },
   });
   for (let i = 0; i < 3; i++) {
-    await saveToLibrary(okSource(prefix + i + ".png"), { album: "LithE2E" });
+    await save(okSource(prefix + i + ".png"), { album: "LithE2E" });
   }
 
   // 2. Failing stream must clean up its pending draft (no orphan row left in MediaStore)
@@ -63,29 +63,29 @@ async function main(): Promise<void> {
     },
   };
   let failedCaught = false;
-  try { await saveToLibrary(badSource, { album: "LithE2E" }); } catch { failedCaught = true; }
+  try { await save(badSource, { album: "LithE2E" }); } catch { failedCaught = true; }
   logLine("saved " + JSON.stringify({ prefix, failedCaught }));
 
-  // 3. Wait for test harness to grant READ_MEDIA_IMAGES, then list -> open -> read -> delete
+  // 3. Wait for test harness to grant READ_MEDIA_IMAGES, then list -> open -> read -> remove
   logLine("awaiting_manage_grant");
   let permAfter = permBefore;
   for (let i = 0; i < 60; i++) {
-    permAfter = await getPermission();
+    permAfter = await permission.get();
     if (permAfter === "granted") break;
     await new Promise<void>(r => setTimeout(r, 250));
   }
   const assets: AssetInfo[] = [];
   const counts: number[] = [];
-  let page = await listAssets({ limit: 2 });
+  let page = await list({ limit: 2 });
   for (;;) {
     counts.push(page.items.length);
     for (const item of page.items) if (item.name.startsWith(prefix)) assets.push(item);
     if (page.next === null || assets.length >= 3) break;
-    page = await listAssets({ limit: 2, after: page.next });
+    page = await list({ limit: 2, after: page.next });
   }
   const matchedId = assets[0]!.id;
-  const lookup = await assetInfo(matchedId);
-  const asset = await openAsset(matchedId);
+  const lookup = await info(matchedId);
+  const asset = await open(matchedId);
   try {
     const data = await readAll(await asset.openStream());
     const file = await asset.asFile();
@@ -97,9 +97,9 @@ async function main(): Promise<void> {
   } finally {
     await asset.close();
   }
-  for (const item of assets) await deleteAsset(item.id);
-  const remaining = await listAssets();
-  const gone = !remaining.items.some(item => item.id === matchedId) && (await assetInfo(matchedId)) === null;
+  for (const item of assets) await remove(item.id);
+  const remaining = await list();
+  const gone = !remaining.items.some(item => item.id === matchedId) && (await info(matchedId)) === null;
   logLine("deleted " + JSON.stringify({ gone }));
   logLine("done");
 }

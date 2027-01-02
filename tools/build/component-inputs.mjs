@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { archiveSourceFiles, archiveSources, CHECKER_CRATE } from "./liblith-cas.mjs";
+import { archiveFeatures, archiveSourceFiles, archiveSources, CHECKER_CRATE } from "./liblith-cas.mjs";
 import { contentHash, GENERATED, SOURCE_FILES, sourceFiles } from "./native-stamp.mjs";
 
 const LLVM_PIN = "tools/build/llvm.json";
@@ -18,7 +18,7 @@ const COMPILER_DIRS = [...["compiler", "host-native", "llvm", "tsconfig"].map(na
 
 const SDK_DIRS = ["packages/std", "packages/tsconfig", "packages/compiler/src", "packages/llvm", "crates/lapis-host/android", "LICENSES"];
 /** What the toolchain has under the same path as the repository. */
-export const SHARED = ["share/lith/lith_format.py", "share/lith/tokio-1.55.1.patch"];
+export const SHARED = ["share/lith/lith_format.py"];
 const SDK_FILES = ["packages/compiler/package.json", ...SHARED, "LICENSE",
   ...["release-toolchain", "shipped-cache", "npm-pack", "npm-set", "release-oci", "tar", "portable", "licenses", "linux-sysroot", "component-inputs"].map(name => `tools/build/${name}.mjs`),
   "packages/host-node/src/remote-shim.mjs", "tools/build/shipped-cache.json", LLVM_PIN];
@@ -28,10 +28,10 @@ const lithFiles = root => sourceFiles(root, [...SOURCE_FILES, "rust-toolchain.to
 /** The files behind the hashes of the runtime and of lith. */
 export const componentFiles = root => ({ runtime: [...archiveSourceFiles(root), LLVM_PIN], lith: lithFiles(root) });
 
-export function componentInputs(root) {
+export function componentInputs(root, { lapis = true } = {}) {
   const pin = existsSync(join(root, LLVM_PIN)) ? contentHash(root, [LLVM_PIN]) : "";
   return {
-    runtime: createHash("sha256").update(archiveSources(root)).update(pin).digest("hex"),
+    runtime: createHash("sha256").update(archiveSources(root)).update(archiveFeatures({ lapis })).update(pin).digest("hex"),
     lith: contentHash(root, lithFiles(root)),
     sdk: contentHash(root, sourceFiles(root, [...SDK_FILES], SDK_DIRS, undefined, GENERATED)),
   };

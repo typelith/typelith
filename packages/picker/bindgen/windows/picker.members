@@ -1,7 +1,0 @@
-FileOpenDialog=create,getOptions,getResult,getResults,setFileName,setFileTypes,setOptions,show
-FileSaveDialog=create,getOptions,getResult,setFileName,setFileTypes,setOptions,show
-IEnumShellItems=skip
-IPropertyDescriptionList=getCount
-IPropertyStore=commit,getCount
-IShellItem=getDisplayName
-IShellItemArray=getCount,getItemAt

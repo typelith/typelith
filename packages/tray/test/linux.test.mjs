@@ -139,7 +139,7 @@ for (const mode of ["dev", "release"]) {
       assert.notEqual(bad.status, 0, "an unknown item is an error reply");
       assert.deepEqual(prog.lines.filter((l) => l.startsWith("event")), ["event menu-item open", "event click left null", "event click middle null", "event click right null"]);
 
-      // 5. setTitle: the property changes and NewTitle is emitted
+      // 5. update({ title }): the property changes and NewTitle is emitted
       call("/MenuBar", "com.canonical.dbusmenu", "Event", "isvu", 4, "clicked", "s", "", 0);
       await prog.until("title set");
       assert.equal(prop(SNI, "/StatusNotifierItem", "Title"), "Renamed");
@@ -247,7 +247,7 @@ test("the tray waits for a host, and comes back when the host or the session bus
   }
 });
 
-test("without a session bus createTray is UNSUPPORTED_OS", { skip }, async () => {
+test("without a session bus open is UNSUPPORTED_OS", { skip }, async () => {
   const root = mkdtempSync(join(PKG, "test", ".e2e-"));
   const session = new Session();
   try {

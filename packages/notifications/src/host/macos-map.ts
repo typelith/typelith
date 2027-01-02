@@ -1,6 +1,5 @@
 import { PlatformError } from "@lapisui/capability-types";
 import type { NotificationPermission } from "../contract.d.ts";
-import type { UNAuthorizationStatus } from "../gen/macos.gen.js";
 import { buttonId, buttonKey } from "./actions.js";
 
 const DEFAULT_ACTION = "com.apple.UNNotificationDefaultActionIdentifier";
@@ -16,11 +15,12 @@ export function actionIdOf(key: string): string | null | undefined {
   return key === DEFAULT_ACTION ? null : buttonId(key);
 }
 
-export function permissionOf(status: UNAuthorizationStatus): NotificationPermission {
-  switch (status.kind) {
-    case "notDetermined": return "prompt";
-    case "denied": return "denied";
-    case "authorized": case "provisional": return "granted";
+// UNAuthorizationStatus raw values: 0 notDetermined, 1 denied, 2 authorized, 3 provisional.
+export function permissionOf(status: bigint): NotificationPermission {
+  switch (status) {
+    case 0n: return "prompt";
+    case 2n: case 3n: return "granted";
+    default: return "denied";
   }
 }
 

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { keptRows } from "../src/host/full/macos-rows.ts";
 
-test("macOS updateContact keeps the rows whose value stays, and edits in place the ones that changed", () => {
+test("macOS update keeps the rows whose value stays, and edits in place the ones that changed", () => {
   const same = (from) => ({ from, changed: false });
   assert.equal(keptRows(["1", "2"], ["1", "2"]), undefined);
   assert.deepEqual(keptRows(["1", "2"], ["2", "1"]), [same(1), same(0)]);

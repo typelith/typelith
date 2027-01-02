@@ -1,8 +1,7 @@
 // The dbusmenu model of a tray's menu (com.canonical.dbusmenu): TrayMenuItem[] → flat items under the root 0, and the
 // answers of the interface's methods (GetLayout, GetGroupProperties, GetProperty, Event, EventGroup, AboutToShow*).
-import { DBusError, Out, type ExportedCall } from "@typelith/bindgen-dbus";
+import { dbus } from "lith:ffi";
 import type { TrayMenuItem } from "../contract.d.ts";
-import { flag, int32, skipValue, text, writeLeaf, writeProps, type MenuProp } from "./linux-wire.js";
 
 const INVALID_ARGS = "org.freedesktop.DBus.Error.InvalidArgs";
 
@@ -10,7 +9,7 @@ export interface MenuEntry {
   readonly id: number;
   /** The program's id of the TrayMenuItem. */
   readonly key: string;
-  readonly props: readonly MenuProp[];
+  readonly props: ReadonlyMap<string, dbus.Variant>;
   readonly enabled: boolean;
 }
 
@@ -20,27 +19,30 @@ const label = (title: string): string => title.split("_").join("__");
 export function entriesOf(menu: readonly TrayMenuItem[], idOf: (key: string) => number): MenuEntry[] {
   return menu.map(item => {
     const enabled = item.enabled ?? true;
-    const props: MenuProp[] = [{ name: "label", write: text(label(item.title)) }, { name: "enabled", write: flag(enabled) }, { name: "visible", write: flag(true) }];
-    if (item.checked !== undefined) props.push({ name: "toggle-type", write: text("checkmark") }, { name: "toggle-state", write: int32(item.checked ? 1 : 0) });
+    const props = new Map<string, dbus.Variant>([
+      ["label", dbus.variant("s", label(item.title))],
+      ["enabled", dbus.variant("b", enabled)],
+      ["visible", dbus.variant("b", true)],
+    ]);
+    if (item.checked !== undefined) {
+      props.set("toggle-type", dbus.variant("s", "checkmark"));
+      props.set("toggle-state", dbus.variant("i", item.checked ? 1 : 0));
+    }
     return { id: idOf(item.id), key: item.id, props, enabled };
   });
 }
 
-const ROOT: readonly MenuProp[] = [{ name: "children-display", write: text("submenu") }];
+const ROOT: ReadonlyMap<string, dbus.Variant> = new Map([
+  ["children-display", dbus.variant("s", "submenu")],
+]);
 
-function select(props: readonly MenuProp[], names: readonly string[]): readonly MenuProp[] {
-  return names.length === 0 ? props : props.filter(p => names.includes(p.name));
-}
-
-function strings(c: ExportedCall): string[] {
-  const out: string[] = [];
-  for (let n = c.args.count(8); n > 0; n--) out.push(c.args.str());
-  return out;
-}
-
-function ints(c: ExportedCall): number[] {
-  const out: number[] = [];
-  for (let n = c.args.count(4); n > 0; n--) out.push(c.args.i32());
+function select(props: ReadonlyMap<string, dbus.Variant>, names: readonly string[]): ReadonlyMap<string, dbus.Variant> {
+  if (names.length === 0) return props;
+  const out = new Map<string, dbus.Variant>();
+  for (const name of names) {
+    const value = props.get(name);
+    if (value !== undefined) out.set(name, value);
+  }
   return out;
 }
 
@@ -79,84 +81,56 @@ export class MenuModel {
     return this.entries.find(e => e.id === id);
   }
 
-  /** The reply of a call of the com.canonical.dbusmenu interface (the Bincode of its out-signature). */
-  call(c: ExportedCall): Uint8Array {
-    const o = new Out();
-    switch (c.member) {
-      case "GetLayout": {
-        const parent = c.args.i32();
-        const depth = c.args.i32();
-        const names = strings(c);
-        o.u32(this.revision);
-        o.i32(parent);
-        if (parent === 0) {
-          writeProps(o, select(ROOT, names));
-          const shown = depth === 0 ? [] : this.entries;
-          o.u64(BigInt(shown.length));
-          for (const e of shown) writeLeaf(o, e.id, select(e.props, names));
-        } else {
-          const e = this.find(parent);
-          if (e === undefined) throw new DBusError(INVALID_ARGS, `no menu item ${parent}`);
-          writeProps(o, select(e.props, names));
-          o.u64(0n);
-        }
-        return o.finish();
-      }
-      case "GetGroupProperties": {
-        const ids = ints(c);
-        const names = strings(c);
-        const wanted = ids.length === 0 ? [0, ...this.entries.map(e => e.id)] : ids;
-        const rows = wanted.flatMap(id => id === 0 ? [{ id, props: ROOT }] : this.find(id) === undefined ? [] : [{ id, props: this.find(id)!.props }]);
-        o.u64(BigInt(rows.length));
-        for (const r of rows) { o.i32(r.id); writeProps(o, select(r.props, names)); }
-        return o.finish();
-      }
-      case "GetProperty": {
-        const id = c.args.i32();
-        const name = c.args.str();
-        const prop = (id === 0 ? ROOT : this.find(id)?.props)?.find(p => p.name === name);
-        if (prop === undefined) throw new DBusError(INVALID_ARGS, `item ${id} has no property ${name}`);
-        prop.write(o);
-        return o.finish();
-      }
-      case "Event": {
-        const id = c.args.i32();
-        const kind = c.args.str();
-        if (!this.event(id, kind)) throw new DBusError(INVALID_ARGS, `no menu item ${id}`);
-        return o.finish();
-      }
-      case "EventGroup": {
-        const unknown: number[] = [];
-        for (let n = c.args.count(16); n > 0; n--) {
-          const id = c.args.i32();
-          const kind = c.args.str();
-          skipValue(c.args);
-          c.args.u32();
-          if (!this.event(id, kind)) unknown.push(id);
-        }
-        o.u64(BigInt(unknown.length));
-        for (const id of unknown) o.i32(id);
-        return o.finish();
-      }
-      case "AboutToShow": {
-        const id = c.args.i32();
-        if (id !== 0 && this.find(id) === undefined) throw new DBusError(INVALID_ARGS, `no menu item ${id}`);
-        o.bool(false);
-        return o.finish();
-      }
-      case "AboutToShowGroup": {
-        const unknown = ints(c).filter(id => id !== 0 && this.find(id) === undefined);
-        o.u64(0n);
-        o.u64(BigInt(unknown.length));
-        for (const id of unknown) o.i32(id);
-        return o.finish();
-      }
+  getLayout(parent: number, depth: number, names: readonly string[]): [number, [number, ReadonlyMap<string, dbus.Variant>, dbus.Variant[]]] {
+    if (parent === 0) {
+      const shown = depth === 0 ? [] : this.entries;
+      const children = shown.map(e => dbus.variant("(ia{sv}av)", [e.id, select(e.props, names), []]));
+      return [this.revision, [0, select(ROOT, names), children]];
     }
-    throw new DBusError("org.freedesktop.DBus.Error.UnknownMethod", `com.canonical.dbusmenu has no ${c.member}`);
+    const e = this.find(parent);
+    if (e === undefined) throw new dbus.DBusError(INVALID_ARGS, `no menu item ${parent}`);
+    return [this.revision, [parent, select(e.props, names), []]];
+  }
+
+  getGroupProperties(ids: readonly number[], names: readonly string[]): [number, ReadonlyMap<string, dbus.Variant>][] {
+    const wanted = ids.length === 0 ? [0, ...this.entries.map(e => e.id)] : ids;
+    const rows: [number, ReadonlyMap<string, dbus.Variant>][] = [];
+    for (const id of wanted) {
+      const props = id === 0 ? ROOT : this.find(id)?.props;
+      if (props !== undefined) rows.push([id, select(props, names)]);
+    }
+    return rows;
+  }
+
+  getProperty(id: number, name: string): dbus.Variant {
+    const prop = (id === 0 ? ROOT : this.find(id)?.props)?.get(name);
+    if (prop === undefined) throw new dbus.DBusError(INVALID_ARGS, `item ${id} has no property ${name}`);
+    return prop;
+  }
+
+  event(id: number, kind: string): void {
+    if (!this.dispatch(id, kind)) throw new dbus.DBusError(INVALID_ARGS, `no menu item ${id}`);
+  }
+
+  eventGroup(events: readonly [number, string, dbus.Variant, number][]): number[] {
+    const unknown: number[] = [];
+    for (const [id, kind] of events) {
+      if (!this.dispatch(id, kind)) unknown.push(id);
+    }
+    return unknown;
+  }
+
+  aboutToShow(id: number): boolean {
+    if (id !== 0 && this.find(id) === undefined) throw new dbus.DBusError(INVALID_ARGS, `no menu item ${id}`);
+    return false;
+  }
+
+  aboutToShowGroup(ids: readonly number[]): [number[], number[]] {
+    return [[], ids.filter(id => id !== 0 && this.find(id) === undefined)];
   }
 
   /** An Event: only "clicked" does something; false when the item does not exist. */
-  private event(id: number, kind: string): boolean {
+  private dispatch(id: number, kind: string): boolean {
     const e = this.find(id);
     if (e === undefined) return id === 0;
     if (kind === "clicked" && e.enabled) this.onClick(e.key);

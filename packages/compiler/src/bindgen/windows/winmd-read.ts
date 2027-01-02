@@ -4,7 +4,7 @@
 // (§24.2.6; every table's row size from HeapSizes and the coded-index widths), `#Strings`, `#Blob`,
 // `#GUID` — and the signature blobs (§23.2: method, field and type-spec signatures with GENERICINST, custom modifiers,
 // BYREF / SZARRAY) and custom-attribute values. Pure: bytes in, plain data out. No .NET CLR, nothing here
-// interprets WinRT (winmd-lower.ts does).
+// interprets WinRT (winmd-emit.ts does).
 
 export class WinmdFormatError extends Error {}
 

@@ -1,12 +1,13 @@
 // @typelith/compiler/driver Single unified `package.json` `"lith"` parser.
 // Parses and validates every field of `"lith"`:
-//   - `lib`: path or paths of archives to link (native modules, or one with a runtime), resolved relative to the owning `package.json` directory (CLI `--lib` overrides);
+//   - `lib`: path of the archive that takes the place of the toolchain's runtime, resolved relative to the owning `package.json` directory (CLI `--lib` overrides);
 //   - `locales`: non-empty list of BCP 47 language tags (consumed by `driver/project/intl-data.ts`);
 //   - `macros`: options of the project for the macros of a package, by the name of the package;
 //   - `editorTypes`: whether `lith` keeps .lith/types.d.ts for the editor (editor-types.ts);
 //   - `db`: the `lith db gen` generator config of @typelith/db (a list; the generator validates the entries, the driver only checks the shape);
 //   - `commands`: `lith <command>` modules a dependency provides (command name -> TypeScript module path inside the package;
 //     found by `findPluginCommand`, run by driver/project/plugin-command.ts on every host).
+//   - `android`: what each exported entry needs in AndroidManifest.xml.
 // Zero duplicate `package.json` `"lith"` parsing anywhere else in the driver.
 
 import { compareVersions, neededToolchain } from "../../util/version.ts";
@@ -14,12 +15,15 @@ import { type ModuleKey } from "../../hir/ids.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import { isPathUnderDir, posixDirname, posixJoin, posixRelative, posixResolve } from "../../fe/spec/module-keys.ts";
 import { localDependency } from "../../fe/spec/resources.ts";
+import { ANDROID_FIELDS } from "../../fe/spec/package-manifest.ts";
+import { androidComponents, androidPermission, androidQuery } from "./android.ts";
 
 const BCP47_TAG = /^[A-Za-z0-9-]+$/;
 
 export interface LithConfig {
+  readonly android?: ReadonlyMap<string, AndroidEntry>;
   readonly toolchain?: string;
-  readonly lib?: readonly string[] | undefined;
+  readonly lib?: string | undefined;
   readonly locales?: readonly string[] | undefined;
   readonly editorTypes?: boolean | undefined;
   readonly macros?: Readonly<Record<string, unknown>> | undefined;
@@ -70,12 +74,12 @@ function stringList(file: string, field: string, v: unknown): string[] | undefin
 }
 
 export function archivePath(value: string, field: string): string {
-  if (!value.endsWith(".a")) throw new Error(`${field} must be an explicit .a archive path, got ${JSON.stringify(value)}`);
+  if (!/\.(?:a|lib)$/.test(value)) throw new Error(`${field} must be an explicit .a or .lib archive path, got ${JSON.stringify(value)}`);
   return value;
 }
 
 /** The keys of `"lith"` this compiler reads; any other key is an error (a typo is not silently ignored). */
-const LITH_KEYS: ReadonlySet<string> = new Set(["ffi", "lib", "editorTypes", "toolchain", "locales", "macros", "db", "commands", "sourceLocale", "i18n"]);
+const LITH_KEYS: ReadonlySet<string> = new Set(["ffi", "lib", "editorTypes", "toolchain", "locales", "macros", "db", "commands", "sourceLocale", "i18n", "android"]);
 const I18N_KEYS: ReadonlySet<string> = new Set(["catalogs", "missing"]);
 
 function rejectUnknownKeys(file: string, field: string, obj: Record<string, unknown>, known: ReadonlySet<string>): void {
@@ -83,6 +87,40 @@ function rejectUnknownKeys(file: string, field: string, obj: Record<string, unkn
   if (unknown.length > 0) {
     throw new Error(`${file}: ${field} has unknown key${unknown.length > 1 ? "s" : ""} ${unknown.map((k) => `"${k}"`).join(", ")} (known: ${[...known].join(", ")})`);
   }
+}
+
+export type AndroidEntry = Partial<Record<(typeof ANDROID_FIELDS)[number], readonly string[]>>;
+
+function androidEntries(file: string, exports: unknown, raw: unknown): Map<string, AndroidEntry> {
+  if (!isRecord(raw)) throw new Error(file + ": lith.android must map entries to Android requirements");
+  // A string, an array and a condition map are all ways to export just ".".
+  const entries = isRecord(exports) && Object.keys(exports).some(k => k.startsWith(".")) ? exports : undefined;
+  const out = new Map<string, AndroidEntry>();
+  for (const [entry, row] of Object.entries(raw)) {
+    const field = 'lith.android["' + entry + '"]';
+    if (entries ? !Object.hasOwn(entries, entry) || entries[entry] === null : entry !== "." || exports === null) {
+      throw new Error(file + ": " + field + " has no such entry in exports");
+    }
+    if (!isRecord(row)) throw new Error(file + ": " + field + " must be an object");
+    rejectUnknownKeys(file, field, row, new Set<string>(ANDROID_FIELDS));
+    const needs: AndroidEntry = {};
+    for (const key of ANDROID_FIELDS) {
+      const values = stringList(file, field + "." + key, row[key]);
+      if (values === undefined) continue;
+      try {
+        if (key === "components") androidComponents(values);
+        else for (const value of values) {
+          if (key === "permissions") androidPermission(value);
+          else androidQuery(value);
+        }
+      } catch (e) {
+        throw new Error(file + ": " + field + "." + key + ": " + (e instanceof Error ? e.message : String(e)));
+      }
+      needs[key] = values;
+    }
+    out.set(entry, needs);
+  }
+  return out;
 }
 
 /** `"lith.sourceLocale"` and `"lith.i18n"`: the i18n macro and its Web build read them from package.json. */
@@ -118,11 +156,8 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
   if (raw["macro"] !== undefined) throw new Error(`${file}: "lith.macro" is not supported: a macro is an export of a file that is imported with { type: "macro" }`);
   if (strictTop) rejectUnknownKeys(file, '"lith"', raw, LITH_KEYS);
 
-  let lib: string[] | undefined;
-  if (raw["lib"] !== undefined) {
-    const paths = Array.isArray(raw["lib"]) ? raw["lib"] : [raw["lib"]];
-    lib = paths.map((path: unknown) => archivePath(nonEmptyString(file, '"lith.lib"', path), `${file}: "lith.lib"`));
-  }
+  let lib: string | undefined;
+  if (raw["lib"] !== undefined) lib = archivePath(nonEmptyString(file, '"lith.lib"', raw["lib"]), `${file}: "lith.lib"`);
 
   const editorTypes = raw["editorTypes"];
   if (editorTypes !== undefined && typeof editorTypes !== "boolean") throw new Error(`${file}: "lith.editorTypes" must be a boolean`);
@@ -162,7 +197,8 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
   }
 
   const toolchain = raw["toolchain"];
-  const config = { lib, editorTypes, locales, macros, db, commands };
+  const config: LithConfig = { lib, editorTypes, locales, macros, db, commands,
+    ...(raw.android === undefined ? {} : { android: androidEntries(file, json.exports, raw.android) }) };
   return toolchain === undefined ? config : { ...config, toolchain: nonEmptyString(file, "lith.toolchain", toolchain) };
 }
 
@@ -231,9 +267,10 @@ export function readProjectLithConfig(fs: ReadonlyFileSystem, file: string): Pro
  * Resolve `package.json`'s `"lith": { "lib": … }` relative to the owning `package.json` directory.
  * Throws if a configured path does not exist.
  */
-export function resolveProjectLibs(fs: ReadonlyFileSystem, file: string, triple: string): string[] {
+export function resolveProjectLib(fs: ReadonlyFileSystem, file: string, triple: string): string | undefined {
   const project = readProjectLithConfig(fs, file);
-  return (project?.config?.lib ?? []).map(lib => resolvePackageLib(fs, project!, lib, triple));
+  const lib = project?.config?.lib;
+  return lib === undefined ? undefined : resolvePackageLib(fs, project!, lib, triple);
 }
 
 function resolvePackageLib(fs: ReadonlyFileSystem, project: { dir: string; file: string }, lib: string, triple: string): string {
@@ -338,8 +375,8 @@ export interface PluginCommand {
   /** The project: the nearest directory at or above the working directory with a `package.json`. */
   readonly root: string;
   readonly packageJson: string;
-  /** The providing package's `"lith": { "lib" }` (absolute), the archives the command program links. */
-  readonly libs: readonly string[];
+  /** The providing package's `"lith": { "lib" }` (absolute), the runtime of the command program. */
+  readonly lib: string | undefined;
 }
 
 /**
@@ -364,8 +401,8 @@ export function findPluginCommand(fs: ReadonlyFileSystem, cwd: string, command: 
     if (!fs.fileExists(raw)) throw new Error(`${dep.file}: "lith.commands.${command}" ${rel} does not exist`);
     const module = fs.realpath(raw);
     if (posixRelative(dep.dir, module).startsWith("../")) throw new Error(`${dep.file}: "lith.commands.${command}" ${rel} is outside the package`);
-    const libs = (dep.lith?.lib ?? []).map(lib => resolvePackageLib(fs, dep, lib, triple));
-    found.push({ command, packageName: dep.name, packageDir: dep.dir, module, root: project.dir, packageJson: project.file, libs });
+    const lib = dep.lith?.lib === undefined ? undefined : resolvePackageLib(fs, dep, dep.lith.lib, triple);
+    found.push({ command, packageName: dep.name, packageDir: dep.dir, module, root: project.dir, packageJson: project.file, lib });
   }
   if (found.length > 1) throw new Error(`lith ${command}: provided by more than one dependency (${found.map((f) => f.packageName).join(", ")})`);
   return found[0];
@@ -388,6 +425,25 @@ export interface AppConfig {
   /** MIME types (`image/*`) other applications may share to this one (Android). None: it is no share target. */
   shareTypes: string[];
   backgroundTasks: BackgroundTask[];
+  /** The `android` part besides `cleartextMedia`. */
+  android: AndroidConfig;
+}
+/** A class that Android starts by its name when a broadcast comes: `entry` names the module whose default export gets the context and the intent. */
+export interface AndroidReceiver {
+  readonly entry: string;
+  readonly actions: readonly string[];
+  /** Other applications may send to it. The system always can. */
+  readonly exported: boolean;
+  /** What a sender must have. */
+  readonly permission: string | undefined;
+  /** A value with `@` is a resource: `"android.appwidget.provider": "@xml/clock"`. */
+  readonly metadata: ReadonlyMap<string, string>;
+}
+export interface AndroidConfig {
+  /** Java libraries, and the directory with the resources of the application, as absolute paths. */
+  readonly jars: readonly string[];
+  readonly resources: string | undefined;
+  readonly receivers: readonly AndroidReceiver[];
 }
 
 // A subnet must be at least as specific as the allowed range containing its address.
@@ -461,6 +517,29 @@ function cleartextMedia(file: string, android: unknown): AppConfig["cleartextMed
   }))];
 }
 
+const javaName = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/;
+function androidConfig(file: string, raw: unknown): AndroidConfig {
+  const android = raw === undefined ? {} : raw, dir = posixDirname(file);
+  if (!isRecord(android)) throw new Error(file + ": android must be an object");
+  const path = (p: string): string => posixResolve(dir, p), items = android.receivers ?? [];
+  if (!Array.isArray(items)) throw new Error(file + ": android.receivers must be a list");
+  const receivers = (items as unknown[]).map((item): AndroidReceiver => {
+    const wrong = (what: string): never => { throw new Error(file + ": android.receivers: " + what); };
+    if (!isRecord(item) || typeof item.entry !== "string" || !/^[A-Za-z_]\w*$/.test(item.entry) || item.entry === "main") return wrong("entry must name an entry that is not main, and be a name in Java");
+    for (const key of Object.keys(item)) if (!["entry", "actions", "exported", "permission", "metadata"].includes(key)) wrong("unknown field " + key);
+    const actions = stringList(file, "android.receivers.actions", item.actions) ?? [], metadata = item.metadata ?? {};
+    if (!actions.every(a => javaName.test(a))) wrong("invalid action");
+    if (item.exported !== undefined && typeof item.exported !== "boolean") wrong("exported must be true or false");
+    if (item.permission !== undefined && (typeof item.permission !== "string" || !javaName.test(item.permission))) wrong("invalid permission");
+    if (!isRecord(metadata)) return wrong("metadata must be an object of strings");
+    return { entry: item.entry, actions, exported: item.exported === true, permission: item.permission as string | undefined,
+      metadata: new Map(Object.entries(metadata).map(([k, v]) => [k, nonEmptyString(file, "android.receivers.metadata." + k, v)])) };
+  });
+  if (new Set(receivers.map(r => r.entry)).size !== receivers.length) throw new Error(file + ": android.receivers: two with one entry");
+  return { jars: (stringList(file, "android.jars", android.jars) ?? []).map(path), receivers,
+    resources: android.resources === undefined ? undefined : path(nonEmptyString(file, "android.resources", android.resources)) };
+}
+
 export function parseAppConfig(file: string, text: string): AppConfig {
   const value: unknown = JSON.parse(text);
   if (!isRecord(value)) throw new Error(file + ": expected app object");
@@ -494,21 +573,22 @@ export function parseAppConfig(file: string, text: string): AppConfig {
   }
   return { id, name: nonEmptyString(file, "name", value.name), schemes, permissions, shareTypes, backgroundTasks: tasks,
     cleartextMedia: cleartextMedia(file, value.android),
+    android: androidConfig(file, value.android),
     requiredCapabilities: stringList(file, "requiredCapabilities", value.requiredCapabilities) ?? [] };
 }
 
-/** `firmware.json` of the Android firmware shipped in the toolchain prefix: { application, components (manifest XML), sources (`.java` dirs), optional? (classes for the programs that require them) }. */
-export function parseFirmware(file: string, text: string): { application: string; backgroundRunner: string | undefined; components: string[]; sources: string[]; optional: string[] } {
+/** `firmware.json` of the Android firmware shipped in the toolchain prefix: { application, receiver? (a Java class), components (manifest XML), sources (`.java` dirs), optional? (classes for the programs that require them) }. */
+export function parseFirmware(file: string, text: string): { application: string; backgroundRunner: string | undefined; receiver: string | undefined; components: string[]; sources: string[]; optional: string[] } {
   const r: unknown = JSON.parse(text);
   const list = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === "string" && x !== "");
   const strings = (v: unknown): v is string[] => list(v) && v.length > 0;
   const optional = isRecord(r) ? r.optional ?? [] : [];
-  if (!isRecord(r) || typeof r.application !== "string" || !/^[\w.$]+$/.test(r.application) || !(r.backgroundRunner === undefined || typeof r.backgroundRunner === "string" && r.backgroundRunner !== "") || !strings(r.components) || !strings(r.sources) ||
+  if (!isRecord(r) || typeof r.application !== "string" || !/^[\w.$]+$/.test(r.application) || !(r.backgroundRunner === undefined || typeof r.backgroundRunner === "string" && r.backgroundRunner !== "") || !(r.receiver === undefined || typeof r.receiver === "string" && javaName.test(r.receiver)) || !strings(r.components) || !strings(r.sources) ||
       !list(optional) ||
       r.sources.some(d => d.startsWith("/") || d.split("/").includes(".."))) {
-    throw new Error(file + ": expected { application, backgroundRunner?, components[], sources[], optional[]? }");
+    throw new Error(file + ": expected { application, backgroundRunner?, receiver?, components[], sources[], optional[]? }");
   }
-  return { application: r.application, backgroundRunner: r.backgroundRunner as string | undefined, components: r.components, sources: r.sources, optional };
+  return { application: r.application, backgroundRunner: r.backgroundRunner as string | undefined, receiver: r.receiver as string | undefined, components: r.components, sources: r.sources, optional };
 }
 
 const entryName = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
@@ -538,8 +618,8 @@ export function namedEntries(fs: ReadonlyFileSystem, config: string, main: strin
   if (!entries.size && !args.size && !app) return entries;
   if (main) add("main", main);
   for (const [name, file] of args) add(name, file);
-  for (const task of app?.backgroundTasks ?? []) {
-    if (!entries.has(task.entry)) throw new Error("unknown background entry " + task.entry);
+  for (const { entry } of app === undefined ? [] : [...app.backgroundTasks, ...app.android.receivers]) {
+    if (!entries.has(entry)) throw new Error("unknown background entry " + entry);
   }
   if (!entries.size && !app) return entries;
   const first = entries.get("main");

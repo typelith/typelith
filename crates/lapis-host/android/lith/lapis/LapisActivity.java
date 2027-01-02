@@ -13,8 +13,13 @@ import android.view.KeyboardShortcutGroup;
 import android.view.Menu;
 import android.view.View;
 import android.view.Window;
+import android.widget.EditText;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -31,9 +36,25 @@ public class LapisActivity extends Activity {
     boolean resumed;
     // Static: the system may destroy the Activity while another one (a picker, a permission dialog) is in front of it, and the
     // result then arrives at the recreated instance.
+    private static final class PermissionRequest {
+        final int code;
+        final String[] permissions;
+        final LapisHost.PermissionResultCallback callback;
+
+        PermissionRequest(int code, String[] permissions, LapisHost.PermissionResultCallback callback) {
+            this.code = code;
+            this.permissions = permissions;
+            this.callback = callback;
+        }
+    }
+
     private static final AtomicInteger nextRequestCode = new AtomicInteger(1000);
     private static final ConcurrentHashMap<Integer, LapisHost.ActivityResultCallback> activityResults = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<Integer, LapisHost.PermissionResultCallback> permissionResults = new ConcurrentHashMap<>();
+    // Android shows one permission dialog at a time and cancels a second request made while one is open.
+    // Serialize all isolates in this process through one static queue so Workers never cancel each other.
+    private static final Object PERMISSION_LOCK = new Object();
+    private static final ArrayDeque<PermissionRequest> permissionQueue = new ArrayDeque<>();
+    private static PermissionRequest activePermission;
 
     private static int allocateRequestCode() {
         return 1000 + (nextRequestCode.getAndIncrement() & 0x7FFF);
@@ -50,27 +71,48 @@ public class LapisActivity extends Activity {
             try {
                 launch.start(code);
             } catch (Throwable t) {
-                LapisHost.ActivityResultCallback cb = activityResults.remove(code);
-                if (cb != null) cb.onResult(Activity.RESULT_CANCELED, null, t.toString());
+                final LapisHost.ActivityResultCallback cb = activityResults.remove(code);
+                if (cb != null) LapisOwner.notify(cb, c -> c.onResult(Activity.RESULT_CANCELED, null, t.toString()));
             }
         });
     }
 
     void requestRuntimePermissions(final String[] permissions, final LapisHost.PermissionResultCallback callback) {
-        final int code = allocateRequestCode();
-        permissionResults.put(code, callback);
-        runOnUiThread(() -> {
-            try {
-                requestPermissions(permissions, code);
-            } catch (Throwable t) {
-                LapisHost.PermissionResultCallback cb = permissionResults.remove(code);
-                if (cb != null) {
-                    int[] denied = new int[permissions.length];
-                    for (int i = 0; i < denied.length; i++) denied[i] = PackageManager.PERMISSION_DENIED;
-                    cb.onResult(permissions, denied);
-                }
+        if (callback == null || !LapisOwner.isAlive(callback)) return;
+        final String[] requested = permissions != null ? permissions : new String[0];
+        synchronized (PERMISSION_LOCK) {
+            permissionQueue.addLast(new PermissionRequest(allocateRequestCode(), requested, callback));
+        }
+        runOnUiThread(LapisActivity::drainPermissionQueue);
+    }
+
+    private static void drainPermissionQueue() {
+        while (true) {
+            final PermissionRequest next;
+            final LapisActivity host;
+            synchronized (PERMISSION_LOCK) {
+                if (activePermission != null) return;
+                host = LapisNative.activity;
+                if (host == null || host.isFinishing() || host.isDestroyed()) return;
+                next = permissionQueue.pollFirst();
+                if (next == null) return;
+                // Skip callers whose Worker terminated while waiting so we never open a dialog nobody hears.
+                if (!LapisOwner.isAlive(next.callback)) continue;
+                activePermission = next;
             }
-        });
+            try {
+                host.requestPermissions(next.permissions, next.code);
+                return;
+            } catch (Throwable t) {
+                synchronized (PERMISSION_LOCK) {
+                    if (activePermission == next) activePermission = null;
+                }
+                final int[] denied = new int[next.permissions.length];
+                for (int i = 0; i < denied.length; i++) denied[i] = PackageManager.PERMISSION_DENIED;
+                final LapisHost.PermissionResultCallback cb = next.callback;
+                LapisOwner.notify(cb, c -> c.onResult(next.permissions, denied));
+            }
+        }
     }
 
     void updateBack() {
@@ -179,9 +221,9 @@ public class LapisActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        LapisHost.ActivityResultCallback cb = activityResults.remove(requestCode);
+        final LapisHost.ActivityResultCallback cb = activityResults.remove(requestCode);
         if (cb != null) {
-            cb.onResult(resultCode, data, null);
+            LapisOwner.notify(cb, c -> c.onResult(resultCode, data, null));
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
@@ -189,9 +231,20 @@ public class LapisActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        LapisHost.PermissionResultCallback cb = permissionResults.remove(requestCode);
-        if (cb != null) {
-            cb.onResult(permissions, grantResults);
+        PermissionRequest finished = null;
+        synchronized (PERMISSION_LOCK) {
+            if (activePermission != null && activePermission.code == requestCode) {
+                finished = activePermission;
+                activePermission = null;
+            }
+        }
+        if (finished != null) {
+            final String[] names = permissions != null ? permissions : new String[0];
+            final int[] results = grantResults != null ? grantResults : new int[0];
+            LapisHost.recordPermissionsAsked(names);
+            final LapisHost.PermissionResultCallback cb = finished.callback;
+            LapisOwner.notify(cb, c -> c.onResult(names, results));
+            runOnUiThread(LapisActivity::drainPermissionQueue);
             return;
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -204,13 +257,13 @@ public class LapisActivity extends Activity {
         updateBack();
         LapisNative.nativeLifecycle(LapisNative.RESUMED);
         LapisHost.notifyResumed();
+        drainPermissionQueue();
     }
 
     @Override
     protected void onPause() {
         resumed = false;
         updateBack();
-        LapisWindow.paused();
         LapisHost.notifyPaused();
         LapisNative.nativeLifecycle(LapisNative.PAUSED);
         super.onPause();
@@ -230,24 +283,25 @@ public class LapisActivity extends Activity {
     protected void onDestroy() {
         if (isFinishing()) {
             for (Map.Entry<Integer, LapisHost.ActivityResultCallback> e : activityResults.entrySet()) {
-                LapisHost.ActivityResultCallback cb = activityResults.remove(e.getKey());
-                if (cb != null) cb.onResult(Activity.RESULT_CANCELED, null, null);
+                final LapisHost.ActivityResultCallback cb = activityResults.remove(e.getKey());
+                if (cb != null) LapisOwner.notify(cb, c -> c.onResult(Activity.RESULT_CANCELED, null, null));
             }
-            for (Map.Entry<Integer, LapisHost.PermissionResultCallback> e : permissionResults.entrySet()) {
-                LapisHost.PermissionResultCallback cb = permissionResults.remove(e.getKey());
-                if (cb != null) cb.onResult(new String[0], new int[0]);
+            List<PermissionRequest> cancelled = new ArrayList<>();
+            synchronized (PERMISSION_LOCK) {
+                if (activePermission != null) {
+                    cancelled.add(activePermission);
+                    activePermission = null;
+                }
+                while (!permissionQueue.isEmpty()) cancelled.add(permissionQueue.pollFirst());
+            }
+            for (PermissionRequest req : cancelled) {
+                final LapisHost.PermissionResultCallback cb = req.callback;
+                LapisOwner.notify(cb, c -> c.onResult(new String[0], new int[0]));
             }
         }
         if (isFinishing()) LapisNative.nativeLifecycle(LapisNative.DESTROYED);
         if (LapisNative.activity == this) LapisNative.activity = null;
-        LapisNfc.activityDestroyed(this);
         super.onDestroy();
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        LapisWindow.focusChanged(hasFocus, resumed);
     }
 
     @Override
@@ -255,19 +309,93 @@ public class LapisActivity extends Activity {
         super.onConfigurationChanged(config);
         view.sendLocale();
         view.sendMetrics();
-        LapisWindow.emit("resize");
+    }
+
+    public interface ShortcutListener {
+        void onShortcut(int id);
+    }
+
+    public interface ShortcutProvider {
+        void onProvideKeyboardShortcuts(List<KeyboardShortcutGroup> data);
+    }
+
+    private static final class ShortcutGroup {
+        final int[] table;
+        final ShortcutListener listener;
+        final ShortcutProvider provider;
+
+        ShortcutGroup(int[] table, ShortcutListener listener, ShortcutProvider provider) {
+            this.table = table;
+            this.listener = listener;
+            this.provider = provider;
+        }
+    }
+
+    private static final int SHORTCUT_MODIFIERS =
+            KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON | KeyEvent.META_META_ON;
+    private static final java.util.LinkedHashMap<Integer, ShortcutGroup> shortcutGroups = new java.util.LinkedHashMap<>();
+    private static final Set<Integer> shortcutTaken = new HashSet<>();
+
+    /**
+     * Replaces the shortcut table owned by {@code owner} (allocating an owner token when {@code owner == 0}, or
+     * removing it when {@code table} is empty). Entries are 4 ints each: [id, keyCode, metaState, allowInTextInput (0|1)].
+     * Main thread.
+     */
+    public static int setShortcuts(int owner, int[] table, ShortcutListener listener, ShortcutProvider provider) {
+        int key = owner != 0 ? owner : LapisOwner.nextToken();
+        if (table == null || table.length == 0) {
+            shortcutGroups.remove(key);
+            if (shortcutGroups.isEmpty()) shortcutTaken.clear();
+            return 0;
+        }
+        shortcutGroups.put(key, new ShortcutGroup(table, listener, provider));
+        return key;
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (LapisShortcuts.dispatch(this, event)) return true;
+        if (event != null && !shortcutGroups.isEmpty()) {
+            int code = event.getKeyCode();
+            if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                if (shortcutTaken.remove(code)) return true;
+            } else if (event.getRepeatCount() != 0) {
+                if (shortcutTaken.contains(code)) return true;
+            } else {
+                shortcutTaken.remove(code);
+                int meta = event.getMetaState() & SHORTCUT_MODIFIERS;
+                View focused = getCurrentFocus();
+                boolean inText = focused instanceof EditText || (focused != null && focused.onCheckIsTextEditor());
+                java.util.Iterator<Map.Entry<Integer, ShortcutGroup>> it = shortcutGroups.entrySet().iterator();
+                while (it.hasNext()) {
+                    ShortcutGroup group = it.next().getValue();
+                    int[] table = group.table;
+                    for (int i = 0; i + 3 < table.length; i += 4) {
+                        if (table[i + 1] == code && (table[i + 2] & SHORTCUT_MODIFIERS) == meta) {
+                            if (inText && table[i + 3] == 0) break;
+                            final int hitId = table[i];
+                            final ShortcutListener l = group.listener;
+                            if (l != null && !LapisOwner.notify(l, x -> x.onShortcut(hitId))) {
+                                it.remove();
+                                break;
+                            }
+                            shortcutTaken.add(code);
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
     @Override
     public void onProvideKeyboardShortcuts(List<KeyboardShortcutGroup> data, Menu menu, int deviceId) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId);
-        LapisShortcuts.provideShortcuts(data);
+        java.util.Iterator<Map.Entry<Integer, ShortcutGroup>> it = shortcutGroups.entrySet().iterator();
+        while (it.hasNext()) {
+            final ShortcutProvider p = it.next().getValue().provider;
+            if (p != null && !LapisOwner.notify(p, x -> x.onProvideKeyboardShortcuts(data))) it.remove();
+        }
     }
 
     @Override

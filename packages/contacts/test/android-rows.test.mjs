@@ -1,4 +1,4 @@
-// updateContact on Android changes the rows that were edited and no others: the plan, the batch against a provider that fails, and
+// update() on Android changes the rows that were edited and no others: the plan, the batch against a provider that fails, and
 // a contact of two raw contacts in the real ContactsProvider of an emulator.
 import { test } from "node:test";
 import assert from "node:assert/strict";

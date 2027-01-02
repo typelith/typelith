@@ -1,7 +1,7 @@
 // Built by ../linux.test.mjs with `lith build` and run in a private desktop session (xdg-desktop-portal + gtk backend, the
-// http / https handler logging what it is launched with): openInApp through OpenURI, and the loopback openAuthSession
+// http / https handler logging what it is launched with): open through OpenURI, and the loopback signIn
 // (the test plays the identity provider: it reads the authorization URL the handler received and calls the redirect).
-import { PlatformError, openAuthSession, openInApp } from "@lapisui/browser";
+import { PlatformError, open, signIn } from "@lapisui/browser";
 
 async function code(work: () => Promise<unknown>): Promise<string> {
   try {
@@ -11,7 +11,7 @@ async function code(work: () => Promise<unknown>): Promise<string> {
   }
 }
 
-const auth = (state: string, signal?: AbortSignal) => openAuthSession({
+const auth = (state: string, signal?: AbortSignal) => signIn({
   state, redirect: { kind: "loopback", path: "/cb" }, ephemeral: "prefer",
   authorizationUrl: (redirect) => {
     const url = new URL("https://idp.example/authorize");
@@ -24,16 +24,16 @@ const auth = (state: string, signal?: AbortSignal) => openAuthSession({
 });
 
 async function main(): Promise<void> {
-  console.log("external", await code(() => openInApp("https://example.org/a?x=1&y=2", { fallback: "external" })));
-  console.log("no fallback", await code(() => openInApp("https://example.org/")));
-  console.log("file url", await code(() => openInApp("file:///etc/passwd", { fallback: "external" })));
-  console.log("fixed redirect", await code(() => openAuthSession({ state: "s", redirect: { kind: "fixed", uri: "app://cb" }, authorizationUrl: (r) => r })));
+  console.log("external", await code(() => open("https://example.org/a?x=1&y=2", { fallback: "external" })));
+  console.log("no fallback", await code(() => open("https://example.org/")));
+  console.log("file url", await code(() => open("file:///etc/passwd", { fallback: "external" })));
+  console.log("fixed redirect", await code(() => signIn({ state: "s", redirect: { kind: "fixed", uri: "app://cb" }, authorizationUrl: (r) => r })));
   const good = await auth("S-good");
-  console.log("auth good", good.status, good.status === "success" ? new URL(good.url).search : "");
+  console.log("auth good", good === null ? "null" : new URL(good).search);
   console.log("auth bad state", await code(() => auth("S-bad")));
   const ctl = new AbortController();
   setTimeout(() => ctl.abort(), 1500);
-  console.log("auth cancelled", (await auth("S-cancel", ctl.signal)).status);
+  console.log("auth cancelled", String(await auth("S-cancel", ctl.signal)));
 }
 
 await main();

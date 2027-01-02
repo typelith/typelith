@@ -54,15 +54,18 @@ Names are `@lapisui/<name>`; a path after the name is a separate entry of the pa
 | no | The platform has such a facility, but the package does not use it yet: every function rejects with `NOT_IMPLEMENTED`. |
 | none | The platform has no such facility: every function rejects with `UNSUPPORTED_OS`. |
 
-Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An implementation can still refuse at run time: without a permission, a device, a system service or a browser API (`UNSUPPORTED_OS` when this machine lacks the service or API), or for an option that the platform cannot honour (`UNSUPPORTED_OPTION`). Three answers are values instead of errors: `canShare()` is `false` where sharing is not implemented, `autostartStatus()` is `"unsupported"` on Android, the Web and macOS outside a bundle, and on Linux `isPasskeySupported()` is `false`.
+Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An implementation can still refuse at run time: without a permission, a device, a system service or a browser API (`UNSUPPORTED_OS` when this machine lacks the service or API), or for an option that the platform cannot honour (`UNSUPPORTED_OPTION`). Two answers are values instead of errors: `canShare()` is `false` where sharing is not implemented, and on Linux `available()` is `false`.
 
 | Package | Android | Linux | Windows | macOS | iOS | Web |
 | --- | --- | --- | --- | --- | --- | --- |
 | app | partial | partial | partial | partial | planned | partial |
+| app/dialog | yes | none | yes | yes | planned | yes |
 | app/licenses | yes | yes | yes | yes | yes | yes |
+| app/review | no | none | planned | partial | planned | none |
 | audio | yes | yes | planned | no | planned | yes |
 | audio/record | partial | no | planned | no | planned | partial |
 | background | yes | no | planned | no | planned | no |
+| background/completion | no | yes | yes | yes | planned | none |
 | biometrics | yes | yes | yes | yes | planned | none |
 | bluetooth | yes | yes | planned | yes | planned | yes |
 | browser | yes | partial | partial | no | planned | partial |
@@ -101,8 +104,6 @@ Single functions follow the same rule, `NOT_IMPLEMENTED` or `UNSUPPORTED_OS`. An
 | video | partial | partial | planned | no | planned | yes |
 | video/preview | yes | yes | planned | no | planned | yes |
 | webview | no | no | planned | no | planned | yes |
-| window | partial | partial | partial | partial | partial | yes |
-| window/web | none | none | none | none | none | yes |
 
 ### What may be published
 
@@ -116,33 +117,27 @@ The `capability-platforms` check compares the platform maps and hosts with the t
 
 | Entry | Platform | Rejects |
 | --- | --- | --- |
-| app | Android | `NOT_IMPLEMENTED`: review, completion. `UNSUPPORTED_OS`: badge, reveal |
-| app | Linux | `NOT_IMPLEMENTED`: badge. `UNSUPPORTED_OS`: open settings, review, alert, confirm |
-| app | Windows | `NOT_IMPLEMENTED`: badge, review, deep links, open items. `UNSUPPORTED_OS`: open settings |
-| app | macOS | `openSettings` rejects with `UNSUPPORTED_OS` because macOS has no settings page for a single app. `requestReview` requires a bundle with an App Store receipt or rejects with `UNSUPPORTED_OS`. Login items require a bundle and reject `args` with `UNSUPPORTED_OPTION`. |
-| app | Web | `UNSUPPORTED_OS`: open settings, reveal, deep links, open items, single instance, review, completion |
+| app | Android | `UNSUPPORTED_OS`: badge, reveal, autostart |
+| app | Linux | `NOT_IMPLEMENTED`: badge. `UNSUPPORTED_OS`: open settings |
+| app | Windows | `NOT_IMPLEMENTED`: badge. `UNSUPPORTED_OS`: open settings. `launches` covers command-line and single-instance launches only |
+| app | macOS | `openSettings` rejects with `UNSUPPORTED_OS` because macOS has no settings page for a single app. Login items require a bundle (else `UNSUPPORTED_OS`) and reject `args` with `UNSUPPORTED_OPTION`. |
+| app | Web | `UNSUPPORTED_OS`: dirs, open settings, reveal, single instance, autostart; `launches` requires PWA `window.launchQueue` |
+| app/review | macOS | `requestReview` requires a bundle with an App Store receipt or rejects with `UNSUPPORTED_OS` |
 | audio/record | Android, Web | `NOT_IMPLEMENTED`: `openPcmStream` |
-| browser | Linux, Windows | There is no in-app browser: `openInApp` opens the system browser only with `fallback: "external"`; sign-in uses a loopback redirect |
-| browser | Web | `openInApp` needs `fallback: "external"`; sign-in takes a same-origin fixed redirect |
-| camera | Linux | `NOT_IMPLEMENTED`: `open`. `getPermission` answers but nothing can ask for the permission |
-| location/background | Android | `NOT_IMPLEMENTED`: `watchBackground` |
+| browser | Linux, Windows | There is no in-app browser: `open` opens the system browser only with `fallback: "external"`; sign-in uses a loopback redirect |
+| browser | Web | `open` needs `fallback: "external"`; sign-in takes a same-origin fixed redirect |
+| camera | Linux | `NOT_IMPLEMENTED`: `open`. `permission` queries and requests the portal grant |
+| location/background | Android | `NOT_IMPLEMENTED`: `watch` |
 | notifications | Web | `UNSUPPORTED_OS`: channels, interactions (a service worker handles clicks itself) |
 | sensors | Linux | `NOT_IMPLEMENTED`: raw motion samples and steps; only orientations work |
 | sensors | Web | `UNSUPPORTED_OS`: steps |
 | share | Linux | There is no share sheet: only a mail draft, with `fallback: "email"` |
 | share | Windows | `NOT_IMPLEMENTED`: files |
 | shortcut | macOS | `NOT_IMPLEMENTED`: global scope |
-| shortcut | iOS | No global scope. In the app scope only a few special keys reach the handler |
+| shortcut | iOS | No global scope. In the app scope only a few special keys reach the program |
 | storekit | macOS | `NOT_IMPLEMENTED`: refund requests, `confirmIn`, promotional offers |
 | video | Android | `NOT_IMPLEMENTED`: picture in picture |
 | video | Linux | `UNSUPPORTED_OS`: picture in picture |
-| window | Android | `UNSUPPORTED_OS` for `activate` |
-| window | Linux, Windows, macOS | `setTitleBar`, `beginMove`, `minimize`, `toggleMaximize` and `showMenu` require Wayland. Other desktops reject with `UNSUPPORTED_OS` |
-| window | iOS | `NOT_IMPLEMENTED` for `setTitle` and `activate` |
-
-Import `currentWindow` from `@lapisui/window`. On macOS, `setTitle` updates the title bar and the Window menu. A surface mounted in another application's window cannot rename it (`NOT_IMPLEMENTED`) or activate it (`UNSUPPORTED_OS`). Pass the event's `userAction` to `activate` to restore the window and request focus. Without an action, or if macOS declines activation, the app asks for attention in the Dock. Capture protection returns `"unsupported"` on macOS.
-
-Only `@lapisui/window/web` exports `openWindow`. It opens a browser popup with an optional same-origin HTTP(S) route. Outside the browser it rejects with `UNSUPPORTED_OS`.
 
 On macOS, `sensors` is marked "no" for its orientations only: motion samples and steps are `UNSUPPORTED_OS` there.
 
@@ -186,21 +181,21 @@ Also:
 - On macOS, `picker` shows a sheet on the main or key window, falling back to another visible document window or a standalone panel. The panel combines file types into one filter. An unknown MIME type without extensions leaves the panel unfiltered. On Linux, macOS and Android, `pickMedia` rejects a selection over `maxItems` with `UNSUPPORTED_OPTION`.
 - On macOS, `camera.open` requires a nonempty `NSCameraUsageDescription` in Info.plist. Scanning supports the barcode formats offered by the camera. An interruption or disconnect ends the session with `HARDWARE_UNAVAILABLE`.
 - macOS `storekit`, `notifications` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
-- On macOS, `device/power` reports the internal battery as a fraction. External power counts as charging even at full charge. Both battery fields are `null` without an internal battery. `watchPower` follows Foundation thermal and power state notifications and IOKit power source notifications. If the latter cannot be registered it checks every 30 seconds until closed. `keepAwake` prevents idle display sleep.
-- On macOS, `device/network` reports a satisfied path as `unknown` because the system gives no internet validation result. An expensive or constrained path is metered. `watchDefaultNetwork` compares the first interface and the gateways without asking for location access. Two Wi-Fi networks with the same interface and gateways can look alike.
+- On macOS, `device/power` reports the internal battery as a fraction. External power counts as charging even at full charge. Both battery fields are `null` without an internal battery. `watch` follows Foundation thermal and power state notifications and IOKit power source notifications. If the latter cannot be registered it checks every 30 seconds until closed. `keepAwake` prevents idle display sleep.
+- On macOS, `device/network` reports a satisfied path as `unknown` because the system gives no internet validation result. An expensive or constrained path is metered. `watchDefault` compares the first interface and the gateways without asking for location access. Two Wi-Fi networks with the same interface and gateways can look alike.
 - macOS `storekit`, `notifications`, `notifications/alarm` and the full calendar and contacts permissions need an application bundle and fail with `BUNDLE_REQUIRED` otherwise.
-- On macOS, `scheduleExact` needs notification permission. It uses the seconds remaining until the requested instant, so changing the time zone does not move the alarm. An alarm does not wake a sleeping Mac. The notice arrives when the Mac wakes.
-- Immediate and scheduled notices on macOS share identifiers. A new request replaces a pending request with the same id. `cancelExact` removes only a pending request. `cancel` also removes a delivered notice.
+- On macOS, `notifications/alarm` `schedule` needs notification permission. It uses the seconds remaining until the requested instant, so changing the time zone does not move the alarm. An alarm does not wake a sleeping Mac. The notice arrives when the Mac wakes.
+- Immediate and scheduled notices on macOS share identifiers. A new request replaces a pending request with the same id. `notifications/alarm` `cancel` removes only a pending request. `notifications` `cancel` also removes a delivered notice.
 - On macOS, a custom icon, inline reply, ongoing notice or progress bar gives `UNSUPPORTED_OPTION`. A low importance channel is silent.
 
 ## Platform toolkits
 
 | Package | Purpose |
 | --- | --- |
-| `@typelith/bindgen-android` | JNI transport for Android bindings |
-| `@typelith/bindgen-darwin` | Swift and Objective-C transport for Apple bindings |
-| `@typelith/bindgen-windows` | WinRT and Win32 transport |
-| `@typelith/bindgen-dbus` | D-Bus transport and XDG portal helpers |
+| `@typelith/bindgen-runtime` | `PlatformError` and the types `Lease`, `Feed` and `Source` that the packages share |
+| `@typelith/bindgen-android` | Shared Android context, error mapping, document, resource and host helpers over `jni` of `lith:ffi` |
+| `@typelith/bindgen-windows` | Text, memory and errors for the Win32 functions of `lith bindgen winmd` |
+| `@typelith/bindgen-dbus` | Shared D-Bus connections, signal loops, error mapping and XDG portal helpers over `dbus` of `lith:ffi` |
 
 How bindings are generated is in [FFI and bindgen](../toolchain/ffi-and-bindgen.md).
 

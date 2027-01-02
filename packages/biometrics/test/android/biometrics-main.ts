@@ -1,4 +1,4 @@
-// E2E program for @lapisui/biometrics on Android: status() + authenticate() (finger touch -> authenticated, negative button -> cancelled).
+// E2E program for @lapisui/biometrics on Android: status() + authenticate() (finger touch -> true, negative button -> null).
 import { authenticate, status } from "@lapisui/biometrics";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 

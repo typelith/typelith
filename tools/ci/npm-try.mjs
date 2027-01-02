@@ -29,8 +29,8 @@ function example(readme) {
   const files = {}, section = /^## Example\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readme)?.[1];
   if (section === undefined) throw Error("a readme without a section Example");
   for (const [, block, path] of section.matchAll(/^```\w+\n((?:\/\/|#|<!--) ([\w./-]+\.\w+)(?: -->)?\n[\s\S]*?)^```$/gm)) files[path] = block;
-  const { "package.json": json, ...rest } = files;
-  return { files: rest, manifest: json === undefined ? {} : JSON.parse(json.slice(json.indexOf("\n"))),
+  const { "package.json": manifest, "tsconfig.json": config, ...rest } = files, json = text => text === undefined ? {} : JSON.parse(text.slice(text.indexOf("\n")));
+  return { files: rest, manifest: json(manifest), config: json(config),
     needs: /^npm install (.+)$/m.exec(readme)?.[1].split(" ") ?? [], commands: [...section.matchAll(/^lith (bindgen [^<>\n]+)$/gm)].map(match => match[1].split(" ")) };
 }
 
@@ -48,7 +48,6 @@ const programs = {
   keychain: { template: "lapis", readme: "@lapisui/keychain" },
   notifications: { template: "lapis", readme: "@lapisui/notifications" },
   picker: { template: "lapis", readme: "@lapisui/picker" },
-  window: { template: "lapis", readme: "@lapisui/window" },
   clipboard: { template: "lapis", readme: "@lapisui/clipboard" },
   biometrics: { template: "lapis", readme: "@lapisui/biometrics" },
   "capability-types": { template: "cli", readme: "@lapisui/capability-types", prints: "UNSUPPORTED_OS\n" },
@@ -60,17 +59,17 @@ const programs = {
   // needs a session bus to run
   dbus: { template: "cli", readme: "@typelith/bindgen-dbus", on: "linux" },
   "web-compiler": { vite: [], readme: "@lapisui/compiler", files: { "index.html": '<!doctype html><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
-    "src/main.tsx": 'import "virtual:lapisui/styles";\nimport { render, Text } from "@lapisui/core";\nrender(() => <Text class="p-2">Hello</Text>);\n' } },
+    "src/main.tsx": 'import "virtual:lapisui/styles";\nimport { Window, Text } from "@lapisui/core";\nWindow.open(() => <Text class="p-2">Hello</Text>);\n' } },
   // The Web: what a Vite project gets of the same packages
   "web-lapis": { vite: ["@lapisui/core", "@lapisui/compiler", "@lapisui/kit", "@lapisui/primitives", "@lapisui/editor", "@typelith/i18n", "@typelith/image",
-    "@lapisui/app", "@lapisui/camera", "@lapisui/clipboard", "@lapisui/device", "@lapisui/keychain", "@lapisui/notifications", "@lapisui/picker", "@lapisui/window"], files: { ...KIT,
+    "@lapisui/app", "@lapisui/camera", "@lapisui/clipboard", "@lapisui/device", "@lapisui/keychain", "@lapisui/notifications", "@lapisui/picker"], files: { ...KIT,
     "index.html": '<!doctype html><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
     "vite.config.mjs": 'import i18n from "@typelith/i18n/vite";\nimport lapis from "@lapisui/compiler/vite";\nexport default { plugins: [i18n(), lapis({ include: ["src"] })] };\n',
     "locales/en.po": 'msgid ""\nmsgstr ""\n"Language: en\\n"\n', "locales/de.po": 'msgid ""\nmsgstr ""\n"Language: de\\n"\n\nmsgid "Hello {name}"\nmsgstr "Hallo {name}"\n',
-    "src/main.tsx": 'import "virtual:lapisui/styles.css";\nimport "virtual:lapisui/styles";\nimport { render, Text, View } from "@lapisui/core";\nimport { Button } from "@lapisui/kit";\nimport { editor } from "@lapisui/editor";\nimport { t } from "@typelith/i18n/macro";\nimport { probeImage } from "@typelith/image";\n' +
-      'import { info } from "@lapisui/app";\nimport { getPermission } from "@lapisui/camera";\nimport { writeText } from "@lapisui/clipboard";\nimport { powerStatus } from "@lapisui/device/power";\n' +
-      'import { sign } from "@lapisui/keychain/signing";\nimport { show } from "@lapisui/notifications";\nimport { openFiles } from "@lapisui/picker";\nimport { currentWindow } from "@lapisui/window";\n' +
-      'const who = "Ada";\nconsole.log(typeof editor, probeImage, info, getPermission, writeText, powerStatus, sign, show, openFiles, currentWindow);\nrender(() => <View><Text>{t`Hello ${who}`}</Text><Button>ok</Button></View>);\n' },
+    "src/main.tsx": 'import "virtual:lapisui/styles.css";\nimport "virtual:lapisui/styles";\nimport { Window, Text, View } from "@lapisui/core";\nimport { Button } from "@lapisui/kit";\nimport { editor } from "@lapisui/editor";\nimport { t } from "@typelith/i18n/macro";\nimport { probeImage } from "@typelith/image";\n' +
+      'import { info } from "@lapisui/app";\nimport { permission as cameraPermission } from "@lapisui/camera";\nimport { writeText } from "@lapisui/clipboard";\nimport { status as powerStatus } from "@lapisui/device/power";\n' +
+      'import { sign } from "@lapisui/keychain/signing";\nimport { show } from "@lapisui/notifications";\nimport { openFiles } from "@lapisui/picker";\n' +
+      'const who = "Ada";\nconsole.log(typeof editor, probeImage, info, cameraPermission, writeText, powerStatus, sign, show, openFiles, Window.open);\nWindow.open(() => <View><Text>{t`Hello ${who}`}</Text><Button>ok</Button></View>);\n' },
     manifest: { lith: { locales: ["en", "de"], i18n: { catalogs: "locales/{locale}.po" } } } },
 };
 
@@ -105,8 +104,8 @@ const run = (cwd, command, ...args) => new Promise((done, failed) => {
   child.on("close", code => code === 0 ? done(out) : failed(Error(`${command} ${args.join(" ")} ended with ${code}\n${all.slice(-3000)}`)));
 });
 
-/** Their examples need the SDK of another system, or the package is only what a generated module imports. */
-const NO_PROGRAM = ["@typelith/bindgen-runtime", "@typelith/bindgen-android", "@typelith/bindgen-darwin", "@typelith/bindgen-windows"];
+/** Their examples need the SDK of another system, or the package is only what the packages share. */
+const NO_PROGRAM = ["@typelith/bindgen-runtime", "@typelith/bindgen-android", "@typelith/bindgen-windows"];
 const failed = [], readmes = new Map(set.map(({ name, file }) => [name, unpack(readFileSync(join(packed, file))).get("README.md").toString("utf8")]));
 for (const name of readmes.keys()) if (!NO_PROGRAM.includes(name) && !Object.values(programs).some(program => program.readme === name)) throw Error("no program is the example of " + name);
 for (const name of only) if (!(name in programs)) throw Error("there is no program " + name);
@@ -115,12 +114,16 @@ async function tryProgram([name, program]) {
   const { template, prints, vite, contains, wants, readme, on } = program, shown = readme === undefined ? {} : example(readmes.get(readme));
   if (on !== undefined && on !== process.platform) { console.log(`NOT RUN  ${name}: only on ${on}`); return; }
   const needs = [...new Set([...program.needs ?? [], ...(shown.needs ?? []).map(need => need.replace(/@latest$/, ""))])], files = { ...program.files, ...shown.files }, manifest = shown.manifest ?? program.manifest ?? {};
-  const dir = join(temp.path, name), start = Date.now(), read = () => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  const dir = join(temp.path, name), start = Date.now(), read = (file = "package.json") => JSON.parse(readFileSync(join(dir, file), "utf8"));
   try {
     if (template) await run(temp.path, lith, "init", name, "--template", template);
     else { mkdirSync(dir); writeFileSync(join(dir, "package.json"), JSON.stringify({ name, private: true, type: "module" })); }
     for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), text); }
     writeFileSync(join(dir, "package.json"), JSON.stringify({ ...read(), ...manifest, lith: { ...read().lith, ...manifest.lith } }, null, 2));
+    if (shown.config?.compilerOptions) {
+      const config = read("tsconfig.json");
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...config, compilerOptions: { ...config.compilerOptions, ...shown.config.compilerOptions } }, null, 2));
+    }
     await run(dir, "npm", "install", ...(vite ? [...vite, ...needs, "vite@8.4.3"] : needs));
     for (const args of shown.commands ?? []) await run(dir, lith, ...args);
     if (vite) {

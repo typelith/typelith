@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openVideoPlayer } from "../src/host/web.ts";
+import { open } from "../src/host/web.ts";
+import { show } from "../src/host/preview/web.ts";
 
 function setup() {
   const video = Object.assign(new EventTarget(), {
+    style: { cssText: "" },
     async play() { this.playing = true; },
     pause() { this.playing = false; },
     removeAttribute(name) { delete this[name]; },
@@ -25,33 +27,49 @@ function setup() {
   return video;
 }
 
-test("playback and PiP share one element, subscriptions and player release independently", async () => {
+test("playback, preview show(), and PiP presentation feed share one element and release independently", async () => {
   const video = setup();
-  const player = await openVideoPlayer("movie.mp4", { autoplay: true, muted: true });
-  assert.equal(player.presentation().element, video);
+  const player = await open("movie.mp4", { autoplay: true, muted: true });
+  const mounted = [];
+  const view = show(player, { prepend: child => mounted.unshift(child) });
+  assert.deepEqual(mounted, [video]);
+  view[Symbol.dispose]();
+  assert.equal(video.removed, true);
+  video.removed = false;
+
   assert.equal(video.playing && video.muted, true);
-  await player.seek(1500);
+  await player.seek(1.5);
   assert.equal(video.currentTime, 1.5);
+  await assert.rejects(player.seek(-1), { code: "UNSUPPORTED_OPTION" });
   await player.setRate(2);
   assert.equal(video.playbackRate, 2);
-  const changes = [];
-  const sub = player.onPresentationChange(p => changes.push(p.pictureInPicture));
+
+  const ac = new AbortController();
+  const pres = player.presentation({ signal: ac.signal })[Symbol.asyncIterator]();
+  const first = (await pres.next()).value;
+  assert.equal(first.element, video);
+  assert.equal(first.pictureInPicture, false);
   await player.enterPictureInPicture();
+  assert.equal((await pres.next()).value.pictureInPicture, true);
   await player.exitPictureInPicture();
-  await sub.close();
+  assert.equal((await pres.next()).value.pictureInPicture, false);
+  ac.abort();
+  assert.equal((await pres.next()).done, true);
+
   await player.enterPictureInPicture();
   await player[Symbol.asyncDispose]();
-  assert.deepEqual(changes, [true, false]);
   assert.equal(document.pictureInPictureElement, null);
   assert.equal(video.playing, false);
   assert.equal(video.src, undefined);
   assert.equal(video.removed, true);
   await assert.rejects(player.play(), { code: "HARDWARE_UNAVAILABLE" });
+  await assert.rejects(player.presentation()[Symbol.asyncIterator]().next(), { code: "HARDWARE_UNAVAILABLE" });
+  await assert.rejects(player.status()[Symbol.asyncIterator]().next(), { code: "HARDWARE_UNAVAILABLE" });
 });
 
 test("connection reads the selected video URL", async () => {
   const video = setup();
-  const player = await openVideoPlayer("https://media.example/movie");
+  const player = await open("https://media.example/movie");
   assert.deepEqual(player.connection(), { encrypted: true });
   video.currentSrc = "http://nas.local/movie";
   assert.deepEqual(player.connection(), { encrypted: false });
@@ -63,22 +81,22 @@ test("connection reads the selected video URL", async () => {
 
 test("progress reports seconds, unknown duration and the last buffered end", async () => {
   const video = setup();
-  const player = await openVideoPlayer({ url: "movie.mp4" });
+  const player = await open({ url: "movie.mp4" });
   assert.equal(video.src, "movie.mp4");
   Object.assign(video, { currentTime: 0, duration: NaN, buffered: { length: 0 } });
   assert.deepEqual(await player.progress(), { position: 0, duration: null, buffered: 0 });
-  await player.seek(1250);
+  await player.seek(1.25);
   Object.assign(video, { duration: 7, buffered: { length: 2, end: i => [2, 6.5][i] } });
   assert.deepEqual(await player.progress(), { position: 1.25, duration: 7, buffered: 6.5 });
   await player.close();
   await assert.rejects(player.progress(), { code: "HARDWARE_UNAVAILABLE" });
-  await assert.rejects(openVideoPlayer({ url: "movie.mp4", headers: { X: "key" } }), { code: "UNSUPPORTED_OPTION" });
+  await assert.rejects(open({ url: "movie.mp4", headers: { X: "key" } }), { code: "UNSUPPORTED_OPTION" });
 });
 
 test("denied autoplay releases the element and stream input is never buffered", async () => {
   const video = setup();
   video.play = async () => { throw new DOMException("", "NotAllowedError"); };
-  await assert.rejects(openVideoPlayer("movie.mp4", { autoplay: true }), { code: "PERMISSION_DENIED" });
+  await assert.rejects(open("movie.mp4", { autoplay: true }), { code: "PERMISSION_DENIED" });
   assert.equal(video.removed, true);
-  await assert.rejects(openVideoPlayer({ openStream: assert.fail }), { code: "UNSUPPORTED_OPTION" });
+  await assert.rejects(open({ openStream: assert.fail }), { code: "UNSUPPORTED_OPTION" });
 });

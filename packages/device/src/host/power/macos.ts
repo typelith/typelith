@@ -1,15 +1,14 @@
 import type * as Contract from "../../power/contract.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { latestFeed } from "@lapisui/capability-types/feed";
-import { swiftTransport } from "@typelith/bindgen-darwin";
-import { dlopen } from "lith:ffi";
-import * as Foundation from "../../gen/macos-Foundation.gen.js";
-import * as Power from "../../gen/macos-DevicePower.gen.js";
-import { cfString, count, flag, integer, item, owned, text } from "@typelith/bindgen-darwin/cf";
+import { observeNotifications } from "@lapisui/capability-types/objc";
+import { dlopen, objc } from "lith:ffi";
+import { cfString, count, flag, integer, item, owned, text } from "@lapisui/capability-types/cf";
+import * as Device from "../../gen/macos.gen.js";
 import { assertionError, snapshotOf, type Battery } from "./macos-map.js";
 
-Foundation.installTransport(swiftTransport("Foundation"));
-Power.installTransport(swiftTransport("DevicePower"));
+const POWER_SOURCE_NOTIFY = new TextEncoder().encode("com.apple.system.powersources\0"); // kIOPSNotifyAnyPowerSource
+const QUEUE_LABEL = new TextEncoder().encode("device.power\0");
 
 const { functions: io } = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", {
   IOPSCopyPowerSourcesInfo: { arguments: [], return: "pointer" },
@@ -36,26 +35,35 @@ function battery(): Battery | null {
   return null;
 }
 
-function read(info: Foundation.ProcessInfo): Contract.PowerStatus {
-  return snapshotOf(battery(), info.thermalState().kind);
+function read(info: Device.NSProcessInfo): Contract.PowerStatus {
+  return snapshotOf(battery(), info.thermalState);
 }
 
-export async function powerStatus(): Promise<Contract.PowerStatus> {
-  await using info = Foundation.ProcessInfo.processInfo();
+export async function status(): Promise<Contract.PowerStatus> {
+  using info = Device.NSProcessInfo.processInfo;
   return read(info);
 }
-powerStatus satisfies typeof Contract.powerStatus;
+status satisfies typeof Contract.status;
 
-export function watchPower(): Feed<Contract.PowerStatus> {
-  let info: Foundation.ProcessInfo | undefined;
-  let updates: Power.PowerUpdates | undefined;
+export function watch(opts?: { signal?: AbortSignal }): Feed<Contract.PowerStatus> {
+  let info: Device.NSProcessInfo | undefined;
+  let observer: { close(): void } | undefined;
+  let queue: objc.Instance<"NSObject"> | undefined;
+  let token: number | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   const feed = latestFeed<Contract.PowerStatus>(async () => {
     if (timer !== undefined) clearInterval(timer);
     const process = info;
     info = undefined;
-    try { await updates?.close(); } finally { await process?.close(); }
-  });
+    try {
+      observer?.close();
+      if (token !== undefined) Device.notify_cancel(token);
+    } finally {
+      queue?.close();
+      process?.close();
+    }
+  }, { signal: opts?.signal });
+  if (feed.closed) return feed;
   let last: Contract.PowerStatus | undefined;
   function refresh(): void {
     if (info === undefined) return;
@@ -69,16 +77,27 @@ export function watchPower(): Feed<Contract.PowerStatus> {
     }
   }
   try {
-    info = Foundation.ProcessInfo.processInfo();
-    updates = Power.PowerUpdates.init(refresh);
-    if (!updates.watchesSources()) timer = setInterval(refresh, 30000);
+    info = Device.NSProcessInfo.processInfo;
+    observer = observeNotifications([
+      objc.constant("NSProcessInfoThermalStateDidChangeNotification", "NSString"),
+      objc.constant("NSProcessInfoPowerStateDidChangeNotification", "NSString"),
+    ], refresh);
+    queue = Device.dispatch_queue_create(QUEUE_LABEL, null);
+    const outToken = new Int32Array(1);
+    const status = Device.notify_register_dispatch(POWER_SOURCE_NOTIFY, new Uint8Array(outToken.buffer), queue, () => { refresh(); });
+    if (status === 0) token = outToken[0]!;
+    else {
+      queue.close();
+      queue = undefined;
+      timer = setInterval(refresh, 30000);
+    }
     refresh();
   } catch (error) {
     feed.fail(error);
   }
   return feed;
 }
-watchPower satisfies typeof Contract.watchPower;
+watch satisfies typeof Contract.watch;
 
 function assertDisplay(name: string): number {
   using kind = cfString("PreventUserIdleDisplaySleep");
@@ -92,8 +111,8 @@ function assertDisplay(name: string): number {
 export async function keepAwake(opts?: { signal?: AbortSignal }): Promise<Contract.WakeLock> {
   const signal = opts?.signal;
   if (signal?.aborted) throw new PlatformError("USER_CANCELLED", signal.reason);
-  await using info = Foundation.ProcessInfo.processInfo();
-  const id = assertDisplay(info.processName());
+  using info = Device.NSProcessInfo.processInfo;
+  const id = assertDisplay(info.processName);
   const { promise: released, resolve } = Promise.withResolvers<"closed" | "lost">();
   let closing: Promise<void> | undefined;
   async function release(): Promise<void> {

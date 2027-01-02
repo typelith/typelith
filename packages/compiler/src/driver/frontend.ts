@@ -1,5 +1,5 @@
 import type { LoadedProgram } from "./codegen/backend.ts";
-import { linkProgramLibrary, loadLibrary } from "./toolchain/program-library.ts";
+import { linkProgramLibrary, loadLibrary, removeLoaded } from "./toolchain/program-library.ts";
 import { TrackingReadonlyFs } from "../fe/session-graph.ts";
 import type { DependencySnapshot } from "../fe/session-types.ts";
 import type { ProjectMacros } from "./project-macros.ts";
@@ -229,7 +229,7 @@ export async function prepareMacros(
           codegenPool,
           true,
           [],
-          resolvedManifest.nativeFns,
+          resolvedManifest,
           undefined,
           undefined,
           false,
@@ -279,7 +279,8 @@ export async function prepareMacros(
           if (saveLinked(host, bundleCache, "macro", "cur", digest, host.readFile(output))) saveProgram(bundleCache, bKey, { ...cached, graph });
         }
       } finally {
-        host.removeDir(workDir);
+        if (program === undefined) host.removeDir(workDir);
+        else program = removeLoaded(host, program, workDir);
       }
     }
     release();
@@ -339,7 +340,7 @@ export async function frontEnd(
   pool: DriverPool | undefined,
   withLlvm: boolean,
   appModules: readonly AppModuleFile[],
-  nativeFns: LiblithManifest["nativeFns"],
+  manifest: LiblithManifest | undefined,
   projectMacros?: ProjectMacros,
   watch?: (ctx: WatchCallbackContext) => Promise<number>,
   inspect = false,
@@ -372,8 +373,8 @@ export async function frontEnd(
     const configure = () => {
       const opts: FrontendSessionOptions = {
         stdClosure: true,
-        packageOptions: { llvmRoot: host.llvmRoot },
-        nativeReachability: nativeReachability(nativeFns),
+        packageOptions: { llvmRoot: host.llvmRoot, moduleHints: manifest?.moduleHints },
+        nativeReachability: nativeReachability(manifest?.nativeFns ?? []),
         ...(macros !== undefined ? { macroSource: macros } : {}),
       };
 

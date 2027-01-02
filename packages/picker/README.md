@@ -14,19 +14,20 @@ Follow [Getting started](https://github.com/typelith/typelith/blob/main/docs/get
 
 ```tsx
 // src/main.tsx
-import { render, Text } from "@lapisui/core";
+import { Text, Window } from "@lapisui/core";
 import { openFiles } from "@lapisui/picker";
 
 async function pick(): Promise<void> {
-  const selection = await openFiles({ multiple: true });
+  const selection = await openFiles();
+  if (selection === null) return;
   try {
     console.log("Files selected", selection.files.length);
   } finally {
     await selection.close();
   }
 }
-const app = render(() => <Text onClick={() => { void pick(); }}>Choose files</Text>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Text onClick={() => { void pick(); }}>Choose files</Text>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 ## Platforms

@@ -76,7 +76,7 @@ lith watch --run -- --window
 This is the entry that it writes:
 
 ```tsx
-import { Text, View, render } from "@lapisui/core";
+import { Text, View, Window } from "@lapisui/core";
 import { signal } from "@lapisui/core/signals";
 import { Button, Card, Field } from "@lapisui/kit";
 
@@ -97,8 +97,8 @@ function App() {
   );
 }
 
-const app = render(() => <App />, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <App />, { width: 480, height: 320 });
+await win.closed;
 ```
 
 `@lapisui/kit` has the [styled components](lapis/styling.md#lapisuikit). The colors and sizes that classes such as `bg-bg` and `p-inset-lg` name are tokens of its theme; `lith.theme.ts` extends that theme, and changes one color as an example. Light and dark follow the system. For an interface of your own, without the kit, delete `lith.theme.ts` and the dependency.
@@ -138,7 +138,7 @@ lith build --release --project tsconfig.json -o motion
 | `lith watch --run <entry>`, `lith dev [entry] [--inspect]` | Rebuild and hot swap |
 | `lith inspect <subcommand>` | Talk to a running dev session |
 | `lith init [dir] [--template name]` | Project skeleton |
-| `lith init [dir] --rust` | A [native module in Rust](toolchain/ffi-and-bindgen.md#native-modules-in-rust) for the project |
+| `lith init [dir] --rust` | [Rust code of your own](toolchain/ffi-and-bindgen.md#native-modules-in-rust) for the project |
 | `lith explain <CODE>` | Explain a diagnostic. Only `TSS1064`, `LITH-FFI-001` and `LITH-TC-002` have text |
 | `lith bindgen` | Generate bindings ([FFI and bindgen](toolchain/ffi-and-bindgen.md)) |
 | `lith toolchain`, `lith cache`, `lith doctor` | Manage installed toolchains and the build cache |
@@ -155,7 +155,7 @@ lith build --release --project tsconfig.json -o motion
 | `--target <triple>` | Cross build or check |
 | `--all-targets` | Check every native platform |
 | `--project <tsconfig>` | Use an existing project; `build` then needs `-o` |
-| `--lib <archive>` | [Native module](toolchain/ffi-and-bindgen.md#native-modules-in-rust) to link; may repeat |
+| `--lib <archive>` | [Your own runtime](toolchain/ffi-and-bindgen.md#native-modules-in-rust), with your Rust code, in the place of the toolchain's |
 | `--emit hir\|ll\|obj` | Stop after a stage |
 | `--jobs <n>`, `--cache-dir <dir>`, `--no-cache` | Parallelism and cache |
 | `--json` | Structured output |

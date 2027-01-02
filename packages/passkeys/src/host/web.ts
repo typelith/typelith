@@ -7,10 +7,10 @@ function supported() {
     typeof navigator.credentials.get === "function";
 }
 
-export async function isPasskeySupported() {
+export async function available() {
   return supported();
 }
-isPasskeySupported satisfies typeof Contract.isPasskeySupported;
+available satisfies typeof Contract.available;
 
 function descriptor(item: Contract.CredentialDescriptor) {
   return { ...item, id: new Uint8Array(item.id) };
@@ -23,14 +23,14 @@ async function credential(call: () => Promise<Credential | null>) {
     result = await call();
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
-    if (name === "AbortError") throw new PlatformError("USER_CANCELLED", error);
+    if (name === "AbortError") return null;
     if (name === "NotSupportedError") throw new PlatformError("UNSUPPORTED_OPTION", error);
     if (name === "NotAllowedError" || name === "SecurityError") throw new PlatformError("PERMISSION_DENIED", error);
     // create() with a credential of excludeCredentials in the authenticator
     if (name === "InvalidStateError") throw new PlatformError("SYSTEM_POLICY", error);
     throw new PlatformError("INTERNAL", error);
   }
-  if (!result) throw new PlatformError("USER_CANCELLED");
+  if (!result) return null;
   if (!(result instanceof PublicKeyCredential)) throw new PlatformError("CORRUPT");
   return {
     id: result.id, rawId: new Uint8Array(result.rawId), type: "public-key" as const,
@@ -38,12 +38,13 @@ async function credential(call: () => Promise<Credential | null>) {
   };
 }
 
-export async function createPasskey(request: Contract.PublicKeyCreationOptions) {
+export async function create(request: Contract.PublicKeyCreationOptions) {
   const result = await credential(() => navigator.credentials.create({ publicKey: {
     ...request, challenge: new Uint8Array(request.challenge),
     user: { ...request.user, id: new Uint8Array(request.user.id) },
     excludeCredentials: request.excludeCredentials?.map(descriptor) ?? [],
   } }));
+  if (result === null) return null;
   const response = result.response as AuthenticatorAttestationResponse;
   return { ...result, response: {
     clientDataJSON: new Uint8Array(response.clientDataJSON),
@@ -51,13 +52,14 @@ export async function createPasskey(request: Contract.PublicKeyCreationOptions) 
     transports: response.getTransports?.(),
   } };
 }
-createPasskey satisfies typeof Contract.createPasskey;
+create satisfies typeof Contract.create;
 
-export async function authenticatePasskey(request: Contract.PublicKeyRequestOptions) {
+export async function authenticate(request: Contract.PublicKeyRequestOptions) {
   const result = await credential(() => navigator.credentials.get({ publicKey: {
     ...request, challenge: new Uint8Array(request.challenge),
     allowCredentials: request.allowCredentials?.map(descriptor) ?? [],
   } }));
+  if (result === null) return null;
   const response = result.response as AuthenticatorAssertionResponse;
   return { ...result, response: {
     clientDataJSON: new Uint8Array(response.clientDataJSON),
@@ -66,4 +68,4 @@ export async function authenticatePasskey(request: Contract.PublicKeyRequestOpti
     userHandle: response.userHandle == null ? null : new Uint8Array(response.userHandle),
   } };
 }
-authenticatePasskey satisfies typeof Contract.authenticatePasskey;
+authenticate satisfies typeof Contract.authenticate;

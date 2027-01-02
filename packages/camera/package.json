@@ -4,7 +4,22 @@
   "license": "MPL-2.0",
   "type": "module",
   "description": "Camera capture, live previews and barcode scanning for Lapis UI programs",
-  "files": ["src", "types", "lith-native.json"],
+  "files": ["src", "types"],
+  "lith": {
+    "ffi": true,
+    "android": {
+      ".": {
+        "permissions": [
+          "android.permission.CAMERA"
+        ]
+      },
+      "./scanner": {
+        "permissions": [
+          "android.permission.CAMERA"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./preview": "./src/preview.ts",
@@ -15,10 +30,8 @@
     "@lapisui/core": "workspace:*"
   },
   "dependencies": {
-    "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
-    "@typelith/bindgen-darwin": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*"
   },
   "imports": {

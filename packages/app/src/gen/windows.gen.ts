@@ -47,3 +47,9 @@ export const FOLDERID_LocalAppData = new Uint8Array([133, 39, 179, 241, 186, 111
 export const FOLDERID_RoamingAppData = new Uint8Array([219, 133, 182, 62, 249, 101, 246, 76, 160, 58, 227, 239, 101, 114, 159, 61]);
 export const DYNAMIC_TIME_ZONE_INFORMATION = { size: 432, align: 4, fields: { Bias: { offset: 0, size: 4, type: "int32" }, StandardName: { offset: 4, size: 64, type: "uint16[32]" }, StandardDate: { offset: 68, size: 16, type: "SYSTEMTIME" }, StandardBias: { offset: 84, size: 4, type: "int32" }, DaylightName: { offset: 88, size: 64, type: "uint16[32]" }, DaylightDate: { offset: 152, size: 16, type: "SYSTEMTIME" }, DaylightBias: { offset: 168, size: 4, type: "int32" }, TimeZoneKeyName: { offset: 172, size: 256, type: "uint16[128]" }, DynamicDaylightTimeDisabled: { offset: 428, size: 1, type: "uint8" } } } as const;
 export const ACTCTXW = { size: 56, align: 8, fields: { cbSize: { offset: 0, size: 4, type: "uint32" }, dwFlags: { offset: 4, size: 4, type: "uint32" }, lpSource: { offset: 8, size: 8, type: "pointer" }, wProcessorArchitecture: { offset: 16, size: 2, type: "uint16" }, wLangId: { offset: 18, size: 2, type: "uint16" }, lpAssemblyDirectory: { offset: 24, size: 8, type: "pointer" }, lpResourceName: { offset: 32, size: 8, type: "pointer" }, lpApplicationName: { offset: 40, size: 8, type: "pointer" }, hModule: { offset: 48, size: 8, type: "pointer" } } } as const;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

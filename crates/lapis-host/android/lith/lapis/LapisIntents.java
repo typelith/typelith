@@ -5,9 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ProviderInfo;
 import android.net.Uri;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -16,33 +16,31 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Predicate;
 
 /**
- * Durable in-process queue of incoming activation Intents (VIEW deep links and VIEW/SEND open items) captured by
- * {@link LapisActivity#onCreate} and {@link LapisActivity#onNewIntent}. Per-consumer ack tracking lets {@code @lapisui/app}
- * deliver cold-start and live activations at-least-once without losing temporary content:// URI read grants.
+ * In-process FIFO queue of incoming launch Intents captured by {@link LapisActivity#onCreate} and
+ * {@link LapisActivity#onNewIntent}, plus exclusive OAuth redirect routing for {@code @lapisui/browser}.
  */
 public final class LapisIntents {
     private LapisIntents() {}
 
+    /** Used by {@code @lapisui/browser} for OAuth sign-in redirects. */
     public interface Listener {
         void onIntent(long id, Intent intent);
     }
 
-    public interface ActivationListener {
-        void onActivation(String[] args);
+    /** Wakes the active {@code @lapisui/app} launches() reader when a launch enters the queue. */
+    public interface LaunchListener {
+        void onLaunch();
     }
 
     private static final Object LOCK = new Object();
-    private static long nextId = 1L;
-    private static final LinkedHashMap<Long, Intent> pending = new LinkedHashMap<>();
-    private static final Map<String, Set<Long>> acked = new HashMap<>();
-    private static final LinkedHashMap<Integer, Listener> listeners = new LinkedHashMap<>();
+    private static long nextRedirectId = 1L;
+    private static final ArrayDeque<Intent> pending = new ArrayDeque<>();
+    private static final LinkedHashMap<Integer, LaunchListener> launchListeners = new LinkedHashMap<>();
     private static final Map<List<String>, LapisOwner<SignIn>> redirects = new HashMap<>();
     /** The targets, each with its state, of sign-ins whose program thread ended: the browser may still answer them. */
     private static final Set<List<String>> late = new HashSet<>();
-    private static final LinkedHashMap<Integer, ActivationListener> activationListeners = new LinkedHashMap<>();
 
     private static final class SignIn {
         final String state;
@@ -54,69 +52,70 @@ public final class LapisIntents {
         }
     }
 
-    static void onNewIntent(Intent intent) {
-        if (!enqueue(intent)) recordActivation(intent);
+    /** Cold start from {@link LapisActivity#onCreate}: queues only intents that carry a link, file, share or arguments. */
+    static void enqueue(Intent intent) {
+        if (intent == null) return;
+        if (tryRedirect(intent)) return;
+        String action = intent.getAction();
+        boolean view = Intent.ACTION_VIEW.equals(action) && intent.getData() != null;
+        boolean share = Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action);
+        if (!view && !share && intentArgs(intent).length == 0) return;
+        offer(intent);
     }
 
-    /** True when this intent was the answer to a sign-in, which alone gets it. */
-    static boolean enqueue(Intent intent) {
-        if (intent == null) return false;
-        String action = intent.getAction();
-        boolean view = Intent.ACTION_VIEW.equals(action);
-        if (!view && !Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return false;
-        if (view && intent.getData() == null) return false;
+    /** Warm start from {@link LapisActivity#onNewIntent}: every non-redirect activation reaches launches(). */
+    static void onNewIntent(Intent intent) {
+        if (intent == null) return;
+        if (tryRedirect(intent)) return;
+        offer(intent);
+    }
+
+    /** True when this VIEW intent was the answer to an OAuth sign-in, which alone gets it. */
+    private static boolean tryRedirect(Intent intent) {
+        if (!Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return false;
         final long id;
-        final List<Listener> snap;
         final LapisOwner<SignIn> session;
         synchronized (LOCK) {
-            id = nextId++;
-            List<String> target = view && !(redirects.isEmpty() && late.isEmpty()) ? target(intent.getData()) : null;
-            if (target != null && late.remove(answer(target, stateOf(intent.getData())))) {
+            if (redirects.isEmpty() && late.isEmpty()) return false;
+            List<String> target = target(intent.getData());
+            LapisOwner<SignIn> current = redirects.get(target);
+            if (current != null && !LapisOwner.isAlive(current.value.listener)) {
+                redirects.remove(target);
+                late.add(answer(target, current.value.state));
+            }
+            if (late.remove(answer(target, stateOf(intent.getData())))) {
                 LapisHost.ignoreReturn(); // onResume comes next, and would end the sign-in that waits now
                 return true;
             }
-            session = target == null ? null : redirects.get(target);
-            if (session == null) pending.put(id, intent);
-            snap = session == null ? new ArrayList<>(listeners.values()) : Collections.singletonList(session.value.listener);
+            session = redirects.get(target);
+            if (session == null) return false;
+            id = nextRedirectId++;
         }
-        for (Listener l : snap) l.onIntent(id, intent);
-        return session != null;
+        LapisOwner.notify(session.value.listener, l -> l.onIntent(id, intent));
+        return true;
     }
 
-    public static long[] pendingIds(String consumer) {
+    private static void offer(Intent intent) {
+        final List<LaunchListener> snap;
         synchronized (LOCK) {
-            Set<Long> done = acked.get(consumer);
-            List<Long> out = new ArrayList<>();
-            for (Long id : pending.keySet()) {
-                if (done == null || !done.contains(id)) out.add(id);
-            }
-            long[] result = new long[out.size()];
-            for (int i = 0; i < out.size(); i++) result[i] = out.get(i);
-            return result;
+            pending.addLast(intent);
+            if (launchListeners.isEmpty()) return;
+            snap = new ArrayList<>(launchListeners.values());
         }
+        for (LaunchListener l : snap) LapisOwner.notify(l, LaunchListener::onLaunch);
     }
 
-    public static Intent pendingIntent(long id) {
+    /** Removes and returns the oldest queued launch Intent, or null when the queue is empty. */
+    public static Intent takeNext() {
         synchronized (LOCK) {
-            return pending.get(id);
+            return pending.pollFirst();
         }
     }
 
-    public static void ack(String consumer, long id) {
-        synchronized (LOCK) {
-            Set<Long> done = acked.get(consumer);
-            if (done == null) {
-                done = new HashSet<>();
-                acked.put(consumer, done);
-            }
-            done.add(id);
-        }
-    }
-
-    public static int addListener(Listener listener) {
+    public static int addLaunchListener(LaunchListener listener) {
         synchronized (LOCK) {
             int token = LapisOwner.nextToken();
-            listeners.put(token, listener);
+            launchListeners.put(token, listener);
             return token;
         }
     }
@@ -125,22 +124,15 @@ public final class LapisIntents {
     public static int addRedirectListener(String redirect, String state, Listener listener) {
         List<String> key = target(Uri.parse(redirect));
         synchronized (LOCK) {
-            if (redirects.containsKey(key)) return 0;
+            LapisOwner<SignIn> existing = redirects.get(key);
+            if (existing != null) {
+                if (LapisOwner.isAlive(existing.value.listener)) return 0;
+                redirects.remove(key);
+                late.add(answer(key, existing.value.state));
+            }
             LapisOwner<SignIn> owner = new LapisOwner<>(new SignIn(state, listener));
             redirects.put(key, owner);
             return owner.token;
-        }
-    }
-
-    /** Frees the redirects of listeners that nobody hears any more. */
-    static void forget(Predicate<Object> gone) {
-        synchronized (LOCK) {
-            redirects.entrySet().removeIf(e -> {
-                SignIn s = e.getValue().value;
-                if (!gone.test(s.listener)) return false;
-                late.add(answer(e.getKey(), s.state));
-                return true;
-            });
         }
     }
 
@@ -191,45 +183,18 @@ public final class LapisIntents {
 
     public static void removeListener(int token) {
         synchronized (LOCK) {
-            if (listeners.remove(token) == null) redirects.values().removeIf(o -> LapisOwner.owns(o, token));
+            if (launchListeners.remove(token) == null) redirects.values().removeIf(o -> LapisOwner.owns(o, token));
         }
     }
 
-    private static void recordActivation(Intent intent) {
-        String[] args = extractArgs(intent);
-        List<ActivationListener> snap;
-        synchronized (LOCK) {
-            if (activationListeners.isEmpty()) return;
-            snap = new ArrayList<>(activationListeners.values());
-        }
-        for (ActivationListener l : snap) {
-            l.onActivation(args);
-        }
-    }
-
-    private static String[] extractArgs(Intent intent) {
+    /** Arguments carried in the Intent's untrusted {@code lith.args} or {@code lith.arg} extras. */
+    public static String[] intentArgs(Intent intent) {
         if (intent == null) return new String[0];
         String[] extraArgs = intent.getStringArrayExtra("lith.args");
         if (extraArgs != null) return extraArgs;
         String single = intent.getStringExtra("lith.arg");
         if (single != null) return new String[] { single };
-        String data = intent.getDataString();
-        if (data != null && !data.isEmpty()) return new String[] { data };
         return new String[0];
-    }
-
-    public static int addActivationListener(ActivationListener listener) {
-        synchronized (LOCK) {
-            int token = LapisOwner.nextToken();
-            activationListeners.put(token, listener);
-            return token;
-        }
-    }
-
-    public static void removeActivationListener(int token) {
-        synchronized (LOCK) {
-            activationListeners.remove(token);
-        }
     }
 
     /** The text another application shared, alone or with files; null when there is none. */

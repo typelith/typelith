@@ -1,1 +1,1 @@
-Notifications=closeNotification,getCapabilities,getServerInformation,notify,onActionInvoked,onActivationToken,onNotificationClosed,proxy
+Notifications=closeNotification,getCapabilities,getServerInformation,notify,onActionInvoked,onActivationToken,onNotificationClosed

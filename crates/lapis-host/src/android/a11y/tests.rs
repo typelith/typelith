@@ -5,8 +5,7 @@ use super::model::{action, event, flag, granularity, slot, string, Event, Model,
 use super::{install, Adapter, Owner, CLASS};
 use accesskit::{Action, ActionData, ActionRequest, Live, Node, NodeId, Rect, Role, TextDirection, TextPosition, TextSelection, Toggled, TreeId, TreeInfo, TreeUpdate};
 use lith_core::jni::fake::{self, Obj, Ref};
-use lith_core::jni::sys::{Env, JValue};
-use std::ffi::c_void;
+use lith_core::jni::sys::{jboolean, jclass, jintArray, jobject, jobjectArray, jstring, jvalue, Env, JNIEnv};
 use std::sync::Arc;
 use parking_lot::Mutex;
 
@@ -432,6 +431,7 @@ fn strings_of(f: &fake::Fake, o: Ref) -> Vec<Option<String>> {
 
 fn start_fake() {
     fake::start(|f| {
+        crate::android::jni::test_main::setup(f);
         f.class(CLASS, &[]);
         f.class("android/view/View", &[]);
         f.method(CLASS, "deliver", "(Landroid/view/View;[I[Ljava/lang/String;)V", |f, _, a| {
@@ -439,9 +439,10 @@ fn start_fake() {
             let (i, s) = unsafe { (a[1].l as Ref, a[2].l as Ref) };
             let got = (ints_of(f, i), strings_of(f, s));
             DELIVERED.lock().push(got);
-            Ok(JValue::ZERO)
+            Ok(jvalue { j: 0 })
         });
     });
+    crate::android::jni::test_main::install();
     DELIVERED.lock().clear();
     // the env JNI_OnLoad gets
     let env = unsafe { Env::from_raw(fake::env_ptr()) };
@@ -451,11 +452,12 @@ fn start_fake() {
 // Each fake::start creates a fresh VM. Release this VM's global refs
 // before an InputConnection test can attach a surface without TalkBack.
 fn unload_fake() {
+    crate::android::jni::test_main::uninstall();
     let java = super::JAVA.lock().take().unwrap();
     fake::as_java_thread(|| unsafe {
         let env = Env::from_raw(fake::env_ptr());
-        env.delete_global(java.class as *mut c_void);
-        env.delete_global(java.string as *mut c_void);
+        env.delete_global(java.class as jobject);
+        env.delete_global(java.string as jobject);
     });
 }
 
@@ -493,7 +495,7 @@ fn surface() -> (Arc<Ime>, i64) {
     let mut binding = Binding::default();
     binding.open(&ime);
     let ptr = fake::as_java_thread(|| {
-        let obj = fake::with(|f| f.inst("android/view/View")) as *mut c_void;
+        let obj = fake::with(|f| f.inst("android/view/View")) as jobject;
         binding.attach(unsafe { View::retain(Env::from_raw(fake::env_ptr()), obj) }.unwrap())
     });
     (ime, ptr)
@@ -507,33 +509,33 @@ fn close(ime: Arc<Ime>, ptr: i64) {
 fn native(name: &str) -> usize {
     fake::native_fn(&format!("{CLASS}.{name}"))
 }
-fn class_obj() -> *mut c_void {
-    fake::with(|f| f.class_obj(CLASS)) as *mut c_void
+fn class_obj() -> jclass {
+    fake::with(|f| f.class_obj(CLASS)) as jclass
 }
 
 /// Calls `nativeNode` as ART would; (ints, strings) or None for null.
 fn node(ptr: i64, id: i32, ox: i32, oy: i32) -> Option<(Vec<i32>, Vec<Option<String>>)> {
     let strings = fake::with(|f| f.alloc(Obj::Objs("java/lang/String".into(), vec![0; string::COUNT])));
     // the registered nativeNode, called with the JNI calling convention
-    let func: extern "C" fn(*mut c_void, *mut c_void, i64, i32, i32, i32, *mut c_void) -> *mut c_void = unsafe { std::mem::transmute(native("nativeNode(JIII[Ljava/lang/String;)[I")) };
-    let r = fake::as_java_thread(|| func(fake::env_ptr(), class_obj(), ptr, id, ox, oy, strings as *mut c_void)) as Ref;
+    let func: extern "system" fn(*mut JNIEnv, jclass, i64, i32, i32, i32, jobjectArray) -> jintArray = unsafe { std::mem::transmute(native("nativeNode(JIII[Ljava/lang/String;)[I")) };
+    let r = fake::as_java_thread(|| func(fake::env_ptr(), class_obj(), ptr, id, ox, oy, strings as jobjectArray)) as Ref;
     (r != 0).then(|| fake::with(|f| (ints_of(f, r), strings_of(f, strings))))
 }
 fn perform(ptr: i64, id: i32, act: i32, a0: i32, a1: i32, text: Option<&str>) -> bool {
     let t = text.map_or(0, |t| fake::with(|f| f.str(t)));
     // the registered nativePerform
-    let func: extern "C" fn(*mut c_void, *mut c_void, i64, i32, i32, i32, i32, *mut c_void) -> u8 = unsafe { std::mem::transmute(native("nativePerform(JIIIILjava/lang/String;)Z")) };
-    fake::as_java_thread(|| func(fake::env_ptr(), class_obj(), ptr, id, act, a0, a1, t as *mut c_void)) != 0
+    let func: extern "system" fn(*mut JNIEnv, jclass, i64, i32, i32, i32, i32, jstring) -> jboolean = unsafe { std::mem::transmute(native("nativePerform(JIIIILjava/lang/String;)Z")) };
+    fake::as_java_thread(|| func(fake::env_ptr(), class_obj(), ptr, id, act, a0, a1, t as jstring))
 }
 fn find_focus(ptr: i64, kind: i32) -> i32 {
     // the registered nativeFindFocus
-    let func: extern "C" fn(*mut c_void, *mut c_void, i64, i32) -> i32 = unsafe { std::mem::transmute(native("nativeFindFocus(JI)I")) };
+    let func: extern "system" fn(*mut JNIEnv, jclass, i64, i32) -> i32 = unsafe { std::mem::transmute(native("nativeFindFocus(JI)I")) };
     fake::as_java_thread(|| func(fake::env_ptr(), class_obj(), ptr, kind))
 }
 fn hover(ptr: i64, action: i32, x: f32, y: f32) -> bool {
     // the registered nativeHover
-    let func: extern "C" fn(*mut c_void, *mut c_void, i64, i32, f32, f32) -> u8 = unsafe { std::mem::transmute(native("nativeHover(JIFF)Z")) };
-    fake::as_java_thread(|| func(fake::env_ptr(), class_obj(), ptr, action, x, y)) != 0
+    let func: extern "system" fn(*mut JNIEnv, jclass, i64, i32, f32, f32) -> jboolean = unsafe { std::mem::transmute(native("nativeHover(JIFF)Z")) };
+    fake::as_java_thread(|| func(fake::env_ptr(), class_obj(), ptr, action, x, y))
 }
 
 fn delivered() -> Vec<(i32, i32, Vec<i32>, Vec<Option<String>>)> {
@@ -561,11 +563,11 @@ fn natives_answer_nodes_actions_and_events_through_the_fake_jvm() {
     assert_eq!(*host.activated.lock(), 1);
 
     host.mailbox.lock().push(sample(2, "cd", caret((101, 2))));
-    // the UI worker's wake: over lith-core's main-Looper hop (Handler.post of a LithProxy Runnable)
+    // the UI worker's wake: over LapisNative's main-Looper hop (LapisNative.post -> nativeRun)
     let t = std::thread::spawn({ let a = a.clone(); move || super::wake(&a) });
     assert!(t.join().unwrap(), "lith-core's bridge is installed");
     assert!(delivered().is_empty(), "nothing runs before the main Looper does");
-    assert_eq!(fake::pump_main(), 1);
+    assert_eq!(crate::android::jni::test_main::pump(), 1);
     let ev = delivered();
     assert_eq!((ev[0].0, ev[0].1, ev[0].2[0]), (event::WINDOW_CONTENT_CHANGED, HOST_VIEW_ID, event::CHANGE_SUBTREE));
     let b = a.model().virtual_id(NodeId(2));
@@ -611,7 +613,7 @@ fn natives_answer_nodes_actions_and_events_through_the_fake_jvm() {
     host.mailbox.lock().push(up);
     host.announce.lock().push("Saved".into());
     assert!(std::thread::spawn({ let a = a.clone(); move || super::wake(&a) }).join().unwrap());
-    fake::pump_main();
+    crate::android::jni::test_main::pump();
     let ev = delivered();
     assert!(ev.iter().any(|e| e.0 == event::VIEW_FOCUSED && e.1 == input));
     let last = ev.last().unwrap();
@@ -627,13 +629,13 @@ fn natives_answer_nodes_actions_and_events_through_the_fake_jvm() {
     // the window closes: the View is told its virtual nodes are gone, the natives answer nothing
     let gone = std::thread::spawn(move || Adapter::detach(&a));
     gone.join().unwrap();
-    fake::pump_main();
+    crate::android::jni::test_main::pump();
     assert_eq!(delivered().iter().map(|e| (e.0, e.1, e.2[0])).collect::<Vec<_>>(), vec![(event::WINDOW_CONTENT_CHANGED, HOST_VIEW_ID, event::CHANGE_SUBTREE)]);
     assert!(node(ptr, b, 0, 0).is_none());
     assert!(!perform(ptr, b, action::CLICK, 0, 0, None));
     assert!(node(second, HOST_VIEW_ID, 0, 0).is_some());
     Adapter::detach(&other_adapter);
-    fake::pump_main();
+    crate::android::jni::test_main::pump();
     close(other, second);
     assert_eq!(fake::with(|f| f.frames), 0, "every local frame popped");
     close(ime, ptr);
@@ -735,11 +737,11 @@ fn the_first_query_answers_from_the_full_tree_the_activation_brought() {
     assert!(delivered().is_empty());
     let t = std::thread::spawn({ let a = a.clone(); move || super::wake(&a) });
     assert!(t.join().unwrap());
-    assert_eq!(fake::pump_main(), 1);
+    assert_eq!(crate::android::jni::test_main::pump(), 1);
     let ev = delivered();
     assert!(ev.iter().any(|e| e.0 == event::WINDOW_CONTENT_CHANGED && e.1 == HOST_VIEW_ID), "{ev:?}");
     Adapter::detach(&a);
-    fake::pump_main();
+    crate::android::jni::test_main::pump();
     delivered();
     close(ime, ptr);
     unload_fake();

@@ -67,6 +67,40 @@ export function inlineReexports(dts, implFile, outDir, fileToSpecifier) {
   return chunks.join("");
 }
 
+/**
+ * `import * as a from "./x.js"; export { a };` of a module: the emitted declarations of that file as `export namespace a`. What several of
+ * them take from one internal file is declared once, as a namespace that is not exported, and their imports are names for its parts.
+ */
+function inlineNamespaces(dts, implFile, outDir) {
+  const shared = new Map();
+  const body = spec => {
+    const names = (list, kind, file) => {
+      if (!shared.has(file)) {
+        shared.set(file, "");
+        shared.set(file, `namespace ${file} {\n${body(`./${file}.js`)}}\n`);
+      }
+      return list.split(",").filter(part => part.trim() !== "").map(part => {
+        const [from, to = from] = part.trim().replace(/^type /, "").split(" as ");
+        return `${kind} ${to} = ${file}.${from};\n`;
+      }).join("");
+    };
+    return readFileSync(join(outDir, relative(RUNTIME, resolve(dirname(implFile), spec)).replace(/\.js$/, ".d.ts")), "utf8")
+      .replace(/^import (?:type )?\{ ([^}]*) \} from "\.\/(\w+)\.js";\n/gm, (_, list, file) => names(list, "import", file))
+      .replace(/^export (?:type )?\{ ([^}]*) \} from "\.\/(\w+)\.js";\n/gm, (_, list, file) => names(list, "export import", file))
+      // a name that is passed on is there for the file itself as well
+      .replace(/^import (\w+) = .*\n/gm, (line, name, _, text) => text.includes(`\nexport import ${name} = `) ? "" : line)
+      .replace(/^export \{\};\n/m, "").replace(/^(export )?declare /gm, "$1").replace(/^(?=.)/gm, "  ");
+  };
+  for (const [line, name, spec] of dts.matchAll(/^import \* as (\w+) from "(\.[^"]+)";\n/gm)) {
+    const list = `export { ${name} };\n`;
+    if (!dts.includes(list)) continue;
+    const text = body(spec);
+    dts = dts.replace(list, "").replace(line, () => `export namespace ${name} {\n${text}}\n`);
+  }
+  // with this an ambient module exports only what says so
+  return shared.size === 0 ? dts : dts + [...shared.values()].join("") + "export { };\n";
+}
+
 /** One module's emitted declaration file as the body of its `declare module` block. Anything internal is an error. */
 function moduleBlock(specifier, implFile, dts, fileToSpecifier) {
   const problems = [];
@@ -83,7 +117,7 @@ function moduleBlock(specifier, implFile, dts, fileToSpecifier) {
     const comment = inComment || t.startsWith("/*") || t.startsWith("//") || t.startsWith("*");
     inComment = (inComment || t.startsWith("/*")) && !t.includes("*/");
     if (t === "" || t === "export {};") continue;
-    if (!comment && /^import "\.[^"]*";$/.test(t.trim())) continue;
+    if (!comment && /^import (?:type )?(?:\{ __PlatformObject \} from )?"\.[^"]*";$/.test(t.trim())) continue;
     if (comment) {
       out.push("  " + line);
       continue;
@@ -95,6 +129,8 @@ function moduleBlock(specifier, implFile, dts, fileToSpecifier) {
       // has isolatedModules / verbatimModuleSyntax (tsconfig.subset.json does). This affects only editors and the user's own
       // tsc (same types); the compiler reads the implementation and still inlines it as const enum.
       .replace(/^export const enum /, "export enum ")
+      // __PlatformObject has only @internal members; strip the internal marker base from public class declarations.
+      .replace(/\s+extends __PlatformObject\b/, "")
       .replace(/(\bfrom\s+|\bimport\()"([^"]+)"/g, (_, kw, s) => `${kw}"${mapSpecifier(s)}"`);
     for (const m of code.matchAll(/\b__\w+/g)) problems.push(`${specifier}: the public declarations mention the internal name '${m[0]}'`);
     out.push("  " + code);
@@ -132,7 +168,7 @@ export async function generateModulesDts() {
     for (const [specifier, file] of impls.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
       const emitted = join(tmp, "out", relative(RUNTIME, file).replace(/\.ts$/, ".d.ts"));
       const dts = file.endsWith(".d.ts") ? readFileSync(file, "utf8")
-        : inlineReexports(readFileSync(emitted, "utf8"), file, join(tmp, "out"), fileToSpecifier);
+        : inlineNamespaces(inlineReexports(readFileSync(emitted, "utf8"), file, join(tmp, "out"), fileToSpecifier), file, join(tmp, "out"));
       const r = moduleBlock(specifier, file, dts, fileToSpecifier);
       problems.push(...r.problems);
       body += "\n" + r.text;

@@ -18,6 +18,7 @@ struct Handle {
 #[derive(Clone)]
 enum Inspected {
     Heap(Value),
+    #[cfg(feature = "lapis")]
     Remote(Packet),
 }
 
@@ -44,6 +45,7 @@ impl Objects {
             .map(|h| h.value)
             .chain(self.history.values().flatten().filter_map(|i| match i {
                 Inspected::Heap(v) => Some(*v),
+                #[cfg(feature = "lapis")]
                 Inspected::Remote(_) => None,
             }))
             .collect()
@@ -54,6 +56,7 @@ impl Objects {
         history.truncate(5);
     }
     /// The UI's RemoteObject for the node selected in the Elements panel.
+    #[cfg(feature = "lapis")]
     pub(super) fn inspect_remote(&mut self, owner: &str, object: Packet) {
         self.inspect(owner, Inspected::Remote(object));
     }
@@ -196,6 +199,7 @@ impl Objects {
                     _ => return Err(refused("Only inspected object history is available")),
                 };
                 let value = match self.history.get(owner).and_then(|h| h.get(index)).cloned() {
+                    #[cfg(feature = "lapis")]
                     Some(Inspected::Remote(object)) => return Ok(value!({ "result": object })),
                     Some(Inspected::Heap(value)) => value,
                     None => VAL_UNDEFINED,

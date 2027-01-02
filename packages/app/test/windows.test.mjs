@@ -145,12 +145,12 @@ for (const mode of ["dev", "release"]) {
       "truth-opened True",
       "error UNSUPPORTED_OPTION",
       "error UNSUPPORTED_OPTION",
-      "autostart enabled",
+      "autostart true",
       "truth-run True",
-      "autostart disabled", // turned off by the user in StartupApproved\Run
-      "autostart disabled", // and setAutostart(true) does not override that
-      "autostart enabled",
-      "autostart disabled",
+      "autostart false", // turned off by the user in StartupApproved\Run
+      "error SYSTEM_POLICY", // and autostart.set(true) does not override that
+      "autostart true",
+      "autostart false",
       "truth-run-gone True",
       "error UNSUPPORTED_OS",
       "error NOT_IMPLEMENTED",
@@ -168,7 +168,7 @@ for (const mode of ["dev", "release"]) {
       "primary-closed",
       "secondary true",
       "truth-alert-clicked True",
-      "alert-ok",
+      "alert-ok 0",
       "truth-confirm-ok-clicked True",
       "confirm true",
       "truth-confirm-cancel-clicked True",

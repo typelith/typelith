@@ -1,6 +1,6 @@
 // The sticky ACTION_BATTERY_CHANGED extras → the @lapisui/device/power contract (android.ts; unit-tested without a device).
 import type * as Contract from "../../power/contract.ts";
-import { levelOf } from "./level.ts";
+import { levelOf } from "./level.js";
 export { levelOf };
 
 /** BatteryManager.BATTERY_STATUS_*: CHARGING and FULL are "on a charger"; DISCHARGING / NOT_CHARGING / UNKNOWN are not (or not known). */

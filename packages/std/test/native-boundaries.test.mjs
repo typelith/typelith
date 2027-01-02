@@ -780,3 +780,83 @@ test("every std class with a __ member marks it @internal", () => {
   }
   assert.deepEqual(unmarked, []);
 });
+
+test("console.log and structuredClone of a Proxy invoke only the standard traps without probing internal property names", () => {
+  const arr = {
+    len: a => a.length, get: (a, i) => a[i], alloc: n => Array(n),
+    set: (a, i, x) => { a[i] = x; }, setLen: (a, n) => { a.length = n; }, push: (a, x) => a.push(x),
+  };
+  const is = {
+    array: Array.isArray, string: x => typeof x === "string", number: x => typeof x === "number",
+    boolean: x => typeof x === "boolean", bigint: x => typeof x === "bigint",
+    null: x => x === null, undefined: x => x === undefined, function: x => typeof x === "function",
+  };
+  const str = {
+    len: s => s.length, code: (s, i) => s.charCodeAt(i), concat: (a, b) => a + b,
+    equals: (a, b) => a === b, indexOf: (s, q, i) => s.indexOf(q, i), slice: (s, a, b) => s.slice(a, b),
+  };
+  const runtime = {
+    objectGetProperty: (o, k) => Reflect.get(o, k),
+    objectGetOwn: (o, k) => Reflect.get(o, k),
+    objectHasProperty: (o, k) => Reflect.has(o, k),
+    objectOwnKeys: o => Object.keys(o),
+    reflectClassBase: () => undefined,
+    stringUtf8Length: s => Buffer.byteLength(s),
+    stringEncodeUtf8: (s, b) => b.write(s),
+    hostWrite() {},
+  };
+  const shared = {
+    "lith:internal:core": { arr, is, str, const: {}, bytes: { alloc: n => Buffer.alloc(n), store8: (b, i, v) => { b[i] = v; } }, f64: {}, big: {}, meta: {} },
+    "lith:internal:runtime": runtime,
+    "values/errors.js": { DOMException, Error, EvalError, RangeError, ReferenceError, SyntaxError, TypeError, URIError, __errorToString: String },
+    "values/object.js": {
+      __isModuleNamespace: () => false, __objAccessor: () => 0, __objClassName: () => "",
+      __objHas: (o, k) => Object.hasOwn(o, k), __objKeys: o => Object.keys(o),
+      __objSet: (o, k, v) => { o[k] = v; }, __objValue: (o, keys, i) => Reflect.get(o, keys[i]),
+      __rt_spreadSet() {},
+    },
+    "values/core.js": {
+      __arrayJoin: (a, sep) => a.join(sep), __className: () => "", __isPrimitive: () => false,
+      __rt_toString: String, __tagOf: o => Reflect.has(o, "@\x01toStringTag") ? String(Reflect.get(o, "@\x01toStringTag")) : "",
+      __toNumber: Number, __typedShown: () => null,
+    },
+    "values/util.js": {
+      __StrBuf: class { #s = ""; push(s) { this.#s += s; } finish() { return this.#s; } },
+      __strOfCode: c => String.fromCharCode(c),
+    },
+    "numbers/numconv.js": { __numberToString: String, parseFloat, parseInt },
+    "numbers/math.js": { Math$round: Math.round },
+    "text/cell-width.js": { __cellWidth: s => s.length },
+    "text/string.js": { String$padEnd: (s, n, p) => s.padEnd(n, p), String$padStart: (s, n, p) => s.padStart(n, p) },
+    "values/function.js": { Function$name: f => f.name },
+    "serialization/json.js": { stringifyWithGap: JSON.stringify },
+    "collections/collections.js": { Map, Set, __isMap: v => v instanceof Map, __isSet: v => v instanceof Set },
+    "binary/buffer.js": {
+      ArrayBuffer: { __stateOf: () => null }, DataView: { __stateOf: () => null },
+      SharedArrayBuffer: { __stateOf: () => null }, __TypedArray: { __stateOf: () => null }, __sharedAlias: x => x,
+    },
+    "binary/buffer-codec.js": { typedView: () => null },
+  };
+  const { Console$log } = load("text/console", shared);
+  const { structuredClone } = load("values/clone", shared);
+
+  const recordTraps = (fn) => {
+    const events = [];
+    const proxy = new Proxy({ a: 1 }, {
+      get(t, k, r) { events.push(`get:${String(k)}`); return Reflect.get(t, k, r); },
+      has(t, k) { events.push(`has:${String(k)}`); return Reflect.has(t, k); },
+      ownKeys(t) { events.push("ownKeys"); return Reflect.ownKeys(t); },
+      getOwnPropertyDescriptor(t, k) { events.push(`desc:${String(k)}`); return Reflect.getOwnPropertyDescriptor(t, k); },
+      getPrototypeOf(t) { events.push("proto"); return Reflect.getPrototypeOf(t); },
+    });
+    const out = fn(proxy);
+    return { events, out };
+  };
+
+  const logged = recordTraps(p => Console$log(p));
+  assert.deepEqual(logged.events, ["proto", "ownKeys", "desc:a", "has:@\x01toStringTag", "proto", "get:a"]);
+
+  const cloned = recordTraps(p => structuredClone(p));
+  assert.deepEqual(cloned.out, { a: 1 });
+  assert.deepEqual(cloned.events, ["proto", "proto", "proto", "proto", "proto", "ownKeys", "desc:a", "get:a"]);
+});

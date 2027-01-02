@@ -248,7 +248,7 @@ function stdLetRatchet() {
 
 /** packages/std/internal-system.d.ts is made of the runtime's archive, which this tier does not build. */
 function systemDeclarations() {
-  const { triple, libDir } = toolchain(), stale = existsSync(join(libDir, "manifest.json")) ? shardsProblem(libDir, archiveSources(root)) : `no runtime archive for ${triple}`;
+  const { triple, libDir } = toolchain(), stale = existsSync(join(libDir, "manifest.json")) ? shardsProblem(libDir, archiveSources(root), { lapis: true }) : `no runtime archive for ${triple}`;
   if (stale) return { ok: true, leftOut: `packages/std/internal-system.d.ts is not compared, ${stale}; node tools/lith-native.mjs build` };
   return node("tools/gen.mjs", "--only", "internal-system", "--check")();
 }

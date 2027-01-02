@@ -11,3 +11,9 @@ export const CloseHandle = $fn($lib0.getSymbol("CloseHandle"), {"arguments":["po
 export const SYSTEM_POWER_STATUS = { size: 12, align: 4, fields: { ACLineStatus: { offset: 0, size: 1, type: "uint8" }, BatteryFlag: { offset: 1, size: 1, type: "uint8" }, BatteryLifePercent: { offset: 2, size: 1, type: "uint8" }, SystemStatusFlag: { offset: 3, size: 1, type: "uint8" }, BatteryLifeTime: { offset: 4, size: 4, type: "uint32" }, BatteryFullLifeTime: { offset: 8, size: 4, type: "uint32" } } } as const;
 export const POWER_REQUEST_TYPE = { PowerRequestDisplayRequired: 0, PowerRequestSystemRequired: 1, PowerRequestAwayModeRequired: 2, PowerRequestExecutionRequired: 3 } as const;
 export const REASON_CONTEXT = { size: 32, align: 8, fields: { Version: { offset: 0, size: 4, type: "uint32" }, Flags: { offset: 4, size: 4, type: "uint32" }, Reason: { offset: 8, size: 24, type: "_Reason_e__Union" } } } as const;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

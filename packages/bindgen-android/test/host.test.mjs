@@ -22,33 +22,36 @@ function findAndroidHosts(dir, out = []) {
   return out;
 }
 
-test("androidHost matches both ./android-bridge.js and ../android-bridge.js imports across all host fixtures", async () => {
-  // 1. Verify every Android host's bridge import specifier matches endsWith("/android-bridge.js")
+test("androidHost matches context imports across all host fixtures", async () => {
+  // 1. Verify every Android host's context import specifier is handled by androidHost.
   const hosts = findAndroidHosts(PACKAGES_DIR);
-  const bridgeRe = /from\s+["']([^"']*android-bridge\.js)["']/g;
+  const specRe = /from\s+["'](@typelith\/bindgen-android\/context)["']/g;
   let checked = 0;
   for (const file of hosts) {
     const src = readFileSync(file, "utf8");
-    for (const match of src.matchAll(bridgeRe)) {
+    for (const match of src.matchAll(specRe)) {
       const spec = match[1];
-      assert.ok(spec.endsWith("/android-bridge.js"), `${file} imports ${spec}`);
+      assert.equal(spec, "@typelith/bindgen-android/context", `${file} imports ${spec}`);
       checked++;
     }
   }
-  assert.ok(checked >= 20, `expected >= 20 android-bridge.js imports, found ${checked}`);
+  assert.ok(checked >= 20, `expected >= 20 context imports, found ${checked}`);
 
-  // 2. Verify live resolution of ./android-bridge.js (clipboard) and ../android-bridge.js (device/power)
-  const { host: clip } = await androidHost(new URL("../../clipboard/src/host/android.ts?test=r2-bridge", import.meta.url), `
-    export const applicationContext = () => ({ getSystemService: () => ({ getPrimaryClipDescription: () => undefined, close() {} }) });
-    export const BitmapFactory = {}, Build_VERSION = {}, ByteArrayOutputStream = {}, ClipData = {}, ClipData_Item = {}, ClipboardManager = {}, LapisFileProvider = {}, PersistableBundle = {}, Uri = {};
+  // 2. Verify live resolution of @typelith/bindgen-android/context + ../gen/ (share) and ../../gen/ (device/power)
+  const { host: share } = await androidHost(new URL("../../share/src/host/android.ts?test=r2-bridge", import.meta.url), `
+    export class Context {}
+    export const application = () => ({});
+    export const ArrayList = {}, ClipData = {}, ClipData_Item = {}, Intent = {}, LapisFileProvider = {}, Uri = {}, FileOutputStream = {};
   `);
-  assert.equal(await clip.has("text"), false);
+  assert.equal(typeof share.share, "function");
 
   const { host: power } = await androidHost(new URL("../../device/src/host/power/android.ts?test=r2-bridge", import.meta.url), `
-    export const applicationContext = () => ({ getSystemService: () => undefined, registerReceiver: () => undefined });
-    export const BatteryManager = {}, Build_VERSION = {}, Intent = {}, IntentFilter = {}, LapisWindow = {}, Lith_android_content_BroadcastReceiver = {}, PowerManager = {};
+    export class Context {}
+    export const application = () => ({});
+    export const systemService = () => null;
+    export const Intent = {}, IntentFilter = {}, LapisWindow = {}, PowerManager = {};
   `);
-  assert.equal(typeof power.powerStatus, "function");
+  assert.equal(typeof power.status, "function");
 });
 
 test("abort ends the reading of a document whose provider does not answer, and releases it once", async () => {

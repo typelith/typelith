@@ -71,6 +71,10 @@ test("default hello is GUI-free and shard selection exposes the Lapis manifest",
     const missing = build("--lib", join(dir, "missing.a"));
     assert.equal(missing.status, 1, missing.stderr);
     assert.match(missing.stderr, /missing\.a/);
+    const cli = build("--lib", standard);
+    assert.equal(cli.status, 1, cli.stderr);
+    assert.match(cli.stderr, /command line programs.*toolchain with Lapis/);
+    assert.doesNotMatch(cli.stderr, /TS2307|Cannot find module|undefined reference/);
     const app = build();
     assert.equal(app.status, 0, app.stderr);
     assert.equal(execFileSync(output, { encoding: "utf8" }), "true\n");

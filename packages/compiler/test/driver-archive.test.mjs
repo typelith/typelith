@@ -73,7 +73,7 @@ describe("archive.ts: ar member headers and the manifest section", () => {
 
   it(`readLiblithManifest: runtime lines come only from the manifest section; without it, it errors and does not "find" one in the string pool`, () => {
     const decoyOnly = ar([{ name: "x.o", data: elf([{ name: ".rodata", data: enc(`${runtimeRow("x86_64-unknown-linux-gnu")}\n`) }]) }]);
-    assert.throws(() => readLiblithManifest(decoyOnly, "t.a"), /no runtime row/);
+    assert.throws(() => readLiblithManifest(decoyOnly, "t.a"), /has no runtime in it/);
     const good = ar([{ name: "rt.o", data: elf([{ name: ".lith_manifest", data: enc(`${runtimeRow("x86_64-unknown-linux-gnu")}\n{"k":"link","os":"linux","lib":"dl"}\n`) }]) }]);
     const m = readLiblithManifest(good, "t.a");
     assert.equal(m.pointerWidth, 64);

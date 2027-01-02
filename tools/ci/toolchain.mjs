@@ -40,7 +40,7 @@ function adopt(directory, components) {
     cpSync(join(from, shards), dest, { recursive: true });
     singleArchive(dest); // a release has the shards alone
     const files = readdirSync(dest, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => relative(dest, join(entry.parentPath, entry.name)));
-    stampShards(dest, "published", {}, files, archiveSources(ROOT));
+    stampShards(dest, "published", {}, files, archiveSources(ROOT), { lapis: true });
   }
   if (components.includes("lith")) {
     // a published compiler is a release build, and the stamp says so

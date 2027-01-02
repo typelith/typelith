@@ -1,7 +1,7 @@
-import { createSigningKey, deleteSigningKey, getSigningKey, sign, PlatformError } from "@lapisui/keychain/signing";
+import { createKey, removeKey, getKey, sign, PlatformError } from "@lapisui/keychain/signing";
 
 export async function roundTrip(id: string, create: boolean): Promise<string> {
-  const key = create ? await createSigningKey(id) : await getSigningKey(id);
+  const key = create ? await createKey(id) : await getKey(id);
   if (!key || key.publicKey.length !== 65 || key.publicKey[0] !== 4) throw new Error("invalid public point");
   const verifyKey = await crypto.subtle.importKey("raw", key.publicKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
   const message = Uint8Array.of(99, 0, 1, 128, 255).subarray(1);
@@ -18,9 +18,9 @@ export async function concurrent(id: string): Promise<string> {
 }
 
 export async function remove(id: string): Promise<string> {
-  await deleteSigningKey(id);
-  await deleteSigningKey(id);
-  if (await getSigningKey(id) !== null) throw new Error("key not deleted");
+  await removeKey(id);
+  await removeKey(id);
+  if (await getKey(id) !== null) throw new Error("key not deleted");
   try { await sign(id, Uint8Array.of(1)); }
   catch (error) { if (error instanceof PlatformError) return error.code; throw error; }
   throw new Error("signed without a key");

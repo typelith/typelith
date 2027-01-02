@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { writeFileAtomicSync } from '../../packages/host-node/src/atomic-file.mjs';
 
 const self = fileURLToPath(import.meta.url);
@@ -46,7 +46,7 @@ export function runNodeFiles(root, files, { workers, env = {}, limitMs = FILE_LI
   }
   const times = startTimes(root);
   const r = spawnSync(process.execPath, ['--no-warnings',
-    '--import', join(root, 'packages/host-node/src/ts-loader.mjs'), '--import', join(root, 'tools/gates/test-process.mjs'),
+    '--import', pathToFileURL(join(root, 'packages/host-node/src/ts-loader.mjs')).href, '--import', pathToFileURL(join(root, 'tools/gates/test-process.mjs')).href,
     self, String(workers), ...(pattern ? [pattern] : [])], { cwd: root, stdio: 'inherit',
     env: { ...process.env, ...env, LITH_GATE_TEST_FILES: JSON.stringify(longestFirst(files.map(normalize), times)), LITH_GATE_TEST_COST: dir.path, LITH_GATE_TEST_LIMIT_MS: String(limitMs) } });
   const summary = join(dir.path, 'summary');

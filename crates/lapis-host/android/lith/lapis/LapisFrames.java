@@ -6,10 +6,10 @@ import android.media.Image;
 import java.nio.ByteBuffer;
 
 /** Shared by the two optional producers. Direct slices borrow the image until showFrame returns. */
-final class LapisFrames {
-    static native int createSlot();
-    static native void releaseSlot(int slot);
-    static native boolean visible(int slot);
+public final class LapisFrames {
+    public static native int createSlot();
+    public static native void releaseSlot(int slot);
+    public static native boolean visible(int slot);
     private static native boolean showFrame(int slot, ByteBuffer y, ByteBuffer u, ByteBuffer v, int width, int height,
             int yStride, int yStep, int colorStride, int colorStep, int turns, boolean mirror, int matrix, boolean full);
 
@@ -21,7 +21,7 @@ final class LapisFrames {
         return b.slice();
     }
 
-    static boolean show(int slot, Image image, int turns, boolean mirror, int matrix, boolean full) {
+    public static boolean show(int slot, Image image, int turns, boolean mirror, int matrix, boolean full) {
         boolean p010 = image.getFormat() == ImageFormat.YCBCR_P010;
         Image.Plane[] p = image.getPlanes();
         Rect r = image.getCropRect();

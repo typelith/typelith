@@ -47,10 +47,16 @@ export async function assetObjects(host: CliHost, tc: Toolchain, dir: string, as
   const rows: string[] = [];
   const data: string[] = [];
   const dirs = new Map<string, Set<string>>();
-  const entries = (dir: string): Set<string> => {
+  const entries = (dir: string, asset: string): Set<string> => {
     let names = dirs.get(dir);
     if (names === undefined) {
-      names = new Set(host.assetDirectory(dir));
+      try {
+        names = new Set(host.assetDirectory(dir));
+      } catch (error) {
+        const code = (error as { code?: string } | null)?.code;
+        if (code !== "EACCES" && code !== "EPERM") throw error;
+        throw new Error(`Cannot verify the case of asset '${asset}' because the compiler cannot list '${dir}'. Grant read permission on that directory (${code}).`, { cause: error });
+      }
       dirs.set(dir, names);
     }
     return names;
@@ -63,13 +69,13 @@ export async function assetObjects(host: CliHost, tc: Toolchain, dir: string, as
     const base = isPathUnderDir(root, path) ? posixNormalize(root)
       : parent === posixNormalize(dir) ? parent : nearestPackageDir(host.frontendFs, parent) ?? parent;
     for (let part = path; part !== base; part = posixDirname(part)) {
-      if (!entries(posixDirname(part)).has(posixBasename(part))) {
+      if (!entries(posixDirname(part), path).has(posixBasename(part))) {
         throw new Error("Missing or incorrectly cased asset path: " + part);
       }
     }
     const seen = new Set<string>();
     for (const item of candidates(path)) {
-      if (!entries(parent).has(posixBasename(item.path))) continue;
+      if (!entries(parent, path).has(posixBasename(item.path))) continue;
       const key = String(item.density) + String(item.dark);
       if (seen.has(key)) throw new Error("Duplicate asset variant: " + item.path);
       seen.add(key);

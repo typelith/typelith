@@ -21,9 +21,11 @@ $bmp = New-Object Drawing.Bitmap 32, 32
 $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::FromArgb(255, 30, 144, 255)); $g.Dispose()
 $bmp.Save($png, [Drawing.Imaging.ImageFormat]::Png)
 $tip = 'lith-capw1-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+# Windows 11 24H2 names an icon whose tooltip has changed by its first tooltip and the present one; it does so with any program's icon.
 function Find-Icon($name = $tip) {
   $root = [Windows.Automation.AutomationElement]::RootElement
-  $cond = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $name)
+  $named = foreach ($n in $name, "$tip $name") { New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $n) }
+  $cond = New-Object Windows.Automation.OrCondition($named)
   $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $cond)
 }
 $out = Join-Path $dir 'tray.out'
@@ -116,7 +118,6 @@ for (const mode of ["dev", "release"]) {
     assert.deepEqual(events.filter(e => e.type === "menu-item").map(e => e.id), ["pick-me", "second"], "the first menu's item, then the updated menu's:\n" + r.stdout);
     assert.ok(lines.includes("truth-updated True True"), "the icon changed its tooltip in place:\n" + r.stdout);
     assert.ok(lines.includes("update title UNSUPPORTED_OPTION"), r.stdout);
-    assert.ok(lines.includes("setTitle UNSUPPORTED_OPTION"), r.stdout);
     assert.ok(lines.includes("removed"), r.stdout);
     assert.ok(lines.includes("truth-gone True"), r.stdout);
     assert.equal(lines.at(-1), "error UNSUPPORTED_OPTION", "a title option is refused");

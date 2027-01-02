@@ -21,5 +21,5 @@ await temporary(async ref => {
   try {
     if (!bytes || bytes.length !== 2 || bytes[0] !== 1 || bytes[1] !== 2) throw new Error("bytes mismatch");
   } finally { bytes?.fill(0); }
-  await bio.deleteItem("account");
+  await bio.remove("account");
 });

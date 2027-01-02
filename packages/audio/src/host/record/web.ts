@@ -6,11 +6,24 @@ import { openPcmStream } from "./unimplemented.js";
 // MediaRecorder cannot provide the native real-time SPSC guarantees.
 export { openPcmStream };
 
-export async function microphonePermission() {
-  if (!globalThis.navigator?.permissions?.query) unsupported();
-  try { return (await navigator.permissions.query({ name: "microphone" })).state; }
-  catch (error) { throw webError(error); }
-}
+export const permission: typeof Contract.permission = {
+  async get() {
+    if (!globalThis.navigator?.permissions?.query) unsupported();
+    try { return (await navigator.permissions.query({ name: "microphone" })).state; }
+    catch (error) { throw webError(error); }
+  },
+  async request() {
+    if (!globalThis.navigator?.mediaDevices?.getUserMedia) unsupported();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop());
+      return "granted";
+    } catch (error) {
+      if (error instanceof Error && (error.name === "NotAllowedError" || error.name === "SecurityError")) return "denied";
+      throw webError(error);
+    }
+  },
+};
 
 export async function record(options?: { mimeType?: string }): Promise<Contract.Recorder> {
   if (!globalThis.navigator?.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) unsupported();
@@ -61,6 +74,6 @@ export async function record(options?: { mimeType?: string }): Promise<Contract.
   } catch (error) { release(); throw webError(error); }
 }
 
-microphonePermission satisfies typeof Contract.microphonePermission;
+permission satisfies typeof Contract.permission;
 record satisfies typeof Contract.record;
 openPcmStream satisfies typeof Contract.openPcmStream;

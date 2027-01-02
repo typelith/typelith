@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Regenerates src/gen/android-record.{gen,jni.gen}.ts of @lapisui/audio/record (module audio_record_android):
-# Isolated RECORD_AUDIO permission + MediaRecorder streaming Source.
+# Regenerates src/gen/android-record.gen.ts of @lapisui/audio/record over `jni` of `lith:ffi`:
+# Isolated RECORD_AUDIO permission + framework MediaRecorder (no handwritten Java).
 # See packages/bindgen-android/bindgen/gen-module.sh. Usage: gen-record.sh [<dest dir>]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pkg=$here/../..
-exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --module audio_record_android --name android-record ${1:+--dest "$1"} \
-  --require permissions=android.permission.RECORD_AUDIO \
-  --classes 'lith/lapis/LapisContext lith/lapis/LapisHost lith/lapis/LapisHost$PermissionResultCallback lith/lapis/LapisAudio lith/lapis/LapisAudio$StopRecordCallback android/content/Context' -- \
-  --roots LapisContext,LapisHost,LapisAudio,Context \
-  --members LapisHost=requestRuntimePermissions,permissionAsked \
-  --members LapisAudio=startRecording,stopRecording,discardRecording,readFileChunk \
-  --members Context=checkSelfPermission
+exec bash "$pkg/../bindgen-android/bindgen/gen-module.sh" --pkg "$pkg" --name android-record ${1:+--dest "$1"} \
+  --classes 'android/media/MediaRecorder android/media/MediaRecorder$AudioSource android/media/MediaRecorder$OutputFormat android/media/MediaRecorder$AudioEncoder' -- \
+  --roots 'MediaRecorder,MediaRecorder$AudioSource,MediaRecorder$OutputFormat,MediaRecorder$AudioEncoder' \
+  --members 'MediaRecorder=<init>()V,setAudioSource,setOutputFormat,setAudioEncoder,setAudioSamplingRate,setAudioEncodingBitRate,setOutputFile(Ljava/lang/String;)V,prepare,start,stop,release' \
+  --members 'MediaRecorder$AudioSource'=MIC \
+  --members 'MediaRecorder$OutputFormat'=MPEG_4,THREE_GPP,OGG \
+  --members 'MediaRecorder$AudioEncoder'=AAC,AMR_NB,OPUS \
+  --pool 'MediaRecorder=prepare,start,stop,release'

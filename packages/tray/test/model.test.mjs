@@ -2,18 +2,10 @@
 // to the icon's thread on Windows. The trays themselves: linux.test.mjs, windows.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
+import "../../lapis-capability-types/test/support/dbus-shim.mjs";
+import { decodeUpdate, encodeUpdate } from "../src/host/windows-tray-protocol.ts";
 
-// linux-menu.ts writes through @typelith/bindgen-dbus, whose index binds native modules that exist only inside a lith build; its wire format does not.
-const wire = new URL("../../bindgen-dbus/src/wire.ts", import.meta.url).href;
-registerHooks({
-  resolve(specifier, context, next) {
-    if (specifier === "@typelith/bindgen-dbus" && context.parentURL?.includes("/tray/src/host/")) return { url: "data:text/javascript," + encodeURIComponent(`export * from ${JSON.stringify(wire)}; export class DBusError extends Error {}`), shortCircuit: true };
-    return next(specifier, context);
-  },
-});
 const { MenuModel } = await import("../src/host/linux-menu.ts");
-const { decodeUpdate, encodeUpdate } = await import("../src/host/windows-tray-protocol.ts");
 
 test("a menu item keeps its number across updates and no number is used twice", () => {
   const menu = new MenuModel(() => {});

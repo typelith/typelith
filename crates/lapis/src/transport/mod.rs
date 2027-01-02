@@ -111,6 +111,7 @@ impl Transport {
             height: c.height,
             mode: c.mode,
             clear_color: c.clear_color,
+            custom_title_bar: c.custom_title_bar,
         }
     }
 }
@@ -131,6 +132,7 @@ pub struct Side {
     pub height: u32,
     pub mode: u32,
     pub clear_color: u32,
+    pub custom_title_bar: bool,
 }
 
 impl Side {

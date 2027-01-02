@@ -3,6 +3,6 @@ import { PlatformError } from "@lapisui/capability-types";
 
 async function reject(): Promise<never> { throw new PlatformError("NOT_IMPLEMENTED"); }
 
-export const canScheduleExactAlarms: typeof Contract.canScheduleExactAlarms = reject;
-export const scheduleExact: typeof Contract.scheduleExact = reject;
-export const cancelExact: typeof Contract.cancelExact = reject;
+export const available: typeof Contract.available = reject;
+export const schedule: typeof Contract.schedule = reject;
+export const cancel: typeof Contract.cancel = reject;

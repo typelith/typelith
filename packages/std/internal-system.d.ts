@@ -7,6 +7,12 @@ declare module "lith:internal:system" {
     error: number;
   }
   function __project$Base64Decode(v0: ArrayBuffer, v1: number, v2: number): Base64Decode;
+  export type BusEvent = {
+    kind: number;
+    ticket: number;
+    call: number;
+  }
+  function __project$BusEvent(v0: number, v1: number, v2: number): BusEvent;
   export type CalendarDate = {
     valid: boolean;
     era?: string;
@@ -119,6 +125,69 @@ declare module "lith:internal:system" {
     static packTar(path: string, gzip: boolean): ReadableStream<Uint8Array>;
     static unpackTar(path: string, gzip: boolean): WritableStream<Uint8Array>;
   }
+  export class BusConnection {
+    private constructor();
+    call(destination: string, path: string, interface: string, member: string, values: BusValues, no_reply: boolean, timeout_ms: number): Promise<BusMessage>;
+    close(): void;
+    closed(): boolean;
+    static open(address: string): Promise<BusConnection>;
+    static sessionAddress(): string;
+    static systemAddress(): string;
+    uniqueName(): string;
+  }
+  export class BusFd {
+    private constructor();
+    close(): void;
+    static duplicate(number: number): BusFd;
+    number(): number;
+    static pipe(): Array<BusFd>;
+    read(max: number): Promise<Uint8Array>;
+    write(data: (ArrayBuffer | Uint8Array)): Promise<void>;
+  }
+  export class BusInbox {
+    private constructor();
+    answer(call: number, values: BusValues): void;
+    close(): void;
+    declare(path: string, name: string, methods: Array<string>, properties: Array<string>, signals: Array<string>): void;
+    emit(path: string, interface: string, name: string, values: BusValues): void;
+    static open(connection: BusConnection, events: (value: BusEvent) => void): BusInbox;
+    refuse(call: number, name: string, message: string): void;
+    setProperty(path: string, interface: string, name: string, value: BusValues, announce: boolean): void;
+    take(ticket: number): BusMessage;
+    withdraw(path: string, interface: string): void;
+  }
+  export class BusMessage {
+    private constructor();
+    boolean(): boolean;
+    bytes(): Uint8Array;
+    copy(): BusMessage;
+    count(): number;
+    errorName(): (string | undefined);
+    fd(): BusFd;
+    int64(): bigint;
+    interface(): string;
+    member(): string;
+    number(): number;
+    path(): string;
+    sender(): string;
+    signature(): string;
+    string(): string;
+    uint64(): bigint;
+  }
+  export class BusValues {
+    array(element: string, count: number): void;
+    boolean(value: boolean): void;
+    bytes(value: (ArrayBuffer | Uint8Array)): void;
+    dictionary(key: string, value: string, count: number): void;
+    fd(fd: BusFd): void;
+    int64(value: bigint): void;
+    constructor();
+    number(code: string, value: number): boolean;
+    string(code: string, value: string): boolean;
+    structure(count: number): void;
+    uint64(value: bigint): void;
+    variant(): void;
+  }
   export class ChildProcess {
     private constructor();
     processId(): number;
@@ -131,16 +200,106 @@ declare module "lith:internal:system" {
     takeStandardOutput(): ReadableStream<Uint8Array>;
     writeChannel(data: Uint8Array): void;
   }
-  export class Cipher {
-    private constructor();
-    open(key: (ArrayBuffer | Uint8Array), nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
-    seal(key: (ArrayBuffer | Uint8Array), nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
-  }
   export class CipherKey {
     private constructor();
     open(nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
     seal(nonce: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), aad: (ArrayBuffer | Uint8Array)): Uint8Array;
     secret(): Uint8Array;
+  }
+  export class ComCall {
+    private constructor();
+    answer(result: ComValues): void;
+    id(): number;
+    method(): number;
+    throw(code: number, text: string): void;
+    values(): ComValues;
+  }
+  export class ComFunctions {
+    add(name: string, slot: number, parameters: ComTypes, result: ComType, direct: boolean, patience: number, otherwise: ComValues): void;
+    constructor();
+  }
+  export class ComHandler {
+    private constructor();
+    close(): void;
+    id(): number;
+    object(): (ComObject | undefined);
+  }
+  export class ComInbox {
+    private constructor();
+    delegate(of: ComType, functions: ComFunctions): ComHandler;
+    implement(of: ComType, functions: ComFunctions): ComHandler;
+    implementEntries(of: ComInterface, functions: ComFunctions): ComHandler;
+    keepRunning(keep: boolean): void;
+    static open(receive: (value: number) => void): ComInbox;
+    take(ticket: number): (ComCall | undefined);
+  }
+  export class ComInterface {
+    private constructor();
+    extends(other: ComInterface): void;
+    static of(name: string, id: string): ComInterface;
+  }
+  export class ComMember {
+    private constructor();
+    call(values: ComValues, receive: unknown): void;
+    callElsewhere(values: ComValues, main: boolean): Promise<ComValues>;
+    static entry(of: ComInterface, slot: number, parameters: ComTypes, result: ComType, direct: boolean): ComMember;
+    static named(owner: ComType, name: string, parameters: ComTypes, result: ComType, kind: number): ComMember;
+  }
+  export class ComObject {
+    private constructor();
+    address(): bigint;
+    static at(address: bigint, owned: boolean, of: ComType): (ComObject | undefined);
+    cancel(main: boolean): Promise<ComValues>;
+    className(): string;
+    close(): void;
+    convert(of: ComType, values: ComValues, receive: unknown): void;
+    convertElsewhere(of: ComType, main: boolean): Promise<ComValues>;
+    static create(clsid: string, context: number, of: ComInterface, values: ComValues, receive: unknown): void;
+    static createElsewhere(clsid: string, context: number, of: ComInterface, main: boolean): Promise<ComValues>;
+    finish(of: ComType, main: boolean): Promise<ComValues>;
+    isSame(other: ComObject): boolean;
+    static make(values: ComValues, of: ComType): ComObject;
+    progress(of: ComType, handler: ComObject, main: boolean): Promise<ComValues>;
+    text(values: ComValues, receive: unknown): void;
+  }
+  export class ComType {
+    private constructor();
+    static array(of: ComType): ComType;
+    static delegate(of: ComType, parameters: ComTypes, result: ComType): ComType;
+    static enumeration(name: string): ComType;
+    exists(): boolean;
+    static generic(name: string, of: ComTypes): ComType;
+    static interface(of: ComInterface): ComType;
+    static named(name: string): ComType;
+    static plain(number: number): ComType;
+    static pointer(of: ComType, out: boolean, size: number): ComType;
+    static scalar(number: number): ComType;
+    static structure(name: string, fields: ComTypes): ComType;
+  }
+  export class ComTypes {
+    add(name: string, of: ComType): void;
+    constructor();
+  }
+  export class ComValues {
+    boolean(): boolean;
+    bytes(): Uint8Array;
+    failed(): boolean;
+    kind(): number;
+    list(): number;
+    long(): bigint;
+    constructor();
+    number(): number;
+    object(): ComObject;
+    putBoolean(value: boolean): void;
+    putBytes(value: (ArrayBuffer | Uint8Array)): void;
+    putList(count: number): void;
+    putLong(value: bigint): void;
+    putNull(): void;
+    putNumber(value: number): void;
+    putObject(object: ComObject): void;
+    putText(value: string): void;
+    takeNull(): boolean;
+    text(): string;
   }
   export class Compress {
     private constructor();
@@ -168,11 +327,20 @@ declare module "lith:internal:system" {
   }
   export class Crypto {
     private constructor();
-    static aes128Gcm(): Cipher;
-    static aes256Gcm(): Cipher;
-    static chacha20Poly1305(): Cipher;
-    static ed25519(): SigningAlgorithm;
-    static p256(): SigningAlgorithm;
+    static aes128GcmOpen(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static aes128GcmSeal(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static aes256GcmOpen(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static aes256GcmSeal(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static chacha20Poly1305Open(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static chacha20Poly1305Seal(key: SecretKey, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
+    static ed25519Generate(): SecretKey;
+    static ed25519PublicKey(key: SecretKey): Uint8Array;
+    static ed25519Sign(key: SecretKey, data: Uint8Array): Uint8Array;
+    static ed25519Verify(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    static p256Generate(): SecretKey;
+    static p256PublicKey(key: SecretKey): Uint8Array;
+    static p256Sign(key: SecretKey, data: Uint8Array): Uint8Array;
+    static p256Verify(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
     static randomBytes(length: number): Uint8Array;
     static sha1(): HashAlgorithm;
     static sha256(): HashAlgorithm;
@@ -216,7 +384,8 @@ declare module "lith:internal:system" {
   }
   export class EphemeralKey {
     private constructor();
-    agree(peer: (ArrayBuffer | Uint8Array)): Uint8Array;
+    agree(peer: (ArrayBuffer | Uint8Array)): SecretKey;
+    close(): void;
     publicKey(): Uint8Array;
   }
   export class FileDescriptor {
@@ -282,9 +451,12 @@ declare module "lith:internal:system" {
   export class HashAlgorithm {
     private constructor();
     hash(data: (ArrayBuffer | Uint8Array)): Uint8Array;
-    hkdf(key: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): Uint8Array;
+    hkdf(key: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), info: (ArrayBuffer | Uint8Array), length: number): SecretKey;
+    hkdfSecret(key: SecretKey, salt: Uint8Array, info: Uint8Array, length: number): SecretKey;
     hmac(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array)): Uint8Array;
-    pbkdf2(password: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), iterations: number, length: number): Uint8Array;
+    hmacSecret(key: SecretKey, data: Uint8Array): Uint8Array;
+    pbkdf2(password: (ArrayBuffer | Uint8Array), salt: (ArrayBuffer | Uint8Array), iterations: number, length: number): SecretKey;
+    pbkdf2Secret(password: SecretKey, salt: Uint8Array, iterations: number, length: number): SecretKey;
     start(): HashState;
   }
   export class HashState {
@@ -375,6 +547,78 @@ declare module "lith:internal:system" {
     readonly id: number;
     writable(): (WritableStream<Uint8Array> | undefined);
   }
+  export class JniCall {
+    private constructor();
+    answer(result: JniValues): void;
+    method(): number;
+    object(): number;
+    throw(exception: JniObject): void;
+    values(): JniValues;
+  }
+  export class JniCallback {
+    private constructor();
+    close(): void;
+    id(): number;
+    implement(of: JniClass, failed: JniValues): (JniObject | undefined);
+    object(): JniObject;
+  }
+  export class JniClass {
+    private constructor();
+    static define(name: string, bytes: (ArrayBuffer | Uint8Array), failed: JniValues): (JniClass | undefined);
+    static find(name: string, failed: JniValues): (JniClass | undefined);
+    member(name: string, descriptor: string, kind: number, failed: JniValues): (JniValues | undefined);
+    object(): JniObject;
+  }
+  export class JniFunctions {
+    add(name: string, descriptor: string, patience: number, otherwise: JniValues): void;
+    constructor();
+  }
+  export class JniInbox {
+    private constructor();
+    handler(of: JniClass, functions: JniFunctions, extend: boolean, failed: JniValues): (JniCallback | undefined);
+    keepRunning(keep: boolean): void;
+    static open(class_file: (ArrayBuffer | Uint8Array), receive: (value: number) => void, failed: JniValues): (JniInbox | undefined);
+    take(ticket: number): (JniCall | undefined);
+  }
+  export class JniObject {
+    private constructor();
+    className(): string;
+    close(): void;
+    convert(descriptor: string): JniValues;
+    exception(): JniValues;
+    isSame(other: JniObject): boolean;
+    static make(values: JniValues, descriptor: string): JniObject;
+  }
+  export class JniValues {
+    another(): JniValues;
+    boolean(): boolean;
+    call(receive: unknown): void;
+    callAlone(): boolean;
+    callElsewhere(main: boolean): Promise<JniValues>;
+    clear(): void;
+    elements(): Uint8Array;
+    list(): number;
+    long(): bigint;
+    constructor();
+    number(): number;
+    object(): JniObject;
+    putBoolean(value: boolean): void;
+    putElements(value: (ArrayBuffer | Uint8Array)): void;
+    putList(count: number): void;
+    putLong(value: bigint): void;
+    putNull(): void;
+    putNumber(value: number): void;
+    putObject(object: JniObject): void;
+    putText(value: string): void;
+    takeNull(): boolean;
+    text(): string;
+    threw(): boolean;
+  }
+  export class JniVm {
+    private constructor();
+    static running(): boolean;
+    static start(home: string, class_path: Array<string>, options: Array<string>): void;
+  }
   export class LegacyDecoder {
     private constructor();
     decode(data: (ArrayBuffer | Uint8Array), stream: boolean): (string | undefined);
@@ -394,6 +638,119 @@ declare module "lith:internal:system" {
     static openUdpSocket(has_local: boolean, local_host: string, local_port: number, has_remote: boolean, remote_host: string, remote_port: number, dns_transports: Array<string>, dns_hosts: Array<string>, dns_ports: Array<number>, dns_sni: Array<string>, dns_cas: Array<string>): Promise<UdpSocketHandle>;
     static resolveDns(name: string, record_type: string, transports: Array<string>, hosts: Array<string>, ports: Array<number>, server_names: Array<string>, cas: Array<string>, timeout_ms: number): Promise<DnsResult>;
     static upgradeTlsSocket(read_id: number, write_id: number, server_name: string, alpn: Array<string>, ca: string): Promise<SocketConnection>;
+  }
+  export class ObjcCall {
+    private constructor();
+    answer(result: ObjcValues): void;
+    id(): number;
+    method(): number;
+    throw(error: ObjcValues): void;
+    values(): ObjcValues;
+  }
+  export class ObjcCallable {
+    private constructor();
+    call(block: ObjcObject, values: ObjcValues, receive: unknown): void;
+    callElsewhere(block: ObjcObject, values: ObjcValues, main: boolean): Promise<ObjcValues>;
+    static of(parameters: ObjcTypes, result: ObjcType): ObjcCallable;
+  }
+  export class ObjcClass {
+    private constructor();
+    accessor(property: string, fixed: boolean, set: boolean): string;
+    static exists(name: string): boolean;
+    static find(name: string): ObjcClass;
+    member(selector: string, parameters: ObjcTypes, result: ObjcType, kind: number): ObjcMember;
+    object(): ObjcObject;
+  }
+  export class ObjcFunctions {
+    add(selector: string, parameters: ObjcTypes, result: ObjcType, patience: number, otherwise: ObjcValues): void;
+    constructor();
+  }
+  export class ObjcHandler {
+    private constructor();
+    class(): (ObjcClass | undefined);
+    close(): void;
+    id(): number;
+    object(): (ObjcObject | undefined);
+  }
+  export class ObjcInbox {
+    private constructor();
+    block(functions: ObjcFunctions): ObjcHandler;
+    extend(parent: ObjcClass, name: string, protocols: ObjcProtocols, functions: ObjcFunctions): ObjcHandler;
+    implement(protocols: ObjcProtocols, functions: ObjcFunctions): ObjcHandler;
+    keepRunning(keep: boolean): void;
+    static open(receive: (value: number) => void): ObjcInbox;
+    take(ticket: number): (ObjcCall | undefined);
+  }
+  export class ObjcMember {
+    private constructor();
+    call(values: ObjcValues, receive: unknown): void;
+    callElsewhere(values: ObjcValues, main: boolean): Promise<ObjcValues>;
+    static function(name: string, parameters: ObjcTypes, result: ObjcType, owned: boolean): ObjcMember;
+    static ofProtocol(owner: string, selector: string, parameters: ObjcTypes, result: ObjcType): ObjcMember;
+  }
+  export class ObjcObject {
+    private constructor();
+    address(): bigint;
+    static at(address: bigint, owned: boolean): (ObjcObject | undefined);
+    className(): string;
+    close(): void;
+    convert(of: ObjcType): ObjcValues;
+    description(): ObjcValues;
+    isSame(other: ObjcObject): boolean;
+    static make(values: ObjcValues, of: ObjcType): ObjcObject;
+    responds(selector: string): boolean;
+  }
+  export class ObjcProtocol {
+    private constructor();
+    static find(name: string): (ObjcProtocol | undefined);
+  }
+  export class ObjcProtocols {
+    add(protocol: ObjcProtocol): void;
+    constructor();
+  }
+  export class ObjcRuntime {
+    private constructor();
+    static constant(name: string, of: ObjcType): ObjcValues;
+    static load(name: string): void;
+  }
+  export class ObjcType {
+    private constructor();
+    static array(of: ObjcType): ObjcType;
+    static block(parameters: ObjcTypes, result: ObjcType): ObjcType;
+    static dictionary(key: ObjcType, value: ObjcType): ObjcType;
+    static object(name: string): ObjcType;
+    static out(of: ObjcType): ObjcType;
+    static plain(number: number): ObjcType;
+    static scalar(number: number): ObjcType;
+    static set(of: ObjcType): ObjcType;
+    static structure(fields: ObjcTypes): ObjcType;
+  }
+  export class ObjcTypes {
+    add(of: ObjcType): void;
+    constructor();
+  }
+  export class ObjcValues {
+    boolean(): boolean;
+    bytes(): Uint8Array;
+    failed(): number;
+    kind(): number;
+    list(): number;
+    long(): bigint;
+    constructor();
+    number(): number;
+    object(): ObjcObject;
+    putBoolean(value: boolean): void;
+    putBytes(value: (ArrayBuffer | Uint8Array)): void;
+    putList(count: number): void;
+    putLong(value: bigint): void;
+    putNull(): void;
+    putNumber(value: number): void;
+    putObject(object: ObjcObject): void;
+    putText(value: string): void;
+    putUnsigned(value: bigint): void;
+    takeNull(): boolean;
+    text(): string;
+    unsigned(): bigint;
   }
   export class Os {
     private constructor();
@@ -465,12 +822,15 @@ declare module "lith:internal:system" {
     takeInput(): WritableStream<Uint8Array>;
     takeOutput(): ReadableStream<Uint8Array>;
   }
-  export class SigningAlgorithm {
+  export class SecretKey {
     private constructor();
-    generate(): Uint8Array;
-    publicKey(key: (ArrayBuffer | Uint8Array)): Uint8Array;
-    sign(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array)): Uint8Array;
-    verify(key: (ArrayBuffer | Uint8Array), data: (ArrayBuffer | Uint8Array), signature: (ArrayBuffer | Uint8Array)): boolean;
+    byteLength(): number;
+    close(): void;
+    equals(other: SecretKey): boolean;
+    exportBytes(): Uint8Array;
+    static fromBytes(bytes: Uint8Array): SecretKey;
+    static generate(length: number): SecretKey;
+    length(): number;
   }
   export class SocketConnection {
     private constructor();

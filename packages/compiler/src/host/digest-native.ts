@@ -4,7 +4,3 @@ import { hash, toHex } from "lith:crypto";
 export function sha256Hex(data: Uint8Array): string {
   return toHex(hash("SHA-256", data));
 }
-
-export function sha1(data: Uint8Array): Uint8Array {
-  return hash("SHA-1", data);
-}

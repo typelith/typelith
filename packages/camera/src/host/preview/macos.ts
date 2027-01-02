@@ -3,16 +3,18 @@ import { showExternalTexture } from "@lapisui/core/external-runtime";
 import type * as Contract from "../../preview-contract.d.ts";
 import { MacSession } from "../macos.js";
 
-export const showPreview: typeof Contract.showPreview = (session, element) => {
+export const show: typeof Contract.show = (session, element) => {
   const camera = MacSession.from(session).camera;
   const ticket = camera.preview();
   try {
     const hide = showExternalTexture(element, ticket);
     let hidden = false;
-    return () => {
-      if (hidden) return;
-      hidden = true;
-      try { hide(); } finally { camera.detach(ticket); }
+    return {
+      [Symbol.dispose]() {
+        if (hidden) return;
+        hidden = true;
+        try { hide(); } finally { camera.detach(ticket); }
+      },
     };
   } catch (e) {
     camera.detach(ticket);

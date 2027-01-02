@@ -18,7 +18,7 @@ import { inlinePool } from "../workers/worker-tasks.ts";
 import { nativeRequirements, type NativeRequirements } from "../project/app-modules.ts";
 import { buildSwift } from "../toolchain/swift.ts";
 import { FfiSurface } from "../commands/surface.ts";
-import { linkShards, runtimeLibraries, objectReferences, selectShards, rustTriple, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "../project/prefix.ts";
+import { linkShards, runtimeLibraries, objectReferences, rustTriple, prefixTarget, readLiblithManifest, resolveToolchain, type LiblithManifest, type Toolchain, type ToolchainOverrides } from "../project/prefix.ts";
 import { intlDataProvider, type IntlDataProvider } from "../project/intl-data.ts";
 import { evalCompiler } from "../inspector/eval-jit.ts";
 import { encodePacket } from "../../host/cdp.ts";
@@ -28,7 +28,7 @@ import { defaultEndpoint } from "../inspector/endpoint.ts";
 import { fileUrl } from "../inspector/source.ts";
 import { assetObjects, assetPaths } from "../project/assets.ts";
 import { programLicenses, readsLicenses, withLicenses } from "../packaging/licenses.ts";
-import { classifyWatchRestart, HOT_ACK_TIMEOUT_MS, HotConnection, HotImageState, type HotPlanResult } from "./watch.ts";
+import { classifyWatchRestart, HOT_ACK_TIMEOUT_MS, HotConnection, HotImageState, SHARD_RESTART, type HotPlanResult } from "./watch.ts";
 import { str, type Parsed } from "../commands/build-args.ts";
 import { UsageError } from "../commands/args.ts";
 import { stopProgram } from "./stop-program.ts";
@@ -124,6 +124,8 @@ async function watchLoop(
   let session = ctx.session;
   let fe: FrontendSuccessOutput = ctx.fe;
   const targetFile = target.kind === "entry" ? target.entry : target.tsconfig;
+  // The project's own runtime, as this session read it
+  const archive = overrides.liblith, archiveHash = archive === undefined ? undefined : host.fileSha256(archive);
   let child: RunningProgram | undefined;
   let end: ProgramEnd = {};
   let gateway: InspectorGateway | undefined;
@@ -230,12 +232,9 @@ async function watchLoop(
       absent: reads.absent,
     });
     const parts: string[] = [];
-    for (const k of ["frameworks", "importLibraries", "swiftModules", "swiftSources"]) {
-      const vals = needs.get(k);
-      if (vals !== undefined && vals.length > 0) parts.push(k, String(vals.length), ...vals);
-    }
+    for (const [kind, values] of needs) parts.push(kind, String(values.length), ...values);
     for (const [f, d] of [...reads.files.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-      if (!f.endsWith("/lith-native.json")) parts.push("file:" + f, d ?? "");
+      parts.push("file:" + f, d ?? "");
     }
     return { needs, watched: new Set(reads.files.keys()), absent: new Set(reads.absent), key: encodePacket(parts) };
   };
@@ -399,7 +398,7 @@ async function watchLoop(
     try {
       if (projectDirOf(host.frontendFs, targetFile) !== root) return undefined;
       if (settings(readProjectLithConfig(host.frontendFs, targetFile)?.config) !== startSettings) return undefined;
-      if (overrides.libraries?.some(library => !host.exists(library.file) || host.fileSha256(library.file) !== library.sha256)) return undefined;
+      if (archive !== undefined && (!host.exists(archive) || host.fileSha256(archive) !== archiveHash)) return undefined;
       // Macros are told that this is an inspected build, which a check is not; those of the library do not ask
       if (manifest.inspect && macros.ofPackages) return undefined;
       if (!round.ok) return { ok: false, diagnostics: round.diagnostics };
@@ -417,8 +416,8 @@ async function watchLoop(
   /** The macros that expand are older than their sources. */
   let macrosStale = false;
   const macrosCurrent = (): boolean => !macrosStale && macros.current();
-  const libraries = new Set((overrides.libraries ?? []).map(library => posixNormalize(host.frontendFs.realpath(library.file)))); // as a watcher reports it
-  const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...libraries, ...assetPaths(fe.assets)]);
+  const archiveFile = archive === undefined ? undefined : posixNormalize(host.frontendFs.realpath(archive)); // as a watcher reports it
+  const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...(archiveFile === undefined ? [] : [archiveFile]), ...assetPaths(fe.assets)]);
   const nativeMissingDirs = (): string[] => [...nativeAbsent].map(posixDirname).filter(d => host.exists(d));
   const dirs = (): string[] => [...new Set([...watchedDirsOf(watchedFiles(), targetFile), ...missing, ...nativeMissingDirs()])].sort();
   let watchedDirs = new Set(dirs());
@@ -684,7 +683,7 @@ async function watchLoop(
       const bothDirs = [...previousDirs, ...dirs(), ...watchedDirsOf(updated.dependencies.watchedFiles, targetFile), ...updated.dependencies.missingCandidateDirs];
       watchDirs(bothDirs);
       for (const d of updated.warnings) host.stderr(`${formatDiag(d, "warning")}\n`);
-      for (const path of changedPaths) if (libraries.has(path)) host.stderr(`[hot-notice] ${path} changed; run lith watch again to apply this\n`);
+      if (archiveFile !== undefined && changedPaths.has(archiveFile)) host.stderr(`[hot-notice] ${archiveFile} changed; run lith watch again to apply this\n`);
       if ([...changedPaths].some(path => path.endsWith("/package.json"))) {
         let notice = "";
         try {
@@ -753,12 +752,11 @@ async function watchLoop(
         forceRestart,
         ffiChanged: committed.ffi !== candidate.ffi,
         relinkAssets,
-        newShard: overrides.index !== undefined &&
-          [...selectShards(overrides.index, runtimeNeeds(fe)).keys()].some((s) => !resident.has(s)),
+        newShard: [...candidate.roots.keys()].some(s => !resident.has(s)),
         hasChannel: conn !== undefined && child !== undefined,
       });
-      if (prePlan !== undefined || conn === undefined || child === undefined) {
-        await restart(prePlan?.code ?? "no_channel", prePlan?.reason ?? "[hot-restart] no live hot channel");
+      if (prePlan !== undefined) {
+        await restart(prePlan.code, prePlan.reason);
         continue;
       }
       if (candidateNative.key !== committedNativeKey) {
@@ -766,24 +764,20 @@ async function watchLoop(
         continue;
       }
 
-      let restartReason: string | undefined;
-      let code = "plan";
-      let issue: HotPlanResult["issue"];
+      let replacement: { code: string; reason: string; issue?: HotPlanResult["issue"] } | undefined;
       try {
         const nextCtx = emitCtxFor(fe);
         // Frontend reuse is relative to the last compile, which may have failed at apply.
         const plan = state!.plan(nextCtx, rolledBack ? new Set<string>() : fe.reusedModules, epoch, (sym) => conn!.has(sym), phase, fe.std?.index.lib, refreshAssets);
-        phase(plan.restart !== undefined ? "admission" : "emit");
+        phase(plan.issue !== undefined ? "admission" : "emit");
         const tPlan = host.now();
-        if (plan.restart !== undefined) {
-          if (plan.issue?.code === "hot_certificate") {
+        if (plan.issue !== undefined) {
+          if (plan.issue.code === "hot_certificate") {
             rolledBack = true;
             report("error", plan.issue.code, `the patch for this edit did not pass its safety check (${plan.issue.message}); the program keeps running without the edit`, plan.issue);
             continue;
           }
-          restartReason = plan.restart;
-          issue = plan.issue;
-          code = issue?.code ?? "plan";
+          replacement = { code: plan.issue.code, reason: plan.issue.message, issue: plan.issue };
         } else if (plan.unit !== undefined) {
           stage = "llvm";
           const patchDir = host.join(dir, `patch-${epoch}`);
@@ -802,9 +796,8 @@ async function watchLoop(
           phase("llvm");
           // The same link closure as runtimeLink, from the patch object: a shard the image never linked means a restart.
           const needed = overrides.index ? linkShards(host, overrides.index, resident, objectReferences([objBytes])) : resident;
-          if (needed.size > resident.size || [...candidate.roots.keys()].some(key => !resident.has(key))) {
-            code = "shards";
-            restartReason = "[hot-restart] new runtime shard";
+          if (needed.size > resident.size) {
+            replacement = SHARD_RESTART;
           } else {
             stage = "link";
             const running = end;
@@ -815,7 +808,7 @@ async function watchLoop(
               epoch++;
             };
             const commitResult = await Promise.race([
-              conn.commit(objBytes, `lith_patch_apply$v${patchedEpoch}`, plan.added ?? [], HOT_ACK_TIMEOUT_MS, phase, plan.mainOnly, reserve).then(
+              conn!.commit(objBytes, `lith_patch_apply$v${patchedEpoch}`, plan.added ?? [], HOT_ACK_TIMEOUT_MS, phase, plan.mainOnly, reserve).then(
                 (r) => ({ kind: "ack" as const, r }),
               ),
               new Promise<{ readonly kind: "exit"; readonly code: number }>(resolve => {
@@ -833,7 +826,7 @@ async function watchLoop(
               if (await ended(commitResult.code)) return 0;
               continue;
             } else if (!commitResult.r.applied) {
-              code = commitResult.r.code;
+              const code = commitResult.r.code;
               if (commitResult.r.rolledBack) {
                 host.stderr(`[hot-rollback] ${commitResult.r.reason}\n`);
                 rolledBack = true;
@@ -841,7 +834,7 @@ async function watchLoop(
                 report("rollback", code, commitResult.r.reason);
                 continue;
               }
-              restartReason = `[hot-restart] ${commitResult.r.reason}`;
+              replacement = { code, reason: `[hot-restart] ${commitResult.r.reason}` };
             } else {
               plan.accept?.();
               if (manifest.inspect) gateway?.registerImage(patchedEpoch, fe, plan.inspectBodies ?? []);
@@ -875,16 +868,16 @@ async function watchLoop(
           report("unchanged", "no_patch");
         }
       } catch (e) {
-        code = stage + "_failed";
+        const code = stage + "_failed";
         const message = e instanceof Error ? e.message : String(e);
         if (stage !== "transfer" && stage !== "ack") {
           rolledBack = true;
           report("error", code, message);
           continue;
         }
-        restartReason = `[hot-restart] patch failed: ${message}`;
+        replacement = { code, reason: `[hot-restart] patch failed: ${message}` };
       }
-      if (restartReason !== undefined) await restart(code, restartReason, issue);
+      if (replacement) await restart(replacement.code, replacement.reason, replacement.issue);
     }
     return 0;
   } finally {

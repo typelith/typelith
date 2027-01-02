@@ -142,7 +142,7 @@ for (const triple of [sysv, arm, win, "aarch64-pc-windows-msvc", "aarch64-linux-
 
 // The dynamic bridge reads the same rows, including actual WinMD offsets.
 // Clang checks the table itself as well as both call positions and the return.
-const shared = readFileSync(new URL("../../../crates/lith-core/tests/fixtures/winrt/aggregate-abi.tsv", import.meta.url), "utf8")
+const shared = readFileSync(new URL("../../../crates/lith-core/tests/fixtures/com/aggregate-abi.tsv", import.meta.url), "utf8")
   .trimEnd().split("\n").slice(1).map(row => row.split("\t"));
 for (const [triple, column] of [[sysv, 2], [win, 3], [arm, 4], ["arm64-apple-darwin", 4], ["aarch64-pc-windows-msvc", 4]]) {
   it("fixed, returned and variadic aggregates match the WinRT reference table on " + triple, () => {

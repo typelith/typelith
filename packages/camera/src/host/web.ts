@@ -2,11 +2,24 @@ import { WebPreview } from "./preview.js";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, unsupported, webError } from "@lapisui/capability-types";
 
-export async function getPermission() {
-  if (!globalThis.navigator?.permissions?.query) unsupported();
-  try { return (await navigator.permissions.query({ name: "camera" })).state; }
-  catch (error) { throw webError(error); }
-}
+export const permission: typeof Contract.permission = {
+  async get() {
+    if (!globalThis.navigator?.permissions?.query) unsupported();
+    try { return (await navigator.permissions.query({ name: "camera" })).state; }
+    catch (error) { throw webError(error); }
+  },
+  async request() {
+    if (!globalThis.navigator?.mediaDevices?.getUserMedia) unsupported();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      stream.getTracks().forEach(track => track.stop());
+      return "granted";
+    } catch (error) {
+      if (error instanceof Error && (error.name === "NotAllowedError" || error.name === "SecurityError")) return "denied";
+      throw webError(error);
+    }
+  },
+};
 
 export async function open(options?: { facing?: "user" | "environment" }): Promise<Contract.CameraSession> {
   if (!globalThis.navigator?.mediaDevices?.getUserMedia || !globalThis.document) unsupported();
@@ -48,5 +61,5 @@ export async function open(options?: { facing?: "user" | "environment" }): Promi
   };
 }
 
-getPermission satisfies typeof Contract.getPermission;
+permission satisfies typeof Contract.permission;
 open satisfies typeof Contract.open;

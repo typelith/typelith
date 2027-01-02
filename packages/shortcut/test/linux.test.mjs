@@ -241,51 +241,93 @@ async function waylandRegistration(window, between = false) {
     owner: window && { mounted: true, closing: window.signal },
     calls: [], closed: [], sessions: [], matches: new Map(), removed: [],
     async request(method, options) {
-      const path = "/org/freedesktop/portal/desktop/request/1_42/" + options.get("handle_token").value;
+      const path = "/org/freedesktop/portal/desktop/request/1_42/" + options.get("handle_token").get("s");
       this.calls.push(method);
       this.path = path;
       return path;
     },
-    async onActivated() {
+    onActivated(opts) {
       if (between) window.abort();
-      return { async close() { state.removed.push("activated"); } };
+      let done = false;
+      const end = () => { if (done) return; done = true; state.removed.push("activated"); };
+      opts?.signal?.addEventListener("abort", end, { once: true });
+      return {
+        next: () => new Promise(resolve => { opts?.signal?.addEventListener("abort", () => resolve({ done: true, value: undefined }), { once: true }); }),
+        async return() { end(); return { done: true, value: undefined }; },
+        [Symbol.dispose]() { end(); },
+        [Symbol.asyncIterator]() { return this; },
+      };
     },
   };
-  state.portal = await importWithStubs(new URL("../src/host/portal.ts", import.meta.url), {
-    "@typelith/bindgen-dbus": `
-      export const dbusServiceAbsent = () => false, platformCode = () => null;
-      export class DBusTransport {
-        constructor(table) { state.closeMember = table["shortcuts:Request.dbusClose"]; }
-        uniqueName() { return ":1.42"; }
-      }`,
-    "../gen/linux.gen.js": `
-      export function installTransport() {}
-      export const GlobalShortcuts = { proxy: () => ({
-        async getVersion() { return 1; },
-        createSession(options) { return state.request("create", options); },
-        bindShortcuts(session, wanted, parent, options) { return state.request("bind", options); },
-        onActivated() { return state.onActivated(); },
-        async onShortcutsChanged() { return { async close() { state.removed.push("changed"); } }; }
-      }) };
-      export const Session = { proxy: (bus, name, path) => ({
-        async dbusClose() { state.sessions.push(path); }
-      }) };
-      export const Request = { proxy: (bus, name, path) => ({
-        async onResponse(answer) {
-          state.matches.set(path, answer);
-          return { async close() { state.matches.delete(path); } };
+  const bus = `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)};
+  export const sessionBus = async () => ({
+    uniqueName: ":1.42", closed: false,
+    object(_service, path) {
+      return {
+        interface() {
+          return {
+            signal(_member, _sig, opts) {
+              const queued = []; let wait; let done = false;
+              const end = () => { if (done) return; done = true; state.matches.delete(path); wait?.resolve({ done: true, value: undefined }); wait = undefined; };
+              if (opts?.signal?.aborted) end();
+              else opts?.signal?.addEventListener("abort", end, { once: true });
+              state.matches.set(path, (code, results) => {
+                if (done) return;
+                const v = [code, results];
+                if (wait) { const r = wait; wait = undefined; r.resolve({ done: false, value: v }); } else queued.push(v);
+              });
+              return {
+                async next() { if (queued.length) return { done: false, value: queued.shift() }; if (done) return { done: true, value: undefined }; wait = Promise.withResolvers(); return wait.promise; },
+                async return() { end(); return { done: true, value: undefined }; },
+                [Symbol.dispose]() { end(); },
+                [Symbol.asyncIterator]() { return this; },
+              };
+            },
+            method(_member, def) {
+              state.closeMember = def;
+              return async () => { state.closed.push(path); };
+            },
+          };
         },
-        async dbusClose() { state.closed.push(path); }
-      }) };`,
+      };
+    },
+  });`;
+  state.portal = await importWithStubs(new URL("../src/host/portal.ts", import.meta.url), {
+    "@typelith/bindgen-dbus/bus": bus,
+    "@typelith/bindgen-dbus/portal": true,
+    "./bus.js": bus,
+    "@typelith/bindgen-dbus/errors": "export const UNKNOWN_IS_FAULT = {}, dbusErrorName = () => null, dbusServiceAbsent = () => false, busError = e => e;",
+    "../gen/linux.gen.js": `
+      export class GlobalShortcuts {
+        async getVersion() { return 1; }
+        createSession(options) { return state.request("create", options); }
+        bindShortcuts(session, wanted, parent, options) { return state.request("bind", options); }
+        onActivated(opts) { return state.onActivated(opts); }
+        onShortcutsChanged(opts) {
+          let done = false;
+          const end = () => { if (done) return; done = true; state.removed.push("changed"); };
+          opts?.signal?.addEventListener("abort", end, { once: true });
+          return {
+            next: () => new Promise(resolve => { opts?.signal?.addEventListener("abort", () => resolve({ done: true, value: undefined }), { once: true }); }),
+            async return() { end(); return { done: true, value: undefined }; },
+            [Symbol.dispose]() { end(); },
+            [Symbol.asyncIterator]() { return this; },
+          };
+        }
+      }
+      export class Session {
+        constructor(_bus, _name, path) { this.path = path; }
+        async close() { state.sessions.push(this.path); }
+      }`,
   }, state);
   const linux = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
+    "@lapisui/core/window-runtime": "export const windowClosing = () => state.owner?.mounted ? state.owner.closing : undefined;",
     "lith:process": 'export const env = { WAYLAND_DISPLAY: "wayland-test" };',
-    "./app.js": "export function registerAppShortcut() {}",
+    "./app.js": "export function openAppShortcut() {}",
     "./x11.js": "export const CONTROL=0, LOCKS=[], LOCK_BITS=0, MOD1=0, MOD4=0, SHIFT=0, X11={}, X11Error=Error, displaySocket=()=>undefined;",
-    "./portal.js": "export const { portalHasGlobalShortcuts, registerPortal } = state.portal;",
+    "./portal.js": "export const { portalHasGlobalShortcuts, openPortal } = state.portal;",
   }, state);
-  state.pending = linux.registerShortcut("Ctrl+K", () => {}, { scope: "global" }).catch(error => error.code);
+  state.pending = linux.open("Ctrl+K", { scope: "global" }).catch(error => error.code);
   state.owner = undefined; // The version probe yields before registerPortal runs.
   await turn();
   assert.deepEqual(state.calls, ["create"]);
@@ -293,7 +335,7 @@ async function waylandRegistration(window, between = false) {
   return state;
 }
 
-const created = () => new Map([["session_handle", { kind: "objectPath", value: "/session/1" }]]);
+const created = () => new Map([["session_handle", { signature: "o", value: "/session/1", get(s) { if (s !== "o") throw new TypeError(); return "/session/1"; } }]]);
 
 for (const phase of ["create", "between", "bind", "registered"]) {
   test(`Wayland window closes during registration, ${phase}`, async () => {
@@ -339,7 +381,7 @@ for (const answers of [[1], [2], [0, 1], [0, 2], [0, 0]]) {
     }
     const result = await state.pending;
     if (bind === 0) {
-      assert.equal(result.effectiveAccelerator, "Ctrl+K");
+      assert.equal(result.accelerator, "Ctrl+K");
       await result.close();
     } else assert.equal(result, (create || bind) === 1 ? "USER_CANCELLED" : "INTERNAL");
     assert.deepEqual(state.closed, []);
@@ -347,6 +389,74 @@ for (const answers of [[1], [2], [0, 1], [0, 2], [0, 0]]) {
     assert.deepEqual(state.sessions, create === 0 ? ["/session/1"] : []);
   });
 }
+
+test("Wayland global shortcut delivers presses and changes through feeds and ends them on signal or close", async () => {
+  let pushActivated;
+  const bus = `export { listen } from ${JSON.stringify(new URL("../../bindgen-dbus/src/bus.ts", import.meta.url).href)};
+  export const sessionBus = async () => ({
+    uniqueName: ":1.42", closed: false,
+    object(_s, path) {
+      return { interface() { return {
+        signal(_m, _s, opts) {
+          const q = []; let w; let done = false;
+          const end = () => { if (done) return; done = true; w?.resolve({ done: true, value: undefined }); w = undefined; };
+          opts?.signal?.addEventListener("abort", end, { once: true });
+          state.matches.set(path, (c, r) => { const v = [c, r]; if (w) { const p = w; w = undefined; p.resolve({ done: false, value: v }); } else q.push(v); });
+          return {
+            async next() { if (q.length) return { done: false, value: q.shift() }; if (done) return { done: true, value: undefined }; w = Promise.withResolvers(); return w.promise; },
+            async return() { end(); return { done: true, value: undefined }; },
+            [Symbol.dispose]() { end(); }, [Symbol.asyncIterator]() { return this; },
+          };
+        },
+        method() { return async () => {}; },
+      }; } };
+    },
+  });`;
+  const state = { matches: new Map(), path: "", push: f => { pushActivated = f; } };
+  const portal = await importWithStubs(new URL("../src/host/portal.ts?throws", import.meta.url), {
+    "@typelith/bindgen-dbus/bus": bus,
+    "@typelith/bindgen-dbus/portal": true,
+    "./bus.js": bus,
+    "../gen/linux.gen.js": `
+      const stream = (opts, bind) => {
+        const q = []; let w; let done = false;
+        const end = () => { if (done) return; done = true; w?.resolve({ done: true, value: undefined }); w = undefined; };
+        opts?.signal?.addEventListener("abort", end, { once: true });
+        bind?.((...v) => { if (done) return; if (w) { const p = w; w = undefined; p.resolve({ done: false, value: v }); } else q.push(v); });
+        return {
+          async next() { if (q.length) return { done: false, value: q.shift() }; if (done) return { done: true, value: undefined }; w = Promise.withResolvers(); return w.promise; },
+          async return() { end(); return { done: true, value: undefined }; },
+          [Symbol.dispose]() { end(); }, [Symbol.asyncIterator]() { return this; },
+        };
+      };
+      export class GlobalShortcuts {
+        async createSession(o) { state.path = "/org/freedesktop/portal/desktop/request/1_42/" + o.get("handle_token").get("s"); return state.path; }
+        async bindShortcuts(_s, _w, _p, o) { state.path = "/org/freedesktop/portal/desktop/request/1_42/" + o.get("handle_token").get("s"); return state.path; }
+        onActivated(opts) { return stream(opts, state.push); }
+        onShortcutsChanged(opts) { return stream(opts); }
+      }
+      export class Session { async close() {} }`,
+  }, state);
+  const regPromise = portal.openPortal({ ctrl: true, alt: false, shift: false, meta: false, key: "K" }, "Test");
+  await turn();
+  state.matches.get(state.path)(0, created());
+  await turn();
+  state.matches.get(state.path)(0, new Map());
+  const reg = await regPromise;
+  const presses = reg.presses();
+  const ac = new AbortController();
+  const scoped = reg.presses({ signal: ac.signal });
+  pushActivated("/session/1", "lapis-Ctrl+K");
+  assert.deepEqual(await presses.next(), { done: false, value: undefined });
+  assert.deepEqual(await scoped.next(), { done: false, value: undefined });
+  ac.abort();
+  assert.equal((await scoped.next()).done, true);
+  pushActivated("/session/1", "lapis-Ctrl+K");
+  assert.deepEqual(await presses.next(), { done: false, value: undefined });
+  const end = presses.next();
+  await reg.close();
+  assert.equal((await end).done, true);
+});
 
 test("X11 error packet (kind 0) rejects pending reply and cleans errors", async () => {
   const { registerHooks } = await import("node:module");

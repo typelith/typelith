@@ -1,4 +1,5 @@
 import "../../../host-node/src/ts-loader.mjs";
+import "./dbus-shim.mjs";
 import { registerHooks } from "node:module";
 
 /**
@@ -14,9 +15,12 @@ export async function importWithStubs(url, stubs, state) {
   const hook = registerHooks({ resolve(specifier, context, next) {
     if (!parts.has(context.parentURL) || !Object.hasOwn(stubs, specifier)) return next(specifier, context);
     if (stubs[specifier] === true) {
-      const part = new URL(specifier.replace(/\.js$/, ".ts") + fresh.search, context.parentURL).href;
+      const resolved = specifier.startsWith(".")
+        ? new URL(specifier.replace(/\.js$/, ".ts"), context.parentURL).href
+        : next(specifier, context).url;
+      const part = resolved + fresh.search;
       parts.add(part);
-      return next(part, context);
+      return { url: part, shortCircuit: true };
     }
     return { url: "data:text/javascript," + encodeURIComponent(`const state = globalThis.__lithStubState["${id}"];\n${stubs[specifier]}`), shortCircuit: true };
   } });

@@ -1,0 +1,25 @@
+[package]
+name = "lith-secret-service"
+description = "lith:native:secret-service: DH-IETF1024-SHA256 key exchange and AES-128-CBC-PKCS7 cipher for the freedesktop Secret Service (Linux)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+# lith-prebuild links it on Linux only.
+[target.'cfg(target_os = "linux")'.dependencies]
+lith = { path = "../lith", default-features = false, features = ["rt"] }
+aes = { version = "0.8", features = ["zeroize"] }
+cbc = { version = "0.1", features = ["zeroize"] }
+crypto-bigint = { version = "0.5", features = ["zeroize"] }
+getrandom = "0.4.3"
+hkdf = "0.12"
+sha2 = "0.10"
+zeroize = "1"
+
+[lints]
+workspace = true

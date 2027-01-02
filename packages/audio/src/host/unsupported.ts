@@ -3,4 +3,4 @@ import { unsupported } from "@lapisui/capability-types";
 
 async function reject(): Promise<never> { return unsupported(); }
 
-export const openAudioPlayer: typeof Contract.openAudioPlayer = reject;
+export const open: typeof Contract.open = reject;

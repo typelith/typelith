@@ -1,6 +1,5 @@
 package lith.lapis;
 
-import android.media.MediaPlayer;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -12,8 +11,6 @@ import java.net.URLStreamHandler;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
 final class MediaHttpMain {
     interface Action { void run() throws Exception; }
@@ -206,60 +203,6 @@ final class MediaHttpMain {
             }
             if (opened.size() != before + 1) throw new AssertionError(opened);
         }
-        android.content.Context ctx = new android.content.Context();
-        ctx.getPackageManager().info.metaData = new android.os.Bundle() {
-            @Override public String getString(String key) {
-                if (!"android.cleartextMedia".equals(key)) throw new AssertionError(key);
-                return hosts;
-            }
-        };
-        CompletableFuture<Integer> ready = new CompletableFuture<>();
-        redirect = "https://media.example/b";
-        LapisAudio.openAudioPlayer(ctx, start.toString(), null, (id, code, message) -> ready.complete(id));
-        int id = ready.get(5, TimeUnit.SECONDS);
-        if (LapisAudio.progress(id)[4] != 2) throw new AssertionError("not reporting the final protocol");
-        LapisAudio.closePlayer(ctx, id);
-        int before = opened.size();
-        String from = "https://one.example/a";
-        redirect = "https://media.example/b";
-        CompletableFuture<String> denied = new CompletableFuture<>();
-        LapisAudio.openAudioPlayer(ctx, from, Collections.singletonMap("Authorization", "secret"),
-                (i, code, message) -> denied.complete(code));
-        if (!"SYSTEM_POLICY".equals(denied.get(5, TimeUnit.SECONDS)) || opened.size() != before + 1)
-            throw new AssertionError("cross-origin headers");
-        redirect = "https://media.example/b";
-        CompletableFuture<Integer> redirected = new CompletableFuture<>();
-        LapisAudio.openAudioPlayer(ctx, from, null, (i, code, message) -> redirected.complete(i));
-        id = redirected.get(5, TimeUnit.SECONDS);
-        MediaPlayer mp = MediaPlayer.ONE;
-        if (id < 0 || !"media.example".equals(mp.address.getHost()) || !"/b".equals(mp.address.getPath()) ||
-                !"0".equals(mp.headers.get("android-allow-cross-domain-redirect")) || opened.size() != before + 3 ||
-                !ranges.subList(before, ranges.size()).equals(Collections.nCopies(3, "bytes=0-1")))
-            throw new AssertionError("redirected probe");
-        LapisAudio.closePlayer(ctx, id);
-        CompletableFuture<Integer> shortStream = new CompletableFuture<>();
-        LapisAudio.openAudioPlayer(ctx, "https://media.example/short", null, (i, code, message) -> shortStream.complete(i));
-        id = shortStream.get(5, TimeUnit.SECONDS);
-        var input = MediaPlayer.ONE.input;
-        if (input.getSize() != -1 || LapisAudio.progress(id)[1] != -1 || !LapisAudio.seek(id, 1).startsWith("UNSUPPORTED_OPTION:"))
-            throw new AssertionError("200 with length");
-        if (input.readAt(0, new byte[2], 0, 2) != 2) throw new AssertionError("stream data");
-        try { input.readAt(2, new byte[1], 0, 1); throw new AssertionError("early EOF"); }
-        catch (java.io.IOException expected) {}
-        if (!LapisAudio.playerStatus(id).startsWith("failed:INTERNAL:") || opened.size() != before + 4)
-            throw new AssertionError("truncated stream");
-        LapisAudio.closePlayer(ctx, id);
-        CompletableFuture<String> busy = new CompletableFuture<>();
-        LapisAudio.openAudioPlayer(ctx, "https://media.example/busy", null, (i, code, message) -> busy.complete(code + ":" + message));
-        if (!busy.get(5, TimeUnit.SECONDS).matches("INTERNAL:.*429.*")) throw new AssertionError("HTTP status");
-        CompletableFuture<Integer> stall = new CompletableFuture<>();
-        LapisAudio.openAudioPlayer(ctx, "https://media.example/stall", null, (i, code, message) -> stall.complete(i));
-        id = stall.get(5, TimeUnit.SECONDS);
-        try { LapisAudio.player(id).current.source.readAt(0, new byte[1], 0, 1); throw new AssertionError("timeout"); }
-        catch (java.io.IOException expected) {}
-        if (!LapisAudio.playerStatus(id).startsWith("failed:TIMED_OUT:") ||
-                !LapisAudio.play(ctx, id).startsWith("TIMED_OUT:")) throw new AssertionError("timeout code");
-        LapisAudio.closePlayer(ctx, id);
         System.out.println("checked");
     }
 }

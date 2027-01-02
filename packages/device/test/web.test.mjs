@@ -3,12 +3,17 @@ import test from "node:test";
 import { getEventListeners } from "node:events";
 import * as network from "@lapisui/device/network";
 import * as power from "@lapisui/device/power";
-import { watchNetwork, networkStatus } from "../src/host/network/web.ts";
-import { watchPower, powerStatus, keepAwake } from "../src/host/power/web.ts";
+import { watch as watchNetwork, status as networkStatus } from "../src/host/network/web.ts";
+import { watch as watchPower, status as powerStatus, keepAwake } from "../src/host/power/web.ts";
 
-test("default host fails before installing listeners", async () => {
-  for (const fn of [network.watchNetwork, network.watchDefaultNetwork, power.watchPower]) assert.throws(fn, { code: "UNSUPPORTED_OS" });
-  for (const fn of [network.networkStatus, power.powerStatus, power.keepAwake]) {
+test("default host gives feeds at once and rejects at the first read", async () => {
+  for (const fn of [network.watch, network.watchDefault, power.watch]) {
+    const feed = fn();
+    await assert.rejects(feed[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OS" });
+    const aborted = fn({ signal: AbortSignal.abort() });
+    assert.equal((await aborted[Symbol.asyncIterator]().next()).done, true);
+  }
+  for (const fn of [network.status, power.status, power.keepAwake]) {
     await assert.rejects(fn(), { code: "UNSUPPORTED_OS" });
   }
 });
@@ -32,6 +37,15 @@ test("network keeps only the latest event and never assumes validation", async t
   assert.equal((await waiting).done, true);
   assert.equal(getEventListeners(connection, "change").length, 0);
   assert.equal(getEventListeners(events, "online").length, 0);
+
+  const caller = new AbortController();
+  const bySignal = watchNetwork({ signal: caller.signal })[Symbol.asyncIterator]();
+  assert.deepEqual((await bySignal.next()).value, { internet: "none", metered: false });
+  const pending = bySignal.next();
+  caller.abort();
+  assert.equal((await pending).done, true);
+  assert.equal(getEventListeners(connection, "change").length, 0);
+  assert.equal(getEventListeners(events, "online").length, 0);
 });
 
 test("battery snapshot, updates and iterator return detach", async t => {
@@ -45,6 +59,15 @@ test("battery snapshot, updates and iterator return detach", async t => {
   battery.dispatchEvent(new Event("levelchange"));
   assert.equal((await it.next()).value.batteryLevel, 0.7);
   await it.return();
+  assert.equal(getEventListeners(battery, "chargingchange").length, 0);
+  assert.equal(getEventListeners(battery, "levelchange").length, 0);
+
+  const caller = new AbortController();
+  const bySignal = watchPower({ signal: caller.signal })[Symbol.asyncIterator]();
+  assert.equal((await bySignal.next()).value.batteryLevel, 0.7);
+  const pending = bySignal.next();
+  caller.abort();
+  assert.equal((await pending).done, true);
   assert.equal(getEventListeners(battery, "chargingchange").length, 0);
   assert.equal(getEventListeners(battery, "levelchange").length, 0);
 });

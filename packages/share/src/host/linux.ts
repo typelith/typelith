@@ -1,12 +1,13 @@
 // XDG Email portal. Stage streams in private per-attachment directories and send attachment_fds (ah).
-import { fds } from "@typelith/bindgen-dbus";
-import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { dbus } from "lith:ffi";
+import { open } from "lith:fs";
+import { windowClosing } from "@lapisui/core/window-runtime";
 import { Attachments, validFiles } from "./linux-attachments.js";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
+import { busError } from "@typelith/bindgen-dbus/errors";
+import { PORTAL, PORTAL_PATH, portalRequest, responseError } from "@typelith/bindgen-dbus/portal";
 import { Email } from "../gen/linux.gen.js";
-import { SESSION } from "./linux-dbus.js";
-import { PORTAL, PORTAL_PATH, portalRequest, responseError } from "./linux-portal.js";
 import { bodyOf, hasContent } from "./linux-map.js";
 
 const ANSWER_MS = 120000; // the user may take a while in the mail client's compose step
@@ -46,9 +47,8 @@ export async function prepare(payload: Contract.SharePayload): Promise<Contract.
 }
 prepare satisfies typeof Contract.prepare;
 
-export async function share(input: Contract.SharePayload | Contract.PreparedShare): Promise<Contract.ShareResult> {
-  const window = currentLifecycle();
-  const signal = window?.mounted ? window.closing : undefined;
+export async function share(input: Contract.SharePayload | Contract.PreparedShare): Promise<Contract.ShareResult | null> {
+  const signal = windowClosing();
   if (!("prepared" in input)) {
     const prepared = await prepare(input);
     try { return await send(prepared, signal); } finally { await prepared.close(); }
@@ -56,27 +56,30 @@ export async function share(input: Contract.SharePayload | Contract.PreparedShar
   return send(input, signal);
 }
 
-async function send(input: Contract.PreparedShare, signal?: AbortSignal): Promise<Contract.ShareResult> {
+async function send(input: Contract.PreparedShare, signal?: AbortSignal): Promise<Contract.ShareResult | null> {
   if (!(input instanceof Prepared) || input.payload === null) throw new PlatformError("UNSUPPORTED_OPTION");
   const payload = input.payload;
-  const handles: number[] = [];
+  const handles: dbus.FileDescriptor[] = [];
   try {
-    for (const path of input.attachments.paths) handles.push(fds.open(path, false, true));
-    const { code } = await portalRequest(async options => {
-      if (handles.length) options.set("attachment_fds", { kind: "array", signature: "h", items: handles.map(value => ({ kind: "fd", value })) });
-      if (payload.title !== undefined) options.set("subject", { kind: "string", value: payload.title.toWellFormed() });
-      options.set("body", { kind: "string", value: bodyOf(payload) });
-      return Email.proxy(SESSION, PORTAL, PORTAL_PATH).composeEmail("", options);
+    for (const path of input.attachments.paths) {
+      await using file = await open(path, "r");
+      handles.push(dbus.FileDescriptor.duplicate(file.fd));
+    }
+    const { code } = await portalRequest((bus, options) => {
+      if (handles.length) options.set("attachment_fds", dbus.variant("ah", handles));
+      if (payload.title !== undefined) options.set("subject", dbus.variant("s", payload.title.toWellFormed()));
+      options.set("body", dbus.variant("s", bodyOf(payload)));
+      return new Email(bus, PORTAL, PORTAL_PATH).composeEmail("", options);
     }, { timeoutMs: ANSWER_MS, signal });
-    if (code === 1) return { status: "cancelled", channel: "email", target: null };
+    if (code === 1) return null;
     const failure = responseError(code);
     if (failure) throw failure;
     input.attachments.submitted();
     return { status: "submitted", channel: "email", target: null };
   } catch (error) {
-    throw error instanceof PlatformError ? error : new PlatformError("INTERNAL", error);
+    throw busError(error);
   } finally {
-    for (const handle of handles) fds.close(handle);
+    for (const handle of handles) handle.close();
   }
 }
 share satisfies typeof Contract.share;

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import pkg from "../package.json" with { type: "json" };
 
 import { IMPORTANCE, checkAlarmTime, checkNotice, decodeInteractionLine, encodeActionRow, permissionOf, requireChannel } from "../src/host/android-map.ts";
 import { androidHost } from "../../bindgen-android/test-support/host.mjs";
@@ -33,8 +34,8 @@ test("permission state, importance, notice actions, alarm timestamp and interact
 
 test("a notice on an unknown or switched-off channel is refused", () => {
   let closed = 0;
-  const channel = importance => ({ getImportance: () => importance, close: async () => { closed++; } });
-  assert.throws(() => requireChannel(undefined, "news"), { code: "UNSUPPORTED_OPTION" });
+  const channel = importance => ({ getImportance: () => importance, close: () => { closed++; } });
+  assert.throws(() => requireChannel(null, "news"), { code: "UNSUPPORTED_OPTION" });
   assert.throws(() => requireChannel(channel(0), "news"), { code: "PERMISSION_DENIED" });
   assert.doesNotThrow(() => requireChannel(channel(3), "news"));
   assert.equal(closed, 2);
@@ -51,21 +52,45 @@ test("N-03 receiver authenticates all three pending intents before reading the e
 /** The host module with recorded calls into Android. */
 const recorded = (module, definitions) => androidHost(new URL(module, import.meta.url), `
   export const calls = [];
-  const close = async () => {};
-  const recorder = name => new Proxy({ close }, { get: (own, key) => own[key] ?? ((...args) => { calls.push([name + "." + key, ...args]); return recorder(key); }) });
-  export const Build_VERSION = { SDK_INT: () => 35 }, LapisHost = { permissionAsked: () => true };
-  const manager = { close, areNotificationsEnabled: () => true, createNotificationChannel() {}, getNotificationChannel: () => ({ getImportance: () => 3, close }), notifyStringIntNotification() {} };
-  export const NotificationChannel = { init: () => ({ close }) };
+  const dispose = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() {} });
+  const recorder = name => new Proxy(dispose(), { get: (own, key) => own[key] ?? ((...args) => { calls.push([name + "." + key, ...args]); return recorder(key); }) });
+  export const state = { sdk: 35 };
+  export const Build_VERSION = { get SDK_INT() { return state.sdk; } };
+  export const hasPermission = () => true;
+  export const permissionAsked = () => true;
+  export const requestPermissions = async () => {};
+  const manager = dispose({
+    areNotificationsEnabled: () => true,
+    async createNotificationChannel() {},
+    async getNotificationChannel() { return dispose({ getImportance: () => 3 }); },
+    async notify() {},
+    async cancel() {},
+  });
+  export class NotificationManager {
+    constructor(svc) { this._svc = svc; }
+    areNotificationsEnabled() { return this._svc.areNotificationsEnabled(); }
+    createNotificationChannel(c) { return this._svc.createNotificationChannel(c); }
+    getNotificationChannel(id) { return this._svc.getNotificationChannel(id); }
+    notify(t, i, n) { return this._svc.notify(t, i, n); }
+    cancel(t, i) { return this._svc.cancel(t, i); }
+    close() {}
+    [Symbol.dispose]() {}
+  }
+  export const NotificationChannel = { create: () => dispose() };
+  export const LapisReceiver_InteractionListener = {
+    implement(m) { return { ...m, ref() { return this; }, close() { calls.push(["close"]); } }; },
+  };
   ${definitions}
 `);
 
 test("the icon of a notice is its small icon; the system's stands in for none", async () => {
   const { host, fixture: { calls } } = await recorded("../src/host/android.ts?icon", `
-    export const applicationContext = () => ({ checkSelfPermission: () => 0, getSystemService: () => manager });
-    export const LapisReceiver = { notificationPendingIntent() {} }, R_drawable = { ic_dialog_info: () => 7 };
+    export const application = () => ({});
+    export const systemService = () => dispose({ as: () => manager });
+    export const LapisReceiver = { notificationPendingIntent: () => null }, R_drawable = { ic_dialog_info: 7 };
     export const Notification_Action_Builder = {}, RemoteInput_Builder = {}, Notification_BigTextStyle = {};
-    export const Icon = { createWithData: (bytes, from, count) => ({ bytes: bytes.length, from, count, close }) };
-    export const Notification_Builder = { initContextString: () => recorder("builder") };
+    export const Icon = { createWithData: (bytes, from, count) => dispose({ bytes: bytes.length, from, count }) };
+    export const Notification_Builder = { create: () => recorder("builder") };
   `);
   await host.show({ id: "a", title: "A" });
   await host.show({ id: "b", title: "B", icon });
@@ -77,16 +102,17 @@ test("the icon of a notice is its small icon; the system's stands in for none", 
 });
 
 test("a button that requires authentication is guarded from Android 12 on and left out before", async () => {
-  const { host, fixture: { calls, Build_VERSION } } = await recorded("../src/host/android.ts?lock", `
-    export const applicationContext = () => ({ checkSelfPermission: () => 0, getSystemService: () => manager });
-    export const LapisReceiver = { notificationPendingIntent: () => ({ close }), requireAuthentication(button) { calls.push(["guard", button.title]); } }, R_drawable = { ic_dialog_info: () => 7 };
-    export const Notification_Action_Builder = { initIntCharSequencePendingIntent: (icon, title) => ({ title, build: () => ({ title, close }), close }) };
+  const { host, fixture: { calls, state } } = await recorded("../src/host/android.ts?lock", `
+    export const application = () => ({});
+    export const systemService = () => dispose({ as: () => manager });
+    export const LapisReceiver = { notificationPendingIntent: () => dispose(), requireAuthentication(button) { calls.push(["guard", button.title]); } }, R_drawable = { ic_dialog_info: 7 };
+    export const Notification_Action_Builder = { create: (icon, title) => dispose({ title, build: () => dispose({ title }) }) };
     export const RemoteInput_Builder = {}, Notification_BigTextStyle = {}, Icon = {};
-    export const Notification_Builder = { initContextString: () => recorder("builder") };
+    export const Notification_Builder = { create: () => recorder("builder") };
   `);
   const notice = { id: "a", title: "A", actions: [{ id: "allow", title: "Allow", authenticationRequired: true }, { id: "later", title: "Later" }] };
   const shown = async sdk => {
-    Build_VERSION.SDK_INT = () => sdk;
+    state.sdk = sdk;
     calls.length = 0;
     await host.show(notice);
     return calls.filter(c => c[0] === "guard" || c[0] === "builder.addAction").map(c => [c[0], c[1].title ?? c[1]]);
@@ -97,38 +123,71 @@ test("a button that requires authentication is guarded from Android 12 on and le
   assert.equal(await host.canRequireAuthentication(), false);
 });
 
+const ALARM_BASE = `
+  export class Context { constructor(app) { this._app = app; } getPackageName() { return this._app.getPackageName(); } }
+  export class AppOpsManager { constructor(s) { this._s = s; } checkOpNoThrow(...a) { return this._s.checkOpNoThrow(...a); } close() {} [Symbol.dispose]() {} }
+  export class AlarmManager { static RTC_WAKEUP = 0; constructor(s) { this._s = s; } setExactAndAllowWhileIdle(...a) { return this._s.setExactAndAllowWhileIdle(...a); } cancel(...a) { return this._s.cancel(...a); } close() {} [Symbol.dispose]() {} }
+  export const Process = { myUid: () => 1 };
+  export const application = () => ({ getPackageName: () => "p" });
+`;
+
 test("an alarm leaves its icon for the receiver, and clears the one of an earlier alarm", async () => {
   const { host, fixture: { calls } } = await recorded("../src/host/alarm/android.ts?icon", `
-    export const alarmApplicationContext = () => ({ getPackageName: () => "p", getSystemServiceAsAppOpsManager: () => ({ checkOpNoThrow: () => 0, close }),
-      getSystemServiceAsNotificationManager: () => manager, getSystemServiceAsAlarmManager: () => ({ setExactAndAllowWhileIdle() {}, close }) });
-    export const Process = { myUid: () => 1 }, AlarmManager = { RTC_WAKEUP: () => 0 };
-    export const LapisReceiver = { setNoticeIcon(app, id, png) { calls.push(["icon", id, png?.length > 8]); }, saveAlarm(app, id) { calls.push(["save", id]); }, alarmPendingIntent: () => ({ close }) };
+    ${ALARM_BASE}
+    export const systemService = name => dispose({ as: () => name === "appops" ? { checkOpNoThrow: () => 0 } : name === "notification" ? manager : { async setExactAndAllowWhileIdle() {} } });
+    export const LapisReceiver = { async setNoticeIcon(app, id, png) { calls.push(["icon", id, png !== null && png.length > 8]); }, async saveAlarm(app, id) { calls.push(["save", id]); }, alarmPendingIntent: () => dispose() };
   `);
-  await host.scheduleExact({ id: "a", title: "A", icon }, 1e12);
-  await host.scheduleExact({ id: "a", title: "A" }, 1e12);
+  await host.schedule({ id: "a", title: "A", icon }, 1e12);
+  await host.schedule({ id: "a", title: "A" }, 1e12);
   assert.deepEqual(calls, [["icon", "a", true], ["save", "a"], ["icon", "a", false], ["save", "a"]]);
 });
 
-/** scheduleExact with one of the calls it makes replaced; what reached AlarmManager is in `calls`. */
+/** schedule with one of the calls it makes replaced; what reached AlarmManager is in `calls`. */
 const alarmHost = async (tag, { enabled = true, save = "" } = {}) => recorded(`../src/host/alarm/android.ts?${tag}`, `
-  export const alarmApplicationContext = () => ({ getPackageName: () => "p", getSystemServiceAsAppOpsManager: () => ({ checkOpNoThrow: () => 0, close }),
-    getSystemServiceAsNotificationManager: () => ({ ...manager, areNotificationsEnabled: () => ${enabled} }),
-    getSystemServiceAsAlarmManager: () => ({ setExactAndAllowWhileIdle() { calls.push("set"); }, close }) });
-  export const Process = { myUid: () => 1 }, AlarmManager = { RTC_WAKEUP: () => 0 };
-  export const LapisReceiver = { setNoticeIcon() {}, saveAlarm() { ${save} calls.push("save"); }, removeAlarm() { calls.push("remove"); }, alarmPendingIntent: () => ({ close }) };
+  ${ALARM_BASE}
+  const nm = { ...manager, areNotificationsEnabled: () => ${enabled} };
+  const am = { async setExactAndAllowWhileIdle() { calls.push("set"); } };
+  export const systemService = name => dispose({ as: () => name === "appops" ? { checkOpNoThrow: () => 0 } : name === "notification" ? nm : am });
+  export const LapisReceiver = { async setNoticeIcon() {}, async saveAlarm() { ${save} calls.push("save"); }, async removeAlarm() { calls.push("remove"); }, alarmPendingIntent: () => dispose() };
 `);
 
 test("an alarm whose notice could not be shown is refused, not registered", async () => {
   const { host, fixture: { calls } } = await alarmHost("disabled", { enabled: false });
-  await assert.rejects(host.scheduleExact({ id: "a", title: "A" }, 1e12), { code: "PERMISSION_DENIED" });
+  await assert.rejects(host.schedule({ id: "a", title: "A" }, 1e12), { code: "PERMISSION_DENIED" });
   assert.deepEqual(calls, []);
-  const json = readFileSync(join(PKG, "lith-native.json"), "utf8");
-  const alarm = json.slice(json.indexOf("notifications_alarm_android"));
-  assert.match(alarm.slice(0, alarm.indexOf("]", alarm.indexOf('"permissions"'))), /POST_NOTIFICATIONS/, "an application that only imports /alarm declares the permission");
+  assert.ok(pkg.lith.android["./alarm"].permissions.includes("android.permission.POST_NOTIFICATIONS"));
 });
 
 test("an alarm that could not be saved is not registered", async () => {
   const { host, fixture: { calls } } = await alarmHost("unsaved", { save: `throw new Error("no space left");` });
-  await assert.rejects(host.scheduleExact({ id: "a", title: "A" }, 1e12), /no space left/);
+  await assert.rejects(host.schedule({ id: "a", title: "A" }, 1e12), /no space left/);
   assert.deepEqual(calls, []);
+});
+
+test("interactions delivers pending and live events, finishes via LapisReceiver, and releases on abort", async () => {
+  const { host, fixture: { calls, state } } = await recorded("../src/host/android.ts?interactions", `
+    export const application = () => ({});
+    export const systemService = () => dispose({ as: () => manager });
+    export const R_drawable = { ic_dialog_info: 7 }, Notification_Action_Builder = {}, RemoteInput_Builder = {}, Notification_BigTextStyle = {}, Icon = {}, Notification_Builder = {};
+    export const LapisReceiver = {
+      addInteractionListener(l) { calls.push(["add"]); state.listener = l; return 7; },
+      removeInteractionListener(t) { calls.push(["remove", t]); },
+      async pendingInteractions() { if (state.fail) throw new Error("boom"); return ["d1\\tn1\\tapprove\\t\\\\0"]; },
+      async ackInteraction(_app, id) { calls.push(["ack", id]); },
+    };
+  `);
+  const stop = new AbortController();
+  const feed = host.interactions({ signal: stop.signal });
+  const it = feed[Symbol.asyncIterator]();
+  const first = (await it.next()).value;
+  assert.deepEqual([first.deliveryId, first.notificationId, first.actionId, first.reply], ["d1", "n1", "approve", null]);
+  await first.finish();
+  stop.abort();
+  assert.equal((await it.next()).done, true);
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(calls, [["add"], ["ack", "d1"], ["remove", 7], ["close"]]);
+
+  state.fail = true;
+  const broken = host.interactions();
+  await assert.rejects(broken[Symbol.asyncIterator]().next(), { code: "INTERNAL" });
 });

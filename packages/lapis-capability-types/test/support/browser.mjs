@@ -11,15 +11,15 @@ export const skip = chrome ? false : "NOT RUN: $CHROME names no browser";
 const packages = resolve(import.meta.dirname, "../../..");
 const imports = {
   "@lapisui/capability-types": "/lapis-capability-types/src/index.ts", "@lapisui/capability-types/feed": "/lapis-capability-types/src/feed.ts", "@lapisui/capability-types/playback-web": "/lapis-capability-types/src/playback-web.ts",
-  "@typelith/bindgen-runtime/transport": "/bindgen-runtime/src/transport.ts", "@typelith/bindgen-runtime/bytes": "/bindgen-runtime/src/bytes.ts",
+  "@typelith/bindgen-runtime/error": "/bindgen-runtime/src/error.ts", "@typelith/bindgen-runtime/transport": "/bindgen-runtime/src/transport.ts", "@typelith/bindgen-runtime/bytes": "/bindgen-runtime/src/bytes.ts",
 };
 
-/** Runs `body` (the inside of an async function, with `openAudioPlayer`, `openVideoPlayer`, `tone(seconds)` and `elements`, the audio elements made) and gives what it returns. */
+/** Runs `body` (the inside of an async function, with `openAudio`, `openVideo`, `tone(seconds)` and `elements`, the audio elements made) and gives what it returns. */
 export async function inBrowser(t, flags, body) {
   const answer = Promise.withResolvers();
   const page = `<!doctype html><script type="importmap">${JSON.stringify({ imports })}</script><script type="module">
-    import { openAudioPlayer } from "/audio/src/host/web.ts";
-    import { openVideoPlayer } from "/video/src/host/web.ts";
+    import { open as openAudio } from "/audio/src/host/web.ts";
+    import { open as openVideo } from "/video/src/host/web.ts";
     const elements = [], Real = Audio;
     globalThis.Audio = class { constructor(url) { const made = new Real(url); elements.push(made); return made; } };
     function tone(seconds) {

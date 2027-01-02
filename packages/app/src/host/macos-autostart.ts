@@ -1,18 +1,41 @@
 import { PlatformError } from "@lapisui/capability-types";
+import { objcError, objcVoid } from "@lapisui/capability-types/objc";
+import { objc } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
+import * as App from "../gen/macos.gen.js";
+import { isBundled } from "./macos-files.js";
 import { loginStatus } from "./macos-map.js";
-import { Application, LoginItem } from "./macos-services.js";
 
-export const autostartStatus: typeof Contract.autostartStatus = async () =>
-  Application.bundled() ? loginStatus(LoginItem.status().kind) : "unsupported";
+let loaded = false;
+function mainService(): App.SMAppService {
+  if (!loaded) { objc.load("ServiceManagement"); loaded = true; }
+  return App.SMAppService.mainAppService;
+}
 
-export const setAutostart: typeof Contract.setAutostart = async (enabled, opts) => {
+async function get(): Promise<boolean> {
+  if (!isBundled()) throw new PlatformError("UNSUPPORTED_OS", "login items require an application bundle");
+  using service = mainService();
+  return loginStatus(service.status);
+}
+
+async function set(enabled: boolean, opts?: { args?: readonly string[] }): Promise<void> {
   if (opts?.args !== undefined) throw new PlatformError("UNSUPPORTED_OPTION", "a macOS login item takes no arguments");
-  if (!Application.bundled()) return "unsupported";
-  const state = LoginItem.status().kind;
-  // Registering twice fails. A user who disabled the item must approve it in System Settings.
-  if (state === "notFound") return "unsupported";
-  if (enabled && state === "notRegistered") LoginItem.register();
-  if (!enabled && state !== "notRegistered") await LoginItem.unregister();
-  return autostartStatus();
-};
+  if (!isBundled()) throw new PlatformError("UNSUPPORTED_OS", "login items require an application bundle");
+  using service = mainService();
+  const state = service.status;
+  // Registering twice fails.
+  if (state === App.SMAppServiceStatusNotFound) throw new PlatformError("UNSUPPORTED_OS", "login item not found in bundle");
+  if (enabled && state === App.SMAppServiceStatusRequiresApproval) throw new PlatformError("SYSTEM_POLICY", "the login item waits for the approval of the user in System Settings");
+  if (enabled && state === App.SMAppServiceStatusNotRegistered) {
+    try { service.registerAndReturnError(); } catch (error) { throw objcError(error); }
+  }
+  if (!enabled && state !== App.SMAppServiceStatusNotRegistered) {
+    try {
+      await objcVoid(done => service.unregisterWithCompletionHandler(done));
+    } catch (error) {
+      throw objcError(error);
+    }
+  }
+}
+
+export const autostart: Contract.Autostart = { get, set };

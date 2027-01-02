@@ -5,3 +5,9 @@ import type { FfiPointerInput as $Pointer } from "lith:ffi";
 const $lib0 = new $Library("USER32.dll");
 export const GetWindow = $fn($lib0.getSymbol("GetWindow"), {"arguments":["pointer","uint32"],"return":"pointer"} as const);
 export const PostMessageW = $fn($lib0.getSymbol("PostMessageW"), {"arguments":["pointer","uint32","uint64","int64"],"return":"int32"} as const);
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

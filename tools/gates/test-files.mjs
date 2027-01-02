@@ -1,11 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { checkRecords } from './acceptance.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { emptyNotRun, skipKind } from './test-skips.mjs';
 
 import { byHand, checkStrayTests } from './stray-tests.mjs';
-import { tracked } from './tracked.mjs';
+import { gitName, tracked } from './tracked.mjs';
 import { SUITES, suiteById } from './catalogue.mjs';
 import { CHECKER_CRATE } from '../build/liblith-cas.mjs';
 export { tracked };
@@ -30,7 +30,7 @@ export function exactlyOnce(universe, groups) {
 
 // A test under formal/ must be reachable from a group check.sh actually invokes.
 // Do not silently move an orphaned canary to the ordinary Node environment.
-function formalTests(root) {
+export function formalTests(root, paths) {
   const read = file => readFileSync(join(root, 'formal', file), 'utf8');
   const check = read('check.sh');
   const groups = /^groups=\(([^)]+)\)/m.exec(check)?.[1].split(/\s+/) ?? [];
@@ -38,7 +38,7 @@ function formalTests(root) {
   if (!check.includes('for group in "${groups[@]}"; do') || !/^\s*"\$group"\s*$/m.test(check)) throw Error('missing formal group invocation');
   for (const [, fn, script] of check.matchAll(/^(\w+)\(\) \{ source (\S+); \}$/gm)) {
     if (!groups.includes(fn)) continue;
-    for (const [, file] of read(script).matchAll(/^node --test ([\w./-]+\.test\.mjs)$/gm)) files.push(join('formal', file));
+    for (const [, file] of read(script).matchAll(/^node --test ([\w./-]+\.test\.mjs)$/gm)) files.push(gitName(root, 'formal/' + file, paths));
   }
   return files;
 }
@@ -47,7 +47,7 @@ function formalTests(root) {
 export function selectedTests(root, names, plan = nodePlan(root)) {
   const owner = new Map(Object.entries(plan).flatMap(([id, files]) => files.map(file => [file, id])));
   return new Set(names.map(name => {
-    const file = relative(root, resolve(name)).replaceAll('\\', '/'), id = owner.get(file), suite = suiteById(id);
+    const file = gitName(root, resolve(name)), id = owner.get(file), suite = suiteById(id);
     if (!suite) throw Error(file + ' is not a tracked Node test');
     if (!suite.tests || suite.body) throw Error(file + ' runs with its whole suite: --step ' + id);
     return file;
@@ -88,19 +88,18 @@ export function nodePlan(root, tree = tracked(root)) {
 // Any feature outside default closure must have a reviewed profile.
 const reviewedDefaults = {
   'lith-bytes-rt': 'encoding io',
-  'lith-core': 'rt tokio', 'lith-dbus': '', 'lith-jni': '', 'lith-swift': '', 'lith-winrt': '',
+  'lith-core': 'rt tokio',
   lith: 'rt io net fs process crypto intl vfs compress encoding ffi tokio',
   'lith-io': 'rt fs net process vfs compress', 'lith-prebuild': '',
   lapis: 'gpu vector', 'lapis-host': 'lapis-platform', 'lapis-path': 'tess', 'lapis-gpu': 'metal',
 };
 const extra = {
-  'lith-core': 'embed ffi jni-fake napi process test-probes tokio-host winrt-fake',
-  'lith-dbus': 'native', lith: 'embed host-launcher runtime',
-  'lith-runtime': 'api-tests host-launcher',
-  'lith-prebuild': 'os-tester superset test-probes', 'lith-db': 'test-codecs',
+  'lith-core': 'embed ffi jni-fake main-host napi process test-probes',
+  lith: 'embed host-launcher runtime',
+  'lith-runtime': 'api-tests host-launcher lapis', 'lith-inspector': 'lapis',
+  'lith-prebuild': 'os-tester lapis test-probes', 'lith-db': 'test-codecs',
   'lith-presentation': 'os-tester test-probes', lapis: 'os-tester rt runtime text-harfrust vulkan',
   'lapis-host': 'launcher os-tester test-probes', 'lapis-gpu': 'vulkan',
-  'lith-jni': 'native', 'lith-swift': 'native', 'lith-winrt': 'native winrt-fake',
 };
 
 const CARGO_STEP_ORDER = ['default', 'members', 'api-tests', 'rt', 'loom', 'runtime-all', 'all'];
@@ -267,7 +266,7 @@ export function discoverCargo(root, tree = tracked(root)) {
     }
     const args = ['metadata', '--locked', '--no-deps', '--format-version', '1', '--manifest-path', file];
     const metadata = JSON.parse(execFileSync('cargo', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 << 20 }));
-    const paths = metadata.packages.filter(p => metadata.workspace_members.includes(p.id)).map(p => relative(root, p.manifest_path));
+    const paths = metadata.packages.filter(p => metadata.workspace_members.includes(p.id)).map(p => gitName(root, p.manifest_path));
     members += paths.length;
     owners[file] = [...new Set([file, ...paths])];
     for (const path of owners[file]) seen.add(path);

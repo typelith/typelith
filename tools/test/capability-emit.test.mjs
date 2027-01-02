@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const root = resolve(import.meta.dirname, '../..');
-const entries = { app: 'info()', browser: 'openInApp("https://example.org")', clipboard: 'readText()', share: 'canShare()' };
+const entries = { app: 'info()', browser: 'open("https://example.org")', clipboard: 'readText()', share: 'canShare()' };
 for (const [pkg, call] of Object.entries(entries)) {
   test('emit public @lapisui/' + pkg + ' call', () => {
     using work = mkdtempDisposableSync(join(tmpdir(), 'cap-emit-'));

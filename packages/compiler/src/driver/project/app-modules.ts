@@ -7,18 +7,20 @@
 // Platform modules stay registered by the platform table. tools/gen.mjs generates std's internal-system.d.ts from the same manifest.
 // An opaque handle is declared as class `Opaque` in each module that uses it. The back end binds it to the runtime TYPE_OPAQUE by the manifest `opaque` kind.
 
-import { compareLex, splitModuleKey, type ModuleKey } from "../../hir/ids.ts";
+import { compareLex, type ModuleKey } from "../../hir/ids.ts";
 import type { FrontendSuccessOutput } from "../../fe/session-types.ts";
 import { evalRequests, moduleRequests, moduleEvalOrder } from "../../fe/assemble/module-order.ts";
-import type { AppConfig } from "./lith-config.ts";
+import { readPackage, type AppConfig } from "./lith-config.ts";
+import { ANDROID_FIELDS } from "../../fe/spec/package-manifest.ts";
+import { exported } from "../../fe/spec/resources.ts";
 import type { AbiRecord, AbiRecordField } from "../../emit/runtime/rt-signature.ts";
 import { projectionName } from "../../emit/runtime/rt-signature.ts";
 import { sha256Utf8 } from "../../hir/shared/hash.ts";
-import { PLATFORM_MODULE_TABLE, isAppSpecifier, posixNormalize, type AppModuleFile } from "../../fe/spec/module-keys.ts";
+import { PLATFORM_MODULE_TABLE, isAppSpecifier, posixDirname, posixJoin, posixNormalize, type AppModuleFile } from "../../fe/spec/module-keys.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
-import type { ManifestRow } from "../toolchain/archive.ts";
+import type { ManifestRow, ShardIndex } from "../toolchain/archive.ts";
+import { selectSlots } from "../toolchain/cas/slots.ts";
 import type { DriverHost } from "../host.ts";
-import { NATIVE_KINDS } from "../../util/native-kind.ts";
 import type { TargetOs } from "../../util/target.ts";
 
 /** Boundary type in the manifest (the `kind` vocabulary of lith-macros native.rs). An unknown kind is an error. */
@@ -361,62 +363,50 @@ export function writeAppModules(host: AppModuleWriter, dir: string, mods: readon
 }
 export type NativeRequirements = Map<string, string[]>;
 
-/**
- * Manifest version 1 keys each generated module by its path inside the package (the relPath of its ModuleKey), so a
- * generated module has its row there. A handwritten module has one when it needs something of a system itself, such as a
- * permission for the sockets its native calls open. A headless entry may not reach a row whose `kind` is foreground / ui /
- * gpu: that is the one check for modules of a package (liblith's own modules are checked by their shard `feature` rows, build.ts).
- */
-export function nativeRequirements(host: DriverHost,
-  modules: ReadonlyMap<ModuleKey, { readonly file: string; readonly packageDir: string | undefined }>,
+/** Compare the entry's resolved file, so a relative import of the same file counts too. */
+function androidSource(fs: ReadonlyFileSystem, dir: string, target: string): string {
+  const path = posixJoin(dir, target);
+  // TypeScript substitutes the source extension for an emitted JavaScript target.
+  const ts = path.replace(/\.([cm]?)jsx?$/, ".$1ts");
+  const source = ts !== path && fs.fileExists(ts) ? ts : ts !== path && fs.fileExists(ts + "x") ? ts + "x" : path;
+  return fs.fileExists(source) ? posixNormalize(fs.realpath(source)) : source;
+}
+
+/** Only executed modules contribute build inputs. The foreground guard also follows edges before dead code removal. */
+export function nativeRequirements(host: DriverHost & { readonly frontendFs: ReadonlyFileSystem },
+  modules: NonNullable<FrontendSuccessOutput["moduleFiles"]>,
   reachable: ReadonlySet<string>, os: TargetOs, headless: ReadonlySet<string>,
-  tracked?: { readonly fs?: ReadonlyFileSystem | undefined; readonly absent?: Set<string> | undefined }): NativeRequirements {
+  tracked?: { readonly fs?: ReadonlyFileSystem | undefined; readonly absent?: Set<string> | undefined },
+  shards?: ShardIndex): NativeRequirements {
   const result: NativeRequirements = new Map();
-  const manifests = new Map<string, Record<string, unknown> | undefined>();
   const fs = tracked?.fs;
-  for (const [key, { packageDir }] of modules) {
-    if (!reachable.has(key) || packageDir === undefined) continue;
-    const file = host.join(packageDir, "lith-native.json");
-    let rows = manifests.get(file);
-    if (!manifests.has(file)) {
-      const exists = fs !== undefined ? fs.fileExists(file) : host.exists(file);
-      if (exists) {
-        const text = fs !== undefined ? (fs.readFileUtf8(file) ?? new TextDecoder().decode(host.readFile(file))) : new TextDecoder().decode(host.readFile(file));
-        const raw = record(file, JSON.parse(text), "manifest");
-        if (raw.version !== 1) throw new Error(file + ": unsupported version");
-        rows = record(file, raw.modules, "modules");
-      } else {
-        tracked?.absent?.add(posixNormalize(file));
-      }
-      manifests.set(file, rows);
+  const packages = new Map<string, { files: Set<string>; entry: boolean; conditions: readonly string[] }>();
+  for (const [key, { file, native: row, android }] of modules) {
+    if (!reachable.has(key)) continue;
+    if (android) {
+      const pkg = packages.get(android.dir) ?? { files: new Set<string>(), entry: false, conditions: android.conditions };
+      pkg.files.add(file);
+      if (android.entry) pkg.entry = true;
+      packages.set(android.dir, pkg);
     }
-    const { relPath } = splitModuleKey(key);
-    if (rows === undefined || !Object.hasOwn(rows, relPath)) continue;
-    const row = record(file, rows[relPath], relPath);
-    // A handwritten module that runs everywhere has no platform; the kinds it lists each belong to one system
+    if (!row) continue;
     if (row.platform !== undefined && row.platform !== os && !(row.platform === "darwin" && (os === "macos" || os === "ios"))) {
       throw new Error(key + ": incompatible native platform " + String(row.platform));
     }
-    if (row.kind !== undefined && !(NATIVE_KINDS as readonly unknown[]).includes(row.kind)) {
-      throw new Error(key + ": invalid native kind " + String(row.kind));
-    }
     if (headless.has(key) && row.kind !== undefined) throw new Error("headless entry reaches " + key + " (" + String(row.kind) + ")");
-    const requirements = record(file, row.requires, "requires");
-    for (const [kind, values] of Object.entries(requirements)) {
-      if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(kind)) throw new Error(key + ": invalid requirement key");
+    for (const kind of Object.keys(row.requires)) {
+      const values = row.requires[kind]!;
       const all = result.get(kind) ?? [];
-      const listed = list(file, values, kind), isGlue = kind === "swiftSources";
-      if (isGlue && (listed.length > 2 || typeof row.module !== "string" || !IDENT.test(row.module))) throw new Error(key + ": Swift glue is one source of a named module");
-      // A module has one file of glue, the last one: older manifests list a copy of the toolchain's runtime before it.
-      for (const value of isGlue ? listed.slice(-1) : listed) {
-        if (typeof value !== "string" || !value.trim()) throw new Error(key + ": invalid " + kind);
+      const swift = kind === "swiftSources" || kind === "swiftModules";
+      if (swift && (!row.module || !IDENT.test(row.module) || (kind === "swiftSources" && values.length !== 1))) {
+        throw new Error(key + ": Swift glue is one source of a named module");
+      }
+      for (const value of values) {
         if ((kind === "frameworks" || kind === "importLibraries") && !/^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(value)) {
           throw new Error(key + ": invalid link requirement " + value);
         }
-        // Swift files are the package's own and named `module=path`: the glue by its row, the others in the list
-        const at = kind === "swiftModules" ? value.indexOf("=") + 1 : 0;
-        const swiftFile = isGlue || at > 0 ? host.join(packageDir, value.slice(at)) : undefined;
-        const item = swiftFile === undefined ? value : (isGlue ? String(row.module) + "=" : value.slice(0, at)) + swiftFile;
+        const swiftFile = swift ? host.join(posixDirname(file), value) : undefined;
+        const item = swiftFile === undefined ? value : row.module + "=" + swiftFile;
         if (fs !== undefined && swiftFile !== undefined) {
           if (fs.fileExists(swiftFile)) {
             if (fs.readFileBytes !== undefined) fs.readFileBytes(swiftFile);
@@ -427,8 +417,36 @@ export function nativeRequirements(host: DriverHost,
         }
         if (!all.includes(item)) all.push(item);
       }
-      result.set(kind, all.sort());
+      if (all.length > 0) result.set(kind, all.sort());
     }
+  }
+  for (const [dir, reached] of packages) {
+    const reader = fs ?? host.frontendFs;
+    const pkg = readPackage(reader, dir);
+    if (!pkg?.lith?.android || os !== "android") continue;
+    const conditions = ["types", "import", ...reached.conditions];
+    for (const [entry, needs] of pkg.lith.android) {
+      if (pkg.json.exports === undefined) {
+        if (!reached.entry) continue;
+      } else {
+        const target = exported(pkg.json.exports, entry, conditions);
+        if (target === undefined || !reached.files.has(androidSource(reader, dir, target))) continue;
+      }
+      for (const name of ANDROID_FIELDS) {
+        const values = needs[name];
+        if (values) result.set(name, [...new Set([...(result.get(name) ?? []), ...values])].sort());
+      }
+    }
+  }
+  if (shards !== undefined) {
+    // Non-base shards (e.g. lapis-camera linking AVFoundation) carry link rows instead of a Swift binding's $native;
+    // include their frameworks here so `--requirements` matches the frameworks linked into the binary.
+    const selected = new Set(selectSlots(Object.fromEntries(shards.slots), [...reachable]));
+    const extra = shards.rows
+      .filter(row => row.k === "link" && row["os"] === os && typeof row["framework"] === "string"
+        && typeof row["shard"] === "string" && selected.has(row["shard"]) && !shards.slots.get(row["shard"])?.always)
+      .map(row => row["framework"] as string);
+    if (extra.length) result.set("frameworks", [...new Set([...result.get("frameworks") ?? [], ...extra])].sort());
   }
   return result;
 }
@@ -437,10 +455,10 @@ export function nativeRequirements(host: DriverHost,
  * Include T5 resolved symbols, source re-exports, dynamic imports and child workers. */
 export function headlessClosure(fe: FrontendSuccessOutput, entries: ReadonlyMap<string, number>, app: AppConfig): Set<string> {
   const out = new Set<string>();
-  for (const task of app.backgroundTasks) {
-    const index = entries.get(task.entry) ?? -1;
+  for (const { entry } of [...app.backgroundTasks, ...app.android.receivers]) {
+    const index = entries.get(entry) ?? -1;
     const root = fe.program.entryModules[index];
-    if (!root || index <= 0) throw new Error("missing headless entry " + task.entry);
+    if (!root || index <= 0) throw new Error("missing headless entry " + entry);
     const order = moduleEvalOrder([root, ...fe.program.entryInitOrders[index]!], mod => {
       const hir = fe.hirModules.get(mod);
       const tir = fe.tirModules.get(mod);

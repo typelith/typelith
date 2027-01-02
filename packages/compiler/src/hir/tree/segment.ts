@@ -89,15 +89,23 @@ export class WorkStringTable implements ReadonlyStringTable {
     return id;
   }
 
+  /** The position of a row can carry information even when two rows have the same text. */
+  private append(text: string): void {
+    if (!this.map.has(text)) this.map.set(text, asStrId(this.list.length));
+    this.list.push(text);
+  }
+
+  static fromRows(rows: readonly string[]): WorkStringTable {
+    const tbl = new WorkStringTable();
+    for (const text of rows) tbl.append(text);
+    return tbl;
+  }
+
   /** Every StrId of `src` keeps its row, also a string `src` holds twice: the checker keys its table by bytes, and one JS string has two byte forms
    *  when an enum initializer joins a surrogate pair (`"\ud83d" + "\ude00"`). Interning finds the first row. */
   static fromReadonly(src: ReadonlyStringTable): WorkStringTable {
     const tbl = new WorkStringTable();
-    for (let i = 1; i < src.count; i++) {
-      const text = src.get(asStrId(i));
-      tbl.list.push(text);
-      if (!tbl.map.has(text)) tbl.map.set(text, asStrId(i));
-    }
+    for (let i = 1; i < src.count; i++) tbl.append(src.get(asStrId(i)));
     return tbl;
   }
 
@@ -478,6 +486,14 @@ function resolveDefKeyFrom(moduleKey: ModuleKey, strings: ReadonlyStringTable, i
 
 // ---- 5. TreeSeg, sealed and read-only ----
 
+/** Build inputs in the TIR only. They never enter the program’s string table. */
+export interface NativeBinding {
+  readonly platform?: string | undefined;
+  readonly module?: string | undefined;
+  readonly kind?: string | undefined;
+  readonly requires: Readonly<Record<string, readonly string[]>>;
+}
+
 export interface TreeSegInit {
   readonly stage: TreeStage;
   readonly moduleKey: ModuleKey;
@@ -503,6 +519,7 @@ export interface TreeSegInit {
   readonly paramWords?: Int32Array | undefined;
   /** SEC_COLLECTIONS: see readCollections */
   readonly collectionWords?: Int32Array | undefined;
+  readonly native?: NativeBinding | undefined;
 }
 
 /** A macro's structured collection entry (ctx.emitCollection). */
@@ -577,6 +594,7 @@ export class TreeSeg implements ReadableSeg {
   readonly expansionWords: Int32Array;
   readonly paramWords: Int32Array | undefined;
   readonly collectionWords: Int32Array | undefined;
+  readonly native: NativeBinding | undefined;
   private backingBuf: AlignedBuffer8;
   private backingFactory: ((seg: TreeSeg) => AlignedBuffer8) | undefined;
   private typesMemo: TypeTable | undefined;
@@ -604,6 +622,7 @@ export class TreeSeg implements ReadableSeg {
     this.expansionWords = init.expansionWords;
     this.paramWords = init.paramWords;
     this.collectionWords = init.collectionWords;
+    this.native = init.native;
     this.typesMemo = init.typesMemo;
   }
 
@@ -648,6 +667,7 @@ export class TreeSeg implements ReadableSeg {
       expansionWords: this.expansionWords,
       paramWords: this.paramWords,
       collectionWords: this.collectionWords,
+      native: this.native,
       typesMemo: this.typesMemo,
     });
   }

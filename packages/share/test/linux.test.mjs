@@ -11,6 +11,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { bodyOf, hasContent } from "../src/host/linux-map.ts";
+import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { buildLinuxProgram } from "../../../tests/linux-env/harness.mjs";
 import { sessionSkip, startSession } from "../../../tools/platform-env/linux-session.mjs";
 
@@ -23,6 +24,19 @@ test("a payload maps to the mail body", () => {
   assert.equal(bodyOf({ title: "t", text: "a", url: "https://x" }), "a\n\nhttps://x");
   assert.equal(bodyOf({ url: "https://x" }), "https://x");
   assert.equal(bodyOf({ text: "a\ud800" }), "a\ufffd", "the bus is UTF-8");
+});
+
+test("cancelling the Email portal returns null", async () => {
+  const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
+    "lith:ffi": "export const dbus = { variant: (s, v) => ({ signature: s, value: v }) };",
+    "lith:fs": "export const open = async () => { throw new Error('unused'); };",
+    "@lapisui/core/window-runtime": "export const windowClosing = () => undefined;",
+    "./linux-attachments.js": "export const validFiles = () => true; export class Attachments { paths = []; async stage() {} submitted() {} async close() {} }",
+    "@typelith/bindgen-dbus/errors": "export const busError = e => e;",
+    "@typelith/bindgen-dbus/portal": "export const PORTAL = '', PORTAL_PATH = '', responseError = () => undefined, portalRequest = async () => ({ code: 1 });",
+    "../gen/linux.gen.js": "export class Email {}",
+  }, {});
+  assert.equal(await host.share({ text: "hi", fallback: "email" }), null);
 });
 
 const skip = sessionSkip(["portal"]);

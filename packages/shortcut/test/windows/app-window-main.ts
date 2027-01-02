@@ -1,8 +1,8 @@
 // Real Lapis Win32 window e2e for `@lapisui/shortcut` scope: "app" (default) in the VM's console session.
 // Built with `lith build` (dev and release) by ../windows.test.mjs.
-import { render, View, Input } from "@lapisui/core";
-import { currentLifecycle } from "@lapisui/core/window-runtime";
-import { registerShortcut } from "@lapisui/shortcut";
+import { Window, View, Input } from "@lapisui/core";
+import { nativeWindow } from "@lapisui/core/window-runtime";
+import { open } from "@lapisui/shortcut";
 import * as process from "lith:process";
 import { existsSync } from "lith:fs";
 
@@ -13,16 +13,22 @@ async function main(): Promise<void> {
   let tCount = 0;
 
   // Register app-scope shortcuts (default scope: "app") before opening the window.
-  const regK = await registerShortcut("Ctrl+Alt+K", () => {
-    kCount++;
-    console.log("activated k " + kCount);
-  });
-  const regT = await registerShortcut("Ctrl+Alt+T", () => {
-    tCount++;
-    console.log("activated t " + tCount);
-  }, { scope: "app", allowInTextInput: true });
+  const regK = await open("Ctrl+Alt+K");
+  const regT = await open("Ctrl+Alt+T", { scope: "app", allowInTextInput: true });
+  void (async () => {
+    for await (const _ of regK.presses()) {
+      kCount++;
+      console.log("activated k " + kCount);
+    }
+  })();
+  void (async () => {
+    for await (const _ of regT.presses()) {
+      tCount++;
+      console.log("activated t " + tCount);
+    }
+  })();
 
-  const app = render(() => View({
+  const win = Window.open(() => View({
     style: { display: "flex", flexDirection: "column", width: 320, height: 200 },
     children: [
       View({
@@ -38,9 +44,9 @@ async function main(): Promise<void> {
     ],
   }), { width: 320, height: 200 });
 
-  await app.nextFrame();
-  const hwnd = currentLifecycle()?.nativeWindow() ?? 0n;
-  console.log("ready " + String(hwnd) + " " + regK.effectiveAccelerator + " " + regT.effectiveAccelerator);
+  await win.opened;
+  const hwnd = nativeWindow(win);
+  console.log("ready " + String(hwnd) + " " + regK.accelerator + " " + regT.accelerator);
 
   let closedK = false;
   const t0 = performance.now();
@@ -55,7 +61,7 @@ async function main(): Promise<void> {
 
   await regK.close();
   await regT.close();
-  app.close();
+  win.close();
   console.log("done " + kCount + " " + tCount);
 }
 

@@ -62,7 +62,7 @@ export function noticeService(shell) {
   return /^Exec=(.*)$/m.exec(service)[1].split(" ");
 }
 
-/** Starts gnome-shell in `session` (its bus runs) and sets WAYLAND_DISPLAY. The result is what packages/window/test/linux-activate.test.mjs needs of a desktop. */
+/** Starts gnome-shell in `session` (its bus runs) and sets WAYLAND_DISPLAY. The result is what packages/lapis/test/linux-activate.test.mjs needs of a desktop. */
 export async function startGnome(session, shell) {
   const { env } = session;
   const extension = join(env.XDG_DATA_HOME, "gnome-shell/extensions", UUID), settings = join(env.XDG_CONFIG_HOME, "glib-2.0/settings");

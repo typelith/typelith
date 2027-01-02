@@ -1,0 +1,4 @@
+ready
+the next signal throws true org.freedesktop.DBus.Error.Disconnected: The bus ended the connection
+a call throws true org.freedesktop.DBus.Error.Disconnected: the connection closed
+connecting again throws true org.freedesktop.DBus.Error.NoServer: There is no bus to connect to: Path("<dir>/bus"): dbus io: Connection refused (os error 111)

@@ -3,8 +3,8 @@
 
 import { SabSeqlockReader } from "../sab-wire.gen.js";
 
-export const WINDOW_METRICS_VERSION = 0x00010b18;
-export const WINDOW_METRICS_BYTES = 128;
+export const WINDOW_METRICS_VERSION = 0x0001e791;
+export const WINDOW_METRICS_BYTES = 152;
 
 export interface WindowMetrics {
   innerWidth: number;
@@ -25,13 +25,16 @@ export interface WindowMetrics {
   active: boolean;
   primaryPointer: number;
   canHover: boolean;
+  state: number;
+  titleBarLeft: number;
+  titleBarHeight: number;
 }
 
 /** Reads the WindowMetrics seqlock page Rust publishes (lith::sab mirror). */
 export class WindowMetricsReader {
   readonly #seqlock: SabSeqlockReader;
   constructor(buffer: SharedArrayBuffer, base: number = 0) {
-    this.#seqlock = new SabSeqlockReader(buffer, base, 32, WINDOW_METRICS_VERSION, "WindowMetrics");
+    this.#seqlock = new SabSeqlockReader(buffer, base, 38, WINDOW_METRICS_VERSION, "WindowMetrics");
   }
   /** One whole publication into `out`; false when all 8 attempts overlapped a write. */
   read(out: WindowMetrics): boolean {
@@ -54,6 +57,9 @@ export class WindowMetricsReader {
       const active = this.#seqlock.loadBool(w, 29);
       const primaryPointer = this.#seqlock.loadU32(w, 30);
       const canHover = this.#seqlock.loadBool(w, 31);
+      const state = this.#seqlock.loadU32(w, 32);
+      const titleBarLeft = this.#seqlock.loadF64(w, 33);
+      const titleBarHeight = this.#seqlock.loadF64(w, 35);
       if (!this.#seqlock.stable(version)) return false;
       out.innerWidth = innerWidth;
       out.innerHeight = innerHeight;
@@ -73,6 +79,9 @@ export class WindowMetricsReader {
       out.active = active;
       out.primaryPointer = primaryPointer;
       out.canHover = canHover;
+      out.state = state;
+      out.titleBarLeft = titleBarLeft;
+      out.titleBarHeight = titleBarHeight;
       return true;
     });
   }

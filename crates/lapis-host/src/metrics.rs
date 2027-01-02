@@ -41,6 +41,10 @@ pub struct MetricsSnapshot {
     /// 0 fine, 1 coarse, 2 none. Hover is independent of precision.
     pub primary_pointer: u8,
     pub can_hover: bool,
+    /// 0 normal, 1 maximized, 2 minimized, 3 fullscreen.
+    pub window_state: u8,
+    pub title_bar_left: f32,
+    pub title_bar_height: f32,
     pub keyboard: KeyboardTransition,
 }
 
@@ -101,7 +105,7 @@ fn cubic(x1: f64, x2: f64, t: f64) -> f64 {
 
 struct Raw {
     seq: u64,
-    words: [u32; 24],
+    words: [u32; 26],
 }
 
 #[path = "metrics_cell.rs"]
@@ -113,7 +117,7 @@ impl WindowHostEndpoint {
     pub fn metrics(&self) -> Option<MetricsSnapshot> {
         let raw = self.metrics.read()?;
         let w = raw.words;
-        if w[12] != KEYBOARD_V1 {
+        if w[14] != KEYBOARD_V1 {
             return None;
         }
         let f = f32::from_bits;
@@ -131,20 +135,23 @@ impl WindowHostEndpoint {
             reduce_motion: w[10] & (1 << 25) != 0,
             primary_pointer: ((w[10] >> 26) & 3) as u8,
             can_hover: w[10] & (1 << 28) != 0,
+            window_state: ((w[10] >> 29) & 3) as u8,
             text_scale: f(w[11]),
+            title_bar_left: f(w[12]),
+            title_bar_height: f(w[13]),
             keyboard: KeyboardTransition {
                 target_bottom: f(w[8]),
                 duration_ms: f(w[9]),
-                transition_id: pair(13),
-                start_ns: pair(15),
-                start_bottom: f(w[17]),
-                raw_curve: w[18],
-                mode: match w[19] {
+                transition_id: pair(15),
+                start_ns: pair(17),
+                start_bottom: f(w[19]),
+                raw_curve: w[20],
+                mode: match w[21] {
                     1 => KeyboardMode::Docked,
                     2 => KeyboardMode::Floating,
                     _ => KeyboardMode::Hidden,
                 },
-                occlusion_rect: [f(w[20]), f(w[21]), f(w[22]), f(w[23])],
+                occlusion_rect: [f(w[22]), f(w[23]), f(w[24]), f(w[25])],
             },
         })
     }
@@ -158,10 +165,11 @@ impl WindowHostEndpoint {
             | ((m.high_contrast as u32) << 24)
             | ((m.reduce_motion as u32) << 25)
             | (u32::from(m.primary_pointer.min(2)) << 26)
-            | ((m.can_hover as u32) << 28);
+            | ((m.can_hover as u32) << 28)
+            | (u32::from(m.window_state.min(3)) << 29);
         let [t, r, b, l] = m.safe_area.map(f32::to_bits);
         let [x, y, w, h] = k.occlusion_rect.map(f32::to_bits);
-        let words: [u32; 24] = [
+        let words: [u32; 26] = [
             m.width.to_bits(),
             m.height.to_bits(),
             m.scale.to_bits(),
@@ -174,6 +182,8 @@ impl WindowHostEndpoint {
             k.duration_ms.to_bits(),
             meta,
             m.text_scale.to_bits(),
+            m.title_bar_left.to_bits(),
+            m.title_bar_height.to_bits(),
             KEYBOARD_V1,
             k.transition_id as u32,
             (k.transition_id >> 32) as u32,
@@ -208,6 +218,9 @@ pub(crate) struct View {
     pub(crate) sample_guide: bool,
     pub(crate) primary_pointer: u8,
     pub(crate) can_hover: bool,
+    pub(crate) window_state: u8,
+    pub(crate) title_bar_left: f32,
+    pub(crate) title_bar_height: f32,
 }
 
 /// Kernels written in Rust (Linux, Windows, Android) publish through the same validation.
@@ -233,6 +246,7 @@ unsafe extern "C" fn lith_metrics_view(session: *const WindowHostEndpoint, v: Vi
         .iter()
         .any(|n| !n.is_finite() || *n <= 0.0)
         || v.safe.iter().any(|n| !n.is_finite() || *n < 0.0)
+        || [v.title_bar_left, v.title_bar_height].iter().any(|n| !n.is_finite() || *n < 0.0)
     {
         return;
     }
@@ -250,6 +264,9 @@ unsafe extern "C" fn lith_metrics_view(session: *const WindowHostEndpoint, v: Vi
         foreground: v.foreground,
         primary_pointer: v.primary_pointer.min(2),
         can_hover: v.can_hover,
+        window_state: v.window_state.min(3),
+        title_bar_left: v.title_bar_left,
+        title_bar_height: v.title_bar_height,
         ..old
     };
     if v.sample_guide {
@@ -275,6 +292,9 @@ unsafe extern "C" fn lith_metrics_view(session: *const WindowHostEndpoint, v: Vi
         session.publish(m);
         if (m.width, m.height, m.scale) != (old.width, old.height, old.scale) {
             session.size_published(session.metrics().map_or(0, |m| m.seq));
+        } else {
+            // The owner of a window wakes for a size itself, once it knows whether it waits for the picture.
+            session.wake();
         }
     }
 }
@@ -385,6 +405,9 @@ mod tests {
                 reduce_motion: n & 8 != 0,
                 primary_pointer: (n % 3) as u8,
                 can_hover: n & 16 != 0,
+                window_state: (n % 4) as u8,
+                title_bar_left: v / 4.0,
+                title_bar_height: 28.0,
                 keyboard: KeyboardTransition {
                     transition_id: key,
                     start_ns: key.rotate_left(32),
@@ -444,6 +467,9 @@ mod tests {
                     sample_guide: true,
                     primary_pointer: 1,
                     can_hover: false,
+                    window_state: 0,
+                    title_bar_left: 0.,
+                    title_bar_height: 0.,
                 },
             );
         };
@@ -471,6 +497,18 @@ mod tests {
         assert_eq!(sample.current_bottom(), 200.);
         assert_eq!(sample.transition_id, prediction.transition_id + 1);
         assert_eq!(other.metrics(), None);
+    }
+
+    /// A window at rest stays at rest: only what changed wakes, and only once.
+    #[test]
+    fn a_change_without_a_new_size_asks_for_one_frame() {
+        let session = WindowHostEndpoint::default();
+        let asks = |window_state| {
+            unsafe { lith_metrics_view(&session, View { width: 390., height: 844., scale: 3., fps: 60., text_scale: 1., window_state, ..Default::default() }) };
+            session.take_frame_request()
+        };
+        asks(0);
+        assert_eq!([0, 1, 1, 1, 2, 2, 0, 0].map(asks), [false, true, false, false, true, false, true, false]);
     }
 
     #[test]

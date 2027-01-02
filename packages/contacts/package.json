@@ -4,13 +4,22 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "ffi": true,
+    "android": {
+      "./full": {
+        "permissions": [
+          "android.permission.READ_CONTACTS",
+          "android.permission.WRITE_CONTACTS"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./full": "./src/full.ts"
   },
   "dependencies": {
-    "@typelith/bindgen-runtime": "workspace:*",
-    "@typelith/bindgen-darwin": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*"
   },

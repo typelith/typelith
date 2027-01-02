@@ -1,9 +1,12 @@
-// Android: @lapisui/media-library main entry: MediaStore IS_PENDING=1 -> stream write -> IS_PENDING=0.
+// Android: @lapisui/media-library main entry over `jni` of `lith:ffi`:
+// MediaStore IS_PENDING=1 -> stream write -> IS_PENDING=0.
 // Zero runtime permissions on Android 10+ (API 29+); cleans up orphan pending draft on failure.
 import type * as Contract from "../contract.d.ts";
-import { closeOwned, eachChunk, PlatformError } from "@lapisui/capability-types";
-import { ContentValues, Uri } from "../gen/android.gen.js";
-import { applicationContext } from "./android-bridge.js";
+import { eachChunk, PlatformError } from "@lapisui/capability-types";
+import { withCloseableAsync } from "@typelith/bindgen-android/closeable";
+import { application } from "@typelith/bindgen-android/context";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
+import { ContentValues, Context, Uri } from "../gen/android.gen.js";
 
 const IMAGES_URI = "content://media/external/images/media";
 const VIDEO_URI = "content://media/external/video/media";
@@ -21,49 +24,41 @@ function sanitizeAlbum(album: string): string {
   return cleaned;
 }
 
-export const saveToLibrary: typeof Contract.saveToLibrary = async (source, options) => {
-  const app = applicationContext();
-  const cr = app.getContentResolver();
-  if (cr === undefined) throw new PlatformError("HARDWARE_UNAVAILABLE");
+export const save: typeof Contract.save = (source, options) => javaCallAsync(async () => {
+  using cr = new Context(application()).getContentResolver();
+  if (cr === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
   const { uri: colStr, baseDir } = collectionOf(source.mimeType);
   const relPath = options?.album ? `${baseDir}/${sanitizeAlbum(options.album)}` : baseDir;
-  const colUri = Uri.parse(colStr);
-  if (colUri === undefined) { void cr.close(); throw new PlatformError("INTERNAL"); }
-  const values = ContentValues.init();
-  let inserted: Uri | undefined;
+  using colUri = Uri.parse(colStr);
+  if (colUri === null) throw new PlatformError("INTERNAL");
+  using values = ContentValues.create();
+  let inserted: Uri | null = null;
   try {
-    values.putStringString("_display_name", source.name || "media");
-    values.putStringString("mime_type", source.mimeType);
-    values.putStringString("relative_path", relPath);
+    values.put("_display_name", source.name || "media");
+    values.put("mime_type", source.mimeType);
+    values.put("relative_path", relPath);
     values.putStringInteger("is_pending", 1);
-    inserted = cr.insert(colUri, values);
-    if (inserted === undefined) throw new PlatformError("INTERNAL", "MediaStore insert returned null");
+    inserted = await cr.insert(colUri, values);
+    if (inserted === null) throw new PlatformError("INTERNAL", "MediaStore insert returned null");
 
-    const out = cr.openOutputStream(inserted);
-    if (out === undefined) throw new PlatformError("INTERNAL", "MediaStore openOutputStream returned null");
-    try {
-      await eachChunk(await source.openStream(), chunk => out.writeByteArray(chunk));
-      out.flush();
-    } finally {
-      closeOwned(out);
-    }
+    const out = await cr.openOutputStream(inserted);
+    if (out === null) throw new PlatformError("INTERNAL", "MediaStore openOutputStream returned null");
+    await withCloseableAsync(out, async stream => {
+      await eachChunk(await source.openStream(), chunk => stream.write(chunk));
+      await stream.flush();
+    });
 
-    const publish = ContentValues.init();
-    try {
+    {
+      using publish = ContentValues.create();
       publish.putStringInteger("is_pending", 0);
-      if (cr.update(inserted, publish, undefined, undefined) !== 1) throw new PlatformError("INTERNAL", "MediaStore did not publish the media");
-    } finally {
-      void publish.close();
+      if ((await cr.update(inserted, publish, null, null)) !== 1) throw new PlatformError("INTERNAL", "MediaStore did not publish the media");
     }
   } catch (e) {
-    if (inserted !== undefined) {
-      try { cr.delete_(inserted, undefined, undefined); } catch { /* best-effort cleanup of pending draft */ }
+    if (inserted !== null) {
+      try { await cr.delete_(inserted, null, null); } catch { /* best-effort cleanup of pending draft */ }
     }
     throw e;
   } finally {
-    if (inserted !== undefined) void inserted.close();
-    void values.close();
-    void colUri.close();
-    void cr.close();
+    inserted?.close();
   }
-};
+});

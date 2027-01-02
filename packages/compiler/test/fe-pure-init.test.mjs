@@ -10,6 +10,26 @@ const compile = (main, lib) => compileSource(main, { stdClosure: true }, lib, un
 const compileRaw = (main, lib) => compileSource(main, { stdClosure: true }, {}, undefined, undefined, undefined, { ...PURE, ...lib });
 
 describe("pure-module initializers", () => {
+  it("keeps assignments to a function with the function, including when it escapes", async () => {
+    const out = await compileRaw('import { live } from "./lib/index.js"; const alias = live; console.log(alias.part());', {
+      "lib/index.ts": 'export * from "./controls.js";',
+      "lib/controls.ts": `
+        export function live() {}
+        function used() { return 1; }
+        live.part = used;
+        export function dead() {}
+        function unused() { return 2; }
+        dead.part = unused;
+        export function copy() {}
+        copy.part = dead.part;
+      `,
+    });
+    assert.ok(out.ok);
+    const defs = out.program.reachableDefs;
+    for (const name of ["live", "used"]) assert.ok(defs.has("lib:controls.ts#" + name), name);
+    for (const name of ["copy", "dead", "unused"]) assert.ok(!defs.has("lib:controls.ts#" + name), name);
+  });
+
   it("an initializer that assigns another binding stays a root even when its own binding is unused", async () => {
     const out = await compile(`import { size } from "./lib/table.js"; export const n = size();`, {
       "lib/table.ts": `

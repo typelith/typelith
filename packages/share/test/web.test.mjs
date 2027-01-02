@@ -14,7 +14,7 @@ test("dispatch occurs before yielding and cancellation is distinct from denial",
   assert.deepEqual(sent, { text: "hi" });
   assert.deepEqual(await pending, { status: "submitted", channel: "web", target: null });
   navigator.share = () => { throw new DOMException("", "AbortError"); };
-  assert.equal((await share({ text: "hi" })).status, "cancelled");
+  assert.equal(await share({ text: "hi" }), null);
   navigator.share = () => { throw new DOMException("", "NotAllowedError"); };
   await assert.rejects(share({ text: "hi" }), { code: "PERMISSION_DENIED" });
 });

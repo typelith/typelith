@@ -8,16 +8,16 @@ use super::xim::Xim;
 use super::answer::Answers;
 use super::keymap::{self, Modifiers};
 use super::xkb::{self, Keyboard};
-use super::{Clock, RawSurface, Surface, IN_DOWN, IN_MOVE, IN_UP};
+use super::{Clock, RawSurface, Surface, TitleBar, IN_CANCEL, IN_DOWN, IN_MOVE, IN_UP};
 use crate::session::{self, WindowHostEndpoint};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use parking_lot::Mutex;
 use rustix::event::{PollFd, PollFlags, Timespec};
 use std::time::{Duration, Instant};
 use x11rb::connection::{Connection, RequestConnection as _};
 use x11rb::protocol::xproto::{
-    self, AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, CreateGCAux, CreateWindowAux,
+    self, AtomEnum, ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt as _, CreateGCAux, CreateWindowAux,
     EventMask, ImageFormat, ImageOrder, PropMode, VisualClass, WindowClass,
 };
 use x11rb::errors::ConnectionError;
@@ -30,6 +30,7 @@ use super::popup::Popup;
 enum MenuCommand {
     Open(Popup),
     Activate(u32, u32, bool),
+    TitleBar(TitleBar),
 }
 type Queue = Arc<crossbeam_queue::SegQueue<MenuCommand>>;
 fn post_menu(conn: &RustConnection, window: u32, show: u32, queue: &Queue, cmd: MenuCommand) {
@@ -40,6 +41,122 @@ fn post_menu(conn: &RustConnection, window: u32, show: u32, queue: &Queue, cmd: 
 }
 
 const FPS: f64 = 60.;
+/// Two presses on the title bar this close in time and space toggle maximize (ms, device px).
+const DOUBLE_MS: u32 = 400;
+const DOUBLE_PX: i32 = 5;
+const MOVERESIZE_MOVE: u32 = 8;
+
+fn wm_supports(conn: &RustConnection, root: u32, net_supported: u32, target: u32) -> bool {
+    conn.get_property(false, root, net_supported, AtomEnum::ATOM, 0, 1 << 16)
+        .ok()
+        .and_then(|c| c.reply().ok())
+        .and_then(|r| r.value32().map(|mut atoms| atoms.any(|a| a == target)))
+        .unwrap_or(false)
+}
+
+fn apply_window_state(conn: &RustConnection, root: u32, window: u32, a: StateAtoms, state: u8) -> Result<(), x11rb::errors::ReplyError> {
+    let tell = |kind: u32, data: [u32; 5]| super::activate::tell_manager(conn, root, window, kind, data);
+    match state {
+        2 => tell(a.wm_change_state, [3, 0, 0, 0, 0]),
+        0 => {
+            conn.map_window(window)?;
+            tell(a.net_wm_state, [0, a.fullscreen, 0, 1, 0])?;
+            tell(a.net_wm_state, [0, a.max_vert, a.max_horz, 1, 0])
+        }
+        1 => {
+            conn.map_window(window)?;
+            tell(a.net_wm_state, [0, a.fullscreen, 0, 1, 0])?;
+            tell(a.net_wm_state, [1, a.max_vert, a.max_horz, 1, 0])
+        }
+        _ => {
+            conn.map_window(window)?;
+            tell(a.net_wm_state, [1, a.fullscreen, 0, 1, 0])
+        }
+    }
+}
+
+/// The cursor the program asked for, and the edge of the window under the pointer, whose cursor goes before it.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct CursorState {
+    app: u32,
+    edge: Option<usize>,
+}
+
+fn change_cursor(conn: &RustConnection, window: u32, state: &Mutex<CursorState>, change: impl FnOnce(&mut CursorState)) {
+    let mut state = state.lock();
+    let before = *state;
+    change(&mut state);
+    if *state == before {
+        return;
+    }
+    let glyph = state.edge.map_or_else(|| cursor_glyph(state.app), |e| Some(EDGE_GLYPHS[e]));
+    let set = || -> Result<(), Box<dyn std::error::Error>> {
+        let cursor = match glyph {
+            // A cursor whose mask has no pixel.
+            None if state.app == super::C_NONE => {
+                let (pixmap, gc, cursor) = (conn.generate_id()?, conn.generate_id()?, conn.generate_id()?);
+                conn.create_pixmap(1, pixmap, window, 1, 1)?;
+                conn.create_gc(gc, pixmap, &CreateGCAux::new().foreground(0))?;
+                conn.poly_fill_rectangle(pixmap, gc, &[xproto::Rectangle { x: 0, y: 0, width: 1, height: 1 }])?;
+                conn.create_cursor(cursor, pixmap, pixmap, 0, 0, 0, 0, 0, 0, 0, 0)?;
+                conn.free_gc(gc)?;
+                conn.free_pixmap(pixmap)?;
+                cursor
+            }
+            Some(g) => {
+                let font = conn.generate_id()?;
+                let cursor = conn.generate_id()?;
+                conn.open_font(font, b"cursor")?;
+                conn.create_glyph_cursor(cursor, font, font, g, g + 1, 0, 0, 0, 0xffff, 0xffff, 0xffff)?;
+                conn.close_font(font)?;
+                cursor
+            }
+            None => 0,
+        };
+        conn.change_window_attributes(window, &ChangeWindowAttributesAux::new().cursor(cursor))?;
+        if cursor != 0 {
+            conn.free_cursor(cursor)?;
+        }
+        conn.flush()?;
+        Ok(())
+    };
+    let _ = set();
+}
+
+#[derive(Clone, Copy)]
+struct StateAtoms {
+    wm_state: u32,
+    wm_change_state: u32,
+    net_wm_state: u32,
+    hidden: u32,
+    max_vert: u32,
+    max_horz: u32,
+    fullscreen: u32,
+}
+
+fn read_window_state(conn: &RustConnection, window: u32, a: StateAtoms) -> u8 {
+    let atoms: Vec<u32> = conn
+        .get_property(false, window, a.net_wm_state, AtomEnum::ATOM, 0, 64)
+        .ok()
+        .and_then(|c| c.reply().ok())
+        .and_then(|r| r.value32().map(Iterator::collect))
+        .unwrap_or_default();
+    let iconic = conn
+        .get_property(false, window, a.wm_state, AtomEnum::ANY, 0, 2)
+        .ok()
+        .and_then(|c| c.reply().ok())
+        .and_then(|r| r.value32().and_then(|mut v| v.next()))
+        == Some(3);
+    if iconic || atoms.contains(&a.hidden) {
+        2
+    } else if atoms.contains(&a.fullscreen) {
+        3
+    } else if atoms.contains(&a.max_vert) && atoms.contains(&a.max_horz) {
+        1
+    } else {
+        0
+    }
+}
 
 struct X11 {
     menus: Queue,
@@ -47,6 +164,11 @@ struct X11 {
     conn: Arc<RustConnection>,
     display: String,
     window: u32,
+    root: u32,
+    atoms: StateAtoms,
+    net_supported: u32,
+    gtk_menu: u32,
+    custom_title_bar: bool,
     gc: u32,
     depth: u8,
     scale: f64,
@@ -55,7 +177,7 @@ struct X11 {
     obscured: Arc<AtomicBool>,
     exposed: Arc<AtomicBool>,
     closed: Arc<AtomicBool>,
-    cursor: AtomicU32,
+    cursor: Arc<Mutex<CursorState>>,
     extent: Arc<AtomicU64>,
     sync: Arc<FrameSync>,
     staging: Mutex<Vec<u8>>,
@@ -120,6 +242,7 @@ pub(super) fn open(
     w: i32,
     h: i32,
     clear: u32,
+    custom_title_bar: bool,
     session: Arc<WindowHostEndpoint>,
     router: Arc<Router>,
 ) -> Result<Arc<dyn Surface>, &'static str> {
@@ -186,7 +309,22 @@ pub(super) fn open(
             .atom)
     };
     let (protocols, delete) = (atom(b"WM_PROTOCOLS")?, atom(b"WM_DELETE_WINDOW")?);
+    let atoms = StateAtoms {
+        wm_state: atom(b"WM_STATE")?,
+        wm_change_state: atom(b"WM_CHANGE_STATE")?,
+        net_wm_state: atom(b"_NET_WM_STATE")?,
+        hidden: atom(b"_NET_WM_STATE_HIDDEN")?,
+        max_vert: atom(b"_NET_WM_STATE_MAXIMIZED_VERT")?,
+        max_horz: atom(b"_NET_WM_STATE_MAXIMIZED_HORZ")?,
+        fullscreen: atom(b"_NET_WM_STATE_FULLSCREEN")?,
+    };
     let (sync_request, sync_counter) = (atom(b"_NET_WM_SYNC_REQUEST")?, atom(b"_NET_WM_SYNC_REQUEST_COUNTER")?);
+    let (net_supported, moveresize, gtk_menu) = (
+        atom(b"_NET_SUPPORTED")?,
+        atom(b"_NET_WM_MOVERESIZE")?,
+        atom(b"_GTK_SHOW_WINDOW_MENU")?,
+    );
+    let motif_hints = if custom_title_bar { Some(atom(b"_MOTIF_WM_HINTS")?) } else { None };
     let sync = Arc::new(FrameSync::new(&conn, &session));
     let (net_name, utf8) = (atom(b"_NET_WM_NAME")?, atom(b"UTF8_STRING")?);
     let name = super::app_name();
@@ -196,6 +334,10 @@ pub(super) fn open(
     let class = format!("{name}\0{name}\0");
     let gc = conn.generate_id().map_err(err("X11 id exhausted"))?;
     let setup_window = || -> Result<(), x11rb::errors::ConnectionError> {
+        if let Some(motif) = motif_hints {
+            // MWM_HINTS_DECORATIONS (1 << 1) with decorations = 0, set before MapWindow so no frame flashes.
+            conn.change_property32(PropMode::REPLACE, window, motif, motif, &[2, 0, 0, 0, 0])?;
+        }
         match sync.counter {
             Some(counter) => {
                 conn.change_property32(PropMode::REPLACE, window, protocols, AtomEnum::ATOM, &[delete, sync_request])?;
@@ -239,12 +381,16 @@ pub(super) fn open(
     let obscured = Arc::new(AtomicBool::new(false));
     let exposed = Arc::new(AtomicBool::new(false));
     let closed = Arc::new(AtomicBool::new(false));
-    super::publish(&session, w as f64, h as f64, scale, FPS, 0);
+    let initial_state = read_window_state(&conn, window, atoms);
+    let window_state = Arc::new(AtomicU8::new(initial_state));
+    super::publish(&session, w as f64, h as f64, scale, FPS, 0, initial_state);
     let menus = Queue::default();
     let show = atom(b"_LAPIS_POPUP")?;
     let acted = atom(super::activate::ACTED)?;
+    let cursor = Arc::new(Mutex::new(CursorState::default()));
     let pump = Pump {
-        menus: menus.clone(), show, acted, popup: None, gc, depth, menu_pixels: Vec::new(),
+        menus: menus.clone(), show, acted, atoms, moveresize, gtk_menu, custom_title_bar,
+        popup: None, gc, depth, menu_pixels: Vec::new(),
         conn: conn.clone(),
         window,
         root,
@@ -262,11 +408,14 @@ pub(super) fn open(
         router,
         xim,
         scroll,
+        cursor: cursor.clone(),
+        pointer: PointerState::default(),
         mapped: mapped.clone(),
         obscured: obscured.clone(),
         exposed: exposed.clone(),
         clock: clock.clone(),
         extent: extent.clone(),
+        window_state,
         closed: closed.clone(),
     };
     std::thread::Builder::new()
@@ -278,6 +427,11 @@ pub(super) fn open(
         conn,
         display,
         window,
+        root,
+        atoms,
+        net_supported,
+        gtk_menu,
+        custom_title_bar,
         gc,
         depth,
         scale,
@@ -286,7 +440,7 @@ pub(super) fn open(
         obscured,
         exposed,
         closed,
-        cursor: AtomicU32::new(u32::MAX),
+        cursor,
         extent,
         sync,
         staging: Mutex::new(Vec::new()),
@@ -328,43 +482,17 @@ impl Surface for X11 {
         post_menu(&self.conn, self.window, self.show, &self.menus, MenuCommand::Open(popup));
     }
     fn set_cursor(&self, kind: u32) {
-        if self.cursor.swap(kind, Ordering::AcqRel) == kind {
-            return;
+        change_cursor(&self.conn, self.window, &self.cursor, |c| c.app = kind);
+    }
+    fn title_bar(&self, ask: TitleBar) -> bool {
+        if !self.custom_title_bar || self.closed.load(Ordering::Acquire) {
+            return false;
         }
-        let glyph = cursor_glyph(kind);
-        let set = || -> Result<(), Box<dyn std::error::Error>> {
-            let cursor = match glyph {
-                // A cursor whose mask has no pixel.
-                None if kind == super::C_NONE => {
-                    let (pixmap, gc, cursor) = (self.conn.generate_id()?, self.conn.generate_id()?, self.conn.generate_id()?);
-                    self.conn.create_pixmap(1, pixmap, self.window, 1, 1)?;
-                    self.conn.create_gc(gc, pixmap, &CreateGCAux::new().foreground(0))?;
-                    self.conn.poly_fill_rectangle(pixmap, gc, &[xproto::Rectangle { x: 0, y: 0, width: 1, height: 1 }])?;
-                    self.conn.create_cursor(cursor, pixmap, pixmap, 0, 0, 0, 0, 0, 0, 0, 0)?;
-                    self.conn.free_gc(gc)?;
-                    self.conn.free_pixmap(pixmap)?;
-                    cursor
-                }
-                Some(g) => {
-                    let font = self.conn.generate_id()?;
-                    let cursor = self.conn.generate_id()?;
-                    self.conn.open_font(font, b"cursor")?;
-                    self.conn
-                        .create_glyph_cursor(cursor, font, font, g, g + 1, 0, 0, 0, 0xffff, 0xffff, 0xffff)?;
-                    self.conn.close_font(font)?;
-                    cursor
-                }
-                None => 0,
-            };
-            self.conn
-                .change_window_attributes(self.window, &ChangeWindowAttributesAux::new().cursor(cursor))?;
-            if cursor != 0 {
-                self.conn.free_cursor(cursor)?;
-            }
-            self.conn.flush()?;
-            Ok(())
-        };
-        let _ = set();
+        if ask == TitleBar::Menu && !wm_supports(&self.conn, self.root, self.net_supported, self.gtk_menu) {
+            return false;
+        }
+        post_menu(&self.conn, self.window, self.show, &self.menus, MenuCommand::TitleBar(ask));
+        true
     }
     fn set_title(&self, title: &str) {
         let set = || -> Result<(), Box<dyn std::error::Error>> {
@@ -380,6 +508,23 @@ impl Surface for X11 {
     }
     fn activate(&self, action: Option<&str>) -> bool {
         super::activate::request(&self.conn, self.window, action).is_ok()
+    }
+    fn set_state(&self, state: u8) -> bool {
+        if self.closed.load(Ordering::Acquire) || state > 3 {
+            return false;
+        }
+        apply_window_state(&self.conn, self.root, self.window, self.atoms, state).is_ok()
+    }
+    fn resize(&self, w: i32, h: i32) -> bool {
+        if self.closed.load(Ordering::Acquire) {
+            return false;
+        }
+        let pw = (w as f64 * self.scale).round().clamp(1., u16::MAX as f64) as u32;
+        let ph = (h as f64 * self.scale).round().clamp(1., u16::MAX as f64) as u32;
+        self.conn
+            .configure_window(self.window, &ConfigureWindowAux::new().width(pw).height(ph))
+            .and_then(|_| self.conn.flush())
+            .is_ok()
     }
     fn present(&self, px: &[u32], w: i32, h: i32) -> bool {
         if self.closed.load(Ordering::Acquire) {
@@ -470,10 +615,27 @@ fn cursor_glyph(kind: u32) -> Option<u16> {
     })
 }
 
+/// `edges::edge` → the glyph of the X cursor font (`<X11/cursorfont.h>`), from the top left corner clockwise.
+const EDGE_GLYPHS: [u16; 8] = [134, 138, 136, 96, 14, 16, 12, 70];
+
+#[derive(Default)]
+struct PointerState {
+    at: (f64, f64),
+    root: (i32, i32),
+    device: u32,
+    press: (u32, i32, i32),
+    primary_down: bool,
+    last_move: Option<(u32, i32, i32)>,
+}
+
 struct Pump {
     menus: Queue,
     show: u32,
     acted: u32,
+    atoms: StateAtoms,
+    moveresize: u32,
+    gtk_menu: u32,
+    custom_title_bar: bool,
     gc: u32,
     depth: u8,
     popup: Option<(u32, Popup)>,
@@ -497,11 +659,14 @@ struct Pump {
     router: Arc<Router>,
     xim: Option<Arc<Xim>>,
     scroll: Option<Scroll>,
+    cursor: Arc<Mutex<CursorState>>,
+    pointer: PointerState,
     mapped: Arc<AtomicBool>,
     obscured: Arc<AtomicBool>,
     exposed: Arc<AtomicBool>,
     clock: Arc<Clock>,
     extent: Arc<AtomicU64>,
+    window_state: Arc<AtomicU8>,
     closed: Arc<AtomicBool>,
 }
 impl Pump {
@@ -546,7 +711,8 @@ impl Pump {
     fn publish(&self) {
         let e = self.extent.load(Ordering::Acquire);
         let s = self.scale;
-        super::publish(&self.session, ((e >> 32) as i32) as f64 / s, (e as u32 as i32) as f64 / s, s, FPS, 0);
+        let state = self.window_state.load(Ordering::Acquire);
+        super::publish(&self.session, ((e >> 32) as i32) as f64 / s, (e as u32 as i32) as f64 / s, s, FPS, 0, state);
         self.clock.wake();
     }
     fn load_keymap(&mut self) {
@@ -580,9 +746,115 @@ impl Pump {
     fn at16(&self, x: i32, y: i32) -> (f64, f64) {
         (x as f64 / 65536. / self.scale, y as f64 / 65536. / self.scale)
     }
-    /// A pointer button (core or XI2): wheel notches for 4–7, DOM buttons for the rest.
-    fn button(&self, detail: u32, down: bool, (x, y): (f64, f64), mods: u32) {
+    fn root16(x: i32, y: i32) -> (i32, i32) {
+        ((x as f64 / 65536.).round() as i32, (y as f64 / 65536.).round() as i32)
+    }
+    fn edge_at(&self, x: f64, y: f64) -> Option<usize> {
+        if !self.custom_title_bar || self.popup.is_some() || self.window_state.load(Ordering::Acquire) != 0 {
+            return None;
+        }
+        let e = self.extent.load(Ordering::Acquire);
+        let (w, h) = (((e >> 32) as i32) as f64 / self.scale, (e as u32 as i32) as f64 / self.scale);
+        crate::edges::edge(w, h, x, y)
+    }
+    fn set_edge_cursor(&self, edge: Option<usize>) {
+        change_cursor(&self.conn, self.window, &self.cursor, |c| c.edge = edge);
+    }
+    fn motion(&mut self, (x, y): (f64, f64), root: (i32, i32), device: u32, mods: u32) {
+        self.pointer.at = (x, y);
+        self.pointer.root = root;
+        self.pointer.device = device;
+        let edge = if self.pointer.primary_down { None } else { self.edge_at(x, y) };
+        self.set_edge_cursor(edge);
+        if edge.is_some() {
+            super::push_input(IN_MOVE, 0, mods, -1., -1.);
+        } else {
+            super::push_input(IN_MOVE, 0, mods, x, y);
+        }
+    }
+    fn title_bar(&mut self, ask: TitleBar) {
+        if !self.custom_title_bar {
+            return;
+        }
+        let was_down = std::mem::replace(&mut self.pointer.primary_down, false);
+        if was_down {
+            let (x, y) = self.pointer.at;
+            super::push_input(IN_CANCEL, 0, self.mods.bits(), x, y);
+        }
+        match ask {
+            TitleBar::Move => {
+                let (time, px, py) = self.pointer.press;
+                let double = time != 0
+                    && self.pointer.last_move.is_some_and(|(last_t, lx, ly)| {
+                        // A program may ask twice for one press.
+                        (1..DOUBLE_MS).contains(&time.wrapping_sub(last_t)) && (px - lx).abs() <= DOUBLE_PX && (py - ly).abs() <= DOUBLE_PX
+                    });
+                if double {
+                    self.pointer.last_move = None;
+                    let _ = self.conn.ungrab_pointer(x11rb::CURRENT_TIME);
+                    let next = if self.window_state.load(Ordering::Acquire) == 1 { 0 } else { 1 };
+                    let _ = apply_window_state(&self.conn, self.root, self.window, self.atoms, next);
+                } else {
+                    if time != 0 {
+                        self.pointer.last_move = Some((time, px, py));
+                    }
+                    if was_down {
+                        let (rx, ry) = self.pointer.root;
+                        let _ = self.conn.ungrab_pointer(x11rb::CURRENT_TIME);
+                        let _ = super::activate::tell_manager(
+                            &self.conn,
+                            self.root,
+                            self.window,
+                            self.moveresize,
+                            [rx as u32, ry as u32, MOVERESIZE_MOVE, 1, 1],
+                        );
+                    }
+                }
+            }
+            TitleBar::Menu => {
+                let (rx, ry) = self.pointer.root;
+                let _ = self.conn.ungrab_pointer(x11rb::CURRENT_TIME);
+                let _ = super::activate::tell_manager(
+                    &self.conn,
+                    self.root,
+                    self.window,
+                    self.gtk_menu,
+                    [self.pointer.device, rx as u32, ry as u32, 0, 0],
+                );
+            }
+        }
+    }
+    /// A pointer button (core or XI2): resize edges on a custom-title-bar frame, wheel notches for 4–7, DOM buttons for the rest.
+    fn button(&mut self, detail: u32, down: bool, (x, y): (f64, f64), root: (i32, i32), time: u32, device: u32, mods: u32) {
         use super::push_input as push;
+        self.pointer.at = (x, y);
+        self.pointer.root = root;
+        self.pointer.device = device;
+        if detail == 1 {
+            if down {
+                if let Some(dir) = self.edge_at(x, y) {
+                    self.pointer.primary_down = false;
+                    self.pointer.last_move = None;
+                    let _ = self.conn.ungrab_pointer(x11rb::CURRENT_TIME);
+                    let _ = super::activate::tell_manager(
+                        &self.conn,
+                        self.root,
+                        self.window,
+                        self.moveresize,
+                        [root.0 as u32, root.1 as u32, dir as u32, 1, 1],
+                    );
+                    return;
+                }
+                self.pointer.primary_down = true;
+                self.pointer.press = (time, root.0, root.1);
+            } else {
+                if !std::mem::replace(&mut self.pointer.primary_down, false) {
+                    return;
+                }
+                let edge = self.edge_at(x, y);
+                self.set_edge_cursor(edge);
+            }
+        }
         match detail {
             4..=7 if down => {
                 // One wheel notch is three 16-point lines, as on GTK.
@@ -697,6 +969,10 @@ impl Pump {
                     return true;
                 }
                 Some(MenuCommand::Activate(request, item, click)) => activate = Some((request, item, click)),
+                Some(MenuCommand::TitleBar(ask)) => {
+                    self.title_bar(ask);
+                    return true;
+                }
                 None => return true,
             }
         }
@@ -801,10 +1077,12 @@ impl Pump {
             }
             Event::DestroyNotify(e) if e.window == self.window => return false,
             Event::MotionNotify(e) => {
-                let (x, y) = self.at(e.event_x, e.event_y);
-                push(IN_MOVE, 0, keymap::x11_mods(e.state.into()), x, y);
+                self.motion(self.at(e.event_x, e.event_y), (e.root_x.into(), e.root_y.into()), 0, keymap::x11_mods(e.state.into()));
             }
-            Event::LeaveNotify(e) => push(IN_MOVE, 0, keymap::x11_mods(e.state.into()), -1., -1.),
+            Event::LeaveNotify(e) => {
+                self.set_edge_cursor(None);
+                push(IN_MOVE, 0, keymap::x11_mods(e.state.into()), -1., -1.);
+            }
             Event::EnterNotify(_) => {
                 if let Some(s) = &mut self.scroll {
                     s.reset();
@@ -812,12 +1090,20 @@ impl Pump {
             }
             Event::ButtonPress(e) | Event::ButtonRelease(e) => {
                 let down = e.response_type & 0x7f == xproto::BUTTON_PRESS_EVENT;
-                self.button(e.detail.into(), down, self.at(e.event_x, e.event_y), keymap::x11_mods(e.state.into()));
+                self.button(
+                    e.detail.into(),
+                    down,
+                    self.at(e.event_x, e.event_y),
+                    (e.root_x.into(), e.root_y.into()),
+                    e.time,
+                    0,
+                    keymap::x11_mods(e.state.into()),
+                );
             }
             Event::XinputMotion(e) if e.event == self.window => {
                 let at = self.at16(e.event_x, e.event_y);
                 let mods = keymap::x11_mods(e.mods.effective as u16);
-                push(IN_MOVE, 0, mods, at.0, at.1);
+                self.motion(at, Self::root16(e.root_x, e.root_y), e.deviceid.into(), mods);
                 if let Some(s) = &mut self.scroll {
                     let (dx, dy) = s.motion(e.deviceid, &e.valuator_mask, &e.axisvalues);
                     if dx != 0. || dy != 0. {
@@ -834,7 +1120,15 @@ impl Pump {
                 }
                 let down = e.event_type == x11rb::protocol::xinput::BUTTON_PRESS_EVENT;
                 let mods = keymap::x11_mods(e.mods.effective as u16);
-                self.button(e.detail, down, self.at16(e.event_x, e.event_y), mods);
+                self.button(
+                    e.detail,
+                    down,
+                    self.at16(e.event_x, e.event_y),
+                    Self::root16(e.root_x, e.root_y),
+                    e.time,
+                    e.deviceid.into(),
+                    mods,
+                );
             }
             Event::XinputDeviceChanged(_) => {
                 if let Some(s) = &mut self.scroll {
@@ -848,6 +1142,15 @@ impl Pump {
             Event::MappingNotify(_) | Event::XkbNewKeyboardNotify(_) | Event::XkbMapNotify(_) => self.load_keymap(),
             Event::PropertyNotify(e) if e.window == self.window && e.atom == self.acted => {
                 let _ = super::activate::to_front(&self.conn, self.root, self.window, e.time);
+            }
+            Event::PropertyNotify(e) if e.window == self.window && (e.atom == self.atoms.net_wm_state || e.atom == self.atoms.wm_state) => {
+                let state = read_window_state(&self.conn, self.window, self.atoms);
+                if state != 0 {
+                    self.set_edge_cursor(None);
+                }
+                if self.window_state.swap(state, Ordering::AcqRel) != state {
+                    self.publish();
+                }
             }
             Event::PropertyNotify(e) if e.window == self.root && e.atom == self.rules => self.load_keymap(),
             _ => {}

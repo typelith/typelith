@@ -3,7 +3,10 @@
 //! `push_input` and the metrics publisher reach that session alone.
 use super::imm;
 use super::keymap::{self, Utf16Joiner};
-use super::{Shared, IN_DOWN, IN_MOVE, IN_UP, WM_LITH_A11Y, WM_LITH_ACTIVATE, WM_LITH_CLOSE, WM_LITH_CURSOR, WM_LITH_IME};
+use super::{
+    Shared, IN_DOWN, IN_MOVE, IN_UP, WM_LITH_A11Y, WM_LITH_ACTIVATE, WM_LITH_CLOSE, WM_LITH_CURSOR, WM_LITH_IME,
+    WM_LITH_RESIZE, WM_LITH_STATE, WM_LITH_TITLEBAR,
+};
 use crate::edit_route::{Key, NativeKey, Router};
 use crate::input::{lith_platform_pointer, lith_platform_wheel, push_input as push, LithPointerSample, MouseButtons};
 use crate::session::{self, WindowHostEndpoint};
@@ -11,11 +14,12 @@ use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::sync::atomic::Ordering;
 use std::sync::{mpsc, Arc, Once};
+use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, CreateSolidBrush, DeleteObject, EndPaint, EnumDisplaySettingsW, FillRect, GetMonitorInfoW,
-    MonitorFromWindow, ScreenToClient, DEVMODEW, ENUM_CURRENT_SETTINGS, HBRUSH, HDC, MONITORINFO,
+    MonitorFromRect, MonitorFromWindow, ScreenToClient, DEVMODEW, ENUM_CURRENT_SETTINGS, HBRUSH, HDC, MONITORINFO,
     MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -27,8 +31,9 @@ use windows_sys::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, GetKeyboardState, ReleaseCapture, SetCapture, SetKeyboardState, ToUnicode, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_CONTROL,
-    VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LEFT, VK_LWIN, VK_MENU, VK_NEXT, VK_PRIOR, VK_PROCESSKEY, VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_TAB, VK_UP,
+    GetAsyncKeyState, GetDoubleClickTime, GetKeyState, GetKeyboardState, ReleaseCapture, SetCapture, SetKeyboardState,
+    ToUnicode, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_CONTROL, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LBUTTON,
+    VK_LEFT, VK_LWIN, VK_MENU, VK_NEXT, VK_PRIOR, VK_PROCESSKEY, VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_TAB, VK_UP,
 };
 use windows_sys::Win32::UI::Input::Pointer::{
     EnableMouseInPointer, GetPointerInfo, GetPointerPenInfo, GetPointerTouchInfo, POINTER_FLAG_CANCELED,
@@ -41,11 +46,22 @@ const CLASS: &str = "LithLapisWindow";
 const STYLE: WINDOW_STYLE = WS_OVERLAPPEDWINDOW;
 /// winuser.h (windows-sys files it under Win32_UI_Controls).
 const WM_MOUSELEAVE: u32 = 0x02A3;
+const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+const DWMWCP_DONOTROUND: i32 = 1;
+const DWMWCP_ROUND: i32 = 2;
 /// POINTER_FLAG_FIRSTBUTTON … POINTER_FLAG_FIFTHBUTTON.
 const ANY_BUTTON: u32 = 0x10 | 0x20 | 0x40 | 0x80 | 0x100;
 
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(Some(0)).collect()
+#[link(name = "dwmapi", kind = "raw-dylib")]
+extern "system" {
+    fn DwmExtendFrameIntoClientArea(hwnd: HWND, margins: *const [i32; 4]) -> i32;
+}
+
+/// What WM_NCHITTEST answers for `edges::edge`, from the top left corner clockwise.
+const RIM: [u32; 8] = [HTTOPLEFT, HTTOP, HTTOPRIGHT, HTRIGHT, HTBOTTOMRIGHT, HTBOTTOM, HTBOTTOMLEFT, HTLEFT];
+
+pub(super) fn wide(s: &str) -> Vec<u16> {
+    s.split('\0').next().unwrap_or_default().encode_utf16().chain(Some(0)).collect()
 }
 fn lo(v: usize) -> u32 {
     (v & 0xffff) as u32
@@ -182,12 +198,17 @@ struct Contacts {
 pub(super) struct Pump {
     session: Arc<WindowHostEndpoint>,
     shared: Arc<Shared>,
+    custom_title_bar: bool,
+    background: bool,
     brush: HBRUSH,
     env: Cell<Env>,
     /// The user works in this window or in one of its children; `session.window_key` is its own keyboard focus.
     active: Cell<bool>,
     /// Between WM_ENTERSIZEMOVE and WM_EXITSIZEMOVE
     sizing: Cell<bool>,
+    /// In full screen: where the window goes when it leaves.
+    fullscreen: Cell<Option<WINDOWPLACEMENT>>,
+    last_move: Cell<Option<(Instant, POINT)>>,
     text: RefCell<Utf16Joiner>,
     contacts: RefCell<Contacts>,
     hovering: Cell<bool>,
@@ -209,6 +230,7 @@ pub(super) fn run(
     w: i32,
     h: i32,
     clear: u32,
+    custom_title_bar: bool,
     session: Arc<WindowHostEndpoint>,
     shared: Arc<Shared>,
     router: Arc<Router>,
@@ -220,6 +242,7 @@ pub(super) fn run(
     static CLASS_ONCE: Once = Once::new();
     let class = wide(CLASS);
     let title = wide("Lapis");
+    let background = std::env::var_os("LITH_UI_WINDOW").is_some_and(|v| v == "background");
     // SAFETY: every call below runs on this thread, which owns the window;
     // `pump` outlives the HWND (the loop ends after WM_NCDESTROY).
     unsafe {
@@ -248,10 +271,14 @@ pub(super) fn run(
         let pump = Pump {
             session,
             shared: shared.clone(),
+            custom_title_bar,
+            background,
             brush: CreateSolidBrush(r as COLORREF | (g as COLORREF) << 8 | (b as COLORREF) << 16),
             env: Cell::new(read_env()),
-            active: Cell::new(true),
+            active: Cell::new(!background),
             sizing: Cell::new(false),
+            fullscreen: Cell::new(None),
+            last_move: Cell::new(None),
             text: RefCell::default(),
             contacts: RefCell::default(),
             hovering: Cell::new(false),
@@ -287,21 +314,18 @@ pub(super) fn run(
         // Size the client area in points at the window's own DPI.
         let dpi = GetDpiForWindow(hwnd).max(96);
         shared.dpi.store(dpi, Ordering::Release);
-        let mut rect = RECT {
-            left: 0,
-            top: 0,
-            right: keymap::device_px(w, dpi),
-            bottom: keymap::device_px(h, dpi),
-        };
-        AdjustWindowRectExForDpi(&mut rect, STYLE, 0, 0, dpi);
+        if custom_title_bar {
+            pump.apply_custom_frame(hwnd, true);
+        }
+        let (outer_w, outer_h) = pump.outer_size_for_client(w, h, dpi);
         SetWindowPos(
             hwnd,
             std::ptr::null_mut(),
             0,
             0,
-            rect.right - rect.left,
-            rect.bottom - rect.top,
-            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            outer_w,
+            outer_h,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
         );
         pump.apply_theme(hwnd);
         pump.refresh_fps(hwnd);
@@ -317,10 +341,10 @@ pub(super) fn run(
             }
         }
         crate::a11y::attach_windows(hwnd as isize, false);
-        ShowWindow(hwnd, SW_SHOWNORMAL);
+        ShowWindow(hwnd, if background { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL });
         shared.hwnd.store(hwnd as isize, Ordering::Release);
         pump.session.set_native_window(hwnd as usize as u64);
-        pump.publish();
+        pump.publish_for(hwnd);
         let _ = ready.send(Ok(()));
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
@@ -383,11 +407,38 @@ impl Pump {
         }
     }
 
-    fn publish(&self) {
+    unsafe fn outer_size_for_client(&self, w_pt: i32, h_pt: i32, dpi: u32) -> (i32, i32) {
+        let (pw, ph) = (keymap::device_px(w_pt, dpi), keymap::device_px(h_pt, dpi));
+        if self.custom_title_bar {
+            return (pw, ph);
+        }
+        let mut rect = RECT { left: 0, top: 0, right: pw, bottom: ph };
+        AdjustWindowRectExForDpi(&mut rect, STYLE, 0, 0, dpi);
+        (rect.right - rect.left, rect.bottom - rect.top)
+    }
+    unsafe fn apply_custom_frame(&self, hwnd: HWND, rounded_shadow: bool) {
+        let margins = if rounded_shadow { [0, 0, 1, 0] } else { [0, 0, 0, 0] };
+        let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
+        let corner = if rounded_shadow { DWMWCP_ROUND } else { DWMWCP_DONOTROUND };
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&corner as *const i32).cast(), 4);
+    }
+    unsafe fn window_state(&self, hwnd: HWND) -> u8 {
+        if IsIconic(hwnd) != 0 {
+            2
+        } else if self.fullscreen.get().is_some() {
+            3
+        } else if IsZoomed(hwnd) != 0 {
+            1
+        } else {
+            0
+        }
+    }
+    fn publish_for(&self, hwnd: HWND) {
         let (w, h) = self.shared.device_size();
         let (s, env) = (self.scale(), self.env.get());
         let fine = unsafe { GetSystemMetrics(SM_MOUSEPRESENT) != 0 };
         let touch = unsafe { GetSystemMetrics(SM_MAXIMUMTOUCHES) > 0 };
+        let window_state = unsafe { self.window_state(hwnd) };
         crate::metrics::publish_view(
             &self.session,
             crate::metrics::View {
@@ -402,6 +453,7 @@ impl Pump {
                 high_contrast: env.high_contrast,
                 reduce_motion: env.reduce_motion,
                 foreground: self.active.get(),
+                window_state,
                 ..Default::default()
             },
         );
@@ -514,12 +566,148 @@ impl Pump {
         }
     }
 
+    unsafe fn set_state(&self, hwnd: HWND, state: u8) {
+        // A window that was opened behind the others stays there.
+        let normal = if self.background && !self.active.get() { SW_SHOWNOACTIVATE } else { SW_SHOWNORMAL };
+        let show = match state {
+            1 => SW_SHOWMAXIMIZED,
+            2 => SW_MINIMIZE,
+            _ => normal,
+        };
+        if state == 3 {
+            self.enter_fullscreen(hwnd, normal);
+        } else if let Some(mut placement) = self.fullscreen.take() {
+            self.set_frame(hwnd, true);
+            placement.showCmd = show as u32;
+            SetWindowPlacement(hwnd, &placement);
+            SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        } else if state != self.window_state(hwnd) {
+            ShowWindow(hwnd, show);
+        }
+        self.publish_for(hwnd);
+    }
+
+    unsafe fn enter_fullscreen(&self, hwnd: HWND, normal: SHOW_WINDOW_CMD) {
+        let (mut placement, mut monitor): (WINDOWPLACEMENT, MONITORINFO) = (std::mem::zeroed(), std::mem::zeroed());
+        placement.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+        monitor.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, normal);
+        }
+        if self.fullscreen.get().is_some()
+            || GetWindowPlacement(hwnd, &mut placement) == 0
+            || GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut monitor) == 0
+        {
+            return;
+        }
+        self.fullscreen.set(Some(placement));
+        self.set_frame(hwnd, false);
+        let m = monitor.rcMonitor;
+        SetWindowPos(hwnd, HWND_TOP, m.left, m.top, m.right - m.left, m.bottom - m.top, SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+
+    /// The frame goes away in full screen. So does WS_MAXIMIZE: Windows does nothing to maximize a window that has it.
+    unsafe fn set_frame(&self, hwnd: HWND, on: bool) {
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        let style = if on { style | STYLE } else { style & !(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MAXIMIZE) };
+        SetWindowLongW(hwnd, GWL_STYLE, style as i32);
+        if self.custom_title_bar {
+            self.apply_custom_frame(hwnd, on);
+        }
+    }
+
+    unsafe fn resize_client(&self, hwnd: HWND, w_pt: i32, h_pt: i32) {
+        let (w, h) = self.outer_size_for_client(w_pt, h_pt, GetDpiForWindow(hwnd).max(96));
+        if let Some(mut placement) = self.fullscreen.get() {
+            let r = &mut placement.rcNormalPosition;
+            (r.right, r.bottom) = (r.left + w, r.top + h);
+            self.fullscreen.set(Some(placement));
+        } else if IsZoomed(hwnd) == 0 && IsIconic(hwnd) == 0 {
+            SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+
+    unsafe fn title_bar_action(&self, hwnd: HWND, code: usize) {
+        if !self.custom_title_bar {
+            return;
+        }
+        self.cancel_mouse();
+        ReleaseCapture();
+        let mut pt = POINT { x: 0, y: 0 };
+        GetCursorPos(&mut pt);
+        let fullscreen = self.fullscreen.get().is_some();
+        if code == 0 {
+            if fullscreen {
+                return;
+            }
+            let now = Instant::now();
+            let double_ms = u64::from(GetDoubleClickTime().max(1));
+            let dx = (GetSystemMetrics(SM_CXDOUBLECLK) / 2).max(2);
+            let dy = (GetSystemMetrics(SM_CYDOUBLECLK) / 2).max(2);
+            let double = self.last_move.get().is_some_and(|(last_t, last_pt)| {
+                now.duration_since(last_t) <= Duration::from_millis(double_ms)
+                    && (pt.x - last_pt.x).abs() <= dx
+                    && (pt.y - last_pt.y).abs() <= dy
+            });
+            if double {
+                self.last_move.set(None);
+                let cmd = if IsZoomed(hwnd) != 0 { SC_RESTORE } else { SC_MAXIMIZE };
+                PostMessageW(hwnd, WM_SYSCOMMAND, cmd as usize, 0);
+            } else {
+                self.last_move.set(Some((now, pt)));
+                if (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0 {
+                    let lp = ((pt.x as i16 as u16 as usize) | ((pt.y as i16 as u16 as usize) << 16)) as isize;
+                    PostMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION as usize, lp);
+                }
+            }
+        } else if code == 1 {
+            let menu = GetSystemMenu(hwnd, 0);
+            if !menu.is_null() {
+                let zoomed = IsZoomed(hwnd) != 0;
+                let normal = !zoomed && !fullscreen;
+                let flag = |on: bool| if on { MF_BYCOMMAND | MF_ENABLED } else { MF_BYCOMMAND | MF_GRAYED };
+                EnableMenuItem(menu, SC_RESTORE, flag(!normal));
+                EnableMenuItem(menu, SC_MOVE, flag(normal));
+                EnableMenuItem(menu, SC_SIZE, flag(normal));
+                EnableMenuItem(menu, SC_MINIMIZE, flag(true));
+                EnableMenuItem(menu, SC_MAXIMIZE, flag(normal));
+                let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, std::ptr::null());
+                // For Windows a window in full screen is a normal one: it would not restore it.
+                if cmd as u32 == SC_RESTORE {
+                    self.set_state(hwnd, 0);
+                } else if cmd != 0 {
+                    PostMessageW(hwnd, WM_SYSCOMMAND, cmd as usize, 0);
+                }
+            }
+        }
+    }
+
     unsafe fn message(&self, hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         match msg {
-            WM_DEVICECHANGE => self.publish(),
+            WM_DEVICECHANGE => self.publish_for(hwnd),
             WM_CLOSE => self.session.request_close(),
             WM_LITH_CLOSE => {
                 DestroyWindow(hwnd);
+            }
+            WM_LITH_STATE => self.set_state(hwnd, wp as u8),
+            WM_LITH_RESIZE => self.resize_client(hwnd, wp as i32, lp as i32),
+            WM_LITH_TITLEBAR => self.title_bar_action(hwnd, wp),
+            WM_NCCALCSIZE if self.custom_title_bar && wp != 0 => {
+                // The whole window is content. Windows makes a maximized one larger than the work area by the frame it takes for granted.
+                if IsZoomed(hwnd) != 0 {
+                    let area = &mut (*(lp as *mut NCCALCSIZE_PARAMS)).rgrc[0];
+                    let mut monitor: MONITORINFO = std::mem::zeroed();
+                    monitor.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+                    if GetMonitorInfoW(MonitorFromRect(area, MONITOR_DEFAULTTONEAREST), &mut monitor) != 0 {
+                        *area = monitor.rcWork;
+                    }
+                }
+            }
+            WM_NCHITTEST if self.custom_title_bar => {
+                let ((w, h), s) = (self.shared.device_size(), self.scale());
+                let (x, y) = self.client_point(hwnd, point_of(lp));
+                let edge = crate::edges::edge(w as f64 / s, h as f64 / s, x, y).filter(|_| self.window_state(hwnd) == 0);
+                return Some(edge.map_or(HTCLIENT, |e| RIM[e]) as LRESULT);
             }
             WM_DESTROY => {
                 self.shared.closed.store(true, Ordering::Release);
@@ -564,16 +752,16 @@ impl Pump {
                 if !minimized {
                     self.shared.set_extent(lo(lp as usize) as i32, hi(lp as usize) as i32);
                 }
-                self.publish();
+                self.publish_for(hwnd);
             }
             WM_ACTIVATE => {
                 self.active.set(lo(wp) != WA_INACTIVE);
-                self.publish();
+                self.publish_for(hwnd);
                 return None;
             }
             WM_SHOWWINDOW => {
                 self.shared.visible.store(wp != 0 && IsIconic(hwnd) == 0, Ordering::Release);
-                self.publish();
+                self.publish_for(hwnd);
                 return None;
             }
             WM_DPICHANGED => {
@@ -591,7 +779,7 @@ impl Pump {
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
                 self.refresh_fps(hwnd);
-                self.publish();
+                self.publish_for(hwnd);
                 // The candidate window follows the new scale, not only the next change of the composition.
                 self.sync_ime(hwnd, false);
             }
@@ -605,7 +793,7 @@ impl Pump {
                     self.session.size_settled();
                 }
                 if self.refresh_fps(hwnd) {
-                    self.publish();
+                    self.publish_for(hwnd);
                 }
                 return None;
             }
@@ -613,7 +801,7 @@ impl Pump {
                 let env = read_env();
                 if self.env.replace(env) != env {
                     self.apply_theme(hwnd);
-                    self.publish();
+                    self.publish_for(hwnd);
                 }
                 return None;
             }

@@ -7,7 +7,9 @@ use crate::process::{Exit, SpawnError};
 use lith_core::kernel::SysError;
 use std::io;
 use std::pin::Pin;
-use std::task::{ready, Context, Poll};
+#[cfg(unix)]
+use std::task::ready;
+use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, ReadBuf};
 
 #[cfg(unix)]

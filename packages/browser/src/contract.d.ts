@@ -9,8 +9,6 @@ export interface AuthSessionOptions {
   ephemeral?: "off" | "prefer" | "require";
   signal?: AbortSignal;
 }
-export type AuthSessionResult = { status: "success"; url: string } | { status: "cancelled" };
-
-export declare function openInApp(url: string, opts?: BrowserOptions): Promise<"in-app" | "external">;
+export declare function open(url: string, opts?: BrowserOptions): Promise<"in-app" | "external">;
 /** Android: UNSUPPORTED_OPTION while another session waits for the same redirect uri; its signal ends it. */
-export declare function openAuthSession(opts: AuthSessionOptions): Promise<AuthSessionResult>;
+export declare function signIn(opts: AuthSessionOptions): Promise<string | null>;

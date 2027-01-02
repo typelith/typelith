@@ -1,14 +1,11 @@
 // @lapisui/device on Android, what needs no device: the mappings and the host over calls that the test answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import pkg from "../package.json" with { type: "json" };
 
 import { chargingOf, levelOf, snapshotOf, thermalOf } from "../src/host/power/android-map.ts";
 import { NET_CAPABILITY, statusOf } from "../src/host/network/android-map.ts";
 
-const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("battery extras map onto the power contract", () => {
   assert.equal(levelOf(42, 100), 0.42);
@@ -39,19 +36,21 @@ test("network capabilities map onto the network contract", () => {
 });
 
 test("only /network declares the permission to look at the network", () => {
-  const { modules } = JSON.parse(readFileSync(join(PKG, "lith-native.json"), "utf8"));
-  assert.deepEqual(Object.keys(modules).filter(key => modules[key].requires.permissions !== undefined), ["src/host/network/android.ts"]);
+  assert.deepEqual(pkg.lith.android, { "./network": { permissions: ["android.permission.ACCESS_NETWORK_STATE"] } });
 });
 
 import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("keepAwake() removes its AbortSignal listener when closed normally", async () => {
-  const { host } = await androidHost(new URL("../src/host/power/android.ts", import.meta.url), `
-    export const Intent = { ACTION_BATTERY_CHANGED: () => "ACTION_BATTERY_CHANGED" };
+  const { host, fixture: { holders } } = await androidHost(new URL("../src/host/power/android.ts", import.meta.url), `
+    export class Context {}
+    export const Intent = { ACTION_BATTERY_CHANGED: "ACTION_BATTERY_CHANGED" };
     export const IntentFilter = {};
-    export const Lith_android_content_BroadcastReceiver = {};
-    export const LapisWindow = { keepScreenOn(more) { (globalThis.__e2eAwake ??= []).push(more); return true; } };
-    export const applicationContext = () => ({});
+    export const holders = [];
+    export const LapisWindow = { keepScreenOn(holder, on) { on ? holders.push(holder) : holders.splice(holders.indexOf(holder), 1); return true; } };
+    export const PowerManager = {};
+    export const application = () => ({});
+    export const systemService = () => null;
   `);
   const ac = new AbortController();
   let added = 0;
@@ -63,17 +62,18 @@ test("keepAwake() removes its AbortSignal listener when closed normally", async 
 
   const wake = await host.keepAwake({ signal: ac.signal });
   assert.equal(added, 1);
+  assert.equal(holders.length, 1);
   await wake.close();
   await wake.close();
   assert.equal(await wake.released, "closed");
-  assert.deepEqual(globalThis.__e2eAwake, [true, false], "one flag per lease, given back once");
-  globalThis.__e2eAwake = [];
+  assert.equal(holders.length, 0, "given back");
   const w1 = await host.keepAwake();
   const w2 = await host.keepAwake();
+  const [first, second] = holders;
   await w1.close();
-  assert.deepEqual(globalThis.__e2eAwake, [true], "screen stays on while second lease is still active");
+  await w1.close();
+  assert.deepEqual([holders.length, holders[0] === second, first.closed, second.closed], [1, true, true, false], "screen stays on while second lease is still active");
   await w2.close();
-  assert.deepEqual(globalThis.__e2eAwake, [true, false], "screen released only after last active lease closes");
-  delete globalThis.__e2eAwake;
+  assert.equal(holders.length, 0, "screen released only after last active lease closes");
   assert.equal(removed, 1, `leaked AbortSignal listener on close(): added=${added}, removed=${removed}`);
 });

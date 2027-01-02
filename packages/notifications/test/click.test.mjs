@@ -1,4 +1,4 @@
-// Which clicks bring the window to the front (src/host/click.ts, Linux and Windows). packages/window/test/linux-activate.test.mjs does it on real desktops.
+// Which clicks bring the window to the front (src/host/click.ts, Linux and Windows). packages/lapis/test/linux-activate.test.mjs does it on real desktops.
 // @requires-archives
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -10,7 +10,8 @@ import "../../host-node/src/ts-loader.mjs";
 import { buildProgram, runProgram } from "../../compiler/test/support/build-program.mjs";
 
 // The built lapis, so this is the instance `@lapisui/core/window-runtime` resolves to.
-const { WindowLifecycle, surfaceOwners } = await import("../../lapis/dist/host/window/window-lifecycle.js");
+await import("../../lapis/dist/window/window-class.js");
+const { bindWindowDriver, createSurfaceWindow, finishWindow, surfaceOwners } = await import("../../lapis/dist/window/owner.js");
 const { clicked, hasWindow, manual, watchWindow } = await import("../src/host/click.ts");
 
 test("window integration uses the application's copy of core", () => {
@@ -50,10 +51,13 @@ test("a program without core builds and handles clicks without a window", () => 
 });
 
 function open() {
-  const lifecycle = new WindowLifecycle(), asked = [];
-  lifecycle.bind(() => lifecycle.finish(), undefined, undefined, action => asked.push(action) > 0);
-  surfaceOwners.primary = { lifecycle };
-  return { lifecycle, asked };
+  const window = createSurfaceWindow(), asked = [];
+  bindWindowDriver(window, {
+    close: () => finishWindow(window),
+    async activate(action) { asked.push(action); },
+  });
+  surfaceOwners.primary = { window };
+  return { lifecycle: window, asked };
 }
 
 test("a click on the notice activates the window with its token; a button, or a program that handles clicks itself, does not", () => {

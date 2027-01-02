@@ -1,12 +1,12 @@
 // Run lith run test/macos/manual.ts in this package for standalone panels, then add -- sheet for sheets on a Lapis window.
-import { render, View } from "@lapisui/core";
+import { Window, View } from "@lapisui/core";
 import { exportFile, openDirectory, openFiles, pickMedia, saveFile } from "@lapisui/picker";
 import { argv } from "lith:process";
 
 async function check(): Promise<void> {
   console.log("Select two text files. Other formats should be disabled.");
-  await using files = await openFiles({ multiple: true, types: [{ accept: { "text/plain": [".txt"] } }] });
-  if (files.files.length !== 2) throw new Error("expected two files");
+  await using files = await openFiles({ types: [{ accept: { "text/plain": [".txt"] } }] });
+  if (files === null || files.files.length !== 2) throw new Error("expected two files");
   console.log("Select a folder.");
   const directory = await openDirectory();
   if (directory === null) throw new Error("expected a folder");
@@ -19,17 +19,17 @@ async function check(): Promise<void> {
     await new Blob(["draft"]).stream().pipeTo(save.writable);
   } finally { await save.close(); }
   console.log("Cancel the export.");
-  if (await exportFile(new Blob(["test"])) !== "cancelled") throw new Error("expected cancellation");
+  if (await exportFile(new Blob(["test"])) !== null) throw new Error("expected cancellation");
   console.log("Choose an image, movie or audio file.");
   await using media = await pickMedia({ mediaTypes: ["image", "video", "audio"] });
-  if (media.files.length !== 1) throw new Error("expected media");
+  if (media === null || media.files.length !== 1) throw new Error("expected media");
 }
 
-const app = argv[2] === "sheet" ? render(() => View({}), { width: 480, height: 320 }) : undefined;
+const win = argv[2] === "sheet" ? Window.open(() => View({}), { width: 480, height: 320 }) : undefined;
 try {
-  await app?.nextFrame();
+  await win?.opened;
   await check();
 } finally {
-  app?.close();
-  await app?.closed;
+  win?.close();
+  await win?.closed;
 }

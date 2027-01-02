@@ -40,7 +40,7 @@ for (const mode of ["dev", "release"]) {
       assert.equal(first.timeZone, zone(), "the platform's persist.sys.timezone");
       assert.match(first.language, /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/, "a BCP-47 tag");
       const misc = JSON.parse(waitLog(afterPrefix("misc "), "misc"));
-      assert.deepEqual(misc, { badge: "UNSUPPORTED_OS", autostart: "unsupported", scheme: "UNSUPPORTED_OPTION", intent: "UNSUPPORTED_OPTION", garbage: "UNSUPPORTED_OPTION", noHandler: misc.noHandler, settings: "accepted" });
+      assert.deepEqual(misc, { badge: "UNSUPPORTED_OS", autostartGet: "UNSUPPORTED_OS", autostartSet: "UNSUPPORTED_OS", scheme: "UNSUPPORTED_OPTION", intent: "UNSUPPORTED_OPTION", garbage: "UNSUPPORTED_OPTION", noHandler: misc.noHandler, settings: "ok" });
       assert.equal(typeof misc.noHandler, "boolean");
       // ActivityTaskManager has the system Settings app in front, and its UI is the "App info" page of this very app (uiautomator)
       let top = "", ui = "";
@@ -72,7 +72,7 @@ for (const mode of ["dev", "release"]) {
     }
   });
 
-  test(`a lith APK receives cold/warm deepLinks and SEND openItems through @lapisui/app (${mode})`, { skip }, async () => {
+  test(`a lith APK receives cold/warm VIEW links and SEND files through @lapisui/app launches() (${mode})`, { skip }, async () => {
     const appId = `${APP}.intents`;
     const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/intents-main.ts"), appId, name: "E2EAppIntents", mode, schemes: ["lithtest"], shareTypes: ["image/*"] });
     let mediaUri = "";
@@ -99,7 +99,7 @@ for (const mode of ["dev", "release"]) {
       const coldStart = adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "lithtest://cold/item?k=42");
       assert.equal(coldStart.status, 0, coldStart.stderr);
       assert.equal(JSON.parse(waitLog(afterPrefix("cold1 "), "cold1")), "lithtest://cold/item?k=42");
-      assert.equal(JSON.parse(waitLog(afterPrefix("cold2 "), "cold2")), "lithtest://cold/item?k=42", "unacked cold-start link replays on re-subscribe");
+      assert.equal(JSON.parse(waitLog(afterPrefix("dup "), "dup")), "SYSTEM_POLICY");
 
       // 2. Warm-start delivery via onNewIntent while LapisActivity is already running
       waitLog(ls => ls.includes("ready_warm") || undefined, "ready_warm");
@@ -107,7 +107,7 @@ for (const mode of ["dev", "release"]) {
       assert.equal(warmStart.status, 0, warmStart.stderr);
       assert.equal(JSON.parse(waitLog(afterPrefix("warm "), "warm")), "lithtest://warm/next");
 
-      // 3. ACTION_VIEW with content:// URI + --grant-read-uri-permission ("Open with this app") → openItems streams the exact bytes
+      // 3. ACTION_VIEW with content:// URI + --grant-read-uri-permission ("Open with this app") → launches() streams the exact bytes
       waitLog(ls => ls.includes("ready_open") || undefined, "ready_open");
       const sendItem = adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", mediaUri, "-t", "text/plain",
         "-n", `${appId}/lith.lapis.LapisActivity`, "--grant-read-uri-permission");

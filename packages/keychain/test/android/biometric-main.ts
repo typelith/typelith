@@ -1,5 +1,5 @@
 // E2E program for @lapisui/keychain/biometric: hardware AndroidKeyStore key bound to BiometricPrompt.CryptoObject(cipher).
-import { deleteItem, getPassword, setPassword } from "@lapisui/keychain/biometric";
+import { remove, getPassword, setPassword } from "@lapisui/keychain/biometric";
 import { KeyStore } from "../../src/gen/android.gen.js";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
@@ -9,8 +9,8 @@ async function code(f: () => Promise<unknown>): Promise<unknown> {
 
 /** The key by the name that installed applications have it under: the service is the application, in hex. */
 function hasKey(): boolean {
-  const ks = KeyStore.getInstance("AndroidKeyStore")!;
-  ks.load(undefined, undefined);
+  using ks = KeyStore.getInstance("AndroidKeyStore")!;
+  ks.load(null);
   return ks.containsAlias("lith.keychain.bio.v1.a." + [...new TextEncoder().encode("dev.typelith.e2ekeychain.bio")].map(b => b.toString(16)).join(""));
 }
 
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
   logLine("got " + JSON.stringify(secret));
 
   // 5. Delete removes item
-  await deleteItem("bio-acct");
+  await remove("bio-acct");
   logLine("after_delete " + JSON.stringify({ item: await getPassword("bio-acct"), key: hasKey() }));
   logLine("done");
 }

@@ -147,7 +147,7 @@ test("a resident mixed field reader permits a body edit but rejects moving its s
   const body = devEmitContext(await program(2), manifest);
   const reused = new Set(body.view.initOrder.filter(k => k !== "demo:main.ts"));
   const plan = image.plan(body, reused, 1, known);
-  assert.equal(plan.restart, undefined);
+  assert.equal(plan.issue, undefined);
   plan.accept();
   assert.ok([...image.modules.get("demo:main.ts").instances.values()].includes(reader));
   assert.equal(image.plan(devEmitContext(await program(2, "y = 0;"), manifest), reused, 2, known).issue.code, "fields");

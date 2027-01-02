@@ -1,7 +1,9 @@
 // lith:ffi — calling C functions of a shared library:
 // node:ffi's `dlopen(path, { name: { arguments, return } })`, `toString`, `toBuffer`, plus Lith's `FfiCallback` (C function
 // pointers to TS functions), C function pointers called directly (`fromPointer`), variadic callees (`fixedArgs`)
-// and `dlopen`'s `{ global }` option.
+// and `dlopen`'s `{ global }` option. `dbus`, the services of a D-Bus, is ./dbus.ts, `jni`,
+// the classes of a Java VM, is ./jni.ts, `objc`, those of Objective-C, is
+// ./objc.ts, and `winrt` and `wincom`, the objects of Windows, are ./winrt.ts and ./wincom.ts.
 //
 //   import { dlopen, toString } from "lith:ffi";
 //   const { lib, functions } = dlopen("libc.so.6", { strdup: { arguments: ["string"], return: "pointer" } });
@@ -41,7 +43,18 @@ import { WeakMap } from "../collections/weak.js";
 import { __toNumber } from "../values/core.js";
 import { queueMicrotask } from "../async/timers.js";
 import { __isPromise } from "../async/promise.js";
+import * as dbus from "./dbus.js";
+import * as jni from "./jni.js";
+import * as objc from "./objc.js";
+import * as wincom from "./wincom.js";
+import * as winrt from "./winrt.js";
 import { Error as RtError, RangeError as RtRangeError, TypeError as RtTypeError } from "../values/errors.js";
+
+export { dbus };
+export { jni };
+export { objc };
+export { wincom };
+export { winrt };
 
 /** What a pointer-class argument accepts (as node:ffi). */
 export type FfiPointerInput = bigint | string | ArrayBufferView | ArrayBuffer;
@@ -162,7 +175,7 @@ export class DynamicLibrary {
     ffiClose(this.#handle);
   }
 
-  /** The address of `name`. */
+  /** The address of `name`. It can be called until `close`, also when nothing else has the library. */
   getSymbol(name: string): bigint {
     const out: Uint32Array = new RtUint32Array(2);
     ffiSymbol(this.#handle, name, out);

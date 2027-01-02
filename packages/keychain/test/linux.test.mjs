@@ -17,6 +17,7 @@ const DAEMON = find("dbus-daemon");
 const KEYRING = find("gnome-keyring-daemon");
 const SECRET_TOOL = find("secret-tool");
 const BUSCTL = find("busctl");
+const skipBus = process.platform !== "linux" ? "Linux only" : missing([["dbus-daemon", DAEMON, "put it on PATH"]]);
 const skip = process.platform !== "linux" ? "Linux only" : missing([
   ["dbus-daemon", DAEMON, "put it on PATH"], ["gnome-keyring-daemon", KEYRING, "put it on PATH"],
   ["secret-tool", SECRET_TOOL, "libsecret on PATH"], ["busctl", BUSCTL, "systemd"],
@@ -109,3 +110,25 @@ for (const mode of ["dev", "release"]) {
     }
   });
 }
+
+test("without a Secret Service on a private bus, keychain, signing and biometric report UNSUPPORTED_OS", { skip: skipBus }, async () => {
+  const root = mkdtempSync(join(PKG, "test", ".e2e-"));
+  const session = new Session();
+  try {
+    copyFileSync(join(PKG, "test/linux/keychain-main.ts"), join(root, "main.ts"));
+    const exe = await build(root, LITH, "dev", "keychain");
+    await session.startBus(DAEMON);
+    for (const [step, expected] of [
+      ["absent", "no service UNSUPPORTED_OS\n"],
+      ["sign-error", "UNSUPPORTED_OS UNSUPPORTED_OS\n"],
+      ["unsupported", "biometric UNSUPPORTED_OS UNSUPPORTED_OS\n"],
+    ]) {
+      const r = session.run(exe, [step]);
+      assert.equal(r.status, 0, `${step}: ${r.error ?? ""}\n${r.stdout}\n${r.stderr}`);
+      assert.equal(r.stdout, expected);
+    }
+  } finally {
+    await session.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

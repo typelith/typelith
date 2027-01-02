@@ -2,50 +2,75 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
+import "../../bindgen-android/test-support/jni-shim.mjs";
 
 const state = { files: new Map(), keys: new Set(), asked: 0, log: [] };
 // A file system whose names are at most 255 bytes.
 const stubs = {
   "./android-store.js": true,
   "../android-store.js": true,
-  "./android-bridge.js": `
-    export const bioCurrentActivity = () => undefined, bioApplicationContext = () => ({ getPackageName: () => "app", getMainExecutor: () => ({ close() {} }), getNoBackupFilesDir: () => ({ path: "", close() {} }) }), applicationContext = bioApplicationContext;`,
+  "@typelith/bindgen-android/context": `
+    export const activity = () => null, application = () => ({ getPackageName: () => "app", getMainExecutor: () => ({ close() {}, [Symbol.dispose]() {} }), getNoBackupFilesDir: () => ({ path: "", close() {}, [Symbol.dispose]() {} }) });`,
   "../gen/android.gen.js": `
-    const text = new TextEncoder(), plain = new TextDecoder(), done = { close() {} };
+    import { jni } from "lith:ffi";
+    const text = new TextEncoder(), plain = new TextDecoder();
+    const disp = (o = {}) => ({ ...o, close() {}, [Symbol.dispose]() {} });
+    export class Context {
+      constructor(inner) { this._inner = inner; }
+      getPackageName() { return this._inner.getPackageName(); }
+      getNoBackupFilesDir() { return this._inner.getNoBackupFilesDir(); }
+      close() {} [Symbol.dispose]() {}
+    }
     export class File {
       delete_() { return state.files.delete(this.path); }
       constructor(path) { this.path = path; }
-      static init(path) { return new File(path); }
-      static initFileString(base, name) { return new File(base.path + "/" + name); }
-      mkdirs() {} close() {} toPath() { return this; } getAbsolutePath() { return this.path; }
+      static create(path) { return new File(path); }
+      static createFileString(base, name) { return new File(base.path + "/" + name); }
+      mkdirs() { return true; } close() {} [Symbol.dispose]() {} toPath() { return this; } getAbsolutePath() { return this.path; }
       exists() { return state.files.has(this.path); }
       renameTo(to) { state.log.push("rename"); state.files.set(to.path, state.files.get(this.path)); return state.files.delete(this.path); }
     }
-    const put = (path, bytes) => { if (path.split("/").some(name => name.length > 255)) throw Error("java.io.IOException: File name too long"); state.files.set(path, bytes); };
-    export const Files = { write(file, bytes) { put(file.path, bytes); }, readAllBytes: file => state.files.get(file.path) };
+    const put = (path, bytes) => { if (path.split("/").some(name => name.length > 255)) throw new jni.JavaException("java.io.IOException", "File name too long"); state.files.set(path, bytes); };
+    export const Files = { readAllBytes: file => state.files.get(file.path) ?? null };
     export class FileOutputStream {
-      static init(file) { const s = new FileOutputStream(); s.path = file.path; return s; }
-      writeByteArray(bytes) { put(this.path, bytes); } close_() {} getFD() { return { sync: () => state.log.push("sync"), close() {} }; } close() {}
+      static create(file) { const s = new FileOutputStream(); s.path = file.path; return s; }
+      write(bytes) { put(this.path, bytes); } close_() {} getFD() { return disp({ sync: () => state.log.push("sync") }); } close() {} [Symbol.dispose]() {}
     }
-    export const KeyStore = { getInstance: () => ({ load() {}, containsAlias: alias => state.keys.has(alias), getKey: alias => ({ alias, close() {} }), deleteEntry(alias) { state.keys.delete(alias); state.gone = undefined; }, close() {} }) };
-    export const KeyGenParameterSpec_Builder = { init(alias) { const b = new Proxy({}, { get: (_, method) => method === "close" ? () => {} : method === "build" ? () => ({ alias, close() {} }) : () => b }); return b; } };
-    export const KeyGenerator = { getInstanceStringString: () => ({ initAlgorithmParameterSpec(spec) { this.alias = spec.alias; }, generateKey() { if (state.unenrolled) throw Error("java.security.InvalidAlgorithmParameterException: At least one biometric must be enrolled"); state.keys.add(this.alias); }, close() {} }) };
-    export const GCMParameterSpec = { init: () => done };
-    export const Cipher = { getInstance: () => ({ close() {}, get handle() { return this; }, updateAAD(aad) { this.slot = plain.decode(aad); }, getIV: () => new Uint8Array(12),
-      init(mode, key) { if (state.gone === key.alias) throw Error("android.security.keystore.KeyPermanentlyInvalidatedException"); this.key = key.alias; }, initIntKeyAlgorithmParameterSpec(mode, key) { this.open = key.alias; },
-      doFinalByteArray(bytes) {
+    export const KeyStore = { getInstance: () => disp({ load() {}, containsAlias: alias => state.keys.has(alias), getKey: alias => state.keys.has(alias) ? disp({ alias }) : null, deleteEntry(alias) { state.keys.delete(alias); state.gone = undefined; } }) };
+    export const KeyGenParameterSpec_Builder = { create(alias) { const b = new Proxy({}, { get: (_, method) => method === "close" || method === Symbol.dispose ? () => {} : method === "build" ? () => disp({ alias }) : () => b }); return b; } };
+    export const KeyGenerator = { getInstance: () => disp({ init(spec) { this.alias = spec.alias; }, generateKey() { if (state.unenrolled) throw new jni.JavaException("java.security.InvalidAlgorithmParameterException", "At least one biometric must be enrolled"); state.keys.add(this.alias); return disp(); } }) };
+    export const GCMParameterSpec = { create: () => disp() };
+    export const Cipher = { getInstance: () => disp({ updateAAD(aad) { this.slot = plain.decode(aad); }, getIV: () => new Uint8Array(12),
+      init(mode, key) { if (state.gone === key.alias) throw new jni.JavaException("android.security.keystore.KeyPermanentlyInvalidatedException", "invalidated"); this.key = key.alias; }, initIntKeyAlgorithmParameterSpec(mode, key) { this.open = key.alias; },
+      doFinal(bytes) {
         if (this.key) return text.encode([this.key, this.slot, plain.decode(bytes)].join("|"));
         const [key, slot, value] = plain.decode(bytes).split("|");
-        if (key !== this.open || slot !== this.slot) throw Error("javax.crypto.AEADBadTagException");
+        if (key !== this.open || slot !== this.slot) throw new jni.JavaException("javax.crypto.AEADBadTagException", "bad tag");
         return text.encode(value);
       } }) };
 `,
   "../../gen/android-biometric.gen.js": `
-    export class Cipher { constructor(handle) { this.handle = handle; } }
-    export const BiometricPrompt_CryptoObject = { init: cipher => ({ cipher, close() {} }) }, CancellationSignal = { init: () => ({ close() {} }) };
-    export const Lith_android_hardware_biometrics_BiometricPrompt_2AuthenticationCallback = { from: (failed, help, succeeded) => ({ failed, succeeded, close() {} }) };
-    export const BiometricPrompt_Builder = { init: () => ({ setTitle() {}, setNegativeButton() {}, close() {}, build: () => ({ close() {},
-      authenticateCryptoObjectCancellationSignalExecutorAuthenticationCallback(crypto, cancel, executor, callback) { state.asked++; queueMicrotask(() => state.error === undefined ? callback.succeeded({ close() {} }) : callback.failed(state.error)); } }) }) };`,
+    const disp = (o = {}) => ({ ...o, close() {}, [Symbol.dispose]() {} });
+    export class Context {
+      constructor(inner) { this._inner = inner; }
+      getMainExecutor() { return this._inner.getMainExecutor(); }
+      close() {} [Symbol.dispose]() {}
+    }
+    export const BiometricPrompt_CryptoObject = { create: cipher => disp({ cipher }) }, CancellationSignal = { create: () => disp() };
+    export const DialogInterface_OnClickListener = { implement: m => disp({ m, ref() { return this; } }) };
+    export const BiometricPrompt_Builder = { create: () => {
+      const b = disp({ setTitle() { return b; }, setNegativeButton() { return b; }, build: () => disp({
+        authenticate(crypto, cancel, executor, callback) {
+          state.asked++;
+          queueMicrotask(() => {
+            const self = disp();
+            if (state.error === undefined) callback.def.methods.onAuthenticationSucceeded.call(self, disp());
+            else callback.def.methods.onAuthenticationError.call(self, state.error, null);
+          });
+        },
+      }) });
+      return b;
+    } };`,
 };
 const { setPassword, getPassword } = await importWithStubs(new URL("../src/host/biometric/android.ts", import.meta.url), stubs, state);
 
@@ -78,7 +103,7 @@ for (const [entry, root, prefix, unlocked] of [["android.ts", "lith-keychain", "
       assert.deepEqual([...store.keys], [key], "under the same key");
       assert.deepEqual([...store.files].map(([path, bytes]) => [path, Buffer.from(bytes).toString("latin1")]),
         [[`/${root}/6c6567616379/61636374`, String.fromCharCode(version === 2 ? 2 : 3, 12) + "\0".repeat(12) + `${key}|lith.keychain\0legacy\0acct|another`]]);
-      await host.deleteItem("acct", { service: "legacy" });
+      await host.remove("acct", { service: "legacy" });
       assert.equal(store.files.size, 0);
     }
   });

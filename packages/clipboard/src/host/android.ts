@@ -1,26 +1,33 @@
-// Android: @lapisui/clipboard over the real JNI bridge (@typelith/bindgen-android) on ClipboardManager (Context.getSystemService
-// through bindgen's `--cast`; no permission) and LapisFileProvider for image/png clips.
+// Android: @lapisui/clipboard over `jni` of `lith:ffi` on ClipboardManager (no permission) and LapisFileProvider
+// (ContentProvider serving staged files from cacheDir/lith-shared/) for image/png clips.
 //   has           ClipboardManager.getPrimaryClipDescription().hasMimeType() (never reads content)
 //   read*         getPrimaryClip().getItemAt(0); readImagePng reads ContentResolver.openInputStream(uri) and transcodes non-PNG bitmaps
-//   write*        ClipData.newPlainText / newHtmlText / newRawUri / ClipData.newUri (via LapisFileProvider.stageBytes for imagePng);
+//   write*        ClipData.newPlainText / newHtmlText / newRawUri / ClipData.newUri (staging PNG bytes via lith:fs);
 //                 `sensitive` sets android.content.extra.IS_SENSITIVE (API 33+); localOnly and expiresInMs are UNSUPPORTED_OPTION
+import { jni } from "lith:ffi";
+import * as fs from "lith:fs";
 import type * as Contract from "../contract.d.ts";
-import { PlatformError, closeOwned, ownBytes, type Bytes } from "@lapisui/capability-types";
-import { BitmapFactory, Build_VERSION, ByteArrayOutputStream, ClipData, ClipData_Item, ClipboardManager, LapisFileProvider, PersistableBundle, Uri } from "../gen/android.gen.js";
-import { applicationContext } from "./android-bridge.js";
+import { PlatformError, ownBytes, type Bytes } from "@lapisui/capability-types";
+import { withCloseableAsync } from "@typelith/bindgen-android/closeable";
+import { application, systemService } from "@typelith/bindgen-android/context";
+import { javaCallAsync } from "@typelith/bindgen-android/errors";
+import {
+  BitmapFactory, Bitmap_CompressFormat, Build_VERSION, ByteArrayOutputStream, ClipData,
+  type ClipData_Item, ClipboardManager, Context, PersistableBundle, Uri,
+} from "../gen/android.gen.js";
 
 const CLIPBOARD_SERVICE = "clipboard"; // Context.CLIPBOARD_SERVICE
 const LABEL = "lith";
 const MIME = { text: "text/plain", html: "text/html", image: "image/*", url: "text/uri-list" } as const;
 const SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE";
 const CHUNK_BYTES = 65536;
+const STAGED_PREFIX = "clip-";
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
-function isPng(bytes: Uint8Array): boolean {
-  if (bytes.byteLength < PNG_MAGIC.length) return false;
-  for (let i = 0; i < PNG_MAGIC.length; i++) if (bytes[i] !== PNG_MAGIC[i]) return false;
-  return true;
-}
+const app = (): Context => new Context(application());
+
+const isPng = (bytes: Uint8Array): boolean =>
+  bytes.byteLength >= PNG_MAGIC.length && PNG_MAGIC.every((b, i) => bytes[i] === b);
 
 function concat(chunks: readonly Uint8Array[], total: number): Bytes {
   const out = new Uint8Array(total);
@@ -30,173 +37,159 @@ function concat(chunks: readonly Uint8Array[], total: number): Bytes {
 }
 
 function manager(): ClipboardManager {
-  const cm = applicationContext().getSystemService(CLIPBOARD_SERVICE);
-  if (cm === undefined) throw new PlatformError("HARDWARE_UNAVAILABLE");
-  return cm;
+  using raw = systemService(CLIPBOARD_SERVICE);
+  if (raw === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
+  return new ClipboardManager(raw.as("android.content.ClipboardManager"));
 }
 
 /** The first item's text, html, image or null for an empty / foreign clipboard, with every handle closed. */
-function firstItem<T>(read: (item: ClipData_Item) => T): T | null {
-  const cm = manager();
-  try {
-    const clip = cm.getPrimaryClip();
-    if (clip === undefined) return null;
-    try {
-      if (clip.getItemCount() < 1) return null;
-      const item = clip.getItemAt(0);
-      if (item === undefined) return null;
-      try { return read(item); } finally { void item.close(); }
-    } finally {
-      void clip.close();
-    }
-  } finally {
-    void cm.close();
-  }
+async function firstItem<T>(read: (item: ClipData_Item) => T | Promise<T>): Promise<T | null> {
+  using cm = manager();
+  using clip = await cm.getPrimaryClip();
+  if (clip === null || clip.getItemCount() < 1) return null;
+  using item = clip.getItemAt(0);
+  return item === null ? null : await read(item);
 }
 
-export const has: typeof Contract.has = async (kind) => {
-  const cm = manager();
-  try {
-    const description = cm.getPrimaryClipDescription();
-    if (description === undefined) return false;
-    // an html clip (ClipData.newHtmlText) is typed text/html only, yet carries the plain text readText returns
-    try { return description.hasMimeType(MIME[kind]) || (kind === "text" && description.hasMimeType(MIME.html)); } finally { void description.close(); }
-  } finally {
-    void cm.close();
-  }
-};
+export const has: typeof Contract.has = kind => javaCallAsync(async () => {
+  using cm = manager();
+  using description = await cm.getPrimaryClipDescription();
+  if (description === null) return false;
+  // an html clip (ClipData.newHtmlText) is typed text/html only, yet carries the plain text readText returns
+  return description.hasMimeType(MIME[kind]) || (kind === "text" && description.hasMimeType(MIME.html));
+});
 
-export const readText: typeof Contract.readText = async () => {
-  const app = applicationContext();
-  return firstItem(item => item.getText() ?? item.coerceToText(app) ?? "") ?? "";
-};
+export const readText: typeof Contract.readText = () => javaCallAsync(async () => {
+  const ctx = application();
+  return (await firstItem(async item => {
+    using text = item.getText();
+    if (text !== null) return text.toString();
+    using coerced = await item.coerceToText(ctx);
+    return coerced?.toString() ?? "";
+  })) ?? "";
+});
 
-export const readHtml: typeof Contract.readHtml = async () => firstItem(item => item.getHtmlText() ?? null);
+export const readHtml: typeof Contract.readHtml = () => javaCallAsync(() => firstItem(item => item.getHtmlText()));
 
-export const readImagePng: typeof Contract.readImagePng = async () => {
+export const readImagePng: typeof Contract.readImagePng = () => javaCallAsync(async () => {
   if (!(await has("image"))) return null;
-  const app = applicationContext();
-  return firstItem(item => {
-    const uri = item.getUri();
-    if (uri === undefined) return null;
-    const cr = app.getContentResolver();
-    if (cr === undefined) { void uri.close(); return null; }
+  const ctx = app();
+  return await firstItem(async item => {
+    using uri = item.getUri();
+    if (uri === null) return null;
+    using cr = ctx.getContentResolver();
+    if (cr === null) return null;
+    const stream = await cr.openInputStream(uri);
+    if (stream === null) return null;
+    const chunks: Uint8Array[] = [];
+    const total = await withCloseableAsync(stream, async s => {
+      let bytesRead = 0;
+      using buf = jni.box("byte[]", new Uint8Array(CHUNK_BYTES));
+      for (;;) {
+        const n = await s.read(buf);
+        if (n < 0) break;
+        if (n === 0) continue;
+        const bytes = buf.as("byte[]");
+        chunks.push(n === bytes.byteLength ? bytes : bytes.slice(0, n));
+        bytesRead += n;
+      }
+      return bytesRead;
+    });
+    if (total === 0) return null;
+    const raw = concat(chunks, total);
+    if (isPng(raw)) return raw;
+    using bmp = await BitmapFactory.decodeByteArray(raw, 0, raw.byteLength);
+    if (bmp === null) return null;
+    using baos = ByteArrayOutputStream.create();
+    using png = Bitmap_CompressFormat.PNG;
     try {
-      const stream = cr.openInputStream(uri);
-      if (stream === undefined) return null;
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      let failed = false;
-      try {
-        for (;;) {
-          const part = LapisFileProvider.readChunk(stream, CHUNK_BYTES);
-          if (part === undefined || part.byteLength === 0) break;
-          chunks.push(part);
-          total += part.byteLength;
-        }
-      } catch (e) {
-        failed = true;
-        throw e;
-      } finally {
-        if (failed) {
-          try { closeOwned(stream); } catch {}
-        } else {
-          closeOwned(stream);
-        }
-      }
-      if (total === 0) return null;
-      const raw = concat(chunks, total);
-      if (isPng(raw)) return raw;
-      const bmp = BitmapFactory.decodeByteArray(raw, 0, raw.byteLength);
-      if (bmp === undefined) return null;
-      const baos = ByteArrayOutputStream.init();
-      try {
-        if (!bmp.compress({ kind: "PNG" }, 100, baos)) return null;
-        return ownBytes(baos.toByteArray());
-      } finally {
-        bmp.recycle();
-        void bmp.close();
-        void baos.close();
-      }
-    } finally {
-      void cr.close();
-      void uri.close();
-    }
+      return (await bmp.compress(png, 100, baos)) ? ownBytes(baos.toByteArray()) : null;
+    } finally { bmp.recycle(); }
   });
-};
+});
 
 function receipt(opts: Contract.ClipboardWriteOptions | undefined): Contract.ClipboardReceipt {
   if (opts?.localOnly) throw new PlatformError("UNSUPPORTED_OPTION", "Android has no local-only clipboard mode to promise");
   if (opts?.expiresInMs !== undefined) throw new PlatformError("UNSUPPORTED_OPTION", "the Android clipboard has no expiry");
-  if (opts?.sensitive && Build_VERSION.SDK_INT() < 33) throw new PlatformError("UNSUPPORTED_OPTION", "EXTRA_IS_SENSITIVE needs Android 13 (API 33)");
+  if (opts?.sensitive && Build_VERSION.SDK_INT < 33) throw new PlatformError("UNSUPPORTED_OPTION", "EXTRA_IS_SENSITIVE needs Android 13 (API 33)");
   return { sensitive: opts?.sensitive === true, localOnly: false, expiresInMs: null };
 }
 
-function put(clip: ClipData, sensitive: boolean): void {
-  const cm = manager();
-  try {
-    if (sensitive) {
-      const description = clip.getDescription();
-      const extras = PersistableBundle.init();
-      try {
-        extras.putBoolean(SENSITIVE_EXTRA, true);
-        description?.setExtras(extras);
-      } finally {
-        void extras.close();
-        void description?.close();
-      }
-    }
-    cm.setPrimaryClip(clip);
-  } finally {
-    void cm.close();
-    void clip.close();
+async function put(clip: ClipData, sensitive: boolean): Promise<void> {
+  using _clip = clip;
+  using cm = manager();
+  if (sensitive) {
+    using description = clip.getDescription();
+    using extras = PersistableBundle.create();
+    extras.putBoolean(SENSITIVE_EXTRA, true);
+    description?.setExtras(extras);
   }
+  await cm.setPrimaryClip(clip);
 }
 
-export const writeText: typeof Contract.writeText = async (text, opts) => {
-  const applied = receipt(opts);
-  applicationContext(); // the ClipData factories below are Java statics: the bridge must be installed before the first one
-  const clip = ClipData.newPlainText(LABEL, text);
-  if (clip === undefined) throw new PlatformError("INTERNAL");
-  put(clip, applied.sensitive);
-  return applied;
-};
+/** Stages PNG bytes under cacheDir/lith-shared/ for LapisFileProvider and returns its content:// URI. */
+async function stagePng(bytes: Uint8Array): Promise<Uri> {
+  const ctx = app();
+  using cacheDir = ctx.getCacheDir();
+  const cachePath = cacheDir?.getPath(), pkg = ctx.getPackageName();
+  if (!cachePath || !pkg) throw new PlatformError("INTERNAL", "failed to locate app cache directory");
+  const root = `${cachePath}/lith-shared`, token = `${STAGED_PREFIX}${crypto.randomUUID()}`, bucket = `${root}/${token}`;
+  try {
+    await fs.mkdir(bucket, { recursive: true });
+    await fs.writeFile(`${bucket}/.lith-meta`, "image/png\nclipboard.png\n");
+    await fs.writeFile(`${bucket}/clipboard.png`, bytes);
+    // Nothing revokes a staged item: only the clipboard's last two stay.
+    const staged: { name: string; mtime: number }[] = [];
+    for (const name of await fs.readdir(root)) {
+      if (!name.startsWith(STAGED_PREFIX)) continue;
+      const info = await fs.stat(`${root}/${name}`, { throwIfNoEntry: false });
+      if (info !== undefined) staged.push({ name, mtime: info.mtimeMs });
+    }
+    if (staged.length > 2) {
+      staged.sort((a, b) => b.mtime - a.mtime);
+      for (let i = 2; i < staged.length; i++) await fs.rm(`${root}/${staged[i]!.name}`, { recursive: true, force: true }).catch(() => {});
+    }
+  } catch (e) { throw new PlatformError("INTERNAL", e); }
+  const uri = Uri.parse(`content://${pkg}.lith.fileprovider/${token}/clipboard.png`);
+  if (uri === null) throw new PlatformError("INTERNAL", "failed to stage clipboard image");
+  return uri;
+}
 
-export const write: typeof Contract.write = async (content, opts) => {
+export const writeText: typeof Contract.writeText = (text, opts) => javaCallAsync(async () => {
   const applied = receipt(opts);
-  applicationContext(); // as in writeText
+  const clip = ClipData.newPlainText(LABEL, text);
+  if (clip === null) throw new PlatformError("INTERNAL");
+  await put(clip, applied.sensitive);
+  return applied;
+});
+
+export const write: typeof Contract.write = (content, opts) => javaCallAsync(async () => {
+  const applied = receipt(opts);
   const parts = [content.text, content.html, content.url, content.imagePng].filter(p => p !== undefined).length;
   if (parts === 0) throw new PlatformError("UNSUPPORTED_OPTION");
   if (content.imagePng !== undefined) {
     if (parts > 1) throw new PlatformError("UNSUPPORTED_OPTION", "an image clip is its own content:// URI; not combined with text, html or url");
     if (content.imagePng.byteLength === 0) throw new PlatformError("UNSUPPORTED_OPTION", "imagePng is empty");
-    const app = applicationContext();
-    const uri = LapisFileProvider.stageBytes(app, "clipboard.png", "image/png", content.imagePng);
-    if (uri === undefined) throw new PlatformError("INTERNAL", "failed to stage clipboard image");
-    const cr = app.getContentResolver();
-    try {
-      if (cr === undefined) throw new PlatformError("HARDWARE_UNAVAILABLE");
-      const clip = ClipData.newUri(cr, LABEL, uri);
-      if (clip === undefined) throw new PlatformError("INTERNAL");
-      put(clip, applied.sensitive);
-      return applied;
-    } finally {
-      void cr?.close();
-      void uri.close();
-    }
+    using uri = await stagePng(content.imagePng);
+    using cr = app().getContentResolver();
+    if (cr === null) throw new PlatformError("HARDWARE_UNAVAILABLE");
+    const clip = await ClipData.newUri(cr, LABEL, uri);
+    if (clip === null) throw new PlatformError("INTERNAL");
+    await put(clip, applied.sensitive);
+    return applied;
   }
   if (content.url !== undefined && parts > 1) throw new PlatformError("UNSUPPORTED_OPTION", "a url is its own clip (text/uri-list); not combined with text or html");
-  let clip: ClipData | undefined;
+  let clip: ClipData | null;
   if (content.html !== undefined) clip = ClipData.newHtmlText(LABEL, content.text ?? plainText(content.html), content.html);
   else if (content.text !== undefined) clip = ClipData.newPlainText(LABEL, content.text);
   else {
-    const uri = Uri.parse(content.url!);
-    try { clip = uri === undefined ? undefined : ClipData.newRawUri(LABEL, uri); } finally { void uri?.close(); }
+    using uri = Uri.parse(content.url!);
+    clip = uri === null ? null : ClipData.newRawUri(LABEL, uri);
   }
-  if (clip === undefined) throw new PlatformError("INTERNAL");
-  put(clip, applied.sensitive);
+  if (clip === null) throw new PlatformError("INTERNAL");
+  await put(clip, applied.sensitive);
   return applied;
-};
+});
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: "\u00a0" };
 /** The text of an HTML fragment, for those who paste no HTML: blocks end their lines, and style and script are not text. */
@@ -214,7 +207,7 @@ function plainText(html: string): string {
     .trim();
 }
 
-export const clear: typeof Contract.clear = async () => {
-  const cm = manager();
-  try { cm.clearPrimaryClip(); } finally { void cm.close(); }
-};
+export const clear: typeof Contract.clear = () => javaCallAsync(async () => {
+  using cm = manager();
+  await cm.clearPrimaryClip();
+});

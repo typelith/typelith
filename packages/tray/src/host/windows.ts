@@ -1,10 +1,10 @@
 // Windows: a notification-area icon by shell32 Shell_NotifyIconW, bound by ../gen/windows.gen.ts
 // (`lith bindgen winmd` of Windows.Win32.winmd, roots in ../../bindgen/windows/win32.roots). Each icon runs on its own
 // thread (windows-tray-thread.ts: a hidden top-level window, the icon, its native popup menu and the message loop);
-// this side reads the icon Source, starts that thread and turns its replies into the TrayHandle's event feeds.
+// this side reads the icon Source, starts that thread and turns its replies into the Tray's event feeds.
 //
 // - The icon must be PNG (an icon resource image: CreateIconFromResourceEx); other types are UNSUPPORTED_OPTION.
-// - Windows tray icons have no text title: a `title` option (also of update()) or setTitle() is UNSUPPORTED_OPTION (never dropped
+// - Windows tray icons have no text title: a `title` option (also of update()) is UNSUPPORTED_OPTION (never dropped
 //   silently). `iconAsTemplate` is a macOS rendering hint with no Windows meaning and is ignored.
 // - Click bounds are Shell_NotifyIconGetRect in logical (96-DPI) coordinates of the icon's monitor.
 // - The icon keeps the process alive until close().
@@ -53,9 +53,9 @@ class Events {
     for (const feed of this.#feeds) feed.end();
   }
 
-  feed(): Feed<Contract.TrayEvent> {
-    const feed: EventFeed<Contract.TrayEvent> = queuedFeed<Contract.TrayEvent>(() => { this.#feeds.delete(feed); });
-    if (this.#ended) feed.end(); else this.#feeds.add(feed);
+  feed(signal?: AbortSignal): Feed<Contract.TrayEvent> {
+    const feed: EventFeed<Contract.TrayEvent> = queuedFeed<Contract.TrayEvent>(() => { this.#feeds.delete(feed); }, { signal });
+    if (this.#ended) feed.end(); else if (!feed.closed) this.#feeds.add(feed);
     return feed;
   }
 }
@@ -66,7 +66,7 @@ const idle: Worker[] = [];
 
 const closed = (): PlatformError => new PlatformError("INTERNAL", new Error("the tray is closed"));
 
-export async function createTray(options: Contract.TrayOptions): Promise<Contract.TrayHandle> {
+export async function open(options: Contract.TrayOptions): Promise<Contract.Tray> {
   const data: TrayThreadData = { icon: new Uint8Array(0), tooltip: "", menu: [], menuOnLeftClick: false, ...await changeOf(options) };
   const worker = idle.pop() ?? new Worker(new URL("./windows-tray-thread.ts", import.meta.url));
   worker.ref();
@@ -130,9 +130,8 @@ export async function createTray(options: Contract.TrayOptions): Promise<Contrac
   })();
   return {
     update,
-    setTitle: title => update({ title }),
-    events: () => events.feed(),
+    events: opts => events.feed(opts?.signal),
     close, [Symbol.asyncDispose]: close,
   };
 }
-createTray satisfies typeof Contract.createTray;
+open satisfies typeof Contract.open;

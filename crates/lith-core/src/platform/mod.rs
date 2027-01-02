@@ -58,8 +58,11 @@ pub fn exit_now(code: i32) -> ! {
     // SAFETY: _exit takes any code and does not return.
     #[cfg(unix)]
     unsafe { libc::_exit(code) }
+    // SAFETY: the pseudo handle of this process is always valid. The libraries get no detach calls.
     #[cfg(windows)]
-    crate::winproc::exit_now(code)
+    unsafe { windows_sys::Win32::System::Threading::TerminateProcess(windows_sys::Win32::System::Threading::GetCurrentProcess(), code as u32) };
+    #[cfg(windows)]
+    std::process::abort()
 }
 
 #[cfg(windows)]
@@ -160,6 +163,38 @@ pub fn protect_until_first_unlock(path: &str) -> std::io::Result<()> {
         return Err(std::io::Error::other("could not set file protection until first unlock"));
     }
     Ok(())
+}
+
+/// Whether the main thread is in its run loop, so that what is sent to it will run. For any other thread than that one.
+#[cfg(target_vendor = "apple")]
+pub(crate) fn main_loop_runs() -> bool {
+    use std::ffi::{c_void, CStr};
+    type GetMain = unsafe extern "C" fn() -> *mut c_void;
+    type CurrentMode = unsafe extern "C" fn(*mut c_void) -> *const c_void;
+    type Release = unsafe extern "C" fn(*const c_void);
+    // by name: a program without a run loop may not be linked with CoreFoundation
+    // SAFETY: a NUL-terminated name; RTLD_DEFAULT searches what is loaded.
+    let symbol = |name: &CStr| unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr()) };
+    let (main, mode, release) = (symbol(c"CFRunLoopGetMain"), symbol(c"CFRunLoopCopyCurrentMode"), symbol(c"CFRelease"));
+    if main.is_null() || mode.is_null() || release.is_null() {
+        return false;
+    }
+    // SAFETY: the CoreFoundation functions of these names and signatures; the mode is owned (Copy) and released.
+    unsafe {
+        let main = std::mem::transmute::<*mut c_void, GetMain>(main)();
+        let mode = std::mem::transmute::<*mut c_void, CurrentMode>(mode);
+        let release = std::mem::transmute::<*mut c_void, Release>(release);
+        // a host starts the program's thread just before it enters its loop
+        for _ in 0..40 {
+            let m = mode(main);
+            if !m.is_null() {
+                release(m);
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+    false
 }
 
 /// The TS entry, as the program's C `main` names it.

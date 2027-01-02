@@ -1,7 +1,7 @@
 //! Handshake between Window::open (T1) and SurfaceHolder (Main), in either
 //! order. Each Java view owns one Arc until surfaceDestroyed. A callback
 //! upgrades only that view's weak endpoint, even in a nested Looper turn.
-use super::{Env, Ime, JObject, Mutex, Arc, Weak, Ordering};
+use super::{jobject, Arc, Env, Ime, Mutex, Ordering, Weak};
 
 #[derive(Default)]
 pub(crate) struct Binding {
@@ -63,7 +63,8 @@ impl Binding {
 impl View {
     // Called from Main with the live SurfaceView reference. Never hold
     // the binding lock over JNI.
-    pub(crate) unsafe fn retain(env: Env, view: JObject) -> Option<Arc<Self>> {
+    pub(crate) unsafe fn retain(env: Env, view: jobject) -> Option<Arc<Self>> {
+        // SAFETY: caller passes a live `env` and live `SurfaceView` reference on Main.
         let object = unsafe { env.new_global(view) };
         (!object.is_null()).then(|| Arc::new(Self { object: object as usize, window: Mutex::default() }))
     }
@@ -72,15 +73,16 @@ impl View {
     // Main is the only reader of object and also performs this release.
     pub(crate) unsafe fn release(env: Env, ptr: i64) {
         if ptr != 0 {
+            // SAFETY: `ptr` came from `Arc::into_raw` in `Binding::attach` and `v.object` is its owned global reference.
             let v = unsafe { Arc::from_raw(ptr as *const Self) };
             *v.window.lock() = Weak::new();
-            unsafe { env.delete_global(v.object as JObject) };
+            unsafe { env.delete_global(v.object as jobject) };
         }
     }
 
-    pub(super) fn object(&self, i: &Ime) -> Option<JObject> {
+    pub(super) fn object(&self, i: &Ime) -> Option<jobject> {
         let owner = self.window.lock();
-        std::ptr::eq(owner.as_ptr(), i).then_some(self.object as JObject)
+        std::ptr::eq(owner.as_ptr(), i).then_some(self.object as jobject)
     }
 }
 

@@ -1,8 +1,8 @@
 import { schedule, type TaskEntry } from "../src/index.ts";
 import { pickContact } from "../../contacts/src/index.ts";
-import { presentAddEventDialog } from "../../calendar/src/index.ts";
-import { saveToLibrary } from "../../media-library/src/index.ts";
-import { openAsset } from "../../media-library/src/manage.ts";
+import { addEvent } from "../../calendar/src/index.ts";
+import { save } from "../../media-library/src/index.ts";
+import { open } from "../../media-library/src/manage.ts";
 import { recognize } from "../../speech/src/recognize.ts";
 
 export const task: TaskEntry = async ({ signal }) => {
@@ -17,11 +17,11 @@ export async function checkContracts() {
   const contact = await pickContact();
   // @ts-expect-error The general picker does not grant access to phone numbers.
   contact?.phones;
-  const result: "saved" | "cancelled" | "handed-off" =
-    await presentAddEventDialog({ title: "Lunch", startMs: 0, endMs: 3600000 });
+  const result: "saved" | "handed-off" | null =
+    await addEvent({ title: "Lunch", startMs: 0, endMs: 3600000 });
 
-  await using asset = await openAsset("photo");
-  await saveToLibrary(asset, { album: "Copies" });
+  await using asset = await open("photo");
+  await save(asset, { album: "Copies" });
   // @ts-expect-error Native handles need asynchronous disposal.
   using invalid = asset;
   // @ts-expect-error The caller must explicitly choose whether cloud processing is allowed.

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PlatformError } from "@lapisui/capability-types";
 import { importWithStubs } from "../../lapis-capability-types/test/support/stub-host.mjs";
 import { accepted, filterTypes } from "../src/host/macos-map.ts";
 
@@ -23,57 +24,54 @@ test("only an accepted panel returns its URLs", () => {
 });
 
 async function panels(state) {
+  state.PlatformError = PlatformError;
   return importWithStubs(new URL("../src/host/macos.ts", import.meta.url), {
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.lifecycle;",
-    "@typelith/bindgen-darwin": "export const swiftTransport = () => undefined;",
-    "../gen/macos-PanelCancellation.gen.js": `
-      export function installTransport() {}
-      export class NSSavePanel {
-        constructor(handle) { this.handle = handle; }
-        async cancel() { state.cancelled++; this.handle.done({ rawValue: 0n }); }
-      }
-    `,
+    "@lapisui/core/window-runtime": "export const windowClosing = () => state.lifecycle?.mounted ? state.lifecycle.closing : undefined;",
+    "@lapisui/capability-types/objc": 'export const objcError = e => e instanceof state.PlatformError ? e : new state.PlatformError("INTERNAL", e);',
     "../gen/macos.gen.js": `
-      export function installTransport() {}
       class Handle {
         constructor() { state.live++; }
-        async close() { state.live--; }
-        [Symbol.asyncDispose]() { return this.close(); }
+        close() { state.live--; }
+        [Symbol.dispose]() { this.close(); }
       }
       export class NSApplication extends Handle {
-        static async shared() { return new NSApplication(); }
-        async mainWindow() { if (state.main) return new Window(); }
-        async keyWindow() { if (state.key) return new Window(); }
-        async windows() { return (state.windows ?? []).map(w => Object.assign(new Window(), w)); }
+        static async getSharedApplication() { return new NSApplication(); }
+        async getMainWindow() { return state.main ? new Window() : null; }
+        async getKeyWindow() { return state.key ? new Window() : null; }
+        async getWindows() { return (state.windows ?? []).map(w => Object.assign(new Window(), w)); }
       }
       class Window extends Handle {
-        async isVisible() { return this.visible ?? true; }
-        async canBecomeMain() { return this.document; }
+        async getVisible() { return this.visible ?? true; }
+        async getCanBecomeMainWindow() { return this.document ?? false; }
+      }
+      class URL extends Handle {
+        constructor(href) { super(); this.absoluteString = href; }
       }
       export class UTType extends Handle {
-        static data() { return new UTType(); }
-        static image() { return new UTType(); }
-        identifier() { return "public.image"; }
+        constructor(id) { super(); this.identifier = id; this.declared = true; }
+        static typeWithIdentifier(id) { return new UTType(id); }
       }
       export class NSSavePanel extends Handle {
-        constructor(handle) { super(); if (handle) { state.live--; return handle; } this.handle = this; }
-        static async init() { return new this(); }
-        async setAllowedContentTypes(types) { state.types = types.map(t => t.identifier()); }
+        static async savePanel() { return new NSSavePanel(); }
+        async setAllowedContentTypes(types) { state.types = types.map(t => t.identifier); }
         async setNameFieldStringValue(name) { state.name = name; }
-        async runModal() { state.show = "panel"; return { rawValue: state.response ?? 0n }; }
-        async url() { return state.url; }
-        async beginSheetModal(window) {
+        async runModal() { state.show = "panel"; return state.response ?? 0n; }
+        async getURL() { return state.url ? new URL(state.url) : null; }
+        async cancel() { state.cancelled++; this.done?.(0n); }
+        async beginSheetModalForWindowCompletionHandler(window, done) {
           state.show = "sheet";
           state.owner = window.id;
           if (state.fail) throw new Error("failed");
-          if (state.pending) return new Promise(done => { this.done = done; state.pending(); });
-          return { rawValue: 0n };
+          if (state.pending) { this.done = done; state.pending(); return; }
+          done(0n);
         }
       }
       export class NSOpenPanel extends NSSavePanel {
+        static async openPanel() { return new NSOpenPanel(); }
         async setCanChooseDirectories(allow) { state.directory = allow; }
         async setCanChooseFiles(allow) { state.files = allow; }
         async setAllowsMultipleSelection(allow) { state.multiple = allow; }
+        async getURLs() { return []; }
       }
     `,
   }, state);
@@ -103,14 +101,17 @@ test("panels belong to the window while mounted and release their native handles
   const pending = host.pickMedia({ mediaTypes: ["image"], maxItems: 2 });
   await shown;
   life.abort();
-  assert.deepEqual((await pending).files, []);
+  assert.equal(await pending, null);
   assert.deepEqual([state.directory, state.files, state.multiple, state.types], [false, true, true, ["public.image"]]);
   assert.deepEqual([state.live, state.cancelled], [0, 1]);
   state.show = undefined;
-  assert.equal(await host.exportFile(new Blob()), "cancelled");
+  assert.equal(await host.exportFile(new Blob()), null);
   assert.deepEqual([state.show, state.live], [undefined, 0]);
   state.lifecycle = undefined;
   state.fail = true;
   await assert.rejects(host.openFiles(), { code: "INTERNAL" });
+  assert.equal(state.multiple, true);
+  await assert.rejects(host.openFile(), { code: "INTERNAL" });
+  assert.equal(state.multiple, false);
   assert.equal(state.live, 0);
 });

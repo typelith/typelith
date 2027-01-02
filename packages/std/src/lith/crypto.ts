@@ -1,9 +1,24 @@
 // Digest descriptors are independent native leaves. No accumulated message buffer.
 import { Crypto } from "lith:internal:system";
+import { __bytesOf } from "../binary/bytes-util.js";
 import { integer, uniform, uuidv7 } from "../numbers/random.js";
 import { toHex } from "../text/hex.js";
-import { __bytesOf } from "../binary/bytes-util.js";
 export { toHex } from "../text/hex.js";
+export {
+  SecretKey,
+  aes128Gcm,
+  aes256Gcm,
+  chacha20Poly1305,
+  ed25519,
+  hkdf,
+  hmac,
+  p256,
+  pbkdf2,
+  x25519,
+  type Cipher,
+  type EphemeralKey,
+  type SigningAlgorithm,
+} from "./crypto-keys.js";
 
 export type Algorithm = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512" | "sha1" | "sha256" | "sha384" | "sha512";
 
@@ -15,8 +30,6 @@ export interface DigestState {
 export interface DigestAlgorithm {
   hash(data: Uint8Array): Uint8Array;
   hmac(key: Uint8Array, data: Uint8Array): Uint8Array;
-  hkdf(key: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): Uint8Array;
-  pbkdf2(password: Uint8Array, salt: Uint8Array, iterations: number, length: number): Uint8Array;
 }
 
 export interface StreamingDigestAlgorithm extends DigestAlgorithm {
@@ -57,13 +70,8 @@ export function digest(algorithm: Algorithm, data: string | Uint8Array): Uint8Ar
 /** Pass a descriptor such as sha256. For string names use createHash("sha256"). */
 export class Hash {
   #state: DigestState;
-  constructor(algorithm: StreamingDigestAlgorithm) {
-    this.#state = algorithm.start();
-  }
-  update(data: string | Uint8Array): Hash {
-    this.#state.update(__bytesOf(data));
-    return this;
-  }
+  constructor(algorithm: StreamingDigestAlgorithm) { this.#state = algorithm.start(); }
+  update(data: string | Uint8Array): Hash { this.#state.update(__bytesOf(data)); return this; }
   digest(): Uint8Array;
   digest(encoding: "hex"): string;
   digest(encoding?: "hex"): Uint8Array | string {
@@ -89,57 +97,11 @@ export function createHash(algorithm: Algorithm): Hash {
   else throw new Error("Digest method not supported");
 }
 
-export function hmac(alg: DigestAlgorithm, key: string | Uint8Array, data: string | Uint8Array): Uint8Array {
-  return alg.hmac(__bytesOf(key), __bytesOf(data));
-}
-
-export function hkdf(alg: DigestAlgorithm, key: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): Uint8Array {
-  return alg.hkdf(key, salt, info, integer(length, 0, 255 * 64));
-}
-
-export function pbkdf2(alg: DigestAlgorithm, password: string | Uint8Array, salt: Uint8Array, iterations: number, length: number): Uint8Array {
-  return alg.pbkdf2(__bytesOf(password), salt, integer(iterations, 1, 2147483647), integer(length, 1, 2147483647));
-}
-
-export function randomBytes(size: number): Uint8Array {
-  return Crypto.randomBytes(integer(size, 0, 2147483647));
-}
-
+export function randomBytes(size: number): Uint8Array { return Crypto.randomBytes(integer(size, 0, 2147483647)); }
 /** Uniform over [min, max). One argument means [0, max). */
-export function randomInt(min: number, max?: number): number {
-  return uniform(randomBytes, min, max);
-}
-
-export function randomUUIDv7(): string {
-  return uuidv7(randomBytes(16));
-}
-
+export function randomInt(min: number, max?: number): number { return uniform(randomBytes, min, max); }
+export function randomUUIDv7(): string { return uuidv7(randomBytes(16)); }
 export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) throw new RangeError("Input buffers must have the same byte length");
   return Crypto.timingSafeEqual(a, b);
 }
-
-/** Never reuse a nonce with the same key. The 16-byte authentication tag follows the ciphertext. */
-export interface Cipher {
-  seal(key: Uint8Array, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
-  open(key: Uint8Array, nonce: Uint8Array, data: Uint8Array, aad: Uint8Array): Uint8Array;
-}
-export const aes128Gcm: Cipher = Crypto.aes128Gcm();
-export const aes256Gcm: Cipher = Crypto.aes256Gcm();
-export const chacha20Poly1305: Cipher = Crypto.chacha20Poly1305();
-
-/** PKCS#8 private keys, raw public keys and fixed-width signatures. */
-export interface SigningAlgorithm {
-  generate(): Uint8Array;
-  publicKey(key: Uint8Array): Uint8Array;
-  sign(key: Uint8Array, data: Uint8Array): Uint8Array;
-  verify(key: Uint8Array, data: Uint8Array, signature: Uint8Array): boolean;
-}
-export const ed25519: SigningAlgorithm = Crypto.ed25519();
-export const p256: SigningAlgorithm = Crypto.p256();
-
-export interface EphemeralKey {
-  publicKey(): Uint8Array;
-  agree(peer: Uint8Array): Uint8Array;
-}
-export function x25519(): EphemeralKey { return Crypto.x25519(); }

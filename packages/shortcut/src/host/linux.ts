@@ -4,19 +4,19 @@
 //   the root window, CapsLock / NumLock combinations included (./x11.ts). A system with neither is UNSUPPORTED_OS.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { currentLifecycle } from "@lapisui/core/window-runtime";
+import { windowClosing } from "@lapisui/core/window-runtime";
 import * as process from "lith:process";
 import { type Accelerator, keysymOf, normalize, parseAccelerator } from "./accel.js";
-import { registerAppShortcut } from "./app.js";
-import { Changes } from "./changes.js";
-import { portalHasGlobalShortcuts, registerPortal } from "./portal.js";
+import { openAppShortcut } from "./app.js";
+import { Channel } from "./changes.js";
+import { openPortal, portalHasGlobalShortcuts } from "./portal.js";
 import { CONTROL, LOCKS, LOCK_BITS, MOD1, MOD4, SHIFT, X11, X11Error, displaySocket } from "./x11.js";
 
 interface Grab {
   readonly keycode: number;
   readonly modifiers: number;
-  readonly handler: () => void;
-  readonly changes: Changes;
+  readonly presses: Channel<void>;
+  readonly changes: Channel<string>;
 }
 
 const grabs: Grab[] = [];
@@ -30,12 +30,15 @@ function connection(display: { path: string; number: string }): Promise<X11> {
       const state = press.state & 0xff & ~LOCK_BITS;
       for (const g of grabs.slice()) {
         if (g.keycode !== press.keycode || g.modifiers !== state) continue;
-        try { g.handler(); } catch (e) { console.error("shortcut handler failed:", e); }
+        g.presses.push(undefined);
       }
     };
     x.onDead = () => {
       shared = undefined;
-      for (const g of grabs.splice(0)) g.changes.end();
+      for (const g of grabs.splice(0)) {
+        g.presses.end();
+        g.changes.end();
+      }
     };
     return x;
   }, (error: unknown) => {
@@ -49,7 +52,7 @@ function modifiersOf(a: Accelerator): number {
   return (a.shift ? SHIFT : 0) | (a.ctrl ? CONTROL : 0) | (a.alt ? MOD1 : 0) | (a.meta ? MOD4 : 0);
 }
 
-async function registerX11(a: Accelerator, handler: () => void, display: { path: string; number: string }): Promise<Contract.ShortcutRegistration> {
+async function openX11(a: Accelerator, display: { path: string; number: string }): Promise<Contract.Shortcut> {
   const current = connection(display);
   const x = await current;
   // the connection closes with its last user; one that died has been dropped already
@@ -69,7 +72,7 @@ async function registerX11(a: Accelerator, handler: () => void, display: { path:
       throw new PlatformError("SYSTEM_POLICY", `${normalize(a)} is already registered by this program`);
     }
     // taken before the server answers: the server refuses no client a second grab of its own
-    const grab: Grab = { keycode, modifiers, handler, changes: new Changes() };
+    const grab: Grab = { keycode, modifiers, presses: new Channel<void>(), changes: new Channel<string>() };
     grabs.push(grab);
     const ungrab = (): boolean => {
       const at = grabs.indexOf(grab);
@@ -93,10 +96,17 @@ async function registerX11(a: Accelerator, handler: () => void, display: { path:
     }
     const close = async (): Promise<void> => {
       if (!ungrab()) return;
+      grab.presses.end();
       grab.changes.end();
       release();
     };
-    return { effectiveAccelerator: normalize(a), changes: () => grab.changes, close, [Symbol.asyncDispose]: close };
+    return {
+      accelerator: normalize(a),
+      presses: opts => grab.presses.feed(opts),
+      changes: opts => grab.changes.feed(opts),
+      close,
+      [Symbol.asyncDispose]: close,
+    };
   } catch (error) {
     throw error instanceof PlatformError ? error : new PlatformError("UNSUPPORTED_OS", error);
   } finally {
@@ -105,9 +115,9 @@ async function registerX11(a: Accelerator, handler: () => void, display: { path:
   }
 }
 
-export const registerShortcut: typeof Contract.registerShortcut = async (accelerator, handler, options) => {
+export const open: typeof Contract.open = async (accelerator, options) => {
   const scope = options?.scope ?? "app";
-  if (scope === "app") return registerAppShortcut(accelerator, handler, options);
+  if (scope === "app") return openAppShortcut(accelerator, options);
   if (scope !== "global") {
     throw new PlatformError("UNSUPPORTED_OPTION", `unknown shortcut scope "${String(scope)}"`);
   }
@@ -115,14 +125,13 @@ export const registerShortcut: typeof Contract.registerShortcut = async (acceler
   keysymOf(a.key);
   const wayland = process.env["WAYLAND_DISPLAY"];
   if (wayland !== undefined && wayland !== "") {
-    const window = currentLifecycle();
-    const signal = window?.mounted ? window.closing : undefined;
+    const signal = windowClosing();
     if (!(await portalHasGlobalShortcuts())) {
       throw new PlatformError("UNSUPPORTED_OS", "the portal has no GlobalShortcuts interface (the compositor's backend does not implement it)");
     }
-    return registerPortal(a, handler, options?.title, signal);
+    return openPortal(a, options?.title, signal);
   }
   const display = displaySocket(process.env["DISPLAY"]);
   if (display === undefined) throw new PlatformError("UNSUPPORTED_OS", "no local X11 display and no Wayland session");
-  return registerX11(a, handler, display);
+  return openX11(a, display);
 };

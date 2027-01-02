@@ -1,20 +1,16 @@
-// macOS @lapisui/location: CoreLocation through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh)
-// and @typelith/bindgen-darwin. Only requestForeground() shows the system's dialog: every other call checks the grant first.
+// macOS @lapisui/location: CoreLocation through `lith bindgen objc` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
+// Only permission.request() shows the system's dialog: every other call checks the grant first.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
-import { latestFeed } from "@lapisui/capability-types/feed";
+import { aborted, latest } from "@lapisui/capability-types/feed";
+import { objcError } from "@lapisui/capability-types/objc";
 import { execPath } from "lith:process";
-import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as CL from "../gen/macos.gen.js";
 
 const DEFAULT_TIMEOUT_MS = 30000;
 const BEST = -1; // kCLLocationAccuracyBest
 const HUNDRED_METERS = 100; // kCLLocationAccuracyHundredMeters
-
-let installed = false;
-function install(): void {
-  if (!installed) { CL.installTransport(swiftTransport("CoreLocation")); installed = true; }
-}
+const CL_DOMAIN = "kCLErrorDomain";
 
 interface Events {
   changed?(): void;
@@ -26,52 +22,65 @@ interface Events {
 /** A manager and the delegate that answers it. Making one reports the authorization once, which is `ready`. */
 interface Session extends AsyncDisposable { manager: CL.CLLocationManager; ready: Promise<void>; close(): Promise<void> }
 
-async function position(location: CL.CLLocation): Promise<Contract.GeoPosition> {
-  const { latitude, longitude } = location.coordinate();
-  return { latitude, longitude, accuracyMeters: location.horizontalAccuracy(), epochMs: location.timestamp() * 1000 };
+function position(location: CL.CLLocation): Contract.GeoPosition {
+  const { latitude, longitude } = location.coordinate;
+  using ts = location.timestamp;
+  return { latitude, longitude, accuracyMeters: location.horizontalAccuracy, epochMs: ts.timeIntervalSince1970 * 1000 };
 }
 
 async function session(events: Events): Promise<Session> {
-  install();
   const manager = await CL.CLLocationManager.init();
   let changed = (): void => {};
   const ready = new Promise<void>(resolve => { changed = resolve; });
-  const delegate = CL.Lith_CLLocationManagerDelegate.init(
-    async (from, locations) => {
+  const delegate = CL.implementCLLocationManagerDelegate({
+    locationManagerDidUpdateLocations(from, locations) {
       const positions: Contract.GeoPosition[] = [];
-      for (const location of locations) { positions.push(await position(location)); await location.close(); }
-      await from.close();
+      for (const location of locations) {
+        using loc = location;
+        positions.push(position(loc));
+      }
+      from.close();
       events.locations?.(positions);
     },
-    async (from, error) => {
-      await from.close();
+    locationManagerDidFailWithError(from, error) {
+      from.close();
       // kCLErrorDomain 0: no position yet. 1: the user said no
-      const code = error.endsWith(" 1") ? "PERMISSION_DENIED" : error.endsWith(" 0") ? "HARDWARE_UNAVAILABLE" : "INTERNAL";
-      events.failed?.(new PlatformError(code, `CoreLocation: ${error}`), error.endsWith(" 0"));
+      const passing = error.domain === CL_DOMAIN && error.code === 0;
+      const mapped = objcError(error, e => e.domain !== CL_DOMAIN ? undefined : e.code === 1 ? "PERMISSION_DENIED" : e.code === 0 ? "HARDWARE_UNAVAILABLE" : undefined);
+      events.failed?.(mapped, passing);
     },
-    async from => { await from.close(); changed(); events.changed?.(); });
+    locationManagerDidChangeAuthorization(from) {
+      from.close();
+      changed();
+      events.changed?.();
+    },
+  }).ref();
   await manager.setDelegate(delegate);
-  const close = async (): Promise<void> => { await manager.close(); await delegate.close(); };
+  const close = async (): Promise<void> => {
+    await manager.setDelegate(null);
+    manager.close();
+    delegate.close();
+  };
   return { manager, ready, close, [Symbol.asyncDispose]: close };
 }
 
 async function state(manager: CL.CLLocationManager): Promise<Contract.LocationPermission> {
-  const accuracy = (await manager.accuracyAuthorization()).kind === "fullAccuracy" ? "full" : "reduced";
-  const kind = (await manager.authorizationStatus()).kind;
-  if (kind === "notDetermined") return { state: "prompt", scope: "none", accuracy };
-  if (kind === "denied" || kind === "restricted") return { state: kind, scope: "none", accuracy };
+  const accuracy = (await manager.getAccuracyAuthorization()) === CL.CLAccuracyAuthorizationFullAccuracy ? "full" : "reduced";
+  const status = await manager.getAuthorizationStatus();
+  if (status === CL.kCLAuthorizationStatusNotDetermined) return { state: "prompt", scope: "none", accuracy };
+  if (status === CL.kCLAuthorizationStatusDenied) return { state: "denied", scope: "none", accuracy };
+  if (status === CL.kCLAuthorizationStatusRestricted) return { state: "restricted", scope: "none", accuracy };
   // macOS has one grant, for as long as the program runs
   return { state: "granted", scope: "foreground", accuracy };
 }
 
-export async function getPermission(): Promise<Contract.LocationPermission> {
+async function getPermission(): Promise<Contract.LocationPermission> {
   await using s = await session({});
   await s.ready;
   return await state(s.manager); // before the manager is closed
 }
-getPermission satisfies typeof Contract.getPermission;
 
-export async function requestForeground(): Promise<Contract.LocationPermission> {
+async function requestPermission(): Promise<Contract.LocationPermission> {
   // the system attributes a program outside a bundle to whoever started it
   if (!execPath.includes(".app/Contents/MacOS/")) throw new PlatformError("BUNDLE_REQUIRED", "location access needs an application bundle");
   let answered: (() => void) | undefined;
@@ -84,7 +93,11 @@ export async function requestForeground(): Promise<Contract.LocationPermission> 
   await answer;
   return await state(s.manager); // before the manager is closed
 }
-requestForeground satisfies typeof Contract.requestForeground;
+
+export const permission: typeof Contract.permission = {
+  get: getPermission,
+  request: requestPermission,
+};
 
 /** A session that may locate, set to the accuracy asked for. */
 async function locating(events: Events, options: Contract.LocationOptions | undefined): Promise<Session> {
@@ -115,14 +128,21 @@ export async function current(options?: Contract.LocationOptions): Promise<Contr
 }
 current satisfies typeof Contract.current;
 
-export async function watch(options?: Contract.LocationOptions): Promise<Feed<Contract.GeoPosition>> {
-  let s: Session | undefined;
-  const feed = latestFeed<Contract.GeoPosition>(async () => {
-    await s?.manager.stopUpdatingLocation();
-    await s?.close();
-  });
-  s = await locating({ locations: all => { for (const p of all) feed.push(p); }, failed: (e, passing) => { if (!passing) feed.fail(e); } }, options);
-  await s.manager.startUpdatingLocation();
-  return feed;
+export function watch(options?: Contract.LocationOptions & { signal?: AbortSignal }): Feed<Contract.GeoPosition> {
+  return latest<Contract.GeoPosition>(async (emit, signal) => {
+    const failed = Promise.withResolvers<never>();
+    failed.promise.catch(() => {});
+    await using s = await locating({
+      locations: all => { for (const p of all) emit(p); },
+      failed: (e, passing) => { if (!passing) failed.reject(e); },
+    }, options);
+    if (signal.aborted) return;
+    await s.manager.startUpdatingLocation();
+    try {
+      await Promise.race([aborted(signal), failed.promise]);
+    } finally {
+      await s.manager.stopUpdatingLocation();
+    }
+  }, options?.signal);
 }
 watch satisfies typeof Contract.watch;

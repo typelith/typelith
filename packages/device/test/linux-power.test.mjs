@@ -1,7 +1,7 @@
 // @lapisui/device/power on Linux:
 // 1. the UPower / power-profiles-daemon value mapping (no bus);
 // 2. end to end: test/linux/power-main.ts built with `lith build` (dev and release, platform condition lith-linux), run
-//    against the host's real UPower and power-profiles-daemon on the system bus; powerStatus / watchPower must equal what
+//    against the host's real UPower and power-profiles-daemon on the system bus; status / watch must equal what
 //    busctl reads from the same properties, and keepAwake must reach the XDG Inhibit portal of a private session
 //    (xdg-desktop-portal + the gtk backend; a `busctl monitor` of that bus shows Inhibit(flags 8) and the Request Close).
 //    Needs Linux, busctl, UPower on the system bus and the linux-desktop tools; otherwise reported NOT RUN, never passed.
@@ -102,7 +102,7 @@ test("a lith program reads a real upowerd with a 60 % discharging battery", { sk
   }
 });
 
-test("watchPower follows the battery as the real upowerd sees it change", { skip: mocked }, async () => {
+test("watch follows the battery as the real upowerd sees it change", { skip: mocked }, async () => {
   const built = await buildLinuxProgram({ pkg: PKG, main: "test/linux/power-live-main.ts", mode: "dev", name: "live" });
   const upower = await startUPower();
   try {
@@ -133,31 +133,57 @@ test("linux-keepawake cleans up timer, D-Bus match, and AbortSignal listeners on
   const state = { matchClosed: 0, dbusClosed: 0, answer: null };
   globalThis.__lithTestKeepAwake = state;
   const genStub = "data:text/javascript," + encodeURIComponent(`
-    export const Request = {
-      proxy() {
-        return {
-          async onResponse(cb) {
-            globalThis.__lithTestKeepAwake.answer = cb;
-            return { async close() { globalThis.__lithTestKeepAwake.matchClosed++; } };
+    export class Request {
+      async close() { globalThis.__lithTestKeepAwake.dbusClosed++; }
+    }
+    export class Inhibit {
+      async inhibit() {}
+    }
+  `);
+  const ffiStub = "data:text/javascript," + encodeURIComponent(`export const dbus = { variant: (s, v) => ({ signature: s, value: v }) };`);
+  const busStub = "data:text/javascript," + encodeURIComponent(`
+    export const sessionBus = async () => ({
+      uniqueName: ":1.42",
+      closed: false,
+      object: () => ({
+        interface: () => ({
+          signal: (_name, _sig, opts) => {
+            const queued = []; let wait; let done = false;
+            const end = () => { if (done) return; done = true; globalThis.__lithTestKeepAwake.matchClosed++; wait?.resolve({ done: true, value: undefined }); wait = undefined; };
+            if (opts?.signal?.aborted) end();
+            else opts?.signal?.addEventListener("abort", end, { once: true });
+            globalThis.__lithTestKeepAwake.answer = (code) => {
+              if (done) return;
+              const v = [code, new Map()];
+              if (wait) { const r = wait; wait = undefined; r.resolve({ done: false, value: v }); }
+              else queued.push(v);
+            };
+            return {
+              async next() { if (queued.length) return { done: false, value: queued.shift() }; if (done) return { done: true, value: undefined }; wait = Promise.withResolvers(); return wait.promise; },
+              async return() { end(); return { done: true, value: undefined }; },
+              [Symbol.dispose]() { end(); },
+              [Symbol.asyncIterator]() { return this; },
+            };
           },
-          async dbusClose() { globalThis.__lithTestKeepAwake.dbusClosed++; },
-        };
-      },
-    };
-    export const Inhibit = {
-      proxy() { return { async inhibit() {} }; },
-    };
+          method: () => async () => { globalThis.__lithTestKeepAwake.dbusClosed++; },
+        }),
+      }),
+    });
   `);
-  const dbusStub = "data:text/javascript," + encodeURIComponent(`
-    export const SESSION = 0;
-    export const transport = { uniqueName: () => ":1.42" };
-    export function busError(err) { return err; }
-  `);
+  const errStub = "data:text/javascript," + encodeURIComponent(`export function busError(err) { return err; }`);
+  const portalUrl = new URL("../../bindgen-dbus/src/portal.ts?test=wp20-4", import.meta.url).href;
   const hook = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL?.includes("/device/src/host/power/linux-keepawake.ts")) {
+        if (specifier === "lith:ffi") return { url: ffiStub, shortCircuit: true };
         if (specifier === "../../gen/linux.gen.js") return { url: genStub, shortCircuit: true };
-        if (specifier === "../linux-dbus.js") return { url: dbusStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/errors") return { url: errStub, shortCircuit: true };
+        if (specifier === "@typelith/bindgen-dbus/portal") return { url: portalUrl, shortCircuit: true };
+      }
+      if (context.parentURL?.includes("/bindgen-dbus/src/portal.ts?test=wp20-4")) {
+        if (specifier === "lith:ffi") return { url: ffiStub, shortCircuit: true };
+        if (specifier === "./bus.js") return { url: busStub, shortCircuit: true };
+        if (specifier === "./errors.js") return { url: errStub, shortCircuit: true };
       }
       return next(specifier, context);
     },

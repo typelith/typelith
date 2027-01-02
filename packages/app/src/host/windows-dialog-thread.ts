@@ -1,8 +1,8 @@
 // Worker thread for @lapisui/app/dialog on Windows: displays a native Win32 TaskDialogIndirect modal dialog
-// without blocking the main JS event loop. The parent thread activates a ComCtl32 v6 activation context
-// before spawning this worker so COMCTL32.dll v6 (TaskDialogIndirect) is bound cleanly even without an embedded manifest.
+// without blocking the main JS event loop.
 import { parentPort, workerData } from "lith:worker";
 import { NativeBlock, readI32, wide, writePointer, writeU32 } from "@typelith/bindgen-windows/win32";
+import { leave } from "./windows-common-controls.js"; // before the bindings
 import {
   TASKDIALOGCONFIG, TASKDIALOG_COMMON_BUTTON_FLAGS, TaskDialogIndirect,
 } from "../gen/dialog/windows.gen.js";
@@ -38,5 +38,6 @@ try {
 } finally {
   titleBlock.free();
   contentBlock.free();
+  leave();
 }
 port.close();

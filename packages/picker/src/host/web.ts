@@ -3,7 +3,7 @@ import { PlatformError, webError, type Bytes } from "@lapisui/capability-types";
 
 type Directory = FileSystemDirectoryHandle;
 type Browser = typeof globalThis & {
-  showOpenFilePicker?(opts: Contract.OpenOptions): Promise<FileSystemFileHandle[]>;
+  showOpenFilePicker?(opts: Contract.OpenOptions & { multiple?: boolean }): Promise<FileSystemFileHandle[]>;
   showDirectoryPicker?(opts?: { mode?: "read" | "readwrite" }): Promise<Directory>;
   showSaveFilePicker?(opts: Contract.SaveOptions): Promise<FileSystemFileHandle>;
 };
@@ -97,7 +97,7 @@ function selection(files: Contract.PickedFile[]): Contract.FileSelection {
 }
 
 /** An `<input>` gives files without a way back to them. */
-async function inputFiles(opts: Contract.OpenOptions): Promise<Contract.PickedFile[]> {
+async function inputFiles(opts: Contract.OpenOptions & { multiple?: boolean }): Promise<Contract.PickedFile[] | null> {
   if (!globalThis.document) throw new PlatformError("UNSUPPORTED_OS");
   const input = document.createElement("input");
   input.type = "file";
@@ -106,18 +106,36 @@ async function inputFiles(opts: Contract.OpenOptions): Promise<Contract.PickedFi
   input.multiple = opts.multiple ?? false;
   input.accept = (opts.types ?? []).flatMap(type =>
     Object.entries(type.accept).flatMap(([mime, extensions]) => [mime, ...extensions])).join(",");
-  const files = await new Promise<File[]>(resolve => {
-    input.onchange = () => resolve(Array.from(input.files ?? []));
-    input.oncancel = () => resolve([]);
+  const files = await new Promise<File[] | null>(resolve => {
+    input.onchange = () => {
+      const list = Array.from(input.files ?? []);
+      resolve(list.length > 0 ? list : null);
+    };
+    input.oncancel = () => resolve(null);
     input.click();
   });
-  return files.map(file => picked(file, null));
+  return files === null ? null : files.map(file => picked(file, null));
 }
 
-export async function openFiles(opts: Contract.OpenOptions = {}) {
-  if (!browser.showOpenFilePicker) return selection(await inputFiles(opts));
-  const handles = await choose(() => browser.showOpenFilePicker!(opts));
-  return selection(await Promise.all((handles ?? []).map(async handle => picked(await read(handle), handle))));
+export async function openFile(opts: Contract.OpenOptions = {}): Promise<Contract.PickedFile | null> {
+  if (!browser.showOpenFilePicker) {
+    const files = await inputFiles({ ...opts, multiple: false });
+    return files?.[0] ?? null;
+  }
+  const handles = await choose(() => browser.showOpenFilePicker!({ ...opts, multiple: false }));
+  const handle = handles?.[0];
+  return handle ? picked(await read(handle), handle) : null;
+}
+openFile satisfies typeof Contract.openFile;
+
+export async function openFiles(opts: Contract.OpenOptions = {}): Promise<Contract.FileSelection | null> {
+  if (!browser.showOpenFilePicker) {
+    const files = await inputFiles({ ...opts, multiple: true });
+    return files === null ? null : selection(files);
+  }
+  const handles = await choose(() => browser.showOpenFilePicker!({ ...opts, multiple: true }));
+  if (!handles?.length) return null;
+  return selection(await Promise.all(handles.map(async handle => picked(await read(handle), handle))));
 }
 openFiles satisfies typeof Contract.openFiles;
 
@@ -172,15 +190,15 @@ export async function saveFile(opts: Contract.SaveOptions = {}): Promise<Contrac
 }
 saveFile satisfies typeof Contract.saveFile;
 
-export async function exportFile(source: Contract.Input, opts: Contract.SaveOptions = {}) {
+export async function exportFile(source: Contract.Source | Blob, opts: Contract.SaveOptions = {}): Promise<"written" | "submitted" | null> {
   const suggestedName = opts.suggestedName ?? ("name" in source ? source.name : "download");
   if (browser.showSaveFilePicker) {
     const saved = await saveFile({ ...opts, suggestedName });
-    if (!saved) return "cancelled" as const;
+    if (!saved) return null;
     try {
       const stream = source instanceof Blob ? source.stream() : await source.openStream();
       await stream.pipeTo(saved.writable);
-      return "written" as const;
+      return "written";
     } finally {
       await saved.close();
     }
@@ -195,19 +213,21 @@ export async function exportFile(source: Contract.Input, opts: Contract.SaveOpti
   link.href = URL.createObjectURL(blob);
   try {
     link.click();
-    return "submitted" as const;
+    return "submitted";
   } finally {
     setTimeout(() => URL.revokeObjectURL(link.href), 0);
   }
 }
 exportFile satisfies typeof Contract.exportFile;
 
-export async function pickMedia(opts: Contract.MediaOptions = {}) {
+export async function pickMedia(opts: Contract.MediaOptions = {}): Promise<Contract.FileSelection | null> {
   const max = opts.maxItems ?? 1;
   const types = opts.mediaTypes ?? ["image", "video"];
   if (!Number.isSafeInteger(max) || max < 1 || !types.length) throw new PlatformError("UNSUPPORTED_OPTION");
   const accept = Object.fromEntries(types.map(kind => [kind + "/*", []]));
-  const result = selection(await inputFiles({ multiple: max > 1, types: [{ accept }] }));
+  const files = await inputFiles({ multiple: max > 1, types: [{ accept }] });
+  if (files === null) return null;
+  const result = selection(files);
   if (result.files.length > max || result.files.some(file => !types.some(t => file.mimeType.startsWith(t + "/")))) {
     await result.close();
     throw new PlatformError("UNSUPPORTED_OPTION");

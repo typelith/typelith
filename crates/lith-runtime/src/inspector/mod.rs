@@ -16,7 +16,7 @@ use crate::{
 };
 use lith_abi::{ArrayObject, Value, INSPECT_CHAINS, INSPECT_STATEMENTS};
 use lith_inspector::{
-    dev::{self, ErrorCode, Event, RpcError, SnapshotError},
+    dev::{self, ErrorCode, Event, RpcError},
     profile::{Allocations, Cpu, Frame},
     value, Connection, Fields, Value as Packet,
 };
@@ -235,7 +235,9 @@ impl Drop for Guard {
     fn drop(&mut self) {
         emit_stats_if_requested();
         lith_inspector::dev::set_sink(None);
+        #[cfg(feature = "lapis")]
         lith_inspector::dev::unregister();
+        #[cfg(feature = "lapis")]
         dev::set_locator(None);
         OBJECTS.set(Objects::default());
         SAMPLES.set(Samples::default());
@@ -264,6 +266,7 @@ fn attach(
     STR_DECODE_COUNT.store(0, Ordering::Relaxed);
     STATS_EMITTED.store(false, Ordering::Relaxed);
     lith_inspector::dev::set_sink(Some(connection.sink()));
+    #[cfg(feature = "lapis")]
     dev::set_locator(Some(dev::Locator { here: locate, line: source_line }));
     SESSION.set(Some(Session {
         #[cfg(any(unix, windows))]
@@ -301,6 +304,7 @@ fn idle(heap: &mut Heap) {
 }
 
 // Creation sites. UI libraries call this from managed calls, never from pump.
+#[cfg(feature = "lapis")]
 fn locate() -> Option<dev::Location> {
     let frame = frames::element_place()?;
     let (script_id, url) = SESSION
@@ -316,6 +320,7 @@ fn locate() -> Option<dev::Location> {
         column: frame.column,
     })
 }
+#[cfg(feature = "lapis")]
 fn source_line(script_id: &str, line: u32) -> Option<String> {
     SESSION
         .try_with(|s| s.try_borrow().ok()?.as_ref()?.debug.source_line(script_id, line))
@@ -328,6 +333,7 @@ fn pump(heap: *mut Heap, iso: *mut Isolate, exception: Option<(Value, bool)>) {
                 *session = None;
                 frames::set_gate(frames::GATE_OFF);
                 lith_inspector::dev::set_sink(None);
+                #[cfg(feature = "lapis")]
                 dev::set_locator(None);
                 OBJECTS.set(Objects::default());
                 if let Some(heap) = unsafe { heap.as_mut() } { sample_births(heap, None); }
@@ -514,6 +520,7 @@ impl Session {
     ) -> io::Result<()> {
         let idle = iso.is_null();
         let mut probe = !idle;
+        #[cfg(feature = "lapis")]
         if idle && !self.paused {
             let mut events = Vec::new();
             dev::sync(&mut events);
@@ -567,66 +574,11 @@ impl Session {
             if cmd.field("method").as_str() == Some("Debugger.pause") && !idle {
                 probe = true;
             }
-            // A node object (`$0`, console) is the UI's, not a heap object.
-            let node_object = cmd
-                .field("params")
-                .field("objectId")
-                .as_str()
-                .is_some_and(|id| id.starts_with("lith-node:"));
-            let ui = cmd.field("method").as_str().and_then(|m| match m {
-                "Runtime.getProperties" if node_object => Some("Lith.nodeProperties"),
-                "Runtime.releaseObject" if node_object => Some("Lith.release"),
-                "Lith.osWindow" | "Lith.osTelemetry" | "Lith.osMeasure" | "Lith.osOcclusion"
-                | "Lith.interact" | "Lith.frameStatus" | "Page.captureScreenshot" => Some(m),
-                _ => ["DOM.", "CSS.", "Overlay.", "Input."]
-                    .iter()
-                    .any(|d| m.starts_with(d))
-                    .then_some(m),
-            });
-            let result = if ui == Some("Lith.release") {
-                Ok(value!({}))
-            } else if let Some(method) = ui {
-                let mut events = Vec::new();
-                let owner = cmd.field("owner").as_str().unwrap_or_default();
-                // Clients enable domains before the first component mounts; the
-                // UI announces itself later with DOM.documentUpdated.
-                let early = method.ends_with(".enable") || method.ends_with(".disable");
-                let mut result = dev::command(
-                    &dev::Command {
-                        owner,
-                        method,
-                        id: cmd.field("id").as_u64().unwrap_or_default(),
-                        params: cmd.field("params").clone(),
-                    },
-                    &mut events,
-                )
-                .unwrap_or_else(|| {
-                    if early {
-                        Ok(value!({}))
-                    } else {
-                        Err(RpcError::new(
-                            ErrorCode::Unavailable,
-                            "No UI on this target",
-                        ))
-                    }
-                });
-                // The measurement worker replies through the thread-safe event sink.
-                if method == "Lith.osMeasure" && matches!(result, Ok(lith_inspector::Value::Null)) {
-                    continue;
-                }
-                // The Elements selection becomes `$0` (HeapProfiler.addInspectedHeapObject's history).
-                if method == "DOM.setInspectedNode" {
-                    if let Ok(reply) = &mut result {
-                        let object = reply.field("object").clone();
-                        OBJECTS.with_borrow_mut(|o| o.inspect_remote(owner, object));
-                        *reply = value!({});
-                    }
-                }
-                for event in events {
-                    self.connection.event(event)?;
-                }
-                result
-            } else if !cmd.field("evaluation").is_null() {
+            #[cfg(feature = "lapis")]
+            if self.ui_command(&cmd)? {
+                continue;
+            }
+            let result = if !cmd.field("evaluation").is_null() {
                 #[cfg(any(unix, windows))]
                 let result = {
                     let result = unsafe { self.evaluate(iso, &cmd) };
@@ -639,42 +591,115 @@ impl Session {
                 let result = Err(unavailable("Evaluation JIT unavailable"));
                 result
             } else {
+                #[cfg(feature = "lapis")]
                 let resources =
                     if cmd.field("method").as_str() == Some("HeapProfiler.takeHeapSnapshot") {
                         match dev::resource_snapshot() {
                             Ok(scene) => scene,
                             Err(error) => {
                                 let code = match error {
-                                    SnapshotError::Pending(_) => ErrorCode::Unavailable,
+                                    dev::SnapshotError::Pending(_) => ErrorCode::Unavailable,
                                     _ => ErrorCode::Internal,
                                 };
                                 let message = format!("Resource snapshot: {error:?}");
-                                self.connection.reply(
-                                    cmd.field("owner")
-                                        .as_str()
-                                        .ok_or(io::ErrorKind::InvalidData)?,
-                                    cmd.field("id").as_u64().ok_or(io::ErrorKind::InvalidData)?,
-                                    Err(RpcError::new(code, message)),
-                                )?;
+                                self.reply(&cmd, Err(RpcError::new(code, message)))?;
                                 continue;
                             }
                         }
                     } else {
                         None
                     };
-                self.dispatch(unsafe { &mut *heap }, idle, &cmd, resources)
+                self.dispatch(
+                    unsafe { &mut *heap },
+                    idle,
+                    &cmd,
+                    #[cfg(feature = "lapis")]
+                    resources,
+                )
             };
-            self.debug.drain_retired();
-            if let Some(id) = cmd.get("id") {
-                self.connection.reply(
-                    cmd.field("owner")
-                        .as_str()
-                        .ok_or(io::ErrorKind::InvalidData)?,
-                    id.as_u64().ok_or(io::ErrorKind::InvalidData)?,
-                    result,
-                )?;
-            }
+            self.reply(&cmd, result)?;
         }
+    }
+
+    #[cfg(feature = "lapis")]
+    fn ui_command(&mut self, cmd: &Packet) -> io::Result<bool> {
+        // A node object (`$0`, console) is the UI's, not a heap object.
+        let node_object = cmd
+            .field("params")
+            .field("objectId")
+            .as_str()
+            .is_some_and(|id| id.starts_with("lith-node:"));
+        let ui = cmd.field("method").as_str().and_then(|m| match m {
+            "Runtime.getProperties" if node_object => Some("Lith.nodeProperties"),
+            "Runtime.releaseObject" if node_object => Some("Lith.release"),
+            "Lith.osWindow" | "Lith.osTelemetry" | "Lith.osMeasure" | "Lith.osOcclusion"
+            | "Lith.interact" | "Lith.frameStatus" | "Page.captureScreenshot" => Some(m),
+            _ => ["DOM.", "CSS.", "Overlay.", "Input."]
+                .iter()
+                .any(|d| m.starts_with(d))
+                .then_some(m),
+        });
+        let Some(method) = ui else { return Ok(false) };
+        let result = if method == "Lith.release" {
+            Ok(value!({}))
+        } else {
+            let mut events = Vec::new();
+            let owner = cmd.field("owner").as_str().unwrap_or_default();
+            // Clients enable domains before the first component mounts; the
+            // UI announces itself later with DOM.documentUpdated.
+            let early = method.ends_with(".enable") || method.ends_with(".disable");
+            let mut result = dev::command(
+                &dev::Command {
+                    owner,
+                    method,
+                    id: cmd.field("id").as_u64().unwrap_or_default(),
+                    params: cmd.field("params").clone(),
+                },
+                &mut events,
+            )
+            .unwrap_or_else(|| {
+                if early {
+                    Ok(value!({}))
+                } else {
+                    Err(RpcError::new(
+                        ErrorCode::Unavailable,
+                        "No UI on this target",
+                    ))
+                }
+            });
+            // The measurement worker replies through the thread-safe event sink.
+            if method == "Lith.osMeasure" && matches!(result, Ok(lith_inspector::Value::Null)) {
+                return Ok(true);
+            }
+            // The Elements selection becomes `$0` (HeapProfiler.addInspectedHeapObject's history).
+            if method == "DOM.setInspectedNode" {
+                if let Ok(reply) = &mut result {
+                    let object = reply.field("object").clone();
+                    OBJECTS.with_borrow_mut(|o| o.inspect_remote(owner, object));
+                    *reply = value!({});
+                }
+            }
+            for event in events {
+                self.connection.event(event)?;
+            }
+            result
+        };
+        self.reply(cmd, result)?;
+        Ok(true)
+    }
+
+    fn reply(&mut self, cmd: &Packet, result: dev::Reply) -> io::Result<()> {
+        self.debug.drain_retired();
+        if let Some(id) = cmd.get("id") {
+            self.connection.reply(
+                cmd.field("owner")
+                    .as_str()
+                    .ok_or(io::ErrorKind::InvalidData)?,
+                id.as_u64().ok_or(io::ErrorKind::InvalidData)?,
+                result,
+            )?;
+        }
+        Ok(())
     }
 
     fn log_entry(&self, level: &str, source: &str, text: &str) {
@@ -704,7 +729,7 @@ impl Session {
         heap: &mut Heap,
         idle: bool,
         cmd: &Packet,
-        resources: Option<dev::Snapshot>,
+        #[cfg(feature = "lapis")] resources: Option<dev::Snapshot>,
     ) -> Result<Packet, RpcError> {
         let method = cmd
             .field("method")
@@ -721,6 +746,7 @@ impl Session {
         let p = cmd.field("params");
         if method == "disconnect" {
             self.connection.network.disable(owner);
+            #[cfg(feature = "lapis")]
             dev::disconnect(owner);
         }
         match method {
@@ -855,11 +881,16 @@ impl Session {
                     if !idle {
                         self.log_entry("info", "other", "Conservative stack scanning may retain objects through stale pointer-like words.");
                     }
-                    let mut graph = unsafe { heap::graph(heap) };
-                    if let Some(scene) = resources {
+                    let graph = unsafe { heap::graph(heap) };
+                    #[cfg(feature = "lapis")]
+                    let graph = if let Some(scene) = resources {
+                        let mut graph = graph;
                         heap::add_resources(&mut graph, &scene)
                             .map_err(|e| RpcError::new(ErrorCode::Internal, e))?;
-                    }
+                        graph
+                    } else {
+                        graph
+                    };
                     self.connection
                         .snapshot(
                             owner,

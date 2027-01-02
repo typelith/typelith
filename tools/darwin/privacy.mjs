@@ -42,7 +42,7 @@ const required = [
   [/^_(?:mach_absolute_time|mach_continuous_time)$/, "SystemBootTime"],
   [/^_(?:f?statfs(?:64)?|f?statvfs|getfsstat|NSFileSystemFreeSize|NSURLVolumeAvailableCapacityKey)(?:\$|$)/, "DiskSpace"],
 ];
-/** The protected classes a program may import because a module it reaches declares the framework (lith-native.json). */
+/** The protected classes a program may import because a module it reaches declares the framework. */
 const frameworkClasses = {
   AVFoundation: /AVCapture|AVAudio|AVMedia/, CoreLocation: /CLLocation|CLBeacon/, CoreBluetooth: /CBCentral|CBPeripheral/,
   Photos: /PHPhoto|PHAsset/, Contacts: /CNContact/, LocalAuthentication: /LAContext/, EventKit: /EKEvent/, HealthKit: /HKHealth/,

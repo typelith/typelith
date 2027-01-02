@@ -1,6 +1,6 @@
 // The e2e program of test/android.test.mjs for @lapisui/sensors:
-// real SensorManager accelerometer, gyroscope, attitude quaternion, pedometer permission/hardware check, and orientations().
-import { openAccelerometer, openAttitude, openGyroscope, orientations, pedometerSteps } from "@lapisui/sensors";
+// real SensorManager accelerometer, gyroscope, attitude quaternion, pedometer permission/hardware check, and watchOrientation().
+import { openAccelerometer, openAttitude, openGyroscope, watchOrientation, watchSteps } from "@lapisui/sensors";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function code(f: () => Promise<unknown>): Promise<unknown> {
@@ -17,7 +17,7 @@ async function pollSample<T>(read: (out: T) => boolean, out: T, pred: (s: T) => 
 
 async function main(): Promise<void> {
   // 1. The pedometer asks for ACTIVITY_RECOGNITION; the emulator may have no step counter behind it
-  const steps = pedometerSteps();
+  const steps = watchSteps();
   const first = code(() => steps[Symbol.asyncIterator]().next());
   logLine("pedometer " + await Promise.race([first, new Promise<string>(r => setTimeout(() => r("waiting for a step"), 20000))]));
   await steps.close();
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
   await att.close();
 
   // 5. Display rotation feed
-  for await (const o of orientations()) logLine("orientation " + o);
+  for await (const o of watchOrientation()) logLine("orientation " + o);
 }
 
 main().catch((e: unknown) => { logLine("error " + String(e)); });

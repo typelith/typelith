@@ -74,7 +74,7 @@ describe("m5-abi: checked item by item against the lith-abi sources", () => {
     const m = readLiblithManifest(bytes);
     assert.equal(m.layoutHash, BigInt("0x" + LAYOUT_HASH[64]));
     assert.equal(m.layoutSymbol, "lith_layout_v" + LAYOUT_HASH[64]);
-    assert.throws(() => readLiblithManifest(ar([{ name: "x.o", data: elf([]) }])), /no runtime row/);
+    assert.throws(() => readLiblithManifest(ar([{ name: "x.o", data: elf([]) }])), /has no runtime in it/);
   });
 
   it("liblith.a manifest lines: entries, classes and link lines of native app modules (m5-native-app.ts)", () => {

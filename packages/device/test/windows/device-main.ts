@@ -1,7 +1,7 @@
 // Built for Windows by ../windows.test.mjs and run in the VM's console session:
-// queries powerStatus / watchPower / keepAwake and networkStatus / watchNetwork.
-import { powerStatus, watchPower, keepAwake } from "@lapisui/device/power";
-import { networkStatus, watchNetwork } from "@lapisui/device/network";
+// queries power status / watch / keepAwake and network status / watch.
+import { status as powerStatus, watch as watchPower, keepAwake } from "@lapisui/device/power";
+import { status as networkStatus, watch as watchNetwork } from "@lapisui/device/network";
 import { argv } from "lith:process";
 
 const [cmd, holdMs] = argv.slice(2);

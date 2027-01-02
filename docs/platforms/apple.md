@@ -78,7 +78,7 @@ For a device, use `xcrun devicectl device install app` and `device process launc
 
 ### Archive shards
 
-Cargo produces one static library per target from `lith-prebuild` with the `superset` feature. It is partitioned into shards by crate lineage. The driver selects the providers a program reaches from `manifest.json` and links them with the allocator object. A GUI program selects the Lapis core and the platform presentation shard.
+Cargo produces one static library per target from `lith-prebuild` with the `lapis` feature. It is partitioned into shards by crate lineage. The driver selects the providers a program reaches from `manifest.json` and links them with the allocator object. A GUI program selects the Lapis core and the platform presentation shard.
 
 Darwin archives keep Rust's embedded bitcode, so `#[inlinable]` bodies can be inlined across the boundary. Clang's bitcode is off for C and Objective-C members: `-fembed-bitcode=all` conflicts with `-ffunction-sections`, which some C dependencies need. The presentation shard is machine code only.
 

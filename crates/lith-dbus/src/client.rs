@@ -3,8 +3,8 @@
 //! calls may overlap and signals arrive while calls wait. The handlers are dropped when the connection
 //! ends (so what they own can tell its owner). A method call addressed to us goes to the method handler
 //! ([`Client::set_method_handler`], e.g. [`crate::server::serve`]) and is answered with
-//! `org.freedesktop.DBus.Error.UnknownMethod` while none is set. This is what the `lith:native:dbus` exports
-//! (feature `native`, [`crate::export`]) and through them the TS `DBusTransport` (`packages/bindgen-dbus`) run on.
+//! `org.freedesktop.DBus.Error.UnknownMethod` while none is set. This is what
+//! `dbus` of `lith:ffi` (crates/lith-bus-rt) and `lapis-host` run on it.
 use crate::conn::{send_bytes, Connection, MatchRule, BUS_NAME, BUS_PATH};
 use crate::message::NO_REPLY_EXPECTED;
 use crate::wire::Value;
@@ -12,7 +12,7 @@ use crate::{Error, Message, MessageType, Result};
 use std::collections::HashMap;
 use std::future::Future;
 use std::net::Shutdown;
-use std::os::unix::net::UnixStream;
+use crate::socket::UnixStream;
 use std::pin::Pin;
 use parking_lot::Mutex;
 use std::sync::{mpsc, Arc};
@@ -124,7 +124,7 @@ struct Calls {
 struct Pending {
     replies: Option<mpsc::SyncSender<Message>>,
     slots: HashMap<u32, oneshot::Sender<Result<Message>>>,
-    /// Set once the reader stopped: why (every later call fails with it).
+    /// Why the connection ended, set by `close` or by the reader that stopped: every later call fails with it.
     closed: Option<Error>,
 }
 
@@ -245,11 +245,11 @@ impl Client {
             };
             if let Some(shared) = weak.upgrade() {
                 let _ = shared.socket.shutdown(Shutdown::Both);
-                let slots = {
+                let (why, slots) = {
                     let mut p = shared.pending.lock();
-                    p.closed = Some(why.clone());
+                    let why = p.closed.get_or_insert(why).clone();
                     p.replies = None; // wake the reply writer even if Client handles remain
-                    std::mem::take(&mut p.slots)
+                    (why, std::mem::take(&mut p.slots))
                 };
                 for slot in slots.into_values() {
                     let _ = slot.send(Err(why.clone()));
@@ -364,8 +364,10 @@ impl Client {
         self.shared.pending.lock().slots.retain(|_, slot| !slot.is_closed());
     }
 
-    /// Shuts the socket down: the reader thread ends and every waiting call fails, also one still being written.
+    /// Shuts the socket down: the reader thread ends and every waiting call fails, also one still being written. The connection
+    /// counts as ended at once, not when the reader has seen it.
     pub fn close(&self) {
+        self.shared.pending.lock().closed.get_or_insert_with(|| Error::Io("the connection closed".into()));
         let _ = self.shared.socket.shutdown(Shutdown::Both);
     }
 }
@@ -473,7 +475,8 @@ pub(crate) mod tests {
     fn a_write_the_peer_does_not_take_holds_up_neither_replies_nor_close() {
         let (client, mut far) = pair();
         let exporter = crate::exports::Exporter::new(client.clone(), Box::new(|_| {}));
-        exporter.register("/x", "interface org.example.X\nproperty V u rw").unwrap();
+        let decl = crate::exports::Declaration { name: "org.example.X".into(), properties: vec![("V".into(), "u".into(), true)], ..Default::default() };
+        exporter.declare("/x", &decl).unwrap();
         let first = client.call(Message::method_call(None, "/", None, "First"));
         let asked = FrameState::default().read(&far).unwrap();
         let writer = client.clone();
@@ -495,6 +498,16 @@ pub(crate) mod tests {
         assert_eq!(within(move || first.wait()).unwrap().reply_serial, Some(asked.serial));
         within(move || client.close());
         assert!(within(move || blocked.join().unwrap()).is_err());
+    }
+
+    #[test]
+    fn a_closed_connection_has_ended_before_the_reader_sees_it() {
+        for _ in 0..200 {
+            let (client, _far) = pair();
+            client.close();
+            assert!(client.closed());
+            assert!(matches!(client.call(Message::method_call(None, "/", None, "Any")).wait(), Err(Error::Io(why)) if why == "the connection closed"));
+        }
     }
 
     #[test]

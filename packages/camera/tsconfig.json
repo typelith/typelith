@@ -14,6 +14,6 @@
     ]
   },
   "include": [
-    "src/*.ts", "types/lith-native-camera.d.ts", "../bindgen-dbus/types/lith-native-dbus.d.ts", "../std/lith-modules.d.ts"
+    "src/*.ts", "types/lith-native-camera.d.ts", "../std/lith-modules.d.ts"
   ]
 }

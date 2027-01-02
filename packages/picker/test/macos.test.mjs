@@ -3,10 +3,22 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { build } from "../../../tests/linux-env/harness.mjs";
+import { buildProgram } from "../../compiler/test/support/build-program.mjs";
 
 const repo = resolve(import.meta.dirname, "../../..");
 const skip = process.platform === "darwin" ? false : "requires macOS";
+
+function build(root, mode, exeName, options) {
+  const project = join(root, "tsconfig.json"), exe = join(root, exeName);
+  writeFileSync(project, JSON.stringify({
+    extends: options.extends ?? join(repo, "packages/tsconfig/tsconfig.json"),
+    compilerOptions: { lib: ["esnext", "lith.web", "lith", "lith.ffi"] },
+    files: [options.main],
+    ...(options.extends === undefined ? {} : { include: [] }),
+  }));
+  buildProgram(["--project", project, `--${mode}`, "-o", exe, "--jobs", "4"]);
+  return exe;
+}
 
 function scratch(t) {
   const root = mkdtempSync(join(import.meta.dirname, ".e2e-"));
@@ -25,7 +37,7 @@ function checkTemporaryFiles(dir) {
 for (const mode of ["dev", "release"]) {
   test(`macOS picker bindings, cancelled requests and panel results (${mode})`, { skip }, async t => {
     const root = scratch(t);
-    const exe = await build(root, repo, mode, "picker", { main: join(import.meta.dirname, "macos/picker-main.ts") });
+    const exe = build(root, mode, "picker", { main: join(import.meta.dirname, "macos/picker-main.ts") });
     const dir = join(root, "files"), folder = join(dir, "Folder");
     mkdirSync(join(folder, "sub"), { recursive: true });
     writeFileSync(join(folder, "text"), "old");
@@ -41,7 +53,7 @@ for (const mode of ["dev", "release"]) {
       ["cycle", "."], ["sub/up", ".."], ["sub/inside", "../text"]]) symlinkSync(target, join(folder, name));
     const output = execFileSync(exe, [dir], { encoding: "utf8", timeout: 30_000 });
     assert.equal(output, [
-      "cancel 0 0 true true cancelled",
+      "cancel true true true true true true",
       "options UNSUPPORTED_OPTION UNSUPPORTED_OPTION UNSUPPORTED_OPTION",
       "wildcards public.image,public.movie,public.audio,public.text",
       "tags public.png,public.jpeg public.plain-text true",
@@ -69,7 +81,7 @@ for (const mode of ["dev", "release"]) {
 }
 
 test("standalone macOS panels and sheets on a Lapis window", { skip }, async t => {
-  await build(scratch(t), repo, "dev", "manual", {
+  build(scratch(t), "dev", "manual", {
     main: join(import.meta.dirname, "macos/manual.ts"), extends: resolve(import.meta.dirname, "../../../tests/lapis-probe/tsconfig.trace.json"),
   });
   t.skip("NOT RUN: macOS file panels require a person to choose and cancel");

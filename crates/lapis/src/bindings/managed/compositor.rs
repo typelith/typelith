@@ -30,6 +30,7 @@ pub struct LapisCompositor {
     pub(super) tx: Transaction,
     pub(super) motion: Motion,
     pub(super) reduced: bool,
+    pub(super) custom_title_bar: bool,
     pub(super) event_batch: Option<EventBatch>,
     pub(super) mode: u32,
     pub(super) ui_commit: Option<crate::segments::UiCommitSeg>,
@@ -83,10 +84,11 @@ impl LapisCompositor {
             .ok_or_else(|| "lapis: the compositor is stopped".to_owned())?
             .transport()
     }
-    fn begin(&mut self, config: Config, wake: Option<&WakePort>) -> Result<(), String> {
+    fn begin(&mut self, mut config: Config, wake: Option<&WakePort>) -> Result<(), String> {
         if self.running() {
             return Err("lapis: a compositor is already running".into());
         }
+        config.custom_title_bar = self.custom_title_bar;
         #[cfg(all(target_os = "linux", lapis_window))]
         if wake.is_some() && crate::wants_window(config.mode) { lapis_host::linux::prepare(); }
         #[cfg(feature = "os-tester")]
@@ -134,6 +136,7 @@ impl LapisCompositor {
             self.edit.reset_platform();
         }
         self.assets.reset();
+        self.custom_title_bar = false;
         self.tx = Transaction::new();
         self.wake.take()
     }
@@ -179,6 +182,7 @@ impl LapisCompositor {
             tx: Transaction::new(),
             motion: Motion::default(),
             reduced: false,
+            custom_title_bar: false,
             event_batch: None,
             ui_commit: None,
             events: None,
@@ -447,20 +451,59 @@ impl LapisCompositor {
         let _ = (rows, strings, x, y);
         0.
     }
-    /// The window's title. False without a window, and where `@lapisui/window` sets it through the platform itself.
-    pub fn set_title(&self, title: String) -> bool {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
-        if let Some(session) = &self.session { return session.set_title(&title); }
-        let _ = title;
+    pub fn set_custom_title_bar(&mut self, on: bool) {
+        self.custom_title_bar = on;
+    }
+    pub fn has_window(&self) -> bool {
+        #[cfg(lapis_window)]
+        if let Some(session) = &self.session { return session.has_window(); }
         false
     }
-    /// Who draws the title bar (0 the desktop, 1 the app), and what an app that draws it asks of the window: 2 the held pointer moves
-    /// it, 3 minimize, 4 maximize or back, 5 the desktop's menu of the window. False without a window, and where the title bar stays the desktop's.
+    pub fn window_error(&self) -> String {
+        self.session.as_ref().and_then(Session::window_error).unwrap_or_default().to_owned()
+    }
+    // What the window answers to set_title, set_window_state and resize_window. 0: refused; 1: done; 2: not possible here, or
+    // without a window; 3: under way, and window_state_status says how it ends.
+    pub fn set_title(&self, title: String) -> u32 {
+        #[cfg(any(target_os = "linux", target_os = "macos", windows, target_os = "android"))]
+        if let Some(session) = self.session.as_ref().filter(|s| s.has_window()) { return session.set_title(&title).into(); }
+        let _ = title;
+        2
+    }
+    /// 0: unsupported or no window; 1: enforced; 2: limited; 3: platform failure on a live window.
+    pub fn protect_from_capture(&self, on: bool) -> u32 {
+        #[cfg(any(windows, target_os = "android"))]
+        if let Some(session) = &self.session { return session.protect_from_capture(on); }
+        let _ = on;
+        0
+    }
+    /// Custom title bar interactions: 0 move with the held pointer, 1 show the desktop window menu.
     pub fn title_bar(&self, ask: f64) -> bool {
-        #[cfg(target_os = "linux")]
-        if let (Some(session), Some(ask)) = (&self.session, lapis_host::linux::TitleBar::from_index(ask as u32)) { return session.title_bar(ask); }
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+        if let (Some(session), Some(ask)) = (&self.session, lapis_host::TitleBar::from_index(ask as u32)) { return session.title_bar(ask); }
         let _ = ask;
         false
+    }
+    /// `state`: 0 normal, 1 maximized, 2 minimized, 3 full screen.
+    pub fn set_window_state(&self, state: f64) -> u32 {
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+        if let Some(session) = self.session.as_ref().filter(|s| s.has_window()) { return session.set_window_state(state as u8); }
+        let _ = state;
+        2
+    }
+    /// How the change that was under way stands.
+    pub fn window_state_status(&self) -> u32 {
+        #[cfg(target_os = "macos")]
+        if let Some(session) = &self.session { return session.window_state_status(); }
+        1
+    }
+    pub fn resize_window(&self, width: f64, height: f64) -> u32 {
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+        if let Some(session) = self.session.as_ref().filter(|s| s.has_window()) {
+            return session.resize_window(width.round() as i32, height.round() as i32).into();
+        }
+        let _ = (width, height);
+        2
     }
     /// Brings the window to the front after a user action, whose activation token is `token` (empty: none was given); without one it
     /// only asks for attention. False without a window, and where the platform or the display has no way to do it.
@@ -616,6 +659,7 @@ fn window_metrics_values(m: &lapis_host::metrics::MetricsSnapshot) -> WindowMetr
         keyboard_height: m.keyboard.target_bottom.into(), keyboard_duration_ms: m.keyboard.duration_ms.into(),
         keyboard_curve: m.keyboard.raw_curve.into(), font_scale: m.text_scale.into(), dark: m.dark, high_contrast: m.high_contrast,
         reduced_motion: m.reduce_motion, active: m.foreground, primary_pointer: m.primary_pointer.into(), can_hover: m.can_hover,
+        state: m.window_state.into(), title_bar_left: m.title_bar_left.into(), title_bar_height: m.title_bar_height.into(),
     }
 }
 
@@ -636,6 +680,7 @@ mod window_metrics_tests {
         let m = lapis_host::metrics::MetricsSnapshot {
             seq: 3, width: 1280., height: 720.5, scale: 2., max_fps: 120., safe_area: [47., 0., 34., 0.], text_scale: 1.25,
             dark: true, high_contrast: false, reduce_motion: true, foreground: true, primary_pointer: 1, can_hover: false,
+            window_state: 1, title_bar_left: 72., title_bar_height: 28.,
             keyboard: lapis_host::metrics::KeyboardTransition { target_bottom: 291., duration_ms: 250., raw_curve: 7, ..Default::default() },
         };
         host.surface = Some(m);
@@ -647,7 +692,7 @@ mod window_metrics_tests {
         assert_eq!(WindowMetrics::decode(&out), window_metrics_values(&m));
         let f = |k: usize| f64::from_bits(u64::from(out[2 * k]) | u64::from(out[2 * k + 1]) << 32);
         assert_eq!((f(0), f(1), f(8), f(9), f(10), f(11)), (1280., 720.5, 291., 250., 7., 1.25));
-        assert_eq!(&out[24..30], &[1, 0, 1, 1, 1, 0], "dark, high_contrast, reduced_motion, active, primary_pointer, can_hover");
+        assert_eq!(&out[24..31], &[1, 0, 1, 1, 1, 0, 1], "dark, high_contrast, reduced_motion, active, primary_pointer, can_hover, state");
     }
 
     /// The page packages/lapis/test/sab/window-metrics.test.mjs reads back (two publications, even version 4).
@@ -656,7 +701,7 @@ mod window_metrics_tests {
         let sample = WindowMetrics {
             inner_width: 1280., inner_height: 720.5, device_pixel_ratio: 2., max_fps: 120., safe_area_top: 47., safe_area_bottom: 34.,
             keyboard_height: 291., keyboard_duration_ms: 250., keyboard_curve: 7., font_scale: 1.25, dark: true, reduced_motion: true,
-            active: true, primary_pointer: 1, ..Default::default()
+            active: true, primary_pointer: 1, state: 1, title_bar_left: 72., title_bar_height: 28., ..Default::default()
         };
         let page: Vec<std::sync::atomic::AtomicU32> = (0..WINDOW_METRICS.bytes() / 4).map(|_| 0.into()).collect();
         mirror::init(&page[..], 0, &WINDOW_METRICS).unwrap();

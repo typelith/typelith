@@ -46,8 +46,9 @@ export type { PressOptions, DragState, PinchState, DragOptions, SwipeOptions, Pi
 export { Await, Suspense } from './runtime/async.js';
 export type { AwaitProps } from './runtime/async.js';
 
-export { Window } from './window/window.js';
-export type { WindowData, RenderOptions, ThemeData, SafeArea, KeyboardState, PointerInfo } from './window/window.js';
+export { Window } from './window/window-class.js';
+export { PlatformError } from './window/window.js';
+export type { WindowData, WindowStateKind, TitleBarArea, CloseRequest, PlatformErrorCode, UserAction, RenderOptions, ThemeData, SafeArea, KeyboardState, PointerInfo } from './window/window.js';
 export { Theme } from './styling/theme.js';
 export type { ThemeOverride, ResolvedTheme } from './styling/theme.js';
 
@@ -65,8 +66,8 @@ export type { InputFilter } from './text-input/filters.js';
 export { layoutFlowchart } from './graphics/layout-flowchart.js';
 export { layoutLatex } from './graphics/layout-math.js';
 export type { DiagramNode, DiagramEdge, FlowchartLayout, MathGlyph, MathPath, MathLayout } from './host/protocol/contract.js';
-export { renderSelected as render, renderScenes, requestAnimationFrame, cancelAnimationFrame } from '#host';
-export type { WindowApp, WindowOptions, SceneFactory } from './window/surface.js';
+export { renderSelected as render, requestAnimationFrame, cancelAnimationFrame } from '#host';
+export type { WindowOptions } from './window/surface.js';
 export type { LinkActivationService } from './interaction/link.js';
 export { variants } from './styling/variants.js';
 export type { RecipeOverride, RecipeOverrides, OverrideFragment } from './styling/variants.js';

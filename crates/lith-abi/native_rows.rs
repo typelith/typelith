@@ -22,7 +22,7 @@ fn kind(ty: &str) -> &'static str {
 fn camel(name: &str) -> String {
     let mut words = name.split('_');
     let first = words.next().unwrap().to_string();
-    words.fold(first, |text, word| text + &word[..1].to_uppercase() + &word[1..])
+    words.fold(first, |text, word| text + word[..1].to_uppercase().as_str() + &word[1..])
 }
 
 fn row(module: &str, text: &str) -> String {

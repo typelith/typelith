@@ -12,7 +12,7 @@ fn main() {
             .include("../lapis-host/include")
             .file("native/camera.m")
             .compile("lapis_camera");
-        // AVFoundation itself comes from the package's Swift module.
+        println!("cargo:rustc-link-lib=framework=AVFoundation");
         println!("cargo:rustc-link-lib=framework=CoreMedia");
     }
 }

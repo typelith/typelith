@@ -1,0 +1,64 @@
+bool: true false | TypeError: Argument 1 of -[NSObject a:] must be bool
+int8: -128 127 | TypeError: Argument 1 of -[NSObject b:] must be int8
+uint8: 255 | TypeError: Argument 1 of -[NSObject c:] must be uint8
+int16: -32768 | TypeError: Argument 1 of -[NSObject d:] must be int16
+uint16: 65535 | TypeError: Argument 1 of -[NSObject e:] must be uint16
+int32: -2147483648 | TypeError: Argument 1 of -[NSObject f:] must be int32
+uint32: 4294967295 | TypeError: Argument 1 of -[NSObject g:] must be uint32
+int64: -9223372036854775808n 5n | TypeError: Argument 1 of -[NSObject h:] must be int64
+uint64: 18446744073709551615n 5n | TypeError: Argument 1 of -[NSObject i:] must be uint64
+float: 0.10000000149011612 -0 | TypeError: Argument 1 of -[NSObject j:] must be float
+double: 0.1 NaN -Infinity | TypeError: Argument 1 of -[NSObject k:] must be double
+SEL: a:b: | TypeError: Argument 1 of -[NSObject l:] must be SEL
+pointer: 18446744073709551615n | TypeError: Argument 1 of -[NSObject m:] must be pointer
+out of range: TypeError: Argument 1 of -[NSObject b:] must be int8 | TypeError: Argument 1 of -[NSObject b:] must be int8 | TypeError: Argument 1 of -[NSObject b:] must be int8 | TypeError: Argument 1 of -[NSObject i:] must be uint64
+structs: { value: -1n, timescale: 600, flags: 1, epoch: 3n } { a: -3, b: 7 } { a: 3, b: 2, c: 1 }
+{ origin: { x: 1, y: 2 }, size: { width: 3, height: 4 } }
+the stack: 1 2 3 4 5 6 7 8 9.5 200 -5
+values as objects: [ 1, 2.5, -0, true, 4611686018427387904n, 18446744073709551615n ] true TypeError: The object must be NSNumber, not NSTaggedPointerString
+any string comes back: true
+nested: Map(1) { 'a' => [ Set(1) { 'x' }, Set(0) {} ] } TypeError: A value of the object must be NSString, not __NSArrayI
+as another type: TypeError: The object must be NSURL, not __NSArrayM | true | TypeError: Element 1 of the object must be NSString, not __NSCFNumber | Error: There is no class NoSuchClass: is its framework loaded (objc.load), and does this version of the system have it?
+a decimal: TypeError: The result of +[NSDecimalNumber decimalNumberWithString:] is NSDecimalNumber, which can have more digits than a number: declare it as that, and read its stringValue
+a class as an object: true NSArray
+what it has: true false true false true
+a hidden getter: false
+constants: NSCocoaErrorDomain true  There is no NoSuchConstant
+with C: C text true null
+an object that C made: true
+memory that is filled: Uint8Array(4) [ 1, 2, 3, 0 ]
+results: nothing, but 3 | TypeError: The result of -[NSString length] is uint64, and is declared as int64 | TypeError: The result of -[NSString length] is uint64, and is declared as double | TypeError: The result of -[NSString length] is uint64, and is declared as NSString
+arguments: TypeError: Argument 1 of +[NSArray arrayWithObject:] is an object, and is declared as int64 | TypeError: +[NSArray arrayWithObject:] takes 1 arguments, one for each colon, and is declared with 0 | TypeError: NSArray has no method +[NSArray nope]
+constructors: TypeError: +[NSObject alloc] would give an object that is not initialized: use constructorMethod | TypeError: -[NSObject init] is a constructor: use constructorMethod, which also allocates the object | TypeError: -[NSObject description] makes no object: a constructor starts with init | TypeError: -[NSObject release] is not for programs: objects are released with close or using
+an object of another class: TypeError: The object of -[NSURL path] must be NSURL, not __NSCFConstantString
+null: TypeError: The result of -[NSArray firstObject] is null: its type has to say so, as "id?" | TypeError: Argument 1 of +[NSArray arrayWithObject:] must be NSString, and not null: "NSString?" takes null
+TypeError: "" is not a type as it is written here: "NSInteger", "double", "NSString", "NSArray<NSString>", "NSURL", "id<NSCopying>", "NSString?" for one that can be null, and none of them with a *
+TypeError: "NSInteger" cannot be in a collection, which has objects and no null: "NSNumber" is one for a number
+TypeError: "NSString?" cannot be in a collection, which has objects and no null: "NSNumber" is one for a number
+TypeError: "NSDictionary<NSString>" is not a type as it is written here: "NSInteger", "double", "NSString", "NSArray<NSString>", "NSURL", "id<NSCopying>", "NSString?" for one that can be null, and none of them with a *
+TypeError: "BOOL" cannot be null
+TypeError: "void" is not the type of a value
+TypeError: "NSString *" is not a type as it is written here: "NSInteger", "double", "NSString", "NSArray<NSString>", "NSURL", "id<NSCopying>", "NSString?" for one that can be null, and none of them with a *
+TypeError: "NSCache<NSString, NSURL>" is not a type as it is written here: "NSInteger", "double", "NSString", "NSArray<NSString>", "NSURL", "id<NSCopying>", "NSString?" for one that can be null, and none of them with a *
+a union or a vector: TypeError: A struct needs the types of its fields
+no framework: Error: NoSuchFramework cannot be loaded
+stopped: [ 'a0', 'b1' ]
+what is missing: TypeError: An object of NSCopying has to have copyWithZone:, for which there is no function | TypeError: NSCopying has no method nope: | TypeError: No library that is loaded uses the protocol NoSuchProtocol, so its methods are not known here. Load its framework (objc.load). If it is, extend NSObject with functions for the methods instead: those are not compared with anything | TypeError: Argument 1 of -[NSCopying copyWithZone:] is pointer or CFTypeRef, and is declared as double
+a result that belongs to the caller: a copy false
+the same error: true true true
+an error with a code: org.example 7: no disk true
+a block that came: xxxx null
+and back: xx TypeError: Argument 1 of the block must be NSInteger TypeError: The block takes 1 arguments, got 0
+a block that came:  
+a wrong block: TypeError: Argument 1 of the block is int64, and is declared as double
+a wrong result: TypeError: expected a number, got undefined
+not to be overridden: TypeError: -[NSObject dealloc] cannot have a function: making and releasing objects is not for programs | TypeError: -[NSObject init] cannot have a function: making and releasing objects is not for programs | TypeError: The result of -[NSObject hash] is uint64, and is declared as double | TypeError: There is a class NSArray already
+a class with a name: ExampleDelegate true true
+before close: still here
+after close: null
+it would wait for itself: 1n 0n
+and from the pool: 0n
+ones that nobody waits for: 0 40
+heard: [ 'org.example.news', 'org.example.news' ]
+released: true 1999000 true
+called at the end

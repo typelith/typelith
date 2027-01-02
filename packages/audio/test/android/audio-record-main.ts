@@ -1,5 +1,5 @@
 // E2E test program for @lapisui/audio/record (isolated RECORD_AUDIO permission).
-import { PlatformError, microphonePermission, openPcmStream, record, type Source } from "@lapisui/audio/record";
+import { PlatformError, permission, openPcmStream, record, type Source } from "@lapisui/audio/record";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 function sleep(ms: number): Promise<void> {
@@ -15,7 +15,7 @@ async function recorded(mimeType: string): Promise<Source> {
 
 async function main(): Promise<void> {
   try {
-    const permBefore = await microphonePermission();
+    const permBefore = await permission.get();
     let pcmCode = "";
     try {
       await openPcmStream({ channels: 1, sampleRate: 48000 });

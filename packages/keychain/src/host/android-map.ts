@@ -1,9 +1,10 @@
 // The pure part of @lapisui/keychain on Android (android.ts; unit-tested without a device): names, the ciphertext envelope and the
-// mapping of the platform's exceptions onto the contract's error codes.
+// Java exception class tables mapped onto the contract's error codes.
 import { PlatformError, type PlatformErrorCode } from "@lapisui/capability-types";
 import type * as Contract from "../contract.ts";
 
 export const KEY_PURPOSE_ENCRYPT_DECRYPT = 3; // KeyProperties.PURPOSE_ENCRYPT | PURPOSE_DECRYPT
+export const KEY_PURPOSE_SIGN = 4; // KeyProperties.PURPOSE_SIGN
 export const ENCRYPT_MODE = 1; // Cipher.ENCRYPT_MODE
 export const DECRYPT_MODE = 2; // Cipher.DECRYPT_MODE
 export const GCM_TAG_BITS = 128;
@@ -55,22 +56,32 @@ export function open(blob: Uint8Array): { iv: Uint8Array; ciphertext: Uint8Array
 }
 export const checkSize = (bytes: Uint8Array): void => { if (bytes.length > MAX_ITEM_BYTES) throw new PlatformError("TOO_LARGE"); };
 
-/** A Java exception text from the bridge (`INTERNAL`, the Throwable's toString) → the contract's code. */
-export function codeOfJava(message: string): "KEY_INVALIDATED" | "CORRUPT" | "SYSTEM_POLICY" | "HARDWARE_UNAVAILABLE" | "INTERNAL" {
-  // an authenticated key cannot be generated while no biometric is enrolled
-  if (/InvalidAlgorithmParameterException/.test(message)) return "HARDWARE_UNAVAILABLE";
-  if (/KeyPermanentlyInvalidatedException|UserNotAuthenticatedException|InvalidKeyException|KeyStoreException/.test(message)) return /UserNotAuthenticated/.test(message) ? "SYSTEM_POLICY" : "KEY_INVALIDATED";
-  if (/AEADBadTagException|BadPaddingException|IllegalBlockSizeException/.test(message)) return "CORRUPT";
-  return "INTERNAL";
-}
+/** Java exception class names -> PlatformErrorCode for @lapisui/keychain and @lapisui/keychain/biometric. */
+export const KEYCHAIN_ERRORS: Readonly<Record<string, PlatformErrorCode>> = {
+  // An authenticated key cannot be generated while no biometric is enrolled.
+  "java.security.InvalidAlgorithmParameterException": "HARDWARE_UNAVAILABLE",
+  "android.security.keystore.UserNotAuthenticatedException": "SYSTEM_POLICY",
+  "android.security.keystore.KeyPermanentlyInvalidatedException": "KEY_INVALIDATED",
+  "java.security.InvalidKeyException": "KEY_INVALIDATED",
+  "java.security.KeyStoreException": "KEY_INVALIDATED",
+  "javax.crypto.AEADBadTagException": "CORRUPT",
+  "javax.crypto.BadPaddingException": "CORRUPT",
+  "javax.crypto.IllegalBlockSizeException": "CORRUPT",
+};
 
-export function java<T>(f: () => T, classify: (message: string) => PlatformErrorCode = codeOfJava): T {
-  try { return f(); } catch (error) {
-    if (error instanceof PlatformError && error.code !== "INTERNAL") throw error; // INTERNAL: how the bridge reports a Java exception
-    const message = error instanceof Error ? error.message : String(error);
-    throw new PlatformError(classify(message), error);
-  }
-}
+/** Java exception class names -> PlatformErrorCode for @lapisui/keychain/signing. */
+export const SIGNING_ERRORS: Readonly<Record<string, PlatformErrorCode>> = {
+  ...KEYCHAIN_ERRORS,
+  "android.security.keystore.UserNotAuthenticatedException": "LOCKED",
+  "java.security.UnrecoverableKeyException": "KEY_INVALIDATED",
+  "java.security.SignatureException": "KEY_INVALIDATED",
+  "java.security.spec.InvalidKeySpecException": "KEY_INVALIDATED",
+  "java.lang.UnsupportedOperationException": "UNSUPPORTED_OS",
+  "java.security.NoSuchAlgorithmException": "UNSUPPORTED_OS",
+  "java.security.NoSuchProviderException": "UNSUPPORTED_OS",
+  "java.security.InvalidAlgorithmParameterException": "UNSUPPORTED_OS",
+  "java.security.ProviderException": "UNSUPPORTED_OS",
+};
 
 /** Only legacy items omit the selector. For these, `decrypt` is tried with
  *  the key `first` names, then with the other. It answers undefined when there is no such key. CORRUPT is also what the wrong key says, so any

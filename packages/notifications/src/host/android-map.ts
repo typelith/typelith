@@ -1,8 +1,22 @@
 // The pure part of @lapisui/notifications on Android (android.ts; unit-tested without a device).
 import { PlatformError } from "@lapisui/capability-types";
-import { unescapeTsvField } from "@typelith/bindgen-android/resources";
 import type * as Contract from "../contract.d.ts";
 export { checkNotice } from "./actions.js";
+
+function unescapeTsvField(s: string): string | null {
+  if (s === "\\0") return null;
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!;
+    if (c === "\\" && i + 1 < s.length) {
+      const n = s[++i]!;
+      out += n === "t" ? "\t" : n === "n" ? "\n" : n === "r" ? "\r" : n;
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
 
 /** NotificationManager.IMPORTANCE_LOW / DEFAULT / HIGH (API constants). */
 export const IMPORTANCE = { low: 2, default: 3, high: 4 } as const;
@@ -24,8 +38,8 @@ export function permissionOf(enabled: boolean, sdk: number, grantedRuntime: bool
 }
 
 /** Android drops a notification whose channel does not exist or was turned off by the user, and reports nothing. */
-export function requireChannel(channel: { getImportance(): number; close(): Promise<void> } | undefined, id: string): void {
-  if (channel === undefined) throw new PlatformError("UNSUPPORTED_OPTION", `unknown channel ${id}: create it with createChannel first`);
+export function requireChannel(channel: { getImportance(): number; close(): void | Promise<void> } | null | undefined, id: string): void {
+  if (channel === null || channel === undefined) throw new PlatformError("UNSUPPORTED_OPTION", `unknown channel ${id}: create it with createChannel first`);
   try {
     if (channel.getImportance() === 0) throw new PlatformError("PERMISSION_DENIED", `the user turned the notification channel ${id} off`);
   } finally {

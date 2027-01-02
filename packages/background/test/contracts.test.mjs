@@ -8,22 +8,22 @@ import { listResolvedFiles } from "../../lapis-capability-types/test/support/con
 
 const cwd = import.meta.dirname;
 const entries = {
-  background: { ".": "schedule cancel" },
+  background: { ".": "schedule cancel", "./completion": "begin" },
   calendar: {
-    ".": "presentAddEventDialog",
-    "./full": "getPermission requestPermission listEvents createEvent updateEvent deleteEvent",
+    ".": "addEvent",
+    "./full": "permission list create update remove",
   },
   contacts: {
     ".": "pickContact pickPhone pickEmail",
-    "./full": "getPermission requestPermission listContacts createContact updateContact deleteContact",
+    "./full": "permission list create update remove",
   },
   "media-library": {
-    ".": "saveToLibrary",
-    "./manage": "getPermission requestPermission manageSelection listAssets assetInfo openAsset deleteAsset",
+    ".": "save",
+    "./manage": "permission manageSelection list info open remove",
   },
   speech: {
-    ".": "listVoices speak",
-    "./recognize": "getPermissions requestPermissions recognize",
+    ".": "voices speak",
+    "./recognize": "permission recognize",
   },
 };
 
@@ -43,6 +43,7 @@ for (const [pkg, paths] of Object.entries(entries)) {
 const ni = (...targets) => Object.fromEntries(targets.map((t) => [t, "unimplemented"]));
 const hosts = {
   "background/.": { ...ni("ios", "macos", "darwin", "windows", "linux", "browser"), android: "android" },
+  "background/./completion": { ...ni("ios", "darwin", "android"), macos: "macos", linux: "linux", windows: "windows" },
   "calendar/.": { ...ni("ios", "macos", "darwin", "windows"), android: "android" },
   "calendar/./full": { ...ni("ios", "windows"), android: "android", macos: "macos" },
   "contacts/.": { ...ni("ios", "macos", "darwin", "windows", "browser"), android: "android" },
@@ -67,7 +68,7 @@ describe("#host resolution across targets", { concurrency: 4 }, () => {
           const host = hosts[pkg + "/" + path][target] ?? "unsupported";
           const suffix = "/packages/" + pkg + "/src/host/" + dir + host + ".ts";
           assert.ok(files.some((file) => file.endsWith(suffix)), suffix);
-          if (host === "android" || host === "macos") continue;
+          if (host === "android" || host === "macos" || host === "linux" || host === "windows") continue;
           (stubs[pkg] ??= {})[path] = { methods, code: host === "unimplemented" ? "NOT_IMPLEMENTED" : "UNSUPPORTED_OS" };
         }
       }

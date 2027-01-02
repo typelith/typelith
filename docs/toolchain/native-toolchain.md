@@ -37,7 +37,7 @@ In a checkout, `node tools/lith-native.mjs prefix` assembles the prefix under `o
 
 ## Runtime shards
 
-The runtime is built once as a superset and packed into archives:
+By default `cargo build -p lith-prebuild` builds a command line runtime. The checkout and public releases enable `--features lapis` to include the whole UI and its debugger. Both builds support image resizing from the command line. The packer splits the result into archives.
 
 | Shard | Linked |
 | --- | --- |
@@ -72,12 +72,9 @@ The archives also carry rows in a manifest section of their objects: the runtime
 
 ## Using your own archive
 
-`"lith": { "lib": … }`, or `--lib <path>` on the command line, which takes precedence, names archives that a program is linked with. The paths are relative to the `package.json` that declares them. What an archive is, its manifest says:
+`"lith": { "lib": … }`, or `--lib <path>` on the command line, which takes precedence, names an archive with a runtime in it, such as one built with the crate [`typelith`](ffi-and-bindgen.md#in-your-own-project). It takes the place of the shards as a whole. The path is relative to the `package.json` that declares it. The compiler itself is linked with such an archive, and so are Android programs.
 
-- **A native module** holds the crate `lith` without the runtime. It becomes one more shard, selected by the modules it declares; see [native modules](ffi-and-bindgen.md#in-your-own-project). Its `library` row has the target and the hash of the ABI it was built for, which have to be those of the toolchain. Only the entries named in its rows keep their symbols; the driver renames all others in the objects it links, so that no two archives can meet in one.
-- **An archive with a runtime in it** has a `runtime` row, replaces the shards as a whole and allows no other archive beside it. The compiler itself is linked with one, and so are Android programs.
-
-`lith dev --inspect` works with an archive that has a runtime as well. One without the hot reload receiver or without a debugger, such as one of an older version, is refused for it.
+`lith dev --inspect` works with it as well. One without the hot reload receiver or without a debugger, such as one of an older version, is refused for it.
 
 ## Allocator and linking
 

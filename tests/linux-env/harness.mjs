@@ -187,13 +187,17 @@ async function lithBuild(project, mode, exe) {
   return { status: code, messages: [output] };
 }
 
+// Scratch projects live under <pkg>/test/.e2e-*, so the compiler treats <pkg> as the project's own package (not an external
+// dependency whose `"lith": { "ffi": true }` suffices); external consumers without `lith.ffi` are checked by native.test.mjs.
+const LIB = ["esnext", "lith.web", "lith", "lith.ffi"];
+
 /** `lith build` of `root/main.ts` (dev or release, platform condition lith-linux): the executable path; throws with the compiler output on failure. */
 export async function build(root, lith, mode, exeName = "program", options = {}) {
   const project = join(root, "tsconfig.json");
   // `options.extends`: a tsconfig of the repo to build on (a Lapis program: tests/lapis-probe/tsconfig.trace.json, which maps @lapisui/core/*); `options.main`: the entry
   writeFileSync(project, JSON.stringify({
     extends: options.extends ?? join(lith, "packages/tsconfig/tsconfig.json"),
-    compilerOptions: options.extends === undefined ? { lib: ["esnext", "lith.web", "lith"] } : {}, files: [options.main ?? "main.ts"], ...(options.extends === undefined ? {} : { include: [] }),
+    compilerOptions: { lib: LIB }, files: [options.main ?? "main.ts"], ...(options.extends === undefined ? {} : { include: [] }),
   }));
   const exe = join(root, exeName);
   const { status, messages } = await lithBuild(project, mode, exe);
@@ -211,7 +215,7 @@ export async function buildLinuxProgram({ pkg, main, mode, name = "program" }) {
   const project = join(dir, "tsconfig.json");
   writeFileSync(project, JSON.stringify({
     extends: join(LITH, "packages/tsconfig/tsconfig.json"),
-    compilerOptions: { lib: ["esnext", "lith.web", "lith"] }, files: ["main.ts"],
+    compilerOptions: { lib: LIB }, files: ["main.ts"],
   }));
   const exe = join(dir, name);
   return { exe, dir, ...await lithBuild(project, mode, exe), cleanup: () => rmSync(dir, { recursive: true, force: true }) };

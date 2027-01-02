@@ -7,7 +7,6 @@ publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
-# A crate outside the repository gets this one as `typelith`, with rt and tokio only (tools/build/crates.mjs), and is linked beside the runtime.
 # The features below are those of the toolchain: with "runtime" the `.a` carries the runtime, the embed entries and the default capabilities.
 # All capabilities are on by default (as in the toolchain's prebuilt one); for only some, set default-features = false and name them.
 # UI is not here: lapis is a separate crate (crates/lapis, lith:native:lapis) depending on lith; projects wanting UI depend on it themselves.
@@ -16,7 +15,7 @@ host-launcher = ["lith-runtime/host-launcher"]
 # Runtime: a user's root crate (staticlib) enables this one feature to get the runtime (lith-runtime;
 # the root crate also writes `#[global_allocator] static ALLOCATOR: lith::runtime::RuntimeAllocator = lith::runtime::RuntimeAllocator;` so the global allocator goes through
 # lithalloc_*, as chosen by --allocator), the native kernel of #[lith::export] / #[lith::class] (rt) and the embed entries (embed).
-runtime = ["rt", "embed", "lith-core/tokio-host", "dep:lith-runtime", "dep:lith-hot"]
+runtime = ["rt", "embed", "dep:lith-runtime", "dep:lith-hot"]
 # Native kernel without the runtime: for library crates that depend on lith (lapis, lith-db, lith-llvm…); the runtime is carried once, by the root crate's runtime.
 # It is not merged into runtime: lithalloc_* exists only in programs, so cargo test of a library crate carries no runtime,
 # and lith-runtime's own api tests use the kernel through a dev dependency on lith (merging would be a dependency cycle). A user's root crate enables only runtime (plus the #[global_allocator] line).
@@ -36,8 +35,8 @@ vfs = ["io", "tokio", "lith-io/vfs"]
 compress = ["io", "lith-io/compress"]
 # WHATWG legacy encodings of TextDecoder (text-encoding.ts: gbk, big5, shift_jis, windows-125x, utf-16 …; encoding_rs) and IDNA for URL host names (idna)
 encoding = ["rt", "lith-bytes-rt/encoding"]
-# lith:ffi (dlopen and calling C functions by a signature table; the cross-boundary call is in lith_core::kernel::ffi)
-ffi = ["rt", "lith-core/ffi"]
+# lith:ffi (dlopen and calling C functions by a signature table; the cross-boundary call is in lith_core::kernel::ffi) and its `dbus`, `jni`, `objc`, `winrt` and `wincom`
+ffi = ["rt", "tokio", "lith-core/ffi", "dep:lith-bus-rt", "dep:lith-jni-rt", "dep:lith-objc-rt", "dep:lith-com-rt"]
 # Digests and random bytes
 crypto = ["rt", "tokio", "dep:lith-crypto", "dep:lith-crypto-rt"]
 # Native Intl (lith_intl / ICU4X): intl* of lith:internal:system; the data is linked with the program by the compiler according to lith.locales
@@ -54,6 +53,10 @@ lith-crypto = { path = "../lith-crypto", optional = true }
 lith-crypto-rt = { path = "../lith-crypto-rt", optional = true }
 lith-intl-rt = { path = "../lith-intl-rt", optional = true }
 lith-bytes-rt = { path = "../lith-bytes-rt", default-features = false, optional = true }
+lith-bus-rt = { path = "../lith-bus-rt", optional = true }
+lith-jni-rt = { path = "../lith-jni-rt", optional = true }
+lith-objc-rt = { path = "../lith-objc-rt", optional = true }
+lith-com-rt = { path = "../lith-com-rt", optional = true }
 # The runtime itself (feature runtime): an ordinary std crate; the global allocator type over lithalloc_*, lith::runtime::RuntimeAllocator, is installed by the root crate (--allocator applies)
 lith-runtime = { path = "../lith-runtime", optional = true }
 lith-hot = { path = "../lith-hot", optional = true }

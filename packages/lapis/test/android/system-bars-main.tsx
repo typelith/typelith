@@ -1,5 +1,5 @@
 // Built by system-bars.test.mjs: a list that pads itself with the safe area and a button that switches the application's own scheme.
-import { Scroll, Text, Theme, View, Window, render, type Element } from "@lapisui/core";
+import { Scroll, Text, Theme, View, Window, type Element } from "@lapisui/core";
 import { effect } from "@lapisui/core/signals";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
@@ -20,7 +20,7 @@ function Page() {
   </Scroll>;
 }
 
-render(() => <Page/>);
+Window.open(() => <Page/>);
 let shown = "";
 setInterval(() => {
   const line = last === undefined ? "" : `last ${Math.round(last.getBoundingClientRect().bottom)} above ${Math.round(edge)} top ${Math.round(top)}`;

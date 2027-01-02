@@ -14,11 +14,11 @@ npm install @lapisui/primitives@latest @lapisui/core@latest @lapisui/compiler@la
 
 ```tsx
 // src/main.tsx
-import { render } from "@lapisui/core";
+import { Window } from "@lapisui/core";
 import { Button } from "@lapisui/primitives";
 
-const app = render(() => <Button onClick={() => console.log("pressed")}>Press</Button>, { width: 480, height: 320 });
-await app.closed;
+const win = Window.open(() => <Button onClick={() => console.log("pressed")}>Press</Button>, { width: 480, height: 320 });
+await win.closed;
 ```
 
 The [reference of the components](https://github.com/typelith/typelith/blob/main/packages/lapis/README.md#components-lapisuiprimitives) is with that of `@lapisui/core`.

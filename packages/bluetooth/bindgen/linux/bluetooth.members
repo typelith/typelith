@@ -1,4 +1,4 @@
-Adapter1=proxy,setDiscoveryFilter,startDiscovery,stopDiscovery
-Device1=connect,disconnect,proxy
-GattCharacteristic1=acquireWrite,proxy,readValue,writeValue
-ObjectManager=getManagedObjects,onInterfacesAdded,proxy
+Adapter1=setDiscoveryFilter,startDiscovery,stopDiscovery
+Device1=connect,disconnect
+GattCharacteristic1=acquireWrite,readValue,writeValue
+ObjectManager=getManagedObjects,onInterfacesAdded

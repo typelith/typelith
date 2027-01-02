@@ -8,17 +8,21 @@ const [cmd, suggested] = argv.slice(2);
 try {
   if (cmd === "open") {
     const sel = await openFiles({ types: [{ description: "Text files", accept: { "text/plain": [".txt"] } }] });
-    console.log("count " + String(sel.files.length));
-    for (const f of sel.files) {
-      const bytes = await f.readBytes(65536);
-      console.log("file " + f.name + " " + f.mimeType + " " + new TextDecoder().decode(bytes));
-      const file = await f.asFile();
-      if (!file) throw new Error("missing picked file");
-      console.log("range " + file.name + " " + await file.slice(-10).text());
-      await new Blob(["changed by lith"]).stream().pipeTo(await f.createWritable());
-      console.log("edited " + String(f.size) + " " + new TextDecoder().decode(await f.readBytes(65536)));
+    if (sel === null) {
+      console.log("cancelled");
+    } else {
+      console.log("count " + String(sel.files.length));
+      for (const f of sel.files) {
+        const bytes = await f.readBytes(65536);
+        console.log("file " + f.name + " " + f.mimeType + " " + new TextDecoder().decode(bytes));
+        const file = await f.asFile();
+        if (!file) throw new Error("missing picked file");
+        console.log("range " + file.name + " " + await file.slice(-10).text());
+        await new Blob(["changed by lith"]).stream().pipeTo(await f.createWritable());
+        console.log("edited " + String(f.size) + " " + new TextDecoder().decode(await f.readBytes(65536)));
+      }
+      await sel.close();
     }
-    await sel.close();
   } else if (cmd === "save") {
     const saved = await saveFile({ suggestedName: suggested ?? "out.txt" });
     if (saved === null) {

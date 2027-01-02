@@ -1,6 +1,6 @@
-Device=getIsPresent,getPercentage,getState,proxy
-Inhibit=inhibit,proxy
-NetworkManager=proxy,getPrimaryConnection,getConnectivity,getMetered,getConnectivityCheckAvailable,getConnectivityCheckEnabled
-PowerProfiles=getPerformanceDegraded,proxy
-Properties=proxy,onPropertiesChanged
-Request=dbusClose,onResponse,proxy
+Device=getIsPresent,getPercentage,getState
+Inhibit=inhibit
+NetworkManager=getPrimaryConnection,getConnectivity,getMetered,getConnectivityCheckAvailable,getConnectivityCheckEnabled
+PowerProfiles=getPerformanceDegraded
+Properties=onPropertiesChanged
+Request=close,onResponse

@@ -13,7 +13,7 @@ Object.setPrototypeOf(LapisCompositor.prototype, new Proxy({}, { get: (_, name) 
 const taken = (session, ...names) => log.splice(0).filter(([host, name]) => host === session.compositor && names.includes(name)).map(([, ...call]) => call);
 
 const { NativeWindowSession, getNativeHost, withSurface } = await loadNative();
-const { currentLifecycle, WindowLifecycle } = await import('../../dist/host/window/window-lifecycle.js');
+const { bindWindowDriver, createSurfaceWindow, finishWindow, windowClosing } = await import('../../dist/window/owner.js');
 const { NativeHost } = await import('../../dist/host/native/adapter.js');
 const { scope } = await import('../../dist/signals/index.js');
 const { motionValue } = await import('../../dist/motion.js');
@@ -33,28 +33,28 @@ test('closing aborts once before the host stops, in the window that finished', (
   try {
     const order = [];
     a.compositor.stop = () => order.push('stop');
-    a.lifecycle.bind(() => a.dispose());
-    b.lifecycle.bind(() => b.dispose());
-    const first = withSurface(a, () => currentLifecycle().closing);
-    const other = withSurface(b, () => currentLifecycle().closing);
+    bindWindowDriver(a.window, { close: () => a.dispose() });
+    bindWindowDriver(b.window, { close: () => b.dispose() });
+    const first = withSurface(a, () => windowClosing());
+    const other = withSurface(b, () => windowClosing());
     assert.ok(first instanceof AbortSignal);
     assert.equal(first.aborted, false);
     first.addEventListener('abort', () => order.push('abort'));
-    a.lifecycle.close();
-    a.lifecycle.finish();
+    a.window.close();
+    finishWindow(a.window);
     assert.deepEqual(order, ['abort', 'stop']);
-    assert.equal(a.lifecycle.closing, first);
+    assert.equal(windowClosing(a.window), first);
     assert.equal(first.aborted, true);
     assert.equal(other.aborted, false);
-    b.lifecycle.close();
+    b.window.close();
     assert.equal(other.aborted, true);
   } finally { close(); }
 });
 
 test('closing first read after finish is already aborted', () => {
-  const window = new WindowLifecycle();
-  window.finish();
-  assert.equal(window.closing?.aborted, true);
+  const window = createSurfaceWindow();
+  finishWindow(window);
+  assert.equal(windowClosing(window)?.aborted, true);
 });
 
 test('a value works in the window it was made in, and says so in another', async () => {

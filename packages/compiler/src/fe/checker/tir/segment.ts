@@ -1,6 +1,6 @@
 // The TIR segment being written: rows of nodes, declarations, bindings, imports and exports over one string table, in the layout of
 // hir/schema.ts and hir/tree/segment.ts. hir/wire/wire.ts encodes it.
-import { DECL_STRIDE, NO_OWNER_DECL, WorkStringTable } from "../../../hir/tree/segment.ts";
+import { DECL_STRIDE, NO_OWNER_DECL, WorkStringTable, type NativeBinding } from "../../../hir/tree/segment.ts";
 import { encodeRawWire } from "../../../hir/wire/wire.ts";
 import { asStrId, type AlignedBuffer8, type ModuleKey } from "../../../hir/ids.ts";
 
@@ -39,6 +39,7 @@ export class Segment {
   /** It holds nodes that only a macro consumes (TK_JSX_*, TK_DECORATOR). */
   hasMacros = false;
   readonly moduleKey: string;
+  native: NativeBinding | undefined;
 
   constructor(moduleKey: string) {
     this.moduleKey = moduleKey;
@@ -118,7 +119,7 @@ export class Segment {
 
   encode(typeWords: Int32Array, lineStarts: Uint32Array | undefined, shared = false): AlignedBuffer8 {
     return encodeRawWire({
-      stage: "tir", moduleKey: this.moduleKey as ModuleKey, hasMacroCalls: this.hasMacros, strings: this.strings,
+      stage: "tir", native: this.native, moduleKey: this.moduleKey as ModuleKey, hasMacroCalls: this.hasMacros, strings: this.strings,
       importWords: packed(this.imports), exportWords: packed(this.exports), declWords: packed(this.decls), roots: packed(this.roots),
       typeWords, bindWords: packed(this.binds), nodes: packed(this.nodes), extra: packed(this.extra), pos: Uint32Array.from(this.pos),
       origin: new Int32Array(this.pos.length), lineStarts, expansionWords: new Int32Array(0),

@@ -8,6 +8,7 @@ import { forDev, link, linkArgs, libraryExports } from "../src/driver/toolchain/
 import { cpuBaseline, linkRows, manifestLinkFlags, resolveToolchain, rustTriple } from "../src/driver/project/prefix.ts";
 import { targetDescription } from "../src/driver/toolchain/toolchain.ts";
 import { intlDataDefs } from "../src/emit/runtime/m5-native-app.ts";
+import { removeLoaded } from "../src/driver/toolchain/program-library.ts";
 import { macroInputPath } from "../src/fe/macro-input.ts";
 
 const enc = (s) => new TextEncoder().encode(s);
@@ -97,4 +98,13 @@ test("a release program with windows of its own is a GUI program; a dev build an
   assert.ok(gui(links));
   assert.ok(!gui(forDev(links)) && !gui(links, "library") && !gui(links.slice(1)));
   assert.ok(linkArgs(tc, ["a.o"], "out.exe", forDev(links), "win32").includes("-luser32"));
+});
+
+test("a macro program keeps its directory until it is closed on Windows, which does not remove a file that is loaded", () => {
+  for (const [platform, before] of [["win32", []], ["linux", ["dir"]]]) {
+    const done = [], program = removeLoaded({ platform, removeDir: dir => done.push(dir) }, { entries: {}, close: () => done.push("closed") }, "dir");
+    assert.deepEqual(done, before);
+    program.close();
+    assert.deepEqual(done, platform === "win32" ? ["closed", "dir"] : ["dir", "closed"]);
+  }
 });

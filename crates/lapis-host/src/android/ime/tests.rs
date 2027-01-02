@@ -12,8 +12,7 @@ use crate::text_edit::{self, TextInputHandler, NOT_FOUND};
 use lapis_edit::ios::Traits;
 use lapis_edit::rich::Intent;
 use lith_core::jni::fake::{self, Obj, Ref};
-use lith_core::jni::sys::{Env, JValue};
-use std::ffi::c_void;
+use lith_core::jni::sys::{jboolean, jclass, jintArray, jobject, jobjectArray, jstring, jvalue, Env, JNIEnv};
 use parking_lot::Mutex;
 
 // ───────── the mapping over a real EditCore ─────────
@@ -283,6 +282,7 @@ fn prims<T: Copy>(f: &fake::Fake, o: Ref, kind: u8, read: impl Fn(&[u8; 4]) -> T
 
 fn start_fake() {
     fake::start(|f| {
+        crate::android::jni::test_main::setup(f);
         f.class(CLASS, &[]);
         f.method(CLASS, "update", "(Landroid/view/View;[I[FLjava/lang/String;)V", |f, _, a| {
             // SAFETY of the union reads: update's view and three payload arguments
@@ -293,9 +293,10 @@ fn start_fake() {
                 (c != 0).then(|| f.string_of(c)),
             );
             UPDATES.lock().push(got);
-            Ok(JValue::ZERO)
+            Ok(jvalue { j: 0 })
         });
     });
+    crate::android::jni::test_main::install();
     UPDATES.lock().clear();
     // the env JNI_OnLoad gets
     let env = unsafe { Env::from_raw(fake::env_ptr()) };
@@ -304,8 +305,9 @@ fn start_fake() {
 
 fn unload_fake() {
     // JNI_OnLoad owns this reference for exactly one VM.
+    crate::android::jni::test_main::uninstall();
     let java = super::JAVA.lock().take().unwrap();
-    unsafe { Env::from_raw(fake::env_ptr()).delete_global(java.class as *mut c_void) };
+    unsafe { Env::from_raw(fake::env_ptr()).delete_global(java.class as jobject) };
 }
 
 fn updates() -> Vec<Update> {
@@ -318,11 +320,11 @@ fn ops() -> Vec<i32> {
 fn native(name: &str) -> usize {
     fake::native_fn(&format!("{CLASS}.{name}"))
 }
-fn class_obj() -> *mut c_void {
-    fake::with(|f| f.class_obj(CLASS)) as *mut c_void
+fn class_obj() -> jclass {
+    fake::with(|f| f.class_obj(CLASS)) as jclass
 }
-fn jstr(s: &str) -> *mut c_void {
-    fake::with(|f| f.str(s)) as *mut c_void
+fn jstr(s: &str) -> jstring {
+    fake::with(|f| f.str(s)) as jstring
 }
 fn ints(n: usize) -> Ref {
     fake::with(|f| f.alloc(Obj::Prims(b'I', vec![0; n * 4])))
@@ -333,7 +335,7 @@ fn read_ints(o: Ref) -> Vec<i32> {
 
 fn attach(binding: &mut super::Binding) -> i64 {
     fake::as_java_thread(|| {
-        let obj = fake::with(|f| f.inst("android/view/View")) as *mut c_void;
+        let obj = fake::with(|f| f.inst("android/view/View")) as jobject;
         let view = unsafe { super::View::retain(Env::from_raw(fake::env_ptr()), obj) }.unwrap();
         binding.attach(view)
     })
@@ -345,39 +347,39 @@ fn release(ptr: i64) {
 
 // The registered natives, called with the JNI calling convention on a Java thread.
 fn editor(ptr: i64, out: Ref) -> bool {
-    let f: extern "C" fn(*mut c_void, *mut c_void, i64, *mut c_void) -> u8 = unsafe { std::mem::transmute(native("nativeEditor(J[I)Z")) };
-    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, out as *mut c_void)) != 0
+    let f: extern "system" fn(*mut JNIEnv, jclass, i64, jintArray) -> jboolean = unsafe { std::mem::transmute(native("nativeEditor(J[I)Z")) };
+    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, out as jintArray))
 }
 fn compose(ptr: i64, text: &str, cursor: i32, commit: bool) -> bool {
     let t = jstr(text);
-    let f: extern "C" fn(*mut c_void, *mut c_void, i64, *mut c_void, i32, u8) -> u8 = unsafe { std::mem::transmute(native("nativeCompose(JLjava/lang/String;IZ)Z")) };
-    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, t, cursor, commit as u8)) != 0
+    let f: extern "system" fn(*mut JNIEnv, jclass, i64, jstring, i32, jboolean) -> jboolean = unsafe { std::mem::transmute(native("nativeCompose(JLjava/lang/String;IZ)Z")) };
+    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, t, cursor, commit))
 }
 fn two(ptr: i64, name: &str, a: i32, b: i32) -> bool {
-    let f: extern "C" fn(*mut c_void, *mut c_void, i64, i32, i32) -> u8 = unsafe { std::mem::transmute(native(name)) };
-    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, a, b)) != 0
+    let f: extern "system" fn(*mut JNIEnv, jclass, i64, i32, i32) -> jboolean = unsafe { std::mem::transmute(native(name)) };
+    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, a, b))
 }
 fn one(ptr: i64, name: &str, a: i32) -> bool {
-    let f: extern "C" fn(*mut c_void, *mut c_void, i64, i32) -> u8 = unsafe { std::mem::transmute(native(name)) };
-    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, a)) != 0
+    let f: extern "system" fn(*mut JNIEnv, jclass, i64, i32) -> jboolean = unsafe { std::mem::transmute(native(name)) };
+    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, a))
 }
 fn finish(ptr: i64) -> bool {
-    let f: extern "C" fn(*mut c_void, *mut c_void, i64) -> u8 = unsafe { std::mem::transmute(native("nativeFinish(J)Z")) };
-    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr)) != 0
+    let f: extern "system" fn(*mut JNIEnv, jclass, i64) -> jboolean = unsafe { std::mem::transmute(native("nativeFinish(J)Z")) };
+    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr))
 }
 fn delete(ptr: i64, before: i32, after: i32, cp: bool) -> bool {
-    let f: extern "C" fn(*mut c_void, *mut c_void, i64, i32, i32, u8) -> u8 = unsafe { std::mem::transmute(native("nativeDelete(JIIZ)Z")) };
-    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, before, after, cp as u8)) != 0
+    let f: extern "system" fn(*mut JNIEnv, jclass, i64, i32, i32, jboolean) -> jboolean = unsafe { std::mem::transmute(native("nativeDelete(JIIZ)Z")) };
+    fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, before, after, cp))
 }
 fn text(ptr: i64, which: i32, n: i32) -> Option<String> {
-    let f: extern "C" fn(*mut c_void, *mut c_void, i64, i32, i32) -> *mut c_void = unsafe { std::mem::transmute(native("nativeText(JII)Ljava/lang/String;")) };
+    let f: extern "system" fn(*mut JNIEnv, jclass, i64, i32, i32) -> jstring = unsafe { std::mem::transmute(native("nativeText(JII)Ljava/lang/String;")) };
     let o = fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, which, n)) as Ref;
     (o != 0).then(|| fake::with(|f| f.string_of(o)))
 }
 fn extracted(ptr: i64, max: i32) -> Option<(String, Vec<i32>)> {
     let out = ints(wire::EXTRACTED_LEN);
-    let f: extern "C" fn(*mut c_void, *mut c_void, i64, *mut c_void, i32) -> *mut c_void = unsafe { std::mem::transmute(native("nativeExtracted(J[II)Ljava/lang/String;")) };
-    let o = fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, out as *mut c_void, max)) as Ref;
+    let f: extern "system" fn(*mut JNIEnv, jclass, i64, jintArray, i32) -> jstring = unsafe { std::mem::transmute(native("nativeExtracted(J[II)Ljava/lang/String;")) };
+    let o = fake::as_java_thread(|| f(fake::env_ptr(), class_obj(), ptr, out as jintArray, max)) as Ref;
     (o != 0).then(|| (fake::with(|f| f.string_of(o)), read_ints(out)))
 }
 
@@ -415,10 +417,10 @@ fn natives_edit_query_and_drive_the_input_method_through_the_fake_jvm() {
         // the session is editable: T0's frame check raises one sync on the main Looper → restart, show, selection
         frame_on_t0(&ime);
         assert!(updates().is_empty(), "nothing runs before the main Looper does");
-        assert_eq!(fake::pump_main(), 1);
+        assert_eq!(crate::android::jni::test_main::pump(), 1);
         assert_eq!(updates(), vec![(vec![wire::RESTART | wire::SHOW | wire::SELECTION, 2, 2, -1, -1], model::state(Some(&*r)).anchor, None)]);
         frame_on_t0(&ime);
-        assert_eq!(fake::pump_main(), 0, "an unchanged frame posts nothing");
+        assert_eq!(crate::android::jni::test_main::pump(), 0, "an unchanged frame posts nothing");
 
         // an IC edit syncs at once, on the calling (UI) thread
         r.events();
@@ -510,16 +512,16 @@ fn natives_edit_query_and_drive_the_input_method_through_the_fake_jvm() {
             t.platform.with(sid, |c| c.set_selection(1, 1, lapis_edit::Affinity::Downstream, lapis_edit::op::Origin::Pointer));
         });
         frame_on_t0(&ime);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(updates().iter().map(|u| u.0.clone()).collect::<Vec<_>>(), vec![vec![wire::SELECTION | wire::ANCHOR, 1, 1, -1, -1]]);
         // T1 ended a composition (discardMarkedText through the edit platform): the IME restarts
         text_edit::discard_marked_text();
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(ops(), vec![wire::RESTART | wire::SELECTION | wire::ANCHOR]);
 
         // T1 explicitly requests soft-keyboard show on an already-focused field (e.g. tap after Back hid the keyboard)
         text_edit::request_show();
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(ops(), vec![wire::SHOW]);
 
         // the session goes away (blur): hide and restart
@@ -527,14 +529,14 @@ fn natives_edit_query_and_drive_the_input_method_through_the_fake_jvm() {
         r.write(|t| t.deactivate(sid));
         assert!(!editor(ptr, 0));
         frame_on_t0(&ime);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(ops(), vec![wire::HIDE | wire::RESTART]);
         assert!(!compose(ptr, "z", 1, true), "no session: the IC edits nothing");
 
         // the window closes: the edit platform is gone, the natives answer nothing
         r.write(|t| t.activate(sid));
         frame_on_t0(&ime);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(ops(), vec![wire::RESTART | wire::SHOW | wire::SELECTION | wire::ANCHOR], "focus back: the keyboard comes back (and the monitor still runs)");
         std::thread::spawn(move || {
             let s = ime.session().clone();
@@ -543,7 +545,7 @@ fn natives_edit_query_and_drive_the_input_method_through_the_fake_jvm() {
         })
         .join()
         .unwrap();
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(ops(), vec![wire::HIDE | wire::RESTART]);
         assert!(!text_edit::has_platform());
         assert!(!editor(ptr, 0));
@@ -579,7 +581,7 @@ fn ic_edits_that_waited_leave_another_field_alone_and_the_input_method_hears_of_
         binding.open(&ime);
         let ptr = attach(&mut binding);
         frame_on_t0(&ime);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         updates();
         // An Enter that TS has not handled yet.
         let busy = || {
@@ -601,11 +603,11 @@ fn ic_edits_that_waited_leave_another_field_alone_and_the_input_method_hears_of_
         assert!(delete(ptr, 3, 1, false));
         assert!(compose(ptr, "ni", 1, false));
         assert_eq!(r.text(), "old text");
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert!(updates().is_empty(), "nothing happened yet");
         text_edit::answer(token);
         assert_eq!((r.text().as_str(), r.sel(), model::composing(&*r)), ("nitext", (2, 2), Some((0, 2))));
-        assert_eq!(fake::pump_main(), 1);
+        assert_eq!(crate::android::jni::test_main::pump(), 1);
         assert_eq!(updates().iter().map(|u| u.0.clone()).collect::<Vec<_>>(), vec![vec![wire::SELECTION, 2, 2, 0, 2]]);
         assert!(finish(ptr));
         updates();
@@ -613,7 +615,7 @@ fn ic_edits_that_waited_leave_another_field_alone_and_the_input_method_hears_of_
         let token = busy();
         assert!(two(ptr, "nativeSelect(JII)Z", 4, 4));
         text_edit::answer(token);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(updates().iter().map(|u| u.0.clone()).collect::<Vec<_>>(), vec![vec![wire::SELECTION, 4, 4, -1, -1]]);
 
         // Another field takes the focus: offsets and deletions were meant for the first one, text goes along.
@@ -638,7 +640,7 @@ fn ic_edits_that_waited_leave_another_field_alone_and_the_input_method_hears_of_
         })
         .join()
         .unwrap();
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         release(ptr);
     });
     unload_fake();
@@ -655,7 +657,7 @@ fn hearing_app(text: &str, f: impl FnOnce(&std::sync::Arc<Real>, i64)) {
         binding.open(&ime);
         let ptr = attach(&mut binding);
         frame_on_t0(&ime);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         updates();
         r.write(|t| t.surface.ts_keydown = true);
         drain_inputs();
@@ -667,7 +669,7 @@ fn hearing_app(text: &str, f: impl FnOnce(&std::sync::Arc<Real>, i64)) {
         })
         .join()
         .unwrap();
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         release(ptr);
     });
     unload_fake();
@@ -795,29 +797,29 @@ fn the_input_method_and_a_key_agree_on_the_word_being_composed() {
     hearing_app("", |r, ptr| {
         // The app keeps the key (Enter sends): its new text does not wait for the word, and the input method starts over.
         assert!(compose(ptr, "hel", 1, false));
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         updates();
         let token = ask(ptr, 66, 0, 0);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert!(ops().iter().all(|o| o & wire::RESTART == 0), "the key may still move the caret");
         r.write(|t| t.surface.replies.push_back((token, true)));
         text_edit::answer(token + 1);
         assert_eq!((r.text().as_str(), model::composing(&**r)), ("hel", None));
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(ops(), vec![wire::RESTART | wire::SELECTION]);
         assert!(compose(ptr, "lo", 1, false));
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         updates();
         // The key types: the moved caret tells the input method.
         let token = ask(ptr, 0, '!' as i32, 0);
         unhandled(r, token);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(ops(), vec![wire::SELECTION]);
         // The key ends the composition and the caret stays (Ctrl+C, asked or not): it has to start over.
         for asks in [true, false] {
             r.write(|t| t.surface.ts_keydown = asks);
             assert!(compose(ptr, "wor", 1, false));
-            fake::pump_main();
+            crate::android::jni::test_main::pump();
             updates();
             if asks {
                 let token = ask(ptr, 31, 'c' as i32, 0x1000);
@@ -827,13 +829,13 @@ fn the_input_method_and_a_key_agree_on_the_word_being_composed() {
                 drain_inputs();
             }
             assert_eq!(model::composing(&**r), None);
-            fake::pump_main();
+            crate::android::jni::test_main::pump();
             assert_eq!(ops(), vec![wire::RESTART | wire::SELECTION]);
             // What it finishes itself it knows.
             assert!(compose(ptr, "ld", 1, false));
             updates();
             assert!(finish(ptr));
-            fake::pump_main();
+            crate::android::jni::test_main::pump();
             assert_eq!(ops(), vec![wire::SELECTION]);
         }
         assert_eq!(r.text(), "hello!worldworld");
@@ -931,11 +933,11 @@ fn another_field_hears_nothing_of_the_word_a_key_ended_in_the_last_one() {
             t.set_traits(sid, Traits::from_attrs(&[], false));
         });
         text_edit::invalidate_character_coordinates();
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert!(ops().iter().any(|o| o & wire::RESTART != 0), "its own connection");
         r.write(|t| t.surface.replies.push_back((token, true)));
         text_edit::answer(token + 1);
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         assert_eq!(ops(), Vec::<i32>::new(), "and no second one");
     });
 }
@@ -1028,8 +1030,8 @@ fn view_handles_isolate_two_windows_and_reject_retired_connections() {
     start_fake();
     // Warm the bridge's process-lifetime Looper, Handler and class refs
     // before measuring exactly what the two surfaces retain and release.
-    assert!(lith_core::jni::on_main(Box::new(|_| {})));
-    assert_eq!(fake::pump_main(), 1);
+    assert!(crate::android::jni::on_main(Box::new(|_| {})));
+    assert_eq!(crate::android::jni::test_main::pump(), 1);
     let baseline = fake::with(|f| f.global_count());
     let a = Real::new("", &[], false);
     let b = Real::new("", &[("type", "password")], false);
@@ -1061,7 +1063,7 @@ fn view_handles_isolate_two_windows_and_reject_retired_connections() {
     Ime::detach(&ib);
     release(next);
     release(pb);
-    fake::pump_main();
+    crate::android::jni::test_main::pump();
     assert_eq!(fake::with(|f| f.global_count()), baseline);
     unload_fake();
 }
@@ -1107,12 +1109,11 @@ fn virtual_login_form_fills_siblings_without_exposing_passwords() {
     let fields = adapter.model().fields(real.traits());
     *i.session.edit.field_table.lock() = fields;
 
-    type ObjPtr = *mut c_void;
     // Same calling convention as the other registered firmware methods above.
-    let list: extern "C" fn(ObjPtr, ObjPtr, i64) -> ObjPtr = unsafe { std::mem::transmute(native("nativeFields(J)[I")) };
-    let describe: extern "C" fn(ObjPtr, ObjPtr, i64, i32, ObjPtr) -> ObjPtr =
+    let list: extern "system" fn(*mut JNIEnv, jclass, i64) -> jintArray = unsafe { std::mem::transmute(native("nativeFields(J)[I")) };
+    let describe: extern "system" fn(*mut JNIEnv, jclass, i64, i32, jobjectArray) -> jintArray =
         unsafe { std::mem::transmute(native("nativeDescribe(JI[Ljava/lang/String;)[I")) };
-    let fill: extern "C" fn(ObjPtr, ObjPtr, i64, i32, ObjPtr) -> u8 =
+    let fill: extern "system" fn(*mut JNIEnv, jclass, i64, i32, jstring) -> jboolean =
         unsafe { std::mem::transmute(native("nativeFill(JILjava/lang/String;)Z")) };
     fake::as_java_thread(|| {
         let (env, class) = (fake::env_ptr(), class_obj());
@@ -1121,16 +1122,16 @@ fn virtual_login_form_fills_siblings_without_exposing_passwords() {
         assert_ne!(children[0], children[1]);
         for (n, id) in children.into_iter().enumerate() {
             let strings = fake::with(|f| f.alloc(Obj::Objs("java/lang/String".into(), vec![0; 2])));
-            let row = read_ints(describe(env, class, ptr, id, strings as ObjPtr) as Ref);
+            let row = read_ints(describe(env, class, ptr, id, strings as jobjectArray) as Ref);
             assert_eq!(row[6], i32::from(n == 0));
             fake::with(|f| {
                 let Obj::Objs(_, items) = f.obj(strings) else { panic!("missing strings") };
                 if n == 0 { assert_eq!(f.string_of(items[0]), "alice"); }
                 else { assert_eq!(items[0], 0); }
             });
-            assert_eq!(fill(env, class, ptr, id, jstr(["bob", "new😀"][n])), 1);
+            assert!(fill(env, class, ptr, id, jstr(["bob", "new😀"][n])));
         }
-        assert_eq!(fill(env, class, 0, 1, jstr("stale")), 0);
+        assert!(!fill(env, class, 0, 1, jstr("stale")));
     });
     let actions = owner.0.lock();
     assert_eq!(actions.len(), 2);
@@ -1142,7 +1143,7 @@ fn virtual_login_form_fills_siblings_without_exposing_passwords() {
     Adapter::detach(&adapter);
     Ime::detach(&i);
     release(ptr);
-    fake::pump_main();
+    crate::android::jni::test_main::pump();
     unload_fake();
 }
 
@@ -1267,11 +1268,11 @@ fn frame_retries_when_emit_aborts_before_firmware_is_ready() {
         let ptr = attach(&mut binding);
         let saved = super::JAVA.lock().take();
         frame_on_t0(&ime);
-        assert_eq!(fake::pump_main(), 1);
+        assert_eq!(crate::android::jni::test_main::pump(), 1);
         assert!(updates().is_empty(), "emit fails while JAVA is absent");
         *super::JAVA.lock() = saved;
         frame_on_t0(&ime);
-        assert_eq!(fake::pump_main(), 1);
+        assert_eq!(crate::android::jni::test_main::pump(), 1);
         assert_eq!(ops(), vec![wire::RESTART | wire::SHOW | wire::SELECTION]);
         std::thread::spawn({
             let ime = ime.clone();
@@ -1283,7 +1284,7 @@ fn frame_retries_when_emit_aborts_before_firmware_is_ready() {
         })
         .join()
         .unwrap();
-        fake::pump_main();
+        crate::android::jni::test_main::pump();
         release(ptr);
     });
     unload_fake();

@@ -82,24 +82,10 @@ pub enum RawSurface {
     X11 { display: String, window: u32 },
 }
 
-/// Who draws the title bar, and what an app that draws its own asks of the window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TitleBar {
-    System,
-    App,
-    /// The held pointer moves the window from here on.
-    Move,
-    Minimize,
-    /// Or back to the size from before.
-    Maximize,
-    /// The desktop's menu of the window, where the pointer is.
-    Menu,
-}
-impl TitleBar {
-    pub fn from_index(i: u32) -> Option<Self> {
-        [Self::System, Self::App, Self::Move, Self::Minimize, Self::Maximize, Self::Menu].get(i as usize).copied()
-    }
-}
+/// Returned by [`Window::open_with`] when a Wayland compositor lacks the globals needed for `custom_title_bar`.
+pub const ERR_UNSUPPORTED_TITLE_BAR: &str = "customTitleBar on Wayland requires wp_viewporter and wl_subcompositor";
+
+pub use crate::TitleBar;
 
 /// The narrow seam a presenter implements. The kernel's own presenters copy
 /// the CPU frame (`wl_shm`, X11 `PutImage`); the Vulkan swapchain is
@@ -120,6 +106,12 @@ pub(crate) trait Surface: Send + Sync {
     fn set_label(&self, _: wayland::Label) {}
     /// False: this display leaves the title bar to the desktop alone.
     fn title_bar(&self, _: TitleBar) -> bool {
+        false
+    }
+    fn set_state(&self, _state: u8) -> bool {
+        false
+    }
+    fn resize(&self, _w: i32, _h: i32) -> bool {
         false
     }
     /// To the front after a user action (its activation token, or empty), else only a request for attention.
@@ -175,6 +167,10 @@ pub fn prepare() {
 impl Window {
     /// Opens a toplevel of `w` x `h` points filled with `clear` (premultiplied RGBA8).
     pub fn open(w: i32, h: i32, clear: u32) -> Result<Self, &'static str> {
+        Self::open_with(w, h, clear, false)
+    }
+    /// Opens a toplevel, with `custom_title_bar` suppressing desktop decorations before the first commit where supported.
+    pub fn open_with(w: i32, h: i32, clear: u32, custom_title_bar: bool) -> Result<Self, &'static str> {
         if !(1..=16384).contains(&w) || !(1..=16384).contains(&h) {
             return Err("invalid window size");
         }
@@ -188,8 +184,8 @@ impl Window {
         scheme::follow(&session);
         let router = Arc::new(ime::Router::default());
         let surface: Arc<dyn Surface> = match protocol {
-            Protocol::Wayland => wayland::open(w, h, clear, session.clone(), router.clone())?,
-            Protocol::X11 => x11::open(w, h, clear, session.clone(), router.clone())?,
+            Protocol::Wayland => wayland::open(w, h, clear, custom_title_bar, session.clone(), router.clone())?,
+            Protocol::X11 => x11::open(w, h, clear, custom_title_bar, session.clone(), router.clone())?,
         };
         let edit = Arc::new(ime::EditHooks::new(router));
         session::with(&session, || {
@@ -271,9 +267,17 @@ impl Window {
         surface.set_title(&title[..title.floor_char_boundary(2048)]);
         true
     }
-    /// See [`TitleBar`]. False once closed, and where the app cannot have the title bar.
+    /// See [`TitleBar`]. False once closed, and where the app does not draw the title bar.
     pub fn title_bar(&self, ask: TitleBar) -> bool {
         self.lease().is_some_and(|s| s.title_bar(ask))
+    }
+    /// Sets the window state (0 normal, 1 maximized, 2 minimized, 3 fullscreen); false once closed.
+    pub fn set_state(&self, state: u8) -> bool {
+        state <= 3 && self.lease().is_some_and(|s| s.set_state(state))
+    }
+    /// Resizes the window's content area to `w` x `h` points; false once closed or out of bounds.
+    pub fn resize(&self, w: i32, h: i32) -> bool {
+        (1..=16384).contains(&w) && (1..=16384).contains(&h) && self.lease().is_some_and(|s| s.resize(w, h))
     }
     /// Brings the window to the front, restored if minimized. `action`: the activation token of the user action behind it, or an
     /// empty string if nobody gave one; None only asks for attention. False once closed, and where the display cannot be asked.
@@ -551,7 +555,7 @@ pub(crate) fn lost(clock: &Clock, session: &WindowHostEndpoint) {
 }
 
 /// Logical metrics a pump publishes after configure / scale changes.
-pub(crate) fn publish(session: &WindowHostEndpoint, w: f64, h: f64, scale: f64, fps: f64, primary_pointer: u8) {
+pub(crate) fn publish(session: &WindowHostEndpoint, w: f64, h: f64, scale: f64, fps: f64, primary_pointer: u8, window_state: u8) {
     let scheme = scheme::current();
     crate::metrics::publish_view(
         session,
@@ -565,6 +569,7 @@ pub(crate) fn publish(session: &WindowHostEndpoint, w: f64, h: f64, scale: f64, 
             foreground: session.window_key.load(std::sync::atomic::Ordering::Relaxed),
             primary_pointer,
             can_hover: primary_pointer == 0,
+            window_state,
             ..Default::default()
         },
     );

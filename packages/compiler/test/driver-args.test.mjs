@@ -19,6 +19,6 @@ test("an option that takes a value does not take the next option for it", async 
   const { parseArgs } = await import("../src/driver/cli.ts");
   for (const argv of [["build", "m.ts", "-o", "--release"], ["build", "m.ts", "--cache-dir", "-g"]]) assert.throws(() => parseArgs(argv), /needs a value/, argv.join(" "));
   assert.equal(parseArgs(["build", "m.ts", "--features", "-sve"]).flags.get("--features"), "-sve");
-  assert.deepEqual(parseArgs(["build", "m.ts", "--lib", "a.a", "--lib=b.a"]).libs, ["a.a", "b.a"], "one for each native module");
+  assert.equal(parseArgs(["build", "m.ts", "--lib", "a.a"]).flags.get("--lib"), "a.a");
   assert.equal(parseArgs(["build", "m.ts", "--cache-dir=-x"]).flags.get("--cache-dir"), "-x");
 });

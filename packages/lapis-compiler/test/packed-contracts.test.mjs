@@ -77,17 +77,48 @@ test("a packed i18n installation needs no UI peer", t => {
 });
 
 test("packed aliases catch the same platform errors", t => {
-  const cwd = consumer(t, ["@lapisui/capability-types", "@lapisui/app", "@lapisui/clipboard"]);
+  const cwd = consumer(t, ["@lapisui/capability-types", "@lapisui/app", "@lapisui/clipboard", "@lapisui/core", "@lapisui/compiler"]);
   probe(cwd, `
     import assert from "node:assert/strict";
     import { PlatformError } from "@lapisui/capability-types";
     import { PlatformError as App } from "@lapisui/app";
     import { PlatformError as Clipboard } from "@lapisui/clipboard";
+    import { PlatformError as Core, Window } from "@lapisui/core";
     assert.equal(App, PlatformError);
     assert.equal(Clipboard, PlatformError);
+    assert.equal(Core, PlatformError);
     assert.ok(new App("UNSUPPORTED_OS") instanceof Clipboard);
     assert.ok(new Clipboard("USER_CANCELLED") instanceof App);
+    assert.ok(new Core("SYSTEM_POLICY") instanceof PlatformError);
+    await assert.rejects(Window.open(() => null).opened, e => e instanceof PlatformError && e.code === "UNSUPPORTED_OS");
   `, true);
+  project(cwd, "window-error.tsx");
+  writeFileSync(join(cwd, "window-error.tsx"), `
+    import { View, Window } from "@lapisui/core";
+    import { PlatformError } from "@lapisui/capability-types";
+    const win = Window.open(() => <View />);
+    await win.opened;
+    const codes: string[] = [];
+    try {
+      await Window.open().opened;
+    } catch (e) {
+      if (e instanceof PlatformError) codes.push(e.code);
+    }
+    win.close();
+    await win.closed;
+    try {
+      win.title = "after-close";
+    } catch (e) {
+      if (e instanceof PlatformError) codes.push(e.code);
+    }
+    console.log(codes.join(" "));
+  `);
+  const exe = join(cwd, "window-error");
+  buildProgram(["--dev", "--project", join(cwd, "tsconfig.json"), "--jobs", "2", "-o", exe], { cwd });
+  assert.equal(
+    execFileSync(exe, [], { ...options, cwd, env: { ...process.env, LITH_UI_WINDOW: "0", LITH_UI_RENDERER: "reference" } }).trim(),
+    "NOT_IMPLEMENTED SYSTEM_POLICY",
+  );
 });
 
 test("packed motion alias and variants expand through the installed compiler", t => {

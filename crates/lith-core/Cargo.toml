@@ -9,26 +9,21 @@ repository.workspace = true
 
 [features]
 default = ["rt", "tokio"]
+main-host = []
 rt = ["dep:tokio", "dep:bytemuck"]
 # Embedding entries (src/embed.rs): lith_post / lith_request_exit / lith_reference_clone / _release called by native hosts,
 # forwarded to the runtime's lithrt_*. Enabled through lith's feature embed
 embed = []
 tokio = ["dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "tokio/time", "tokio/macros"]
-# lithrt_tokio_host, an entry of the runtime: for lith's feature runtime
-tokio-host = ["tokio", "tokio/net"]
 # POSIX calls for child processes and signals (lith-io's feature process; spawn / kill / alive / onSignal of lith:process):
 # kill(2), fd mapping and setsid in the child (Command::pre_exec), signal handlers (self-pipe)
 process = ["dep:gethostname", "tokio", "tokio/net"]
 # lith:ffi: dlopen / dlsym and calls of C functions by signature table (kernel/ffi.rs); enabled through lith's feature ffi
-ffi = ["rt", "dep:libloading"]
+ffi = ["rt", "dep:libloading", "dep:objc2", "dep:windows-core", "dep:windows-metadata"]
 # Node-API runtime (versions 1 to 10) (src/napi/): only for programs that use Node-API
 napi = ["rt", "tokio"]
-# the fake JavaVM / JNIEnv of src/jni/fake.rs outside lith-core's own tests (the jni_loopback example that
-# packages/bindgen-android/test drives). Never in production.
+# the fake JavaVM / JNIEnv of src/jni/fake.rs outside lith-core's own tests (lapis-host's Android unit tests). Never in production.
 jni-fake = []
-# the fake combase / WinRT runtime of src/winrt/fake.rs outside lith-core's own tests (the winrt_loopback
-# example that packages/bindgen-windows' loopback test drives, and lith-winrt's tests). Never in production.
-winrt-fake = []
 # Test-only probes: seg_wire_touched_take and its TLS counter. Enabled only by the lith-runtime kernel tests; never in production.
 test-probes = []
 
@@ -36,7 +31,9 @@ test-probes = []
 cc = "1"
 
 [dependencies]
+jni-sys = "0.4.1"
 parking_lot.workspace = true
+zeroize = "1"
 libloading = { version = "0.8.9", optional = true }
 lith-abi = { path = "../lith-abi" }
 bytemuck = { version = "1", optional = true }
@@ -48,7 +45,13 @@ libc = "0.2"
 gethostname = { version = "1.1", optional = true }
 rustix = { version = "1", features = ["net", "fs"] }
 nix = { version = "=0.31.4", default-features = false, features = ["feature", "signal"] }
+[target.'cfg(target_vendor = "apple")'.dependencies]
+# `exception` brings the one compiled `@try`
+objc2 = { version = "0.6.5", default-features = false, features = ["std", "exception"], optional = true }
 [target.'cfg(windows)'.dependencies]
+windows-core = { version = "0.62.2", optional = true }
+# the files in which Windows describes its own types (src/com/metadata.rs)
+windows-metadata = { version = "0.102", default-features = false, optional = true }
 windows-sys = { version = "0.61.2", default-features = false, features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -67,18 +70,13 @@ windows-sys = { version = "0.61.2", default-features = false, features = [
     "Win32_System_LibraryLoader",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Kernel",
-    # the STA queue of src/winrt/sta.rs (CoInitializeEx, MsgWaitForMultipleObjectsEx + PeekMessageW)
+    # the thread with a message loop (src/com/sta.rs) (CoInitializeEx, MsgWaitForMultipleObjectsEx + PeekMessageW)
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Ole",
     "Win32_UI_WindowsAndMessaging",
 ] }
-
-[[example]]
-name = "jni_loopback"
-required-features = ["jni-fake"]
-
-[[example]]
-name = "winrt_loopback"
-required-features = ["winrt-fake"]
 
 # lith::sab loom models, only under RUSTFLAGS="--cfg lith_loom" (never in liblith.a)
 # tests/dev_descriptors.rs. The transport depends on this crate: a unit test that uses it would have two of them

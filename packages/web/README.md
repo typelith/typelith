@@ -15,7 +15,9 @@ so dependencies are checked file by file. CommonJS dependencies that need pre-bu
 
 - `lith:crypto` provides synchronous `hash`, `createHash`, `Hash` (`update`, `digest()`,
   `digest("hex")`), supporting `sha256` and `SHA-256`. It also provides `toHex`, `randomBytes`,
-  `randomInt`, `randomUUIDv7` and `timingSafeEqual`. The comparison walks all bytes of equal length;
+  `randomInt`, `randomUUIDv7` and `timingSafeEqual`. `SecretKey`, ciphers, KDFs, HMAC, signatures
+  and key agreement are unavailable in the browser shim (a JS engine cannot lock or reliably clear
+  key memory; use `crypto.subtle` for browser keys). The comparison walks all bytes of equal length;
   JS engines do not guarantee constant execution time. Hex output needs browser support for `Uint8Array.toHex()`.
 - `lith:encoding` provides `TextLineStream`, `JsonLinesStream`, `ServerSentEventStream`,
   `HexEncoderStream` and `HexDecoderStream`.

@@ -1,7 +1,6 @@
 //! Randomized round trips (a fixed-seed xorshift, no dependency): random signatures up to the nesting limits and random
-//! values of them survive D-Bus marshalling in both byte orders, Bincode-LE conversion and whole messages; truncated or
+//! values of them survive D-Bus marshalling in both byte orders and in whole messages; truncated or
 //! bit-flipped inputs are refused or decode to something, but never panic.
-use lith_dbus::bincode::{values_from_bincode, values_to_bincode};
 use lith_dbus::sig::{self, Sig};
 use lith_dbus::wire::{decode_body, encode_body, Decoder, Encoder, Value};
 use lith_dbus::Message;
@@ -84,9 +83,6 @@ fn random_values_round_trip() {
         }
         assert_eq!(decode_body(&text, &e.buf, true).unwrap(), values, "case {case} BE: {text}");
 
-        let bin = values_to_bincode(&values).unwrap();
-        assert_eq!(values_from_bincode(&text, &bin).unwrap(), values, "case {case} bincode: {text}");
-
         let mut m = Message::signal("/a/b", "org.example.Fuzz", "Ev").with_values(&values).unwrap();
         m.serial = 1 + case as u32;
         let wire = m.encode().unwrap();
@@ -102,13 +98,6 @@ fn random_values_round_trip() {
             let _ = decode_body(&text, &flipped, false);
             let mut d = Decoder::new(&flipped, true);
             let _ = sigs.iter().map(|t| d.value(t)).collect::<Result<Vec<_>, _>>();
-        }
-        if !bin.is_empty() {
-            let mut flipped = bin.clone();
-            let at = r.below(flipped.len() as u64) as usize;
-            flipped[at] ^= 1 << r.below(8);
-            let _ = values_from_bincode(&text, &flipped);
-            let _ = values_from_bincode(&text, &bin[..bin.len() - 1]);
         }
         let mut flipped = wire.clone();
         let at = r.below(flipped.len() as u64) as usize;

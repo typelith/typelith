@@ -207,7 +207,7 @@ fn methods_impl(mut item: ItemImpl) -> syn::Result<Ts> {
         if owned_receiver && (receiver.is_some() || constructor || sig.asyncness.is_some()) {
             return Err(err(
                 sig,
-                "owned receiver must be a synchronous function taking Pinned<Class>",
+                "owned receiver must be a synchronous function taking Managed<Class> or Pinned<Class>",
             ));
         }
         if owned_receiver {
@@ -215,9 +215,9 @@ fn methods_impl(mut item: ItemImpl) -> syn::Result<Ts> {
                 .inputs
                 .first()
                 .ok_or_else(|| err(sig, "missing owned receiver"))?;
-            if !matches!(first, FnArg::Typed(p) if native::path(&p.ty).is_some_and(|t|t.ident=="Pinned"))
+            if !matches!(first, FnArg::Typed(p) if native::path(&p.ty).is_some_and(|t| t.ident == "Pinned" || t.ident == "Managed"))
             {
-                return Err(err(first, "first parameter must be Pinned<Class>"));
+                return Err(err(first, "first parameter must be Managed<Class> or Pinned<Class>"));
             }
         }
         if let Some(receiver) = receiver {

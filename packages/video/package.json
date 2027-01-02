@@ -4,6 +4,16 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "ffi": true,
+    "android": {
+      ".": {
+        "permissions": [
+          "android.permission.INTERNET"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./preview": "./src/preview.ts"
@@ -13,7 +23,6 @@
     "@lapisui/audio": "workspace:*",
     "@lapisui/camera": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
-    "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*"
   },
   "imports": {

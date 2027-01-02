@@ -51,7 +51,7 @@ The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not 
 | `lith:dns` | DNS resolution (`resolve`) over OS lookup, UDP, TCP and DNS over TLS |
 | `lith:http` | HTTP/1.1 and HTTP/2 client sessions (`createFetcher`) and server (`serve`), TLS, file responses with ranges, WebSocket upgrade |
 | `lith:worker` | [Threads](#workers) |
-| `lith:crypto` | Hashes, HMAC, KDFs, AEAD ciphers, signatures, key agreement, random values |
+| `lith:crypto` | Hashes, `SecretKey`, HMAC, KDFs, AEAD ciphers, signatures, key agreement, random values |
 | `lith:compress` | gzip, deflate, Brotli, Zstandard, CRC-32 |
 | `lith:archive` | tar and zip |
 | `lith:encoding` | Charsets, hex and Base64 streams, line and server-sent event streams, domain names |
@@ -62,9 +62,11 @@ The default is `["esnext", "lith.web", "lith"]`. Naming a library that does not 
 | `lith:test` | `test`, `describe`, hooks, mocks, assertions, `bench` |
 | `lith:reflect` | Type reflection |
 | `lith:scalar` | Fixed-width integer and single-precision operations, and the types `i64` and `u64`; part of `esnext` |
-| `lith:ffi` | Calling C libraries; see [FFI and bindgen](../toolchain/ffi-and-bindgen.md) |
+| `lith:ffi` | Calling C libraries, the services of a D-Bus, the classes of Java and Objective-C, and the objects of Windows; see [FFI and bindgen](../toolchain/ffi-and-bindgen.md) |
 
 The declarations in `packages/std/src/lith/` are the reference for signatures.
+
+`SecretKey` in `lith:crypto` keeps key bytes in locked native memory; see [key material](web-crypto.md#key-material). `SecretKey.from(bytes)` takes over `bytes`: it copies the content and zeroes the caller's `Uint8Array`. `close()` (or `using`) clears the key at once, and any later use throws a `TypeError`; `exportBytes()` is the only way out, and the caller clears the returned array.
 
 `JSON.parse<T>` and the codecs of `lith:serde` are specialized at compile time: the compiler generates a reader or writer for the concrete type and options. There is no run-time reflection behind them.
 

@@ -4,7 +4,6 @@
 //! * `the_trash_portal_takes_an_fd` (`#[ignore]`d) needs `xdg-desktop-portal` on PATH as well: the real portal frontend
 //!   receives an `O_PATH` descriptor of a file in `Trash.TrashFile(h)` and trashes it (the file is gone afterwards).
 #![cfg(target_os = "linux")]
-use lith_dbus::bincode::{body_from_bincode_fds, body_to_bincode_fds};
 use lith_dbus::client::Client;
 use lith_dbus::conn::Connection;
 use lith_dbus::wire::Value;
@@ -82,50 +81,10 @@ fn descriptors_between_two_connections() {
 }
 
 #[test]
-fn bincode_handles_map_to_descriptors() {
-    #[cfg(feature = "native")]
-    {
-        let fd = Fd::new(pipe().1.into());
-        let signal = Message::signal("/o", "a.b", "Ready").with_values(&[Value::Fd(0)]).unwrap().with_fds(vec![fd.clone()]);
-        let mut pending = lith_dbus::export::PendingSignals::default();
-        let ticket = pending.post(signal.clone()).ticket;
-        let handle = || u32::from_le_bytes(pending.claim(ticket).unwrap().try_into().unwrap());
-        let (first, second) = (handle(), handle());
-        assert_ne!(first, second);
-        for id in [first, second] { assert!(lith_dbus::export::DBusFd::close(id).is_ok()); }
-        pending.finish(ticket);
-        assert!(pending.claim(ticket).is_err());
-        let ignored = pending.post(signal);
-        pending.finish(ignored.ticket);
-        assert_eq!(std::sync::Arc::strong_count(&fd.0), 1, "unmatched dispatch retained its descriptor");
-        drop(pending);
-        assert_eq!(std::sync::Arc::strong_count(&fd.0), 1, "unmatched signal registered a global handle");
-    }
-    // h is a u32 handle of the caller's table: in-arguments resolve to descriptors, out-arguments register
-    let (r, w) = pipe();
-    let fd_w = Fd::new(OwnedFd::from(w));
-    let table = [(7u32, fd_w.clone())];
-    let mut input = Vec::new();
-    input.extend_from_slice(&7u32.to_le_bytes());
-    input.extend_from_slice(&5u32.to_le_bytes());
-    let (body, fds) = body_from_bincode_fds("hu", &input, &mut |id| table.iter().find(|(k, _)| *k == id).map(|(_, f)| f.clone()).ok_or(Error::Invalid(format!("no fd handle {id}")))).unwrap();
-    assert_eq!(fds.len(), 1);
-    assert_eq!(body, [0, 0, 0, 0, 5, 0, 0, 0]); // h is the index 0, then the u32
-    assert!(body_from_bincode_fds("h", &9u32.to_le_bytes(), &mut |id| Err(Error::Invalid(format!("no fd handle {id}")))).is_err());
-    let mut registered = Vec::new();
-    let out = body_to_bincode_fds("hu", &body, false, &fds, &mut |f| {
-        registered.push(f.clone());
-        41 + registered.len() as u32 - 1
-    })
-    .unwrap();
-    assert_eq!(out, [41, 0, 0, 0, 5, 0, 0, 0]);
-    assert_eq!(registered, vec![fd_w]);
+fn variant_referencing_absent_descriptor_is_refused() {
     let mut signal = Message::signal("/o", "a.b", "Changed").with_values(&[Value::variant(Value::Fd(0))]).unwrap();
     signal.serial = 1;
     assert!(signal.encode().is_err(), "variant references an absent descriptor");
-    // without a table `h` stays refused
-    assert!(lith_dbus::bincode::body_from_bincode("h", &[0; 4]).is_err());
-    drop(r);
 }
 
 #[test]
@@ -184,27 +143,4 @@ fn the_trash_portal_takes_an_fd() {
     if let Err(e) = result {
         std::panic::resume_unwind(e);
     }
-}
-
-#[test]
-fn attachment_handles_inside_variant_are_descriptor_indices_on_the_wire() {
-    use lith_dbus::sig::Sig;
-    let mut bytes = 13u32.to_le_bytes().to_vec();
-    bytes.extend(1u64.to_le_bytes());
-    bytes.push(b'h');
-    bytes.extend(2u64.to_le_bytes());
-    for handle in [42u32, 91] {
-        bytes.extend(17u32.to_le_bytes());
-        bytes.extend(handle.to_le_bytes());
-    }
-    let mut handles = Vec::new();
-    let (body, fds) = body_from_bincode_fds("v", &bytes, &mut |handle| {
-        handles.push(handle);
-        Ok(Fd::new(OwnedFd::from(std::fs::File::open("/dev/null").unwrap())))
-    }).unwrap();
-    assert_eq!(handles, [42, 91]);
-    assert_eq!(fds.len(), 2);
-    assert_eq!(lith_dbus::wire::decode_body("v", &body, false).unwrap(),
-        vec![Value::variant(Value::Array(Sig::Fd, vec![Value::Fd(0), Value::Fd(1)]))]);
-    assert!(lith_dbus::bincode::body_from_bincode("v", &bytes).is_err());
 }

@@ -1,14 +1,14 @@
 // Rust archive identity and LLVM deployment triple are distinct (notably iOS simulator).
+import { androidPermission, androidQuery, androidComponents } from "../project/android.ts";
 import { parseFirmware, type AppConfig } from "../project/lith-config.ts";
 import { encodeRequirements, type NativeRequirements } from "../project/app-modules.ts";
-import { parseMethodType, shimClassName, type JType } from "../../util/jvm-signature.ts";
 import { clangOf, linuxGnu, linuxMusl, targetDescription } from "../toolchain/toolchain.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { DriverHost } from "../host.ts";
 import { hashParts } from "../cache/keys.ts";
-import { compareLex, type Sha256Hex } from "../../hir/ids.ts";
+import type { Sha256Hex } from "../../hir/ids.ts";
 import type { EntryForm } from "../../emit/runtime/m5-program-units.ts";
-import { MACOS_MINIMUM, type TargetOs } from "../../util/target.ts";
+import { IOS_MINIMUM, MACOS_MINIMUM, type TargetOs } from "../../util/target.ts";
 
 export interface TargetSpec {
   readonly rustTriple: string;
@@ -26,7 +26,7 @@ export function darwinTarget(rustTriple: string, entryPolicy: EntryForm = "binar
   if (!["aarch64-apple-darwin", "aarch64-apple-ios-sim", "aarch64-apple-ios"].includes(rustTriple)) return undefined;
   const { os, simulator: sim } = targetDescription(rustTriple);
   const mac = os === "macos";
-  const deploymentTarget = mac ? MACOS_MINIMUM : "17.0";
+  const deploymentTarget = mac ? MACOS_MINIMUM : IOS_MINIMUM;
   return {
     rustTriple, entryPolicy, deploymentTarget, arch: "arm64",
     llvmTriple: "arm64-apple-" + (mac ? "macosx" : "ios") + deploymentTarget + (sim ? "-simulator" : ""),
@@ -73,13 +73,15 @@ export function entryFormFor(flag: string | undefined, apk: boolean): EntryForm 
 /**
  * The Android firmware shipped in the toolchain prefix (`lib/lith/android/firmware`): its `.java` sources and
  * `firmware.json` { application, components (manifest XML, `@LABEL@` = the app's name), sources (directories of `.java`),
- * optional? (classes that an APK carries only when a module of the program requires them: `requires.jvmClasses`) }.
+ * optional? (classes that an APK carries only when a module of the program uses them via `jni.find` or `android.receivers`) }.
  */
 export interface AndroidFirmware {
   readonly dir: string;
   readonly application: string;
   /** The module whose `run` runs a background task: the entry the compiler writes for each task imports it. */
   readonly backgroundRunner: string | undefined;
+  /** The class that those of `android.receivers` extend: it has `next()`, which waits for a `$Broadcast` with `context`, `intent` and `finish(String)`. */
+  readonly receiver: string | undefined;
   readonly components: readonly string[];
   readonly sources: readonly string[];
   readonly optional: readonly string[];
@@ -159,8 +161,7 @@ const array = (values: readonly string[]): string => "<array>" + values.map(stri
 function usesPermissions(permissions: readonly string[]): string[] {
   const attributes = new Map<string, string>();
   for (const permission of permissions) {
-    const match = /^([\w.]+)(?::(maxSdkVersion|usesPermissionFlags)=(\w+))?$/.exec(permission);
-    if (!match) throw new Error("invalid permission " + permission);
+    const match = androidPermission(permission);
     const [, name, key, value] = match;
     const attribute = key === undefined ? "" : ` android:${key}="${value}"`;
     attributes.set(name!, attributes.has(name!) && attributes.get(name!) !== attribute ? "" : attribute);
@@ -169,6 +170,29 @@ function usesPermissions(permissions: readonly string[]): string[] {
 }
 
 export const MEDIA_CONFIG = "res/xml/cleartext_media.xml";
+
+/** The class that Android starts for a receiver. */
+export const receiverClass = (entry: string): string => "lith.receivers." + entry;
+/** The entry of its process, for the class `receiver` of the firmware: gives each broadcast to the default export of `source`, a quoted specifier. */
+export const receiverEntry = (receiver: string, source: string): string => `import { jni } from "lith:ffi";
+import receive from ${source};
+
+const Receiver = jni.find("${receiver}"), Broadcast = jni.find("${receiver}$Broadcast");
+const next = Receiver.staticMethod("next", { arguments: [], return: "${receiver}$Broadcast", thread: "pool" });
+const context = Broadcast.field("context", "android.content.Context"), intent = Broadcast.field("intent", "android.content.Intent");
+const finish = Broadcast.method("finish", { arguments: ["java.lang.String?"], return: "void" });
+for (;;) {
+  using broadcast = await next();
+  let failure: string | null = null;
+  try {
+    using on = context.get(broadcast), what = intent.get(broadcast);
+    await receive(on, what);
+  } catch (e) {
+    failure = e instanceof Error ? e.stack ?? String(e) : String(e);
+  }
+  finish(broadcast, failure);
+}
+`;
 
 /** Files consumed by the app host. All fragments are synthesized from structured fields. */
 export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequirements, firmware?: AndroidFirmware): Map<string, string> {
@@ -222,8 +246,7 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
     if (queries.length) {
       lines.push("<queries>");
       for (const q of queries) {
-        const [kind, name, extra] = q.split(":");
-        if (!name || extra !== undefined || (kind !== "action" && kind !== "package")) throw new Error("invalid query " + q);
+        const { kind, name } = androidQuery(q);
         lines.push(kind === "action" ? '<intent><action android:name="' + xml(name) + '"/></intent>' : '<package android:name="' + xml(name) + '"/>');
       }
       lines.push("</queries>");
@@ -271,45 +294,9 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
       for (const scheme of app.schemes) lines.push('<data android:scheme="' + xml(scheme) + '"/>');
       lines.push("</intent-filter></activity>");
     }
-    // Components: `kind:name` or `kind:name:attr=val;...` (kinds: service, activity, receiver, provider).
-    // Entries sharing (kind, name) merge so subentries can add actions / exported without duplicate manifest tags.
-    const comps = new Map<string, { kind: string; name: string; exported: boolean; authorities?: string; permission?: string; process?: string; backgroundTasks?: boolean; grantUriPermissions: boolean; actions: string[]; foregroundTypes: string[] }>();
-    for (const component of needs.get("components") ?? []) {
-      const first = component.indexOf(":");
-      if (first <= 0) throw new Error("invalid component " + component);
-      const kind = component.slice(0, first);
-      if (!["service", "activity", "receiver", "provider"].includes(kind)) throw new Error("invalid component " + component);
-      const rest = component.slice(first + 1);
-      const second = rest.indexOf(":");
-      const name = second < 0 ? rest : rest.slice(0, second);
-      if (!name || !/^[\w.$]+$/.test(name)) throw new Error("invalid component " + component);
-      const key = `${kind}:${name}`;
-      const entry = comps.get(key) ?? { kind, name, exported: false, grantUriPermissions: false, actions: [], foregroundTypes: [] };
-      if (second >= 0) {
-        const opts = rest.slice(second + 1);
-        if (!opts) throw new Error("invalid component " + component);
-        for (const pair of opts.split(";")) {
-          const eq = pair.indexOf("=");
-          if (eq <= 0) throw new Error("invalid component " + component);
-          const k = pair.slice(0, eq);
-          const v = pair.slice(eq + 1);
-          if (k === "exported" && (v === "true" || v === "false")) entry.exported = entry.exported || v === "true";
-          else if (k === "authorities" && kind === "provider" && v) entry.authorities = v.replaceAll("@PACKAGE@", app.id);
-          else if (k === "permission" && v) entry.permission = v;
-          else if (k === "process" && /^:?[A-Za-z_]\w*(\.\w+)*$/.test(v) && (!entry.process || entry.process === v)) entry.process = v;
-          else if (k === "backgroundTasks" && kind === "service" && v === "true") entry.backgroundTasks = true;
-          else if (k === "grantUriPermissions" && kind === "provider" && (v === "true" || v === "false")) entry.grantUriPermissions = entry.grantUriPermissions || v === "true";
-          else if (k === "foregroundServiceType" && kind === "service" && /^\w+$/.test(v)) { if (!entry.foregroundTypes.includes(v)) entry.foregroundTypes.push(v); }
-          else if (k === "action" && v) { if (!entry.actions.includes(v)) entry.actions.push(v); }
-          else throw new Error("invalid component " + component);
-        }
-      }
-      if (kind === "provider" && !entry.authorities) throw new Error("provider component requires authorities: " + component);
-      comps.set(key, entry);
-    }
-    for (const c of comps.values()) {
+    for (const c of androidComponents(needs.get("components") ?? [])) {
       let attrs = ' android:name="' + xml(c.name) + '"';
-      if (c.authorities !== undefined) attrs += ' android:authorities="' + xml(c.authorities) + '"';
+      if (c.authorities !== undefined) attrs += ' android:authorities="' + xml(c.authorities.replaceAll("@PACKAGE@", app.id)) + '"';
       if (c.permission !== undefined) attrs += ' android:permission="' + xml(c.permission) + '"';
       if (c.process !== undefined) attrs += ' android:process="' + xml(c.process) + '"';
       attrs += ' android:exported="' + (c.exported ? "true" : "false") + '"';
@@ -317,7 +304,6 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
       if (c.grantUriPermissions) attrs += ' android:grantUriPermissions="true"';
       let body = c.actions.length ? "<intent-filter>" + c.actions.sort().map(a => '<action android:name="' + xml(a) + '"/>').join("") + "</intent-filter>" : "";
       if (c.backgroundTasks) {
-        if (c.permission !== "android.permission.BIND_JOB_SERVICE" || c.process !== ":task") throw new Error("invalid background task service");
         for (const task of tasks) {
           body += `<meta-data android:name="task.${xml(task.id)}" android:value="${task.androidJobId}"/>` +
             `<meta-data android:name="job.${task.androidJobId}" android:value="${xml(task.entry)}"/>`;
@@ -325,64 +311,17 @@ export function bundleFiles(app: AppConfig, os: TargetOs, needs: NativeRequireme
       }
       lines.push("<" + c.kind + attrs + (body ? ">" + body + "</" + c.kind + ">" : "/>"));
     }
+    for (const r of app.android.receivers) {
+      // a program runs once in a process, so each has its own
+      lines.push('<receiver android:name="' + receiverClass(r.entry) + '" android:process=":' + r.entry + '" android:exported="' + String(r.exported) + '"' +
+        (r.permission === undefined ? "" : ' android:permission="' + xml(r.permission) + '"') + ">" +
+        (r.actions.length ? "<intent-filter>" + r.actions.map(a => '<action android:name="' + xml(a) + '"/>').join("") + "</intent-filter>" : "") +
+        [...r.metadata].map(([k, v]) => `<meta-data android:name="${xml(k)}" android:${v.startsWith("@") ? "resource" : "value"}="${xml(v)}"/>`).join("") + "</receiver>");
+    }
     lines.push("</application></manifest>", "");
     files.set("AndroidManifest.xml", lines.join("\n"));
   }
   return files;
-}
-
-function javaType(t: JType): string {
-  if (t.k === "array") return javaType(t.of) + "[]";
-  if (t.k === "class" && /^[\w$]+(\/[\w$]+)*$/.test(t.name)) return t.name.replaceAll("/", ".").replaceAll("$", ".");
-  if (t.k === "prim" && t.d !== "V") return { Z: "boolean", B: "byte", C: "char", S: "short", I: "int", J: "long", F: "float", D: "double" }[t.d];
-  throw new Error("invalid callback argument");
-}
-
-// requires.abstractCallbacks contains JVM owner#method(descriptor)V (class override),
-// owner@method(descriptor)V (interface forwarded method), or owner~method(descriptor)V (interface no-op stub).
-// The host supplies a listener via the same Proxy used for interface callbacks.
-export function callbackSources(callbacks: readonly string[]): Map<string, string> {
-  const groups = new Map<string, { iface: boolean; methods: { signature: string; call: string; spec: string }[]; stubs: string[] }>();
-  for (const spec of callbacks) {
-    const match = /^([\w$/]+)([#@~])([A-Za-z_]\w*)(\(.*\)V)$/.exec(spec);
-    if (!match || !/^[\w$]+(\/[\w$]+)*$/.test(match[1]!)) throw new Error("invalid abstract callback " + spec);
-    const owner = match[1]!;
-    const sep = match[2]!;
-    const method = match[3]!;
-    const args = parseMethodType(match[4]!).params.map((t, i) => javaType(t) + " a" + i);
-    const signature = "void " + method + "(" + args.join(", ") + ")";
-    const group = groups.get(owner) ?? { iface: sep !== "#", methods: [], stubs: [] };
-    if (sep !== "#") group.iface = true;
-    if (sep === "~") group.stubs.push(signature);
-    else group.methods.push({ signature, call: method + "(" + args.map((_, i) => "a" + i).join(", ") + ")", spec });
-    groups.set(owner, group);
-  }
-  const sources = new Map<string, string>();
-  for (const [owner, group] of groups) {
-    const methods = [...group.methods].sort((a, b) => compareLex(a.spec, b.spec)); // the order jvm-weave.ts numbers the listeners in
-    const name = shimClassName(owner);
-    const clause = group.iface ? " implements " : " extends ";
-    const lines = ["package lith.callbacks;", "public final class " + name + clause + owner.replaceAll("/", ".").replaceAll("$", ".") + " {",
-      "  public interface Listener {", ...methods.map(m => "    " + m.signature + ";"), "  }",
-      "  private final Listener listener;", "  public " + name + "(Listener value) { listener = value; }"];
-    if (methods.length > 1) {
-      // one single-method interface per method: a constructor of functions (bindgen projects each as a TS callback)
-      methods.forEach((m, i) => lines.push("  public interface Listener" + i + " {", "    " + m.signature + ";", "  }"));
-      lines.push("  private static final class Fan implements Listener {",
-        ...methods.map((_, i) => "    private final Listener" + i + " f" + i + ";"),
-        "    Fan(" + methods.map((_, i) => "Listener" + i + " f" + i).join(", ") + ") { " + methods.map((_, i) => "this.f" + i + " = f" + i + ";").join(" ") + " }",
-        ...methods.map((m, i) => "    public " + m.signature + " { f" + i + "." + m.call + "; }"), "  }",
-        "  public " + name + "(" + methods.map((_, i) => "Listener" + i + " f" + i).join(", ") + ") { listener = new Fan(" + methods.map((_, i) => "f" + i).join(", ") + "); }");
-    }
-    for (const { signature, call } of methods) {
-      lines.push("  @Override public " + signature + " { listener." + call + "; }");
-    }
-    for (const signature of group.stubs.sort()) {
-      lines.push("  @Override public " + signature + " {}");
-    }
-    sources.set(name, [...lines, "}", ""].join("\n"));
-  }
-  return sources;
 }
 
 /**
@@ -421,26 +360,4 @@ export function androidJar(host: DriverHost, api: number): string {
   const jar = host.join(host.env("ANDROID_HOME") ?? "", "platforms", `android-${api}`, "android.jar");
   if (!host.exists(jar)) throw new Error(`needs android.jar of android-${api} (ANDROID_HOME): ${jar}`);
   return jar;
-}
-
-/** Compiled against API 29, the baseline the callbacks were bound against. */
-export async function weaveCallbacks(host: DriverHost, dir: string, callbacks: readonly string[], hostDex: string): Promise<void> {
-  if (!callbacks.length) return;
-  const jar = androidJar(host, ANDROID_API);
-  const sources = callbackSources(callbacks);
-  const java: string[] = [];
-  const classes: string[] = [];
-  host.mkdirp(dir);
-  for (const [name, source] of sources) {
-    const file = host.join(dir, name + ".java");
-    host.writeFile(file, source);
-    java.push(file);
-    const extra = (source.match(/public interface Listener\d+ /g) ?? []).map((_, i) => `$Listener${i}.class`);
-    for (const suffix of [".class", "$Listener.class", ...extra, ...(extra.length > 0 ? ["$Fan.class"] : [])]) classes.push(host.join(dir, "lith", "callbacks", name + suffix));
-  }
-  const compile = await host.runTool(jdkTool(host, "javac"), ["--release", "8", "-proc:none", "-classpath", jar, "-d", dir, ...java]);
-  if (compile.status !== 0) throw new Error("javac: " + compile.stderr);
-  const [d8, ...pre] = sdkTool(host, "D8", "d8");
-  const merged = await host.runTool(d8!, [...pre, "--min-api", String(ANDROID_API), "--lib", jar, "--output", dir, hostDex, ...classes]);
-  if (merged.status !== 0 || !host.exists(host.join(dir, "classes.dex"))) throw new Error("d8: " + merged.stderr);
 }

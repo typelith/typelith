@@ -5,12 +5,11 @@
 //   GetTempPathW()\<name>, <name> = the package family name or the executable's name. Not created here.
 // - openUrl(): ShellExecuteW("open") of an absolute URL; false when no handler is registered for its scheme. Which
 //   URLs are refused: ./open-url.ts (a file or a bare path could start a program; use revealFile).
-// - autostartStatus() / setAutostart(): HKCU\Software\Microsoft\Windows\CurrentVersion\Run, value <name> =
+// - autostart.get() / autostart.set(): HKCU\Software\Microsoft\Windows\CurrentVersion\Run, value <name> =
 //   "<exe>" args…; a value the user turned off in Task Manager / Settings (StartupApproved\Run, first byte odd) is
-//   "disabled", and setAutostart(true) never overrides that choice.
+//   disabled, and autostart.set(true) is SYSTEM_POLICY: it never overrides that choice.
 // - openSettings(): desktop has no per-app settings page: UNSUPPORTED_OS.
-// Single instance, alert / confirm, revealFile and locale are in ./windows-extra.ts; so are the NOT_IMPLEMENTED errors of
-// what is not written here (setBadge, requestReview, the deepLinks and openItems cursors).
+// Single instance, launches, revealFile, locale and setBadge are in ./windows-extra.ts; alert/confirm are in ./dialog/windows.ts.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
 import { executableName, fromWide, lastError, readWide, readPointer, wide } from "@typelith/bindgen-windows/win32";
@@ -20,16 +19,12 @@ import {
 } from "../gen/windows.gen.js";
 import { checkUrl } from "./open-url.js";
 import {
-  alert, beginCompletion, confirm, deepLinks, locale, makeSingleInstance, openItems, requestReview, revealFile,
-  setBadge, watchLocale,
+  launches, locale, makeSingleInstance, revealFile, setBadge, watchLocale,
 } from "./windows-extra.js";
 
-export {
-  alert, beginCompletion, confirm, deepLinks, locale, openItems, requestReview, revealFile,
-  setBadge, watchLocale,
-};
+export { launches, locale, revealFile, setBadge, watchLocale };
 
-export const acquireSingleInstance: typeof Contract.acquireSingleInstance = makeSingleInstance(appName);
+export const singleInstance: typeof Contract.singleInstance = makeSingleInstance(appName);
 
 const HKEY_CURRENT_USER = 0x80000001n;
 const RUN = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -127,30 +122,31 @@ function quote(arg: string): string {
   return /[\s"]/.test(arg) || arg === "" ? "\"" + arg.replace(/(\\*)"/g, "$1$1\\\"").replace(/(\\+)$/, "$1$1") + "\"" : arg;
 }
 
-function status(): Contract.AutostartStatus {
+function enabled(): boolean {
   const name = appName();
-  if (regValue(RUN, name, RRF_RT_REG_SZ) === null) return "disabled";
+  if (regValue(RUN, name, RRF_RT_REG_SZ) === null) return false;
   const approved = regValue(APPROVED, name, RRF_RT_REG_BINARY);
   // StartupApproved: 02 / 06 … enabled, 03 / 07 … turned off by the user; absent means enabled.
-  return approved !== null && approved.length > 0 && (approved[0]! & 1) === 1 ? "disabled" : "enabled";
+  return !(approved !== null && approved.length > 0 && (approved[0]! & 1) === 1);
 }
 
-export const autostartStatus: typeof Contract.autostartStatus = async () => status();
-
-export const setAutostart: typeof Contract.setAutostart = async (enabled, opts) => {
-  const name = appName();
-  if (enabled) {
-    // The executable is always quoted (an unquoted path with spaces would let Windows try its prefixes as programs).
-    const command = ["\"" + exePath() + "\"", ...(opts?.args ?? []).map(quote)].join(" ");
-    if (command.length > 260) throw new PlatformError("UNSUPPORTED_OPTION", "setAutostart: Windows runs no command longer than 260 characters from the Run key");
-    const value = wide(command);
-    const result = RegSetKeyValueW(HKEY_CURRENT_USER, wide(RUN), wide(name), REG_SZ, value, value.length);
-    if (result !== ERROR_SUCCESS) throw new PlatformError("INTERNAL", new Error("RegSetKeyValueW failed: error " + String(result)));
-  } else {
-    const result = RegDeleteKeyValueW(HKEY_CURRENT_USER, wide(RUN), wide(name));
-    if (result !== ERROR_SUCCESS && result !== ERROR_FILE_NOT_FOUND) {
-      throw new PlatformError("INTERNAL", new Error("RegDeleteKeyValueW failed: error " + String(result)));
+export const autostart: Contract.Autostart = {
+  async get() { return enabled(); },
+  async set(on, opts) {
+    const name = appName();
+    if (on) {
+      // The executable is always quoted (an unquoted path with spaces would let Windows try its prefixes as programs).
+      const command = ["\"" + exePath() + "\"", ...(opts?.args ?? []).map(quote)].join(" ");
+      if (command.length > 260) throw new PlatformError("UNSUPPORTED_OPTION", "autostart.set: Windows runs no command longer than 260 characters from the Run key");
+      const value = wide(command);
+      const result = RegSetKeyValueW(HKEY_CURRENT_USER, wide(RUN), wide(name), REG_SZ, value, value.length);
+      if (result !== ERROR_SUCCESS) throw new PlatformError("INTERNAL", new Error("RegSetKeyValueW failed: error " + String(result)));
+      if (!enabled()) throw new PlatformError("SYSTEM_POLICY", "the user turned the autostart of this application off");
+    } else {
+      const result = RegDeleteKeyValueW(HKEY_CURRENT_USER, wide(RUN), wide(name));
+      if (result !== ERROR_SUCCESS && result !== ERROR_FILE_NOT_FOUND) {
+        throw new PlatformError("INTERNAL", new Error("RegDeleteKeyValueW failed: error " + String(result)));
+      }
     }
-  }
-  return status();
+  },
 };

@@ -1,4 +1,4 @@
-// The package-owned Swift module of packages/bindgen-darwin/test/roundtrip.test.mjs: one of each shape that crosses.
+// The package-owned Swift module of packages/compiler/test/e2e-bindgen-swift.test.mjs: one of each shape that crosses.
 import Foundation
 
 public final class Thing {
@@ -45,3 +45,38 @@ public struct Ticks: AsyncSequence {
 }
 public func ticks() -> Ticks { Ticks() }
 @MainActor public func onMain() -> Int32 { Thread.isMainThread ? 1 : 0 }
+
+public func words(_ n: Int) -> AsyncStream<Int> {
+  AsyncStream { all in for i in 0..<n { all.yield(i) }; all.finish() }
+}
+public enum Level { case low, middle, high }
+public struct Limits {
+  public let least: Int
+  public let most: Int
+  public init(least: Int, most: Int) { self.least = least; self.most = most }
+}
+public enum Shape { case circle(radius: Double), box(Limits), named(String, at: Level), nothing }
+public enum Trouble: Error { case lost, broken(Level, why: String), below(URLError) }
+public func next(_ level: Level) -> Level { level == .low ? .middle : .low }
+public func area(_ shape: Shape) -> String {
+  switch shape {
+  case .circle(let r): return "r\(r)"
+  case .box(let l): return "b\(l.most - l.least)"
+  case .named(let n, let at): return "\(n)@\(at)"
+  case .nothing: return "-"
+  }
+}
+public func unit(_ name: String) -> Shape? { name == "box" ? .box(Limits(least: 0, most: 1)) : nil }
+public func tighten(_ l: Limits) -> Limits { Limits(least: l.least + 1, most: l.most) }
+public func half(_ n: Int32?) -> Int32? { n.flatMap { $0 % 2 == 0 ? $0 / 2 : nil } }
+public func table(_ all: [String: Double?]) -> [String: [Double]?] { all.mapValues { $0.map { [$0, $0] } } }
+public func sizes(_ all: [Int?]) -> [Bool] { all.map { $0 != nil } }
+public func lateRefusal(_ which: Int32) async throws {
+  switch which {
+  case 0: throw Trouble.lost
+  case 1: throw Trouble.broken(.high, why: "rust")
+  default: throw Trouble.below(URLError(.timedOut))
+  }
+}
+public func overload(_ url: URL) -> String { url.absoluteString }
+@available(macOS 99.0, *) public func onlyLater() {}

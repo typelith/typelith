@@ -35,34 +35,63 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 
 async function cameraHost(owner) {
   const state = { owner, calls: [], closed: [], matches: new Map(), remotes: 0 };
+  const bus = `export const sessionBus = async () => ({
+    uniqueName: ":1.42", closed: false,
+    object(_service, path) {
+      return {
+        interface() {
+          return {
+            signal(_member, _sig, opts) {
+              const queued = []; let wait; let done = false;
+              const end = () => { if (done) return; done = true; state.matches.delete(path); state.onUnmatch?.(); wait?.resolve({ done: true, value: undefined }); wait = undefined; };
+              if (opts?.signal?.aborted) end();
+              else opts?.signal?.addEventListener("abort", end, { once: true });
+              state.matches.set(path, (code, results) => {
+                if (done) return;
+                const v = [code, results];
+                if (wait) { const r = wait; wait = undefined; r.resolve({ done: false, value: v }); } else queued.push(v);
+              });
+              return {
+                async next() { if (queued.length) return { done: false, value: queued.shift() }; if (done) return { done: true, value: undefined }; wait = Promise.withResolvers(); return wait.promise; },
+                async return() { end(); return { done: true, value: undefined }; },
+                [Symbol.dispose]() { end(); },
+                [Symbol.asyncIterator]() { return this; },
+              };
+            },
+            method(_member, def) {
+              state.closeMember = def;
+              return async () => { state.closed.push(path); };
+            },
+          };
+        },
+      };
+    },
+  });`;
+  const transportUrl = new URL("../../bindgen-runtime/src/transport.ts", import.meta.url).href;
   const host = await importWithStubs(new URL("../src/host/linux.ts", import.meta.url), {
-    "@lapisui/core/window-runtime": "export const currentLifecycle = () => state.owner;",
-    "@typelith/bindgen-dbus": `
-      export const fds = {}, dbusErrorName = error => error.dbus ?? null, dbusServiceAbsent = () => false, platformCode = () => null;
-      export class DBusTransport {
-        constructor(table) { state.closeMember = table["camera:Request.dbusClose"]; }
-        uniqueName() { return ":1.42"; }
+    "@lapisui/core/window-runtime": "export const windowClosing = () => state.owner?.mounted ? state.owner.closing : undefined;",
+    "@typelith/bindgen-dbus/bus": bus,
+    "@typelith/bindgen-dbus/portal": true,
+    "./bus.js": bus,
+    "@typelith/bindgen-dbus/errors": `
+      import { PlatformError } from ${JSON.stringify(transportUrl)};
+      export const dbusErrorName = error => error?.dbus ?? (error?.name?.includes(".") ? error.name : null);
+      export function busError(error, names) {
+        if (error instanceof PlatformError) return error;
+        const n = dbusErrorName(error);
+        if (n !== null && names?.[n] !== undefined) return new PlatformError(names[n], error);
+        return new PlatformError("INTERNAL", error);
       }`,
     "../gen/linux.gen.js": `
-      export function installTransport() {}
-      export const Camera = { proxy() {
-        state.calls.push("portal");
-        return {
-          async getIsCameraPresent() { if (state.present) throw state.present; return true; },
-          async accessCamera(options) {
-            state.path = "/org/freedesktop/portal/desktop/request/1_42/" + options.get("handle_token").value;
-            return state.path;
-          },
-          async openPipeWireRemote() { state.remotes++; return 37; }
-        };
-      } };
-      export const Request = { proxy: (bus, name, path) => ({
-        async onResponse(answer) {
-          state.matches.set(path, answer);
-          return { async close() { state.matches.delete(path); state.onUnmatch?.(); } };
-        },
-        async dbusClose() { state.closed.push(path); }
-      }) };`,
+      export class Camera {
+        constructor() { state.calls.push("portal"); }
+        async getIsCameraPresent() { if (state.present) throw state.present; return true; }
+        async accessCamera(options) {
+          state.path = "/org/freedesktop/portal/desktop/request/1_42/" + options.get("handle_token").get("s");
+          return state.path;
+        }
+        async openPipeWireRemote() { state.remotes++; return 37; }
+      }`,
   }, state);
   return { host, state };
 }
@@ -76,7 +105,8 @@ test("N-07 unsupported texture import must not prompt for a camera grant", async
 test("a portal without the Camera interface is an unsupported system", async () => {
   const { host, state } = await cameraHost();
   state.present = Object.assign(new Error("No such interface"), { dbus: "org.freedesktop.DBus.Error.InvalidArgs" });
-  await assert.rejects(host.getPermission(), { code: "UNSUPPORTED_OS" });
+  await assert.rejects(host.permission.get(), { code: "UNSUPPORTED_OS" });
+  await assert.rejects(host.permission.request(), { code: "UNSUPPORTED_OS" });
   await assert.rejects(host.openRemote(), { code: "UNSUPPORTED_OS" });
 });
 

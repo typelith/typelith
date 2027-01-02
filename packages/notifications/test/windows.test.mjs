@@ -19,6 +19,9 @@ $name = [IO.Path]::GetFileNameWithoutExtension($exe)
 $programs = [Environment]::GetFolderPath('Programs')
 $lnk = Join-Path $programs ($name + '.lnk')
 if (Test-Path $lnk) { Remove-Item -Force $lnk }
+foreach ($i in 1..5) { & $exe threads }
+"truth-lnk-alone " + (@(Get-ChildItem $programs -Filter ($name + '.lnk*')).Count -eq 1)
+Remove-Item -Force $lnk
 $title = 'LithToast-' + [guid]::NewGuid().ToString('N').Substring(0, 6)
 & $exe $title 'Body from the test' '800'
 "truth-lnk-exists " + (Test-Path $lnk)
@@ -64,6 +67,7 @@ for (const mode of ["dev", "release"]) {
     const r = session.run(`$exe = '${exe}'\n` + PS, 120);
     assert.equal(r.status, 0, r.stdout);
     const lines = r.stdout.trim().split("\n").map(l => l.trimEnd());
+    assert.deepEqual(lines.splice(0, 6), [...Array(5).fill("registered"), "truth-lnk-alone True"]);
     assert.match(lines[0] ?? "", /^permission (granted|denied) (granted|denied)$/, r.stdout);
     assert.ok(lines.includes("shown"), r.stdout);
     assert.ok(lines.includes("cancelled"), r.stdout);
@@ -75,58 +79,125 @@ for (const mode of ["dev", "release"]) {
   });
 }
 
+const WINRT_STUB = `
+  class WinrtError extends Error { constructor(hresult, message = "") { super(message); this.hresult = hresult >>> 0; } }
+  state.WinrtError = WinrtError;
+  export const winrt = { WinrtError };`;
+
 test("a toast activation reaches the feed with its action and the typed reply", async () => {
   const state = { toasts: [] };
   const { interactions, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "@typelith/bindgen-windows": "export const winrtTransport = () => ({});",
-    "../gen/windows-winrt.winrt.gen.js": "export {};",
+    "lith:ffi": WINRT_STUB,
+    "@typelith/bindgen-windows/errors": true,
     "./icon-file.js": "export const iconUrl = undefined;",
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: true });",
     "../gen/windows-winrt.gen.js": `
-      const none = async () => {};
-      export const installTransport = () => {};
-      export const ToastNotificationManager = { createToastNotifier: () => ({ show(toast) { state.toasts.push(toast); }, close: none }) };
-      export const XmlDocument = { create: () => ({ loadXml(xml) { this.xml = xml; }, close: none }) };
-      export const ToastNotification = { createToastNotification: () => ({
-        setTag() {}, setGroup() {}, onActivated(handler) { this.activate = handler; return 1; }, onDismissed: () => 2, onFailed: () => 3,
-        offActivated() {}, offDismissed() {}, offFailed() {}, close: none,
+      const disp = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() { this.close(); } });
+      export const NotificationSetting = { Enabled: 0 };
+      export const ToastDismissalReason = { UserCanceled: 0, ApplicationHidden: 1, TimedOut: 2 };
+      export class ToastActivatedEventArgs {
+        constructor(raw) { this.arguments_ = raw.arguments_; this.userInput = raw.userInput; }
+        close() {} [Symbol.dispose]() {}
+      }
+      export const ToastDismissedEventArgs = { $of: x => x };
+      export const ToastNotificationManager = { createToastNotifier: () => disp({ show(toast) { state.toasts.push(toast); } }) };
+      export const XmlDocument = { create: () => disp({ loadXml(xml) { this.xml = xml; } }) };
+      export const ToastNotification = { createToastNotification: () => disp({
+        tag: "", group: "", suppressPopup: false,
+        onActivated(handler) { this.activate = handler; return disp(); },
+        onDismissed: () => disp(),
+        onFailed: () => disp(),
       }) };`,
   }, state);
-  const feed = await interactions(), next = feed[Symbol.asyncIterator]();
+  const stop = new AbortController();
+  const feed = interactions({ signal: stop.signal }), next = feed[Symbol.asyncIterator]();
   const activate = async (command, input) => {
     let closedInput = 0;
-    const map = new Map(input);
-    map.close = async () => { closedInput++; };
+    const boxed = new Map(input.map(([k, v]) => [k, { as: () => v, close() {} }]));
+    const valueSet = { as: () => boxed, close() { closedInput++; }, [Symbol.dispose]() { this.close(); } };
     await show({ id: "n1", title: "t", actions: [{ id: "answer", title: "Answer", replyPlaceholder: "say" }, { id: "mute", title: "Mute" }] });
-    await state.toasts.at(-1).activate({ async close() {} }, { getArguments: () => command, getUserInput: () => map, async close() {} });
+    state.toasts.at(-1).activate(
+      { close() {} },
+      { as: () => ({ arguments_: command, userInput: valueSet }), close() {}, [Symbol.dispose]() {} },
+    );
     if (command === "action:answer") assert.equal(closedInput, 1, "ValueSet handle closed in finally");
-    const { notificationId, actionId, reply } = (await next.next()).value;
-    return [notificationId, actionId, reply];
+    const item = (await next.next()).value;
+    await item.finish();
+    return [item.notificationId, item.actionId, item.reply];
   };
   assert.deepEqual(await activate("action:answer", [["reply_answer", "hello"]]), ["n1", "answer", "hello"]);
   assert.deepEqual(await activate("action:mute", [["reply_answer", "ignored"]]), ["n1", "mute", null]);
   assert.deepEqual(await activate("notice:n1", []), ["n1", null, null], "a click on the body");
+  stop.abort();
+  assert.equal((await next.next()).done, true);
+});
+
+test("clicks while nobody subscribes to interactions() are not retained for later feeds", async () => {
+  const state = { toasts: [], clicks: 0 };
+  const { interactions, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
+    "lith:ffi": WINRT_STUB,
+    "@typelith/bindgen-windows/errors": true,
+    "./icon-file.js": "export const iconUrl = undefined;",
+    "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: true });",
+    "./click.js": "export const clicked = () => { state.clicks++; }, hasWindow = () => true, manual = new Set(), watchWindow = () => {};",
+    "../gen/windows-winrt.gen.js": `
+      const disp = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() { this.close(); } });
+      export const NotificationSetting = { Enabled: 0 };
+      export const ToastDismissalReason = { UserCanceled: 0, ApplicationHidden: 1, TimedOut: 2 };
+      export class ToastActivatedEventArgs {
+        constructor(raw) { this.arguments_ = raw.arguments_; this.userInput = raw.userInput; }
+        close() {} [Symbol.dispose]() {}
+      }
+      export const ToastDismissedEventArgs = { $of: x => x };
+      export const ToastNotificationManager = { createToastNotifier: () => disp({ show(toast) { state.toasts.push(toast); } }) };
+      export const XmlDocument = { create: () => disp({ loadXml(xml) { this.xml = xml; } }) };
+      export const ToastNotification = { createToastNotification: () => disp({
+        tag: "", group: "", suppressPopup: false,
+        onActivated(handler) { this.activate = handler; return disp(); },
+        onDismissed: () => disp(),
+        onFailed: () => disp(),
+      }) };`,
+  }, state);
+  const click = id => state.toasts.at(-1).activate(
+    { close() {} },
+    { as: () => ({ arguments_: "notice:" + id, userInput: null }), close() {}, [Symbol.dispose]() {} },
+  );
+  for (let i = 0; i < 5; i++) {
+    await show({ id: "unsubscribed-" + i, title: "t" });
+    click("unsubscribed-" + i);
+  }
+  assert.equal(state.clicks, 5);
+  const feed = interactions();
+  await show({ id: "live", title: "t" });
+  click("live");
+  const first = (await feed[Symbol.asyncIterator]().next()).value;
+  assert.equal(first.notificationId, "live");
   await feed.close();
 });
 
 test("an id names one toast in every channel, cancel removes it, and the icon goes into the toast", async () => {
   const state = { calls: [], xml: [], packaged: false, missing: false };
   const { cancel, canRequireAuthentication, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "@typelith/bindgen-windows": "export const winrtTransport = () => ({});",
-    "../gen/windows-winrt.winrt.gen.js": "export {};",
+    "lith:ffi": WINRT_STUB,
+    "@typelith/bindgen-windows/errors": true,
     "./icon-file.js": `export const iconUrl = async icon => "file:///C:/a&b/" + icon.name;`,
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: state.packaged, aumid: 'Typelith.app' });",
     "../gen/windows-winrt.gen.js": `
-      const none = async () => {};
-      const remove = (...args) => { state.calls.push(["remove", ...args]); if (state.missing) throw new Error("HRESULT 0x80070490"); };
-      export const installTransport = () => {};
+      const disp = (extra = {}) => Object.assign(extra, { close() {}, [Symbol.dispose]() { this.close(); } });
+      const remove = (...args) => { state.calls.push(["remove", ...args]); if (state.missing) throw new state.WinrtError(0x80070490, "not found"); };
+      export const NotificationSetting = { Enabled: 0 };
+      export const ToastDismissalReason = { UserCanceled: 0, ApplicationHidden: 1, TimedOut: 2 };
+      export class ToastActivatedEventArgs {}
+      export const ToastDismissedEventArgs = { $of: x => x };
       export const ToastNotificationManager = {
-        createToastNotifierWithId: () => ({ show() {}, close: none }),
-        getHistory: () => ({ removeGroupedTag: remove, removeGroupedTagWithId: remove, close: none }),
+        createToastNotifierWithId: () => disp({ show() {} }),
+        get history() { return disp({ removeGroupedTag: remove, removeGroupedTagWithId: remove }); },
       };
-      export const XmlDocument = { create: () => ({ loadXml(xml) { state.xml.push(xml); }, close: none }) };
-      export const ToastNotification = { createToastNotification: () => ({
-        setTag(tag) { state.calls.push(["tag", tag]); }, setGroup(group) { state.calls.push(["group", group]); }, setSuppressPopup(quiet) { state.calls.push(["quiet", quiet]); }, close: none,
+      export const XmlDocument = { create: () => disp({ loadXml(xml) { state.xml.push(xml); } }) };
+      export const ToastNotification = { createToastNotification: () => disp({
+        set tag(tag) { state.calls.push(["tag", tag]); },
+        set group(group) { state.calls.push(["group", group]); },
+        set suppressPopup(quiet) { state.calls.push(["quiet", quiet]); },
       }) };`,
   }, state);
   await show({ id: "n1", title: "t", channelId: "news", icon });
@@ -175,27 +246,34 @@ test("an id names one toast in every channel, cancel removes it, and the icon go
 test("a character XML cannot hold is left out, and a toast the user dismissed shows again", async () => {
   const state = { xml: [], quiet: [], toasts: [] };
   const { interactions, show } = await importWithStubs(new URL("../src/host/windows.ts", import.meta.url), {
-    "@typelith/bindgen-windows": "export const winrtTransport = () => ({});",
-    "../gen/windows-winrt.winrt.gen.js": "export {};",
+    "lith:ffi": WINRT_STUB,
+    "@typelith/bindgen-windows/errors": true,
     "./icon-file.js": "export const iconUrl = undefined;",
     "./windows-aumid.js": "export const ensureAumid = () => ({ packaged: true });",
     "../gen/windows-winrt.gen.js": `
-      const none = async () => {};
-      export const installTransport = () => {};
-      export const ToastNotificationManager = { createToastNotifier: () => ({ show() {}, close: none }) };
-      export const XmlDocument = { create: () => ({ loadXml(xml) { state.xml.push(xml); }, close: none }) };
-      export const ToastNotification = { createToastNotification: () => { const toast = {
-        setTag() {}, setGroup() {}, setSuppressPopup() { state.quiet.push(state.toasts.length); }, onActivated: () => 1, onDismissed(handler) { this.dismiss = handler; return 2; }, onFailed: () => 3,
-        offActivated() {}, offDismissed() {}, offFailed() {}, close: none }; state.toasts.push(toast); return toast; } };`,
+      const disp = (extra = {}) => Object.assign(extra, { close() {}, [Symbol.dispose]() { this.close(); } });
+      export const NotificationSetting = { Enabled: 0 };
+      export const ToastDismissalReason = { UserCanceled: 0, ApplicationHidden: 1, TimedOut: 2 };
+      export class ToastActivatedEventArgs {}
+      export const ToastDismissedEventArgs = { $of: x => x };
+      export const ToastNotificationManager = { createToastNotifier: () => disp({ show() {} }) };
+      export const XmlDocument = { create: () => disp({ loadXml(xml) { state.xml.push(xml); } }) };
+      export const ToastNotification = { createToastNotification: () => { const toast = disp({
+        tag: "", group: "",
+        set suppressPopup(_v) { state.quiet.push(state.toasts.length); },
+        onActivated: () => disp(),
+        onDismissed(handler) { this.dismiss = handler; return disp(); },
+        onFailed: () => disp(),
+      }); state.toasts.push(toast); return toast; } };`,
   }, state);
-  const feed = await interactions();
+  const feed = interactions();
   const notice = { id: "p", title: "a\u0001b\ufffe\n\u{1F600}", progress: 0.5 };
-  const dismiss = kind => state.toasts.at(-1).dismiss({ async close() {} }, { getReason: () => ({ kind }), async close() {} });
+  const dismiss = reason => state.toasts.at(-1).dismiss({ close() {} }, { reason, close() {}, [Symbol.dispose]() {} });
   await show(notice);
   assert.match(state.xml[0], /<text>ab\n\u{1F600}<\/text>/u);
-  dismiss("timedOut"); // it went to the notification centre
+  dismiss(2); // TimedOut: it went to the notification centre
   await show(notice);
-  dismiss("userCanceled");
+  dismiss(0); // UserCanceled
   await show(notice);
   assert.deepEqual(state.quiet, [2], "only the update of a toast that is still there makes no sound");
   await feed.close();
@@ -203,28 +281,32 @@ test("a character XML cannot hold is left out, and a toast the user dismissed sh
 
 test("a Start menu shortcut that is another program's is left as it is", async () => {
   for (const [target, saved] of [[null, "app"], ["C:\\bin\\app.exe", "app"], ["c:\\BIN\\app.exe", "app"], ["D:\\other\\app.exe", "app (Typelith.app)"]]) {
-    const state = { target, saved: [], paths: [] };
+    const state = { target, saved: [] };
     const { ensureAumid } = await importWithStubs(new URL("../src/host/windows-aumid.ts", import.meta.url), {
       "lith:fs": "export const existsSync = () => state.target !== null;",
-      // every COM pointer reads as 1; the slot read last says which method is meant
-      "lith:ffi": `
-        let slot = 0;
-        export const toBuffer = address => { if (address > 1n) slot = Number(address - 1n) / 8; const b = new Uint8Array(8); b[0] = 1; return b; };
-        export const fromPointer = () => { const at = slot; return (...args) => {
-          if (at === 0) { args[2][0] = 1; return 0; }
-          if (at === 3) { state.paths.push(args[1]); }
-          if (at === 6 && args.length === 3 && typeof args[1] === "string") state.saved.push(args[1]);
-          return 0; }; };`,
+      "@typelith/bindgen-windows/errors": `export const windowsError = error => error;`,
       "@typelith/bindgen-windows/win32": `
-        export const wide = text => text, executableName = () => "app", lastError = () => 0, guid = () => new Uint8Array(16), writePointer = () => {}, writeU32 = () => {};
-        export const NativeBlock = { of: () => ({ free() {} }) }, readPointer = b => BigInt(b[0]), readWide = () => "C:\\\\Programs";
-        export const fromWide = (b, length) => length === undefined ? state.target : "C:\\\\bin\\\\app.exe";`,
+        export const wide = text => text, executableName = () => "app", lastError = () => 0;
+        export const readPointer = b => BigInt(b[0]), readWide = () => "C:\\\\Programs";
+        export const fromWide = () => "C:\\\\bin\\\\app.exe";`,
       "../gen/windows.gen.js": `
-        export const CoCreateInstance = (c, o, x, i, out) => { out[0] = 1; return 0; }, CoInitializeEx = () => 0, CoTaskMemFree = () => {}, CoUninitialize = () => {}, FOLDERID_Programs = 0;
+        export const CoTaskMemFree = () => {}, FOLDERID_Programs = 0;
         export const GetCurrentPackageFamilyName = () => 15700, SHGetKnownFolderPath = () => 0, SetCurrentProcessExplicitAppUserModelID = () => 0;
-        export const GetModuleFileNameW = (m, buffer) => 15;`,
+        export const GetModuleFileNameW = () => 15;
+        export const CreateMutexW = () => 3n, WaitForSingleObject = mutex => { state.held = mutex; return 0; };
+        export const ReleaseMutex = mutex => { if (state.held === mutex) state.held = 0n; }, CloseHandle = () => {};`,
+      "../gen/windows-com.gen.js": `
+        const disp = (extra = {}) => ({ ...extra, close() {}, [Symbol.dispose]() {} });
+        export const STGM = { STGM_READWRITE: 2 };
+        export const ShellLink = { create: () => disp({
+          getPath(buf) { for (let i = 0; i < state.target.length; i++) buf[i] = state.target.charCodeAt(i); buf[state.target.length] = 0; return 0; },
+          setPath() {},
+        }) };
+        export const IPersistFile = { from: () => disp({ load() {}, save(path) { state.saved.push([path, state.held]); } }) };
+        export const IPropertyStore = { from: () => disp({ setValue() {}, commit() {} }) };`,
     }, state);
     ensureAumid();
-    assert.deepEqual(state.saved, ["C:\\Programs\\" + saved + ".lnk"], String(target));
+    assert.deepEqual(state.saved, [["C:\\Programs\\" + saved + ".lnk", 3n]], String(target));
+    assert.equal(state.held, 0n);
   }
 });

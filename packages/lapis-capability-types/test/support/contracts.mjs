@@ -42,3 +42,11 @@ export function assertHost(files, pkg, expected, sub = "") {
   assert.deepEqual(matches, [expected, ...taken], dir);
   return dir + expected + ".ts";
 }
+
+/** Calls that an entry refuses where it has nothing behind it: of a function, or of each function of an object such as `permission`. A feed refuses at the first read. */
+export function refusals(member) {
+  return (typeof member === "function" ? [member] : Object.values(member)).map(fn => async () => {
+    const answer = await fn();
+    if (typeof answer?.[Symbol.asyncIterator] === "function") await answer[Symbol.asyncIterator]().next();
+  });
+}

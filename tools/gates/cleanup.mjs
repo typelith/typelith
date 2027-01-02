@@ -17,8 +17,7 @@ const infrastructure = new Set([
 ]);
 
 const queues = new Set([
-  // Keep these three distinct delivery/close contracts.
-  "packages/window/src/host/lifecycle.ts", // multiple pending next() readers
+  // Keep these distinct delivery/close contracts.
   "packages/tray/src/host/windows.ts", // Events fans out to independent subscriber queues
   "packages/app/src/host/windows-extra.ts", // ActivationFeed drains after end and closes the single-instance server
 ]);
@@ -108,7 +107,7 @@ export function checkCleanup(root, files = tracked(root), modules = LITH_NODE_MO
     if (bodies.has(path)) {
       const code = stripRustComments(bodies.get(path), { blankStrings: true });
       if (lockCount(code) > (locks.get(file) ?? 0)) issues["rust-sync"].push(file);
-      if (/^crates\/lith-core\/src\/winrt[/.]/.test(file) && /\bjni\s*::|::\s*jni\b|\buse\s+[^;]*\bjni\b/.test(code))
+      if (/^crates\/lith-core\/src\/com[/.]/.test(file) && /\bjni\s*::|::\s*jni\b|\buse\s+[^;]*\bjni\b/.test(code))
         issues["layer-deps"].push(file);
     } else if (file === "crates/lapis-gpu/Cargo.toml") {
       if (/^\s*(?:["']?lapis-host["']?\s*=|\[.*dependencies\.["']?lapis-host["']?\]|[^#\n]*\bpackage\s*=\s*["']lapis-host["'])/m.test(read()))
@@ -119,7 +118,7 @@ export function checkCleanup(root, files = tracked(root), modules = LITH_NODE_MO
       checkSource(file, read(), issues);
     } else if (posix.basename(file) === "package.json") {
       try {
-        const { lith } = JSON.parse(read());
+        const { lith, exports } = JSON.parse(read());
         if (lith === undefined) continue;
         if (!lith || typeof lith !== "object" || Array.isArray(lith)) throw Error("expected lith object");
         if (lith.i18n !== undefined && (!lith.i18n || typeof lith.i18n !== "object" || Array.isArray(lith.i18n)))
@@ -135,7 +134,7 @@ export function checkCleanup(root, files = tracked(root), modules = LITH_NODE_MO
             if (typeof (entry?.module ?? entry) !== "string") throw Error("invalid transform entry");
           delete driver.macros;
         }
-        parseLithConfig(file, { lith: driver });
+        parseLithConfig(file, { lith: driver, exports });
         if (!missingPolicy(driver.macros?.["@typelith/i18n"]?.missing)) throw Error("invalid @typelith/i18n missing policy");
       } catch (err) { config.push(file + ": " + err.message); }
     }

@@ -28,7 +28,7 @@ test("layer-deps resolves imports and checks Rust boundaries", () => {
     "packages/compiler/src/mir/sub/x.ts": 'import type { X } from "../../fe/assemble/x.ts";',
     "packages/compiler/src/mir/analysis/escape-report.ts": 'import { OBJECT_REST_LANG, x } from "../../fe/assemble/stdlib.ts";',
     "packages/compiler/src/emit/x.ts": 'import("../fe/assemble.ts")',
-    "crates/lith-core/src/winrt/x.rs": "use crate::{foo, jni::Thing};",
+    "crates/lith-core/src/com/x.rs": "use crate::{foo, jni::Thing};",
     "crates/lapis-gpu/Cargo.toml": '[dependencies]\nhost = { package = "lapis-host", path = "../lapis-host" }',
   };
   const issues = plant({ ...files,

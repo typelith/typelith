@@ -17,7 +17,9 @@ use windows_sys::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GdiFlush, GetDC, ReleaseDC,
     SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, SRCCOPY,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    PostMessageW, SetWindowDisplayAffinity, SetWindowTextW, WDA_EXCLUDEFROMCAPTURE, WDA_MONITOR, WDA_NONE, WM_APP,
+};
 
 pub use crate::input::{drain_inputs, push_input, Input, LithPointerSample, Wheel};
 
@@ -30,6 +32,7 @@ mod pump;
 mod touchpad;
 pub(crate) mod uia;
 
+pub use crate::TitleBar;
 pub(crate) use crate::keys::{IN_DOWN, IN_MOVE, IN_UP};
 
 /// T0 → pump requests.
@@ -41,6 +44,12 @@ pub(crate) const WM_LITH_A11Y: u32 = WM_APP + 3;
 pub(crate) const WM_LITH_IME: u32 = WM_APP + 4;
 /// T0 → pump: bring the window to the front (`wParam` 1), or only ask for attention.
 pub(crate) const WM_LITH_ACTIVATE: u32 = WM_APP + 5;
+/// T0/T1 → pump: set window state (`wParam`: 0 normal, 1 maximized, 2 minimized, 3 fullscreen).
+pub(crate) const WM_LITH_STATE: u32 = WM_APP + 6;
+/// T0/T1 → pump: resize client area (`wParam`: width in points, `lParam`: height in points).
+pub(crate) const WM_LITH_RESIZE: u32 = WM_APP + 7;
+/// T0/T1 → pump: custom title bar action (`wParam`: 0 move / double-click zoom, 1 system menu).
+pub(crate) const WM_LITH_TITLEBAR: u32 = WM_APP + 8;
 
 /// What the Vulkan swapchain needs for `VK_KHR_win32_surface`
 /// (`lapis_gpu::RawWindow::Win32`). Valid while the `Window` is open.
@@ -102,6 +111,7 @@ const _: fn() = || {
 
 pub struct Window {
     shared: Arc<Shared>,
+    custom_title_bar: bool,
     last_wake: Mutex<Option<Instant>>,
     staging: Mutex<Option<Dib>>,
     session: Arc<WindowHostEndpoint>,
@@ -115,6 +125,10 @@ pub struct Window {
 impl Window {
     /// Opens a toplevel of `w` x `h` points filled with `clear` (premultiplied RGBA8).
     pub fn open(w: i32, h: i32, clear: u32) -> Result<Self, &'static str> {
+        Self::open_with(w, h, clear, false)
+    }
+    /// Opens a toplevel, with `custom_title_bar` removing the non-client caption before `ShowWindow` while keeping DWM shadow and resize edges.
+    pub fn open_with(w: i32, h: i32, clear: u32, custom_title_bar: bool) -> Result<Self, &'static str> {
         if !(1..=16384).contains(&w) || !(1..=16384).contains(&h) {
             return Err("invalid window size");
         }
@@ -134,7 +148,7 @@ impl Window {
         let (pump_shared, pump_session, pump_router, pump_ime) = (shared.clone(), session.clone(), router.clone(), ime.clone());
         std::thread::Builder::new()
             .name("lith-win32".into())
-            .spawn(move || pump::run(w, h, clear, pump_session, pump_shared, pump_router, pump_ime, ready))
+            .spawn(move || pump::run(w, h, clear, custom_title_bar, pump_session, pump_shared, pump_router, pump_ime, ready))
             .map_err(|_| "cannot start the Win32 event thread")?;
         created.recv().map_err(|_| "the Win32 event thread exited")??;
         let edit = Arc::new(EditHooks::on_window_thread(router, ime.clone()));
@@ -144,6 +158,7 @@ impl Window {
         });
         Ok(Self {
             shared,
+            custom_title_bar,
             last_wake: Mutex::new(None),
             staging: Mutex::new(None),
             session,
@@ -207,6 +222,57 @@ impl Window {
     pub fn activate(&self, action: Option<&str>) -> bool {
         // SAFETY: as in set_cursor.
         self.shared.hwnd().is_some_and(|hwnd| unsafe { PostMessageW(hwnd, WM_LITH_ACTIVATE, action.is_some().into(), 0) } != 0)
+    }
+    pub fn set_title(&self, title: &str) -> bool {
+        let Some(hwnd) = self.shared.hwnd() else { return false };
+        let text = pump::wide(title);
+        // SAFETY: `text` is NUL-terminated and outlives the call; a destroyed handle makes Win32 return 0.
+        unsafe { SetWindowTextW(hwnd, text.as_ptr()) != 0 }
+    }
+    /// Sets the window state (0 normal, 1 maximized, 2 minimized, 3 fullscreen); false once closed.
+    pub fn set_state(&self, state: u8) -> bool {
+        if state > 3 {
+            return false;
+        }
+        // SAFETY: as in set_cursor.
+        self.shared.hwnd().is_some_and(|hwnd| unsafe { PostMessageW(hwnd, WM_LITH_STATE, state.into(), 0) } != 0)
+    }
+    /// Resizes the window's client area to `w` x `h` points; false once closed or out of bounds.
+    pub fn resize(&self, w: i32, h: i32) -> bool {
+        if !(1..=16384).contains(&w) || !(1..=16384).contains(&h) {
+            return false;
+        }
+        // SAFETY: as in set_cursor.
+        self.shared.hwnd().is_some_and(|hwnd| unsafe { PostMessageW(hwnd, WM_LITH_RESIZE, w as usize, h as isize) } != 0)
+    }
+    /// Custom title bar interactions (`Move` / `Menu`); false when the window uses the desktop title bar or is closed.
+    pub fn title_bar(&self, ask: TitleBar) -> bool {
+        if !self.custom_title_bar {
+            return false;
+        }
+        let code = match ask {
+            TitleBar::Move => 0,
+            TitleBar::Menu => 1,
+        };
+        // SAFETY: as in set_cursor.
+        self.shared.hwnd().is_some_and(|hwnd| unsafe { PostMessageW(hwnd, WM_LITH_TITLEBAR, code, 0) } != 0)
+    }
+    /// 0 no window, 1 enforced, 2 limited (`WDA_MONITOR` fallback), 3 Win32 error.
+    pub fn protect_from_capture(&self, on: bool) -> u32 {
+        let Some(hwnd) = self.shared.hwnd() else { return 0 };
+        // SAFETY: `hwnd` belongs to this process; an unsupported or destroyed handle makes Win32 return 0.
+        unsafe {
+            if !on {
+                return if SetWindowDisplayAffinity(hwnd, WDA_NONE) != 0 { 1 } else { 3 };
+            }
+            if SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0 {
+                return 1;
+            }
+            if SetWindowDisplayAffinity(hwnd, WDA_MONITOR) != 0 {
+                return 2;
+            }
+            3
+        }
     }
     /// Copies a premultiplied RGBA8 frame (memory order R, G, B, A) of
     /// `w * h` device pixels to the client area through a DIB section.

@@ -77,7 +77,7 @@ for (const mode of ["dev", "release"]) {
       assert.equal(deleted.gone, true);
 
       const qAfter = shell("content", "query", "--uri", "content://com.android.calendar/events", "--projection", "_id:title:deleted");
-      assert.doesNotMatch(qAfter, /title=Lith Launch Shipped, deleted=0/, "deleteEvent removed event from CalendarProvider");
+      assert.doesNotMatch(qAfter, /title=Lith Launch Shipped, deleted=0/, "remove deleted event from CalendarProvider");
 
       assert.equal(JSON.parse(waitLog(afterPrefix("dialog "), "dialog")), "handed-off");
       // Ground truth in ActivityTaskManager: ACTION_INSERT targeting content://com.android.calendar/events resolved to com.android.calendar

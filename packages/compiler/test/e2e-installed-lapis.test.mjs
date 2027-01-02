@@ -3,7 +3,7 @@
 // place has to be found there.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -88,20 +88,41 @@ test("a program of an installed toolchain stops at a breakpoint", { timeout: 300
   assert.deepEqual([(await child.exit)[0], child.stdout()], [0, "42\n"]);
 });
 
-test("an installed toolchain builds and runs the lapis template outside the checkout", t => {
-  const { app, root, run, lith } = installed(t);
+function lapisProject(t) {
+  const project = installed(t);
+  const { app, run, lith } = project;
   const nodeModules = join(app, "node_modules");
-  for (const name of ["lapis", "lapis-kit", "lapis-primitives"]) install(join(packages, name), nodeModules);
+  for (const name of ["bindgen-runtime", "lapis", "lapis-kit", "lapis-primitives"]) install(join(packages, name), nodeModules);
   const compiler = install(join(packages, "lapis-compiler"), nodeModules);
 
   run(lith, ["init", ".", "--template", "lapis"]);
+  return { ...project, compiler };
+}
+
+test("one Button adds less than 2 MiB to a Text program", t => {
+  const { app, run, lith } = lapisProject(t);
+  const size = (component, pkg) => {
+    writeFileSync(join(app, "src/main.tsx"), `import { Window } from "@lapisui/core";
+import { ${component} } from "@lapisui/${pkg}";
+const win = Window.open(() => <${component}>Hello</${component}>, { width: 480, height: 320 });
+await win.closed;\n`);
+    const output = join(app, "program");
+    run(lith, ["build", "src/main.tsx", "--release", "-o", output]);
+    return statSync(output).size;
+  };
+  const text = size("Text", "core"), button = size("Button", "kit");
+  assert.ok(button - text < 2 * 1024 * 1024, `Text ${text} bytes, Button ${button} bytes`);
+});
+
+test("an installed toolchain builds and runs the lapis template outside the checkout", t => {
+  const { app, root, run, lith, compiler } = lapisProject(t);
   assert.doesNotMatch(run(lith, ["check"]).stderr, /: warning /, "nor a word about the packages it uses");
 
   // the template waits for the user to close the window: close it after the first frame instead
   const main = join(app, "src/main.tsx");
   const template = readFileSync(main, "utf8");
-  assert.ok(template.includes("await app.closed;"), template);
-  writeFileSync(main, template.replace("await app.closed;", 'await app.nextFrame();\napp.close();\nawait app.closed;\nconsole.log("ran", words(), typeof Mono);')
+  assert.ok(template.includes("await win.closed;"), template);
+  writeFileSync(main, template.replace("await win.closed;", 'await win.opened;\nwin.close();\nawait win.closed;\nconsole.log("ran", words(), typeof Mono);')
     + 'import { words } from "./words.js";\nimport { Mono } from "./mono.js";\n');
   writeFileSync(join(app, "src/words.ts"), 'export const words = (): string => "words";\n');
   writeFileSync(join(app, "src/mono.tsx"), 'import { Text } from "@lapisui/core";\nexport const Mono = () => <Text class="font-mono">mono</Text>;\n');

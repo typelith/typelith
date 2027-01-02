@@ -13,11 +13,55 @@ export interface DocumentReader {
   stat(done: DocumentResult): void;
   readAt(offset: bigint, max: number, done: DocumentResult): void;
   release(): void;
-  close(): Promise<void>;
+  close(): void | Promise<void>;
+}
+
+type CallbackHandle<C> = C & { ref(): CallbackHandle<C>; close(): void };
+
+/** A generated `LapisDocument` class over `jni` of `lith:ffi`. */
+export interface FfiDocument<C> {
+  open(done: C | null): void;
+  read(max: number, done: C | null): void;
+  stat(done: C | null): void;
+  readAt(offset: bigint, max: number, done: C | null): void;
+  release(): void;
+  close(): void;
+}
+
+type FfiCallbackFactory<C> = (onResult: (chunk: Uint8Array | null, code: string | null, message: string | null) => void) => CallbackHandle<C>;
+
+/** Adapts a generated `LapisDocument` to `DocumentReader`, releasing each one-shot callback handle when Java answers. */
+export function ffiDocument<C>(doc: FfiDocument<C>, makeCallback: FfiCallbackFactory<C>): DocumentReader {
+  const invoke = (start: (cb: C) => void, done: DocumentResult): void => {
+    const cb = makeCallback((chunk, code, message) => {
+      cb.close();
+      done(chunk ?? undefined, code ?? undefined, message ?? undefined);
+    }).ref();
+    try { start(cb); } catch (error) { cb.close(); throw error; }
+  };
+  return {
+    open: done => invoke(cb => doc.open(cb), done),
+    read: (max, done) => invoke(cb => doc.read(max, cb), done),
+    stat: done => invoke(cb => doc.stat(cb), done),
+    readAt: (offset, max, done) => invoke(cb => doc.readAt(offset, max, cb), done),
+    release: () => doc.release(),
+    close: () => doc.close(),
+  };
+}
+
+/** Waits for one `LapisDocument` callback operation (such as `commit`), closing the callback handle once answered. */
+export function ffiDocumentCall<C>(makeCallback: FfiCallbackFactory<C>, start: (done: C) => void): Promise<Uint8Array | undefined> {
+  return documentCall(done => {
+    const cb = makeCallback((chunk, code, message) => {
+      cb.close();
+      done(chunk ?? undefined, code ?? undefined, message ?? undefined);
+    }).ref();
+    try { start(cb); } catch (error) { cb.close(); throw error; }
+  });
 }
 
 /** Waits for one LapisDocument operation, which runs on a thread of its own. */
-export function documentCall(start: (done: DocumentResult) => void): Promise<Uint8Array | undefined> {
+function documentCall(start: (done: DocumentResult) => void): Promise<Uint8Array | undefined> {
   return new Promise((resolve, reject) => start((chunk, code, message) => {
     if (code === undefined) resolve(chunk);
     else reject(new PlatformError(code === "PERMISSION_DENIED" || code === "USER_CANCELLED" ? code : "INTERNAL", message));
@@ -71,7 +115,7 @@ async function openContentStream(document: DocumentReader, caller?: AbortSignal)
   });
 }
 
-export class ContentUriSource<U extends { close(): Promise<void> }> implements OwnedSource, Lease {
+export class ContentUriSource<U extends { close(): void | Promise<void> }> implements OwnedSource, Lease {
   readonly name: string;
   readonly mimeType: string;
   size: number | null;

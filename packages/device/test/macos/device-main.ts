@@ -1,8 +1,8 @@
-import { keepAwake, PlatformError, powerStatus, watchPower } from "@lapisui/device/power";
-import { networkStatus, watchNetwork, watchDefaultNetwork } from "@lapisui/device/network";
+import { keepAwake, PlatformError, status as powerStatus, watch as watchPower } from "@lapisui/device/power";
+import { status as networkStatus, watch as watchNetwork, watchDefault } from "@lapisui/device/network";
 import { argv, pid } from "lith:process";
 import { dlopen } from "lith:ffi";
-import { count, item, lookup, owned, text, cfString, dictionary, setString, flag, integer, set, setList, yes, copyData, withData, pointer } from "@typelith/bindgen-darwin/cf";
+import { count, item, lookup, owned, text, cfString, dictionary, setString, flag, integer, set, setList, yes, copyData, withData, pointer } from "@lapisui/capability-types/cf";
 import { changes } from "./changes.js";
 
 const { functions: io } = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", {
@@ -95,7 +95,7 @@ async function wake(): Promise<void> {
 async function snapshots(): Promise<void> {
   await using power = watchPower();
   await using network = watchNetwork();
-  await using names = watchDefaultNetwork();
+  await using names = watchDefault();
   const states = power[Symbol.asyncIterator]();
   const paths = network[Symbol.asyncIterator]();
   const primary = names[Symbol.asyncIterator]();

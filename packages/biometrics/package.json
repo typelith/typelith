@@ -5,12 +5,20 @@
   "type": "module",
   "description": "Asks the user for a fingerprint, a face or the like, for Lapis UI programs",
   "files": ["src"],
+  "lith": {
+    "ffi": true,
+    "android": {
+      ".": {
+        "permissions": [
+          "android.permission.USE_BIOMETRIC"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@typelith/bindgen-runtime": "workspace:*",
-    "@typelith/bindgen-darwin": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*",

@@ -49,7 +49,7 @@ test('a body edit legalizes only the changed function and retains the resident c
   scratch.project = fn => { projected.push(fn); return project(fn); };
   const reused = new Set(next.view.initOrder.filter(k => k !== 'demo:main.ts'));
   const plan = image.plan(next, reused, 1, runningImage(before, manifest));
-  assert.equal(plan.restart, undefined);
+  assert.equal(plan.issue, undefined);
   assert.ok(plan.unit);
   assert.equal(projected.length, 1);
   plan.accept();
@@ -59,27 +59,27 @@ test('H2 immutable class rows reject removals and changed member maps, version f
   const hotPlan = planFixture();
   const src = body => `class A { x = 1; ${body} } export function f() { return new A().x; } console.log(f());`;
   const a = src('');
-  assert.equal((await hotPlan(a, a)).restart, undefined);
-  assert.equal((await hotPlan(a, 'export function f() { return 1; } console.log(f());')).restart, "[hot-restart] class 'A' removed");
+  assert.equal((await hotPlan(a, a)).issue, undefined);
+  assert.equal((await hotPlan(a, 'export function f() { return 1; } console.log(f());')).issue.message, "[hot-restart] class 'A' removed");
   const plan = await hotPlan(a, src('y = 2;'));
-  assert.equal(plan.restart, undefined);
+  assert.equal(plan.issue, undefined);
   assert.match(plan.unit.llText, /call i32 @.*lith_hot_register/);
   assert.match(plan.unit.llText, /store ptr @"lith_tyid\.[^"]+\$g1", ptr @"lith_hot_alloc\./);
   assert.match(plan.unit.llText, /call i64 @.*lith_hot_field/);
   assert.equal((await hotPlan(a, src('#y = 2;'))).issue.code, 'fields');
-  assert.equal((await hotPlan(a, src('m() { return 1; }'))).restart, "[hot-restart] class 'A' methods changed");
+  assert.equal((await hotPlan(a, src('m() { return 1; }'))).issue.message, "[hot-restart] class 'A' methods changed");
 });
 
 test('H2 fresh leaf, literal and selector patch without replacing the old hierarchy', async () => {
   const hotPlan = planFixture();
   assert.equal(
     (await hotPlan('export function f() { return 1; } console.log(f());',
-      'class Point { x = 1; } export function f() { return new Point().x; } console.log(f());')).restart,
+      'class Point { x = 1; } export function f() { return new Point().x; } console.log(f());')).issue,
     undefined,
   );
   assert.equal(
     (await hotPlan('export function f() { return 1; } console.log(f());',
-      'export class Point { x = 1; } export function f() { return new Point().x; } console.log(f());')).restart,
+      'export class Point { x = 1; } export function f() { return new Point().x; } console.log(f());')).issue,
     undefined,
   );
   const inheritSrc = (parent) => `class A { x = 1; } class B { x = 2; } class C extends ${parent} {} export function f() { return new C().x; } console.log(f());`;
@@ -87,19 +87,19 @@ test('H2 fresh leaf, literal and selector patch without replacing the old hierar
   assert.equal(inheritance.issue.code, 'inheritance');
   assert.equal(inheritance.issue.moduleKey, 'demo:main.ts');
   assert.notEqual(inheritance.issue.before, inheritance.issue.after);
-  assert.equal(inheritance.restart, "[hot-restart] class 'C' inheritance changed");
+  assert.equal(inheritance.issue.message, "[hot-restart] class 'C' inheritance changed");
   assert.equal(
     (await hotPlan('export function f() { return 1; } console.log(f());',
-      'export function f() { const o = { a: 1, get b() { return 2; } }; return o.a + o.b; } console.log(f());')).restart,
+      'export function f() { const o = { a: 1, get b() { return 2; } }; return o.a + o.b; } console.log(f());')).issue,
     undefined,
   );
   const selSrc = (call) => `class A { m() { return 1; } n() { return 2; } }
     class B extends A { override m() { return 3; } override n() { return 4; } }
     const xs: A[] = [new A(), new B()];
     export function f(i: number) { return xs[i]!.${call}(); } console.log(f(0));`;
-  assert.equal((await hotPlan(selSrc('m'), selSrc('m').replace(']!.m();', ']!.m() + 1;'))).restart, undefined);
+  assert.equal((await hotPlan(selSrc('m'), selSrc('m').replace(']!.m();', ']!.m() + 1;'))).issue, undefined);
   const selector = await hotPlan(selSrc('m'), selSrc('n'));
-  assert.equal(selector.restart, undefined);
+  assert.equal(selector.issue, undefined);
   assert.match(selector.unit.llText, /define .*lith_ds/);
 });
 
@@ -275,7 +275,7 @@ setInterval(() => { const n = value() + c.x; if (n !== last) { last = n; console
     const mod = lowerModuleMir1(fe.hirModules.get('demo:main.ts'), devEmitContext(fe, manifest).view);
     return printBody(mod, mod.funcs.find((f) => f.kind === FK_INIT).body);
   };
-  assert.equal(plan.restart, undefined, `${initOf(before)}\nAFTER\n${initOf(after)}`);
+  assert.equal(plan.issue, undefined, `${initOf(before)}\nAFTER\n${initOf(after)}`);
   assert.match(plan.unit.llText, /lith_patch_apply/);
 });
 
@@ -492,7 +492,7 @@ test('H1 async edit keeps a generation-specific step and closure TypeInfo', asyn
   const source = n => `async function work() { await Promise.resolve(1); return ${n}; }
     export function invoke() { return work(); } console.log(invoke());`;
   const plan = await hotPlan(source(1), source(2));
-  assert.equal(plan.restart, undefined);
+  assert.equal(plan.issue, undefined);
   assert.match(plan.unit.llText, /lith_fslot\.[\da-f]+\$g1/);
   assert.match(plan.unit.llText, /lith_cthunk\.[\da-f]+\.default\$g1/);
   assert.match(plan.unit.llText, /lith_tyid\.[\da-f]+\$g1/);
@@ -504,7 +504,7 @@ test('H4 replays only scalar const writes, preserving unrelated top-level effect
     `const x = ${value}; export function f() { return x; } console.log("${log}");`;
   for (const [a, b] of [['0', '1'], ['true', 'false'], ['"a"', '"b"']]) {
     const plan = await hotPlan(source(a), source(b));
-    assert.equal(plan.restart, undefined);
+    assert.equal(plan.issue, undefined);
     assert.match(plan.unit.llText, /store i64 %scalar\.0/);
     assert.doesNotMatch(plan.unit.llText, /once/);
   }
@@ -539,7 +539,7 @@ test('H4 mixed edits require a default for a missing singleton field', async () 
   const unsafe = await hotPlan(old, source(2, 'required: string; constructor() { this.required = String(42); }'));
   assert.equal(unsafe.issue?.code, 'required_field');
   const safe = await hotPlan(old, source(2, 'extra = 3; constructor() {}'));
-  assert.equal(safe.restart, undefined);
+  assert.equal(safe.issue, undefined);
 });
 
 for (const type of ['{ value: T }', 'T[]', 'Box<T>', '{ next?: NodeOf<T>; value: T }']) {
@@ -613,7 +613,7 @@ async function planBothWays(before, after, edited) {
     if (whole) image.inspectBodies();
     const reused = new Set(old.view.initOrder.filter(k => k !== edited));
     const plan = image.plan(devEmitContext(await program({ ...before, ...after }), manifest), reused, 1, runningImage(fe, manifest));
-    return { restart: plan.restart, code: plan.issue?.code, symbol: plan.issue?.symbol, added: [...plan.added ?? []].sort(),
+    return { message: plan.issue?.message, code: plan.issue?.code, symbol: plan.issue?.symbol, added: [...plan.added ?? []].sort(),
       modules: [...plan.modules ?? []].sort(), text: plan.unit?.llText.split('\n').sort().join('\n') };
   };
   const [read, whole] = [await decide(false), await decide(true)];
@@ -629,9 +629,9 @@ test('a changed field of a class reaches a module that gets its instances throug
     'main.ts': 'import { read } from "./b.js"; console.log(read());',
   };
   const added = await planBothWays(files, { 'a.ts': 'export class A { x: number = 1; y: number = 2; }' }, 'demo:a.ts');
-  assert.equal(added.restart, undefined);
+  assert.equal(added.message, undefined);
   const retyped = await planBothWays(files, { 'a.ts': 'export class A { x: number | string = 1; }' }, 'demo:a.ts');
-  assert.equal(retyped.restart, undefined);
+  assert.equal(retyped.message, undefined);
 });
 
 test('a changed constant or global reaches its readers behind a re-export', async () => {
@@ -643,7 +643,7 @@ test('a changed constant or global reaches its readers behind a re-export', asyn
   });
   const edit = { 'a.ts': 'export const K = 3; export const g = 2;' };
   const inBody = await planBothWays(files('export function read() { return K + g; }'), edit, 'demo:a.ts');
-  assert.equal(inBody.restart, undefined);
+  assert.equal(inBody.message, undefined);
   const inInit = await planBothWays(files('const twice = K * 2; export function read() { return twice + g; }'), edit, 'demo:a.ts');
   assert.equal(inInit.code, 'module_init');
 });

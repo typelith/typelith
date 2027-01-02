@@ -1,5 +1,5 @@
-// E2E program for @lapisui/app deepLinks + openItems (cold-start VIEW, unacked replay, warm onNewIntent VIEW, and SEND openItems).
-import { deepLinks, openItems } from "@lapisui/app";
+// E2E program for @lapisui/app launches() (cold-start VIEW, single-reader SYSTEM_POLICY, warm onNewIntent VIEW, and content:// file streaming).
+import { launches } from "@lapisui/app";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 async function readTextStream(stream: ReadableStream<Uint8Array>): Promise<string> {
@@ -22,40 +22,34 @@ async function readTextStream(stream: ReadableStream<Uint8Array>): Promise<strin
 }
 
 async function main(): Promise<void> {
-  // 1. Read cold-start deepLink without acking, then close feed.
-  const f1 = deepLinks({ consumer: "e2e", start: "pending" });
-  const r1 = await f1[Symbol.asyncIterator]().next();
-  logLine("cold1 " + JSON.stringify(r1.done ? null : r1.value.url));
+  // 1. Read cold-start VIEW launch; verify a concurrent second launches() rejects with SYSTEM_POLICY on first read.
+  const f1 = launches();
+  const dup = launches();
+  let dupCode = "none";
+  try { await dup[Symbol.asyncIterator]().next(); }
+  catch (e) { dupCode = (e as { code?: string }).code ?? String(e); }
+  const it1 = f1[Symbol.asyncIterator]();
+  const r1 = await it1.next();
+  logLine("cold1 " + JSON.stringify(r1.done ? null : r1.value.urls[0] ?? null));
+  logLine("dup " + JSON.stringify(dupCode));
+
+  // 2. Warm-start delivery via onNewIntent while LapisActivity is already running.
+  logLine("ready_warm");
+  const r2 = await it1.next();
+  logLine("warm " + JSON.stringify(r2.done ? null : r2.value.urls[0] ?? null));
   await f1.close();
 
-  // 2. Re-open same consumer: unacked cold-start link must replay; ack it, then wait for warm onNewIntent link.
-  const f2 = deepLinks({ consumer: "e2e", start: "pending" });
-  const it2 = f2[Symbol.asyncIterator]();
-  const r2 = await it2.next();
-  if (!r2.done) {
-    logLine("cold2 " + JSON.stringify(r2.value.url));
-    await r2.value.ack();
-  }
-  logLine("ready_warm");
-  const r3 = await it2.next();
+  // 3. Re-open launches() and receive ACTION_VIEW content:// file and stream its exact bytes.
+  const f2 = launches();
+  logLine("ready_open");
+  const r3 = await f2[Symbol.asyncIterator]().next();
   if (!r3.done) {
-    logLine("warm " + JSON.stringify(r3.value.url));
-    await r3.value.ack();
+    const file = r3.value.files[0];
+    const text = file !== undefined ? await readTextStream(await file.openStream()) : "";
+    logLine("opened " + JSON.stringify({ count: r3.value.files.length, name: file?.name ?? null, mime: file?.mimeType ?? null, text }));
+    for (const f of r3.value.files) await f.close();
   }
   await f2.close();
-
-  // 3. Receive ACTION_SEND content:// file via openItems and stream its exact bytes.
-  const f3 = openItems({ consumer: "e2e" });
-  logLine("ready_open");
-  const r4 = await f3[Symbol.asyncIterator]().next();
-  if (!r4.done) {
-    const file = r4.value.selection.files[0];
-    const text = file !== undefined ? await readTextStream(await file.openStream()) : "";
-    logLine("opened " + JSON.stringify({ count: r4.value.selection.files.length, name: file?.name ?? null, mime: file?.mimeType ?? null, text }));
-    await r4.value.selection.close();
-    await r4.value.ack();
-  }
-  await f3.close();
   logLine("done");
 }
 main().catch((e: unknown) => { logLine("error " + String(e)); });

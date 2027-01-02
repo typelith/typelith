@@ -3,8 +3,6 @@ use parking_lot::Mutex;
 use std::{cell::RefCell, sync::Arc};
 use tokio::sync::oneshot;
 
-mod codec { include!("codec.rs"); }
-pub use codec::*;
 
 impl<T: ValueCodec> ValueCodec for Vec<T> {
     fn encode<'h>(self, scope: &Scope<'h>) -> Result<Managed<'h, Any>> {

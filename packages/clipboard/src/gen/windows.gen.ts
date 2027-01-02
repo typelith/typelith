@@ -23,3 +23,9 @@ export const CF_UNICODETEXT = 13;
 export const CF_DIB = 8;
 export const CF_DIBV5 = 17;
 export const GMEM_MOVEABLE = 2;
+const $native: { platform: string; module: string; kind?: "foreground" | "ui" | "gpu"; "lith:requirements": Record<string, string[]> } = {
+  platform: "windows",
+  module: "win32",
+  "lith:requirements": {
+  },
+};

@@ -18,6 +18,7 @@ import { aliasedClass, isAmbientModule, isStdKey, type ModuleParams, type RawDia
 import { ambientMemberType, declareAlias, declareClass, declareVariance } from "./classes.ts";
 import { declareFunction } from "./functions.ts";
 import { jsonModule } from "./json.ts";
+import { nativeBinding } from "./native.ts";
 import { memberPath } from "./names.ts";
 import { declarePattern } from "./patterns.ts";
 import { declareEnum, statement } from "./statements.ts";
@@ -42,7 +43,7 @@ export function writeModule(c: Checker, file: Node, params: ModuleParams): Write
     if (!isStdKey(params.moduleKey)) declareInterfaces(w); // a check at run time needs the body of an ambient interface like any other
     return w;
   }
-  const all = statements(file);
+  const all = nativeBinding(w, statements(file));
   for (const st of all) w.u.within(st, () => declare(w, st));
   for (const st of all) w.u.within(st, () => declareExports(w, st));
   for (const st of all) for (const id of statement(w, st)) seg.roots.push(id);

@@ -125,7 +125,7 @@ test('only an archive declaring hot enables the dev host table; release strips i
         const mir = lowerModuleMir1(fe.hirModules.get('demo:main.ts'), ctx.view);
         const changed = instantiateModuleDev(ctx.view, mir).filter(i => i.func.kind === FK_NORMAL && !names.includes(sym.fn(i.defKey)));
         const patch = emitReplacementUnit(ctx.view, changed, 1, ctx.rt, ctx.native, new Set(changed.map(i => i.defKey)), s => names.includes(s));
-        assert.equal(patch.constructorIssue, 'demo:main.ts#Cat');
+        assert.deepEqual(patch.classIssue, { code: 'constructor_read', symbol: 'demo:main.ts#Cat' });
         assert.equal(root.llText, emitDevUnits(fe, { ...manifest, hot }).find(u => u.name === 'prog_root').llText);
       }
       for (const part of units.filter((u) => u.root)) {

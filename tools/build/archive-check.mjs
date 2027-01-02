@@ -58,7 +58,7 @@ export function staleArchives(root = ROOT, triple = hostTriple(process.platform,
   if (triple === undefined) return [];
   const sources = archiveSources(root), found = [];
   const dir = shardsDir(root, triple);
-  const shards = existsSync(join(dir, "manifest.json")) ? shardsProblem(dir, sources) : "missing";
+  const shards = existsSync(join(dir, "manifest.json")) ? shardsProblem(dir, sources, { lapis: true }) : "missing";
   if (shards) found.push({ archive: join(dir, "shards"), why: shards, command: ["node", "tools/lith-native.mjs", "archive"] });
   // after the archives: the declarations of the native modules are read out of them
   const outputs = outputsProblem(root);

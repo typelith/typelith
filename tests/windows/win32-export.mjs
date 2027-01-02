@@ -1,14 +1,16 @@
 // Windows only: Win32 static DLL exports in a lith-built program, on the real system DLLs.
 // Generates the P/Invoke projection from the real Win32Metadata (C:\lith-tools\winmd\Windows.Win32.winmd, MIT, windows-setup.ps1),
 // builds with `lith build --release` on Windows, then checks SHGetKnownFolderPath against .NET's GetFolderPath and a
-// CredWriteW / CredReadW / CredDeleteW round trip against `cmdkey /list`.
+// CredWriteW / CredReadW / CredDeleteW round trip against `cmdkey /list`. That runs in the console session: a logon over the network,
+// such as the one of SSH, has no store for them (CredWriteW of any program fails there with ERROR_NO_SUCH_LOGON_SESSION).
 //   node tests/windows/win32-export.mjs
-// Exit 0 only when every check ran and passed; off Windows it exits 2 with the reason (never a silent pass).
+// Exit 0 only when every check ran and passed; off Windows and without a user at the console it exits 2 with the reason.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { nativeLith } from "../../tools/lib/native-lith.mjs";
+import { windowsConsole } from "../../tools/platform-env/windows-console.mjs";
 
 const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 if (process.platform !== "win32") {
@@ -47,16 +49,28 @@ const folder = run("folder");
 const expected = ps("[Environment]::GetFolderPath('LocalApplicationData')").trim();
 check("SHGetKnownFolderPath(FOLDERID_LocalAppData) = .NET GetFolderPath", folder.status === 0 && line(folder, "LOCALAPPDATA") === expected, `${line(folder, "LOCALAPPDATA")} vs ${expected} ${folder.stderr.trim()}`);
 
+const session = windowsConsole();
+if (session.skip) {
+  console.log(`${session.skip}: CredWriteW, CredReadW and CredDeleteW`);
+  process.exit(failed === 0 ? 2 : 1);
+}
 const target = `lith-infraw1-${Date.now()}`;
 const secret = `s3cret-\u526a\u8d34-${Date.now()}`;
-const written = run("cred", "write", target, secret);
-check("CredWriteW stores a generic credential", written.status === 0 && written.stdout.includes("CRED_WRITTEN"), `${written.stdout.trim()} ${written.stderr.trim()}`);
-const listed = execFileSync("cmdkey.exe", [`/list:${target}`], { encoding: "utf8" });
-check("cmdkey /list sees the credential the program wrote", listed.includes(target), listed.replace(/\s+/g, " ").slice(0, 160));
-const read = run("cred", "read", target);
-check("CredReadW returns the secret that CredWriteW stored", line(read, "CRED_SECRET") === secret, JSON.stringify(line(read, "CRED_SECRET")));
-const del = run("cred", "delete", target);
-check("CredDeleteW removes it", del.stdout.includes("CRED_DELETED"), del.stdout.trim());
-const after = spawnSync("cmdkey.exe", [`/list:${target}`], { encoding: "utf8" });
-check("cmdkey /list no longer lists it", !after.stdout.includes(`target=${target}`) && !after.stdout.includes(`Target: ${target}`), after.stdout.replace(/\s+/g, " ").slice(0, 120));
+// one script for all steps, which prints what each of them printed after its name; PowerShell 5 reads it as ASCII
+const steps = session.run(`$exe = '${exe}'; $target = '${target}'
+$secret = -join (${[...secret].map(c => c.charCodeAt(0)).join(", ")} | % { [char]$_ })
+function Step($name, $text) { "$name=" + (($text | Out-String) -replace '\\s+', ' ').Trim() }
+Step written (& $exe cred write $target $secret)
+Step listed (cmdkey.exe "/list:$target")
+Step read (& $exe cred read $target)
+Step deleted (& $exe cred delete $target)
+Step after (cmdkey.exe "/list:$target")
+`);
+const said = (name) => line(steps, name);
+check("CredWriteW stores a generic credential", said("written") === "CRED_WRITTEN", said("written") || steps.stdout);
+check("cmdkey /list sees the credential the program wrote", said("listed").split(target).length > 2, said("listed"));
+check("CredReadW returns the secret that CredWriteW stored", said("read") === `CRED_SECRET=${secret}`, JSON.stringify(said("read")));
+check("CredDeleteW removes it", said("deleted") === "CRED_DELETED", said("deleted"));
+// it names the target that was asked for, also when there is none
+check("cmdkey /list no longer lists it", said("after").split(target).length === 2, said("after"));
 process.exit(failed === 0 ? 0 : 1);

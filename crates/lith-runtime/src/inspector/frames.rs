@@ -3,7 +3,9 @@
 //! a function that nobody looks at costs its record and no call.
 use super::*;
 use debugger::Function;
-use lith_abi::{InspectFrame, InspectFunction, InspectThread, StringHeader, INSPECT_COROUTINE, INSPECT_RAISED, INSPECT_STATEMENTS, INSPECT_TSX};
+use lith_abi::{InspectFrame, InspectFunction, InspectThread, StringHeader, INSPECT_COROUTINE, INSPECT_RAISED, INSPECT_STATEMENTS};
+#[cfg(any(test, feature = "lapis"))]
+use lith_abi::INSPECT_TSX;
 use std::ptr::{self, NonNull};
 
 pub(super) const GATE_OFF: u8 = 0;
@@ -101,6 +103,7 @@ pub(super) fn stack() -> Vec<Frame> {
     frames.reverse();
     frames
 }
+#[cfg(any(test, feature = "lapis"))]
 /// The innermost frame of a `.tsx` module: where the program makes an element.
 pub(super) fn element_place() -> Option<Frame> {
     // SAFETY: links() yields linked records, whose functions are static or of an image that stays.

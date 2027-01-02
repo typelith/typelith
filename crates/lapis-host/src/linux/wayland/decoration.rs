@@ -55,7 +55,6 @@ enum Over {
 /// Who draws the title bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum By {
-    Compositor,
     Window,
     App,
 }
@@ -188,16 +187,8 @@ impl Bar {
     fn height(&self) -> i32 {
         self.by.bar()
     }
-    pub(super) fn by(&self) -> By {
-        self.by
-    }
-    /// Another one draws the bar from now on. The content's size after it: a floating window keeps the content, any other its own size.
-    pub(super) fn hand_over(&mut self, by: By, now: (i32, i32)) -> (i32, i32) {
-        let window = now.1 + self.top();
-        self.by = by;
-        self.pressed = None;
-        self.frame.sub.set_position(-EDGE, -self.height() - EDGE);
-        if self.maximized || self.fullscreen { (now.0, (window - self.top()).max(1)) } else { now }
+    pub(super) fn set_floating(&mut self, size: (i32, i32)) {
+        self.floating = size;
     }
     /// The states of an `xdg_toplevel.configure`.
     pub(super) fn states(&mut self, states: &[u8]) {
@@ -238,7 +229,7 @@ impl Bar {
             let px = (device_px(w, scale120), device_px(BAR, scale120));
             done &= self.bar.show(shm, qh, (w, BAR), px, |data| paint(data, px, scale, &next, label));
         }
-        if next.fullscreen || next.maximized || self.by == By::Compositor {
+        if next.fullscreen || next.maximized {
             self.frame.hide();
         } else {
             // Clear all over: one pixel, stretched.

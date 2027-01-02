@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adb, answerPermission, buildApk, installAndStart, shell, skipReason, stopApp, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
+import { adb, answerPermission, buildApk, installAndStart, shell, skipReason, stopApp, until, waitLog } from "../../bindgen-android/test-support/e2e.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP = "dev.typelith.e2ebluetooth";
@@ -19,7 +19,10 @@ for (const mode of ["dev", "release"]) {
 
       waitLog(ls => ls.includes("scanning") || undefined, "scanning");
       // Ground truth in BluetoothManagerService: virtual BT is ON and our app registered an active BLE scanner
-      const btDump = shell("dumpsys", "bluetooth_manager");
+      const btDump = until(() => {
+        const dump = shell("dumpsys", "bluetooth_manager");
+        return /state: ON/.test(dump) && dump.includes(APP) ? dump : undefined;
+      }, "dumpsys bluetooth_manager lists our package as active BLE scanner");
       assert.match(btDump, /state: ON/, "virtual Bluetooth adapter is ON");
       assert.match(btDump, new RegExp(APP.replace(/\./g, "\\.")), "dumpsys bluetooth_manager lists our package as active BLE scanner");
 

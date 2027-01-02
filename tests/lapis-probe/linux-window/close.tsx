@@ -3,7 +3,7 @@
 import { TextArea, View, type TextAreaElement } from "@lapisui/core";
 import { requestAnimationFrame } from "@lapisui/core/native-test";
 import { effect, signal } from "@lapisui/core/signals";
-import { currentLifecycle } from "../../../packages/lapis/src/host/window/window-lifecycle.js";
+import { activeWindow } from "@lapisui/core/window-runtime";
 import { getNativeHost } from "../../../packages/lapis/src/host/native/native.js";
 import { mountSurface } from "../../../packages/lapis/src/native.js";
 import * as process from "lith:process";
@@ -18,7 +18,7 @@ function busy(ms: number): void {
   while (performance.now() - t < ms) { /* the thread is busy */ }
 }
 function App() {
-  currentLifecycle()!.guard(request => {
+  activeWindow()!.onClose(request => {
     // The second time it may.
     if (which === "refuse" && ++asked === 1) request.preventDefault();
     console.log("asked " + JSON.stringify(draft));

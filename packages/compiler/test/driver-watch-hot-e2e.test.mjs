@@ -1,7 +1,7 @@
 // `lith watch --run`: edits applied to the running program (H1, H3, H4).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -159,6 +159,54 @@ setInterval(() => {
 // The first test filled the cache of the file; each of the others has a project and a process of its own and spends most of its
 // time in one thread
 describe('edits of a running program', { concurrency: Math.max(1, availableParallelism() - 1) }, () => {
+
+const namedPoint = name => 'class ' + name + ' { x: number; constructor(x: number) { this.x = x; } }';
+const point = namedPoint('Point');
+const inspectPoint = 'function inspect(k: typeof Point) { return k.name + "/" + k.length + "/" + new k(7).x + "/" + Object.hasOwn(k, "prototype"); }';
+const statics = 'class Statics { static twice(n: number) { return n * 2; } static get count() { return 3; } }';
+const counter = 'class Counter { static n = 8; }';
+const imported = 'import { Point } from "./point.js";';
+const matches = 'function matches(x: unknown, k: typeof Point) { return x instanceof k; }';
+
+// Each edit starts with its own image. A restart for one would otherwise supply the next with the missing constructor.
+for (const [what, before, initial, after, body, expected, reason] of [
+  ['new class', '', '0', point, 'new Point(4).x', '4'],
+  ['new class value', '', '0', point + inspectPoint, 'inspect(Point)', 'Point/1/7/true'],
+  ['first use as a value', point, 'new Point(2).x', point + inspectPoint, 'inspect(Point)', 'Point/1/7/true'],
+  ['instanceof a named class', '', '0', point, 'new Point(1) instanceof Point', 'true'],
+  ['instanceof a class value', '', '0', point + matches, 'matches(new Point(1), Point) + "/" + matches({}, Point)', 'true/false'],
+  ['two new constructors passed to an existing instanceof', point + matches, 'matches(new Point(1), Point)',
+    point + matches + namedPoint('A') + namedPoint('B'), 'matches(new A(1), A) + "/" + matches(new A(1), B) + "/" + matches(new B(1), B)', 'true/false/true'],
+  ['static method and getter', '', '0', statics + 'function read(k: typeof Statics) { const f = k.twice; return f(k.count); }', 'read(Statics)', '6'],
+  ['static field', counter, 'Counter.n', counter + 'function read(k: typeof Counter) { return k.n + 1; }', 'read(Counter)', '9'],
+  ['new static initializer', '', '0', counter, 'Counter.n', '8', 'module_init'],
+  ['static field in a new module', '', '0', 'import { Counter } from "./counter.js"; function read(k: typeof Counter) { return k.n; }', 'read(Counter)', '8', 'static_field'],
+  ['subclass', point, 'new Point(2).x', point + 'class Child extends Point {}', 'new Child(5).x', '5', 'inheritance'],
+  ['imported class value', '', '0', imported + inspectPoint, 'inspect(Point)', 'Point/1/7/true'],
+]) test('watch edit with ' + what, { timeout: COLD_START_MS + 60000 }, async t => {
+  const dir = watchDir(t, 'lith-watch-class-'), main = join(dir, 'main.ts');
+  writeFileSync(join(dir, 'point.ts'), 'export ' + point);
+  writeFileSync(join(dir, 'counter.ts'), 'export ' + counter);
+  const edit = (decl, expr) => writeFileSync(main, `${decl}
+function probe(): string { return String(${expr}); }
+let last = "";
+setInterval(() => {
+  const s = probe();
+  if (s !== last) { last = s; console.error("probe=" + s); }
+}, 10);`);
+  edit(before, initial);
+  await using w = spawnWatch(main, watchCache());
+  await waitForMatch(w.getStderr, /^probe=.+$/m, COLD_START_MS);
+  await waitForMatch(w.getStderr, /\[hot-ready\]/);
+  const at = w.getStderr().length, log = () => w.getStderr().slice(at);
+  edit(after, body);
+  const trace = await waitForMatch(log, /^\[hot-revision\] .*\n/m);
+  const record = JSON.parse(/^\[hot-revision\] (.+)$/m.exec(trace)[1]);
+  assert.equal(record.code, reason ?? 'HOT_APPLIED', trace);
+  assert.equal(record.decision, reason ? 'restart' : 'apply', trace);
+  const output = await waitForMatch(log, /^probe=.+\n/m);
+  assert.equal(/^probe=(.+)$/m.exec(output)[1], expected, output);
+});
 
 test('watch swaps a dependency body and matches an uncached cold run', { timeout: COLD_START_MS * 2 + 30000 }, async (t) => {
   const dir = watchDir(t, 'lith-watch-parity-');
@@ -529,6 +577,16 @@ setInterval(() => {
   writeFileSync(main, source('a: number = 1; b: number = 2;', 'c: number = 3;', 'return "removed/" + x.a + "/" + x.b + "/" + y.c;'));
   await waitForMatch(w.getStderr, /seen=removed\/10\/21\/30/);
   assert.doesNotMatch(w.getStderr(), /caught=|\[hot-(restart|rollback)\]/);
+});
+
+test('a new archive of the project is announced', { timeout: COLD_START_MS + 60000 }, async t => {
+  const dir = watchDir(t, 'lith-hot-archive-'), main = join(dir, 'main.ts'), archive = join(dir, 'runtime.a');
+  writeFileSync(main, 'setInterval(() => console.error("running"), 50);');
+  copyFileSync(factoryArchive(), archive);
+  await using w = spawnWatch(main, watchCache(), ['--lib', archive]);
+  await waitForMatch(w.getStderr, /\[hot-ready\]/, COLD_START_MS);
+  writeFileSync(archive, readFileSync(archive));
+  await waitForMatch(w.getStderr, /\[hot-notice\] .*runtime\.a changed; run lith watch again/);
 });
 
 test('H4 imported slots and folded reads update together, roll back and recover before a real restart',

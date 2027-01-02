@@ -16,19 +16,18 @@ import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
 import { exportMapText, forDev, linkProgram, sayWithoutDsymutil } from "./toolchain/link.ts";
 import { usableCacheDir } from "./cache/store.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
-import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, projectDirOf, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
+import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, projectDirOf, readProjectLithConfig, tooNewPackages, resolveProjectLib } from "./project/lith-config.ts";
 import { BackendStageError, compileDevObjects, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
 import { inlinePool } from "./workers/worker-tasks.ts";
 import { encodeRequirements, headlessClosure, nativeRequirements, type NativeRequirements, writeAppModules, type AppModule } from "./project/app-modules.ts";
 import { buildSwift } from "./toolchain/swift.ts";
 import { FfiSurface } from "./commands/surface.ts";
 import { primaryRuntimeShard, verifyDarwinObject } from "./toolchain/archive.ts";
-import type { NativeLibrary } from "./toolchain/native-library.ts";
-import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
+import { androidFirmware, receiverEntry, darwinObjectVersion, mobileTarget, entryFormFor } from "./packaging/mobile.ts";
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
 import { ALL_TARGET_TRIPLES, loadAppBundleConfig, resolveCrossTarget, writeAppBundle } from "./commands/mobile.ts";
-import { checkArchiveSources, installedIndex, linuxLinkInputs, withArchives, runtimeLibraries, sharedLibraries, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, type LiblithManifest, type ToolchainOverrides } from "./project/prefix.ts";
+import { checkArchiveSources, installedIndex, linuxLinkInputs, withArchive, runtimeLibraries, sharedLibraries, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, type LiblithManifest, type ToolchainOverrides } from "./project/prefix.ts";
 import { intlDataProvider, type IntlDataProvider } from "./project/intl-data.ts";
 import { TaskPool, maxJobs } from "./workers/scheduler.ts";
 import { encodePacket } from "../host/cdp.ts";
@@ -41,7 +40,7 @@ import { ProjectMacros, libraryMacroFiles } from "./project-macros.ts";
 import { tripleOs } from "../util/target.ts";
 import type { CliHost } from "./cli-host.ts";
 import { verifies } from "./environment.ts";
-import type { finishApkBuild, weaveBundle } from "./packaging/apk.ts";
+import type { bundleDex, finishApkBuild, JavaParts, javaParts } from "./packaging/apk.ts";
 
 /** What only some builds need. Handed in, because the others read nothing of it: tools/gates/boundaries.mjs refuses an import. */
 export interface Parts {
@@ -53,7 +52,9 @@ export interface Parts {
   /** Makes the APK of a linked library. */
   finishApk: typeof finishApkBuild;
   /** Finishes the bundle of an Android library that goes into no APK. */
-  weaveBundle: typeof weaveBundle;
+  bundleDex: typeof bundleDex;
+  /** What a program for Android has in Java. */
+  javaParts: typeof javaParts;
 }
 
 /** `LITH_TIMING=1`: a line that says what the release passes did, for the tools that add it up over many programs. */
@@ -203,7 +204,8 @@ export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, n
     const entry = target.kind === "entry" ? target.entry : target.tsconfig;
     const live = await residentCheck(host.control, host.cwd(), host.watchSupport, entry, text => host.stderr(text));
     if (live) {
-      for (const lib of resolveProjectLibs(host.frontendFs, entry, rustTriple(host.platform, host.arch))) checkArchiveSources(host, host.toolchainOverrides(), lib);
+      const lib = resolveProjectLib(host.frontendFs, entry, rustTriple(host.platform, host.arch));
+      if (lib !== undefined) checkArchiveSources(host, host.toolchainOverrides(), lib);
       const { ok, diagnostics } = live.checked;
       if (p.result) {
         p.result.resident = true;
@@ -245,19 +247,6 @@ export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, n
   }
 }
 
-/** Once for each state of an archive, not on every build: whoever is content with it need not read it again. */
-function noteOwnTokio(host: CliHost, { file, sha256 }: NativeLibrary, cacheDir: string | undefined): void {
-  if (cacheDir !== undefined) {
-    const dir = host.join(cacheDir, "own-tokio"), said = host.join(dir, sha256);
-    if (host.exists(said)) return;
-    try {
-      host.mkdirp(dir);
-      host.writeFile(said, "");
-    } catch { /* a cache that cannot be written: it is said again */ }
-  }
-  host.stderr(`note: ${file} starts threads for a Tokio runtime of its own when its first async function is called. \`lith init --rust\` puts it on those of the program\n`);
-}
-
 async function afterPoolStart(
   host: CliHost,
   p: Parsed,
@@ -273,18 +262,16 @@ async function afterPoolStart(
 ): Promise<number> {
   // Resolve `--lib` (CLI wins), else `package.json` `"lith": { "lib": … }`, else toolchain default.
   const targetFile = target.kind === "entry" ? target.entry : target.tsconfig;
-  const explicitLibs = p.libs?.map(path => host.resolvePath(archivePath(path, "--lib")));
-  for (const path of explicitLibs ?? []) if (!host.exists(path)) throw new Error(`archive not found: ${path}`);
+  const named = str(p, "--lib"), explicitLib = named === undefined ? undefined : host.resolvePath(archivePath(named, "--lib"));
+  if (explicitLib !== undefined && !host.exists(explicitLib)) throw new Error(`archive not found: ${explicitLib}`);
   const mobile = target.mobile;
   const expected = mobile?.rust ?? rustTriple(host.platform, host.arch);
   const inspect = p.flags.has("--inspect") || p.flags.has("--inspect-brk");
-  const archives = explicitLibs ?? resolveProjectLibs(host.frontendFs, targetFile, expected);
+  const chosenLib = explicitLib ?? resolveProjectLib(host.frontendFs, targetFile, expected);
   const baseOverrides = host.toolchainOverrides();
   // Only a development program may receive code: it alone gets the hot ABI, whose entry points no other program names.
   const development = inspect || !(p.flags.has("--release") || p.command === "check");
-  const base = withArchives(host, mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides, archives);
-  if (p.command !== "check") for (const library of base.libraries ?? []) if (library.ownTokio) noteOwnTokio(host, library, cacheDir);
-  const chosenLib = archives.length > 0 ? base.liblith : undefined;
+  const base = withArchive(host, mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides, chosenLib);
   // Every program links these, and what comes next looks for them on disk
   const catalog = chosenLib === undefined ? installedIndex(host, base) : undefined;
   if (catalog && !frontEndOnly(p, emit)) await ensureShards(host, catalog, selectShards(catalog, new Set()));
@@ -300,9 +287,8 @@ async function afterPoolStart(
   }
   const tooNew = index ? tooNewPackages(host.frontendFs, targetFile, index.version) : [];
   if (tooNew.length > 0) throw new Error(tooNew.join("\n") + "\n  fix: a newer toolchain (lith toolchain use <version>), or an older version of the package");
-  const selected = chosenLib === undefined ? base : { ...base, liblith: chosenLib };
   const shards = index ? [host.join(index.dir, primaryRuntimeShard(index).path)] : [];
-  const overrides = { ...selected, shards, index, ...linux };
+  const overrides = { ...base, shards, index, ...linux };
   const liblith = index ? undefined : chosenLib ?? locateLiblith(host, overrides);
   const runtime = index ? manifestFromRows(index.rows, index.dir) : liblith !== undefined ? readLiblithManifest(host.readFile(liblith), liblith, mobile?.darwin) : undefined;
   const manifest = runtime && { ...runtime, hot: runtime.hot && development, inspect };
@@ -327,23 +313,30 @@ async function afterPoolStart(
   try {
     // A named root evaluates its module. Like the test runner, make the call in
     // ordinary TS so the import, reachability guard and promise share one graph.
-    if (target.os === "android" && target.app?.backgroundTasks.length && entryFormFor(str(p, "--entry"), p.flags.has("--apk")) === "library") {
-      const root = posixDirname(target.kind === "project" ? target.tsconfig : target.entry);
-      taskDir = posixNormalize(host.makeTempDir(".lith-tasks.tmp-", root));
+    const tasks = target.app?.backgroundTasks ?? [], receivers = target.app?.android.receivers ?? [];
+    if (target.os === "android" && tasks.length + receivers.length > 0 && entryFormFor(str(p, "--entry"), p.flags.has("--apk")) === "library") {
+      const root = posixDirname(target.kind === "project" ? target.tsconfig : target.entry), dir = taskDir = posixNormalize(host.makeTempDir(".lith-tasks.tmp-", root));
+      const wrap = (name: string, text: (source: string) => string): void => {
+        const file = host.join(dir, name + ".ts");
+        host.writeFile(file, text(quoteStr(posixRelative(dir, target.entries!.get(name)!).replace(/\.tsx?$/, ".js"))));
+        target.entries!.set(name, host.frontendFs.realpath(file));
+      };
       const firmware = androidFirmware(host, overrides.prefix, true)!;
-      if (firmware.backgroundRunner === undefined) throw new Error(firmware.dir + "/firmware.json names no backgroundRunner, which background tasks need");
-      const runner = quoteStr(firmware.backgroundRunner);
-      for (const name of new Set(target.app.backgroundTasks.map(task => task.entry))) {
-        const source = posixRelative(taskDir, target.entries!.get(name)!).replace(/\.tsx?$/, ".js");
-        const file = host.join(taskDir, name + ".ts");
-        host.writeFile(file, [
+      if (tasks.length > 0) {
+        if (firmware.backgroundRunner === undefined) throw new Error(firmware.dir + "/firmware.json names no backgroundRunner, which background tasks need");
+        const runner = quoteStr(firmware.backgroundRunner);
+        for (const name of new Set(tasks.map(task => task.entry))) wrap(name, source => [
           'import { exit } from "lith:process";',
           'import { run } from ' + runner + ';',
-          'import * as task from ' + quoteStr(source) + ';',
+          'import * as task from ' + source + ';',
           'void run(task).then(() => exit(0), (error: unknown) => { console.error(error); exit(1); });',
           "",
         ].join("\n"));
-        target.entries!.set(name, host.frontendFs.realpath(file));
+      }
+      for (const { entry } of receivers) {
+        const receiver = firmware.receiver;
+        if (receiver === undefined) throw new Error(firmware.dir + "/firmware.json names no receiver, which android.receivers need");
+        wrap(entry, source => receiverEntry(receiver, source));
       }
     }
     const apps = declarations?.length ? appModules(declarations) : [];
@@ -364,7 +357,7 @@ async function afterPoolStart(
     let built: Awaited<ReturnType<typeof frontEnd>>;
     try {
       built = await frontEnd(
-        host, target, cacheDir, pool, !frontEndOnly(p, emit), apps, manifest?.nativeFns ?? [], projectMacros, watchFn, inspect,
+        host, target, cacheDir, pool, !frontEndOnly(p, emit), apps, manifest, projectMacros, watchFn, inspect,
         host.stdRoot, p.result,
       );
     } finally {
@@ -405,21 +398,26 @@ async function afterPoolStart(
       }
     }
     const needs = nativeRequirements(host, fe.moduleFiles ?? new Map(), fe.executedModules ?? runtimeNeeds(fe), os, foregroundGuard,
-      sources !== undefined ? { fs: digestReads(host.frontendFs, sources), absent: sources.absent } : undefined);
-    // std is no package with a lith-native.json: its one Android permission follows the reached calls.
+      sources !== undefined ? { fs: digestReads(host.frontendFs, sources), absent: sources.absent } : undefined, index);
+    // The Android permission of std follows the reached calls.
     if (os === "android" && usesNetwork(fe)) needs.set("permissions", [...new Set([...needs.get("permissions") ?? [], "android.permission.INTERNET"])].sort());
+    const java = os === "android" ? parts.javaParts(target.app, fe) : undefined;
+    if (java !== undefined && java.errors.length > 0) {
+      for (const d of java.errors) { p.result?.diagnostics.push(d); host.stderr(formatDiag(d) + "\n"); }
+      throw new CompileFailure(`${java.errors.length} diagnostics`);
+    }
     if (p.command === "check") return 0;
     const requirementsFile = str(p, "--requirements");
     if (requirementsFile !== undefined) host.writeFile(host.resolvePath(requirementsFile), encodeRequirements(needs));
     if (target.app) {
       const output = host.resolvePath(str(p, "-o") ?? (emit ? host.cwd() : defaultOutput(host, targetFile, os)));
-      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"), parts.weaveBundle);
+      await writeAppBundle(host, target.app, os, needs, overrides.prefix, output, emit, p.flags.has("--apk"), parts.bundleDex, java?.parts);
     }
     if (emit === "hir") {
       writeHirSegments(host, host.resolvePath(str(p, "-o") ?? host.cwd()), fe);
       return 0;
     }
-    return await backEnd(host, p, timing, target, cacheDir, emit, pool, lowerMir, fe, versions, manifest, overrides, needs, parts);
+    return await backEnd(host, p, timing, target, cacheDir, emit, pool, lowerMir, fe, versions, manifest, overrides, needs, parts, java?.parts);
   } finally {
     await macros?.dispose();
     if (tempAppDir !== undefined) host.removeDir(tempAppDir);
@@ -442,6 +440,7 @@ async function backEnd(
   overrides: ToolchainOverrides,
   needs: NativeRequirements,
   parts: Parts,
+  java: JavaParts | undefined,
 ): Promise<number> {
   let t = host.now();
 
@@ -535,7 +534,7 @@ async function backEnd(
     let licenses: string | undefined;
     let programAssets = fe.assets;
     if (reads || beside || apk !== undefined) {
-      const found = programLicenses(host, { fe, objects, shared, links, archive: tc.liblith, index: overrides.index, members: resolved.members, prefixDir: prefixTarget(host, overrides, manifest.triple) });
+      const found = programLicenses(host, { fe, objects, shared, links, archive: toolchain.liblith, index: overrides.index, members: resolved.members, prefixDir: prefixTarget(host, overrides, manifest.triple) });
       licenses = found.text;
       if (runDir === undefined) for (const problem of found.problems) host.stderr(`warning: ${problem}\n`);
       // A dev program reads the list at its last place, so it has to be there before the link.
@@ -550,7 +549,7 @@ async function backEnd(
     if (beside && !devAssets) host.writeFileAtomic(output + ".licenses.txt", new TextEncoder().encode(licenses!));
     timing.set("link", host.now() - t);
     if (apk !== undefined) {
-      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), needs, p.result, sharedLibraries(links, "android", tc.liblith), licenses);
+      await parts.finishApk(host, apk, output, overrides.prefix, target.mobile!.rust, p.flags.has("--release"), p.result, sharedLibraries(links, "android", toolchain.liblith), licenses, java);
       return 0;
     }
     if (runDir === undefined) { if (p.result) p.result.output = output; return 0; }

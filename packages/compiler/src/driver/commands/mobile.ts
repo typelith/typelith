@@ -7,7 +7,7 @@ import {
   androidFirmware, apkUsageProblem, bundleFiles, entryFormFor, MEDIA_CONFIG, mobileTarget,
   type DeploymentTarget,
 } from "../packaging/mobile.ts";
-import type { weaveBundle } from "../packaging/apk.ts";
+import type { bundleDex, JavaParts } from "../packaging/apk.ts";
 import { rustTriple } from "../project/prefix.ts";
 import { linuxMusl } from "../toolchain/toolchain.ts";
 import { type TargetOs, tripleOs } from "../../util/target.ts";
@@ -109,17 +109,18 @@ export async function writeAppBundle(
   outputPath: string,
   emit: string | undefined,
   apk: boolean,
-  weave: typeof weaveBundle,
+  dex: typeof bundleDex,
+  java: JavaParts | undefined,
 ): Promise<void> {
   const dir = emit ? outputPath : outputPath + ".bundle";
   const files = bundleFiles(app, os, needs, androidFirmware(host, prefix, os === "android" && apk));
   host.mkdirp(dir);
   if (files.has(MEDIA_CONFIG)) host.mkdirp(host.join(dir, "res", "xml"));
   // A reused directory keeps nothing that an earlier build generated and this one does not
-  if (!emit) for (const stale of [MEDIA_CONFIG, "BackgroundTasks.c", "PrivacyInfo.xcprivacy", "classes.dex", "lith/callbacks"]) {
+  if (!emit) for (const stale of [MEDIA_CONFIG, "BackgroundTasks.c", "PrivacyInfo.xcprivacy", "classes.dex"]) {
     const path = host.join(dir, stale);
     if (!files.has(stale) && host.exists(path)) host.removeDir(path);
   }
   for (const [file, data] of files) host.writeFile(host.join(dir, file), data);
-  if (!emit && os === "android" && !apk) await weave(host, prefix, dir, needs);
+  if (!emit && os === "android" && !apk) await dex(host, prefix, dir, java);
 }

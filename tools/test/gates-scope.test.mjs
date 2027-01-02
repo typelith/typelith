@@ -57,7 +57,7 @@ describe("what a changed file reaches", () => {
   });
 
   it("a file outside the crates that one includes runs its cargo tests", () => {
-    for (const [path, crate] of [["packages/std/src/intl/text.ts", "lith-intl"], ["packages/lapis/test/fixtures/mask-cases.tsv", "lapis-edit"], ["packages/lapis/test/fixtures/gesture-cases.json", "lapis"], ["packages/bindgen-runtime/src/bincode-le.ts", "lith-bindgen-conformance"],
+    for (const [path, crate] of [["packages/std/src/intl/text.ts", "lith-intl"], ["packages/lapis/test/fixtures/mask-cases.tsv", "lapis-edit"], ["packages/lapis/test/fixtures/gesture-cases.json", "lapis"],
       ["packages/compiler/src/driver/toolchain/layout-hash.gen.ts", "lith-abi"]]) assert.equal(select([path]).crates.has(crate), true, `${path} → ${crate}`);
   });
 
@@ -70,7 +70,7 @@ describe("what a changed file reaches", () => {
   it("a package runs the tests that load, compile, copy or name it, wherever they are", () => {
     does("packages/lapis-primitives/src/components/toggles.tsx", "packages/lapis/test/ui/components-controls.test.mjs", "packages/lapis/test/host/native-primitives.test.mjs");
     does("packages/db/src/index.ts", test("e2e-app-lapis"));
-    does("packages/contacts/src/host/full/macos.ts", "packages/bindgen-darwin/test/hosts.test.mjs");
+    does("packages/contacts/src/host/full/macos.ts", "packages/lapis-capability-types/test/macos-hosts.test.mjs");
     does("packages/camera/src/index.ts", "packages/biometrics/test/contracts.test.mjs");
     doesNot("packages/db/src/index.ts", test("driver-watch-e2e"), "lean/proofs", "rust/default");
     doesNot("packages/clipboard/src/index.ts", "compiler/corpus-dev", "compiler/cache-verify");
@@ -106,7 +106,7 @@ describe("what a changed file reaches", () => {
 
   it("an import that only names types loads its module, unless it is `import type`", () => {
     does(src + "fe/macro-worker.ts", test("driver-hot-channel")); // `import { type X } from` becomes `import {} from`
-    does("packages/location/lith-native.json", test("driver-app-manifest")); // `import("../../" + name + "/lith-native.json")`
+    does("packages/location/src/background.ts", test("driver-app-manifest"));
   });
 
   it("a constant of a module that is loaded late, and the paths of a shell script, are followed", () => {
@@ -133,14 +133,14 @@ describe("what a changed file reaches", () => {
 
   it("the Android bindings are compared when one, its script, its class or the generator changes", () => {
     const speech = "packages/speech/";
-    for (const path of [speech + "src/gen/android.gen.ts", speech + "bindgen/android/gen.sh", speech + "lith-native.json", "crates/lapis-host/android/lith/lapis/LapisSpeech.java",
-      "packages/bindgen-android/bindgen/gen-module.sh", src + "bindgen/jvm/jvm-lower.ts"]) does(path, test("bindgen-android-packages"));
-    doesNot(src + "bindgen/jvm/jvm-lower.ts", "compiler/corpus-dev", "rust/default");
+    for (const path of [speech + "src/gen/android.gen.ts", speech + "bindgen/android/gen.sh", "crates/lapis-host/android/lith/lapis/LapisSpeech.java",
+      "packages/bindgen-android/bindgen/gen-module.sh", src + "bindgen/jvm/jvm-emit.ts"]) does(path, test("bindgen-android-packages"));
+    doesNot(src + "bindgen/jvm/jvm-emit.ts", "compiler/corpus-dev", "rust/default");
   });
 
   it("a source of a command runs what starts the command, with what it imports of another; what the host of every lith loads, everything", () => {
     does(src + "bindgen/jvm/jvm-class.ts", test("driver-apk"), test("bindgen-dbus-packages")); // the packaging for Android reads archives with it
-    for (const file of ["bindgen/jvm/jvm-class.ts", "bindgen/dbus/dbus-lower.ts", "driver/packaging/apk.ts", "driver/watch/loop.ts", "driver/hot-reload/hot-channel.ts", "host/commands/suite.ts"]) {
+    for (const file of ["bindgen/jvm/jvm-class.ts", "bindgen/dbus/dbus-emit.ts", "driver/packaging/apk.ts", "driver/watch/loop.ts", "driver/hot-reload/hot-channel.ts", "host/commands/suite.ts"]) {
       assert.ok(existsSync(join(inputsOf().root, src + file)), file);
       doesNot(src + file, "compiler/corpus-dev");
     }
@@ -163,7 +163,7 @@ describe("what a changed file reaches", () => {
 
   it("what a build reads beside the sources runs the tests of the program", () => {
     does("packages/i18n/test/fixtures/basic/src/locales/ru.po", "packages/i18n/test/order.test.mjs", "packages/i18n/test/trans.test.mjs");
-    does("packages/window/src/host/web.ts", "packages/lapis-capability-types/test/conditions.test.mjs");
+    does("packages/webview/src/host/web.ts", "packages/lapis-capability-types/test/conditions.test.mjs");
     does("crates/lith-runtime/allocator/lithalloc.h", "packages/llvm/test/hello-link.test.mjs");
     does("crates/lapis/src/wire_sab.gen.rs", "packages/lapis/test/motion/ui-wire.test.mjs");
     does("packages/i18n/compiler/edits.ts", "packages/web/test/cases.test.mjs"); // a program in a string imports it
@@ -179,7 +179,7 @@ describe("what a changed file reaches", () => {
   });
 
   it("the scripts and descriptions of the D-Bus bindings run the test that finds them by a pattern", () => {
-    for (const path of ["packages/keychain/bindgen/linux/gen.sh", "packages/clipboard/src/gen/new.dbus.gen.ts"]) does(path, test("bindgen-dbus-packages"));
+    for (const path of ["packages/keychain/bindgen/linux/gen.sh", "packages/clipboard/bindgen/linux/org.example.xml"]) does(path, test("bindgen-dbus-packages"));
   });
 
   it("an empty change is nothing to choose by", () => assert.match(select([]).all, /nothing is changed/));

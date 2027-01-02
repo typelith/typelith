@@ -4,7 +4,7 @@ import * as keychain from "@lapisui/keychain";
 import { PlatformError } from "@lapisui/keychain";
 import * as biometric from "@lapisui/keychain/biometric";
 import * as process from "lith:process";
-import { createSigningKey, sign } from "@lapisui/keychain/signing";
+import { createKey, sign } from "@lapisui/keychain/signing";
 import { concurrent, remove, roundTrip } from "../signing.js";
 
 const step = process.argv[2] ?? "";
@@ -24,7 +24,7 @@ async function main(): Promise<void> {
           throw new Error("private key exposed");
       }
       await keychain.setPassword("ssh", "independent");
-      await keychain.deleteItem("ssh");
+      await keychain.remove("ssh");
       break;
     case "sign":
       console.log(await roundTrip("ssh", false));
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
       console.log(await remove("ssh"));
       break;
     case "sign-error":
-      console.log(await code(() => createSigningKey("ssh")), await code(() => sign("ssh", Uint8Array.of(0))));
+      console.log(await code(() => createKey("ssh")), await code(() => sign("ssh", Uint8Array.of(0))));
       break;
     case "set":
       await keychain.setPassword("alice", "hunter2", opts);
@@ -49,9 +49,9 @@ async function main(): Promise<void> {
       console.log("other service", await keychain.getPassword("alice", { service: "lapis-other" }));
       break;
     case "delete":
-      await keychain.deleteItem("alice", opts);
-      await keychain.deleteItem("alice", opts);                      // not there any more: still fine
-      await keychain.deleteItem("blob", opts);
+      await keychain.remove("alice", opts);
+      await keychain.remove("alice", opts);                      // not there any more: still fine
+      await keychain.remove("blob", opts);
       console.log("password after delete", await keychain.getPassword("alice", opts));
       break;
     case "unsupported":
@@ -60,7 +60,7 @@ async function main(): Promise<void> {
       console.log("no service", await code(() => keychain.getPassword("alice", opts)));
       break;
     case "nodefault":
-      console.log("no default keyring, read", await keychain.getPassword("a"), await code(() => keychain.deleteItem("a")));
+      console.log("no default keyring, read", await keychain.getPassword("a"), await code(() => keychain.remove("a")));
       console.log("no default keyring, deny", await code(() => keychain.setPassword("a", "b", { interaction: "deny" })));
       console.log("no default keyring, allow", await code(() => keychain.setPassword("a", "b", { interaction: "allow" })));
       break;

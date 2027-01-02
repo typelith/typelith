@@ -217,10 +217,14 @@ setInterval(() => { if (existsSync("stop")) { rmSync("stop"); exit(1); } }, 20);
   await waitForMatch(() => log, /up 2/);
   await exit();
   assert.deepEqual(await check(), [0, false]);
-  // What the session did not look at, or read when it began, is checked here
-  writeFileSync(join(dir, 'lith-native.json'), '{"version":2,"modules":{}}');
-  assert.deepEqual(await check(true, /lith-native\.json: unsupported version/), [1, true]);
-  writeFileSync(join(dir, 'lith-native.json'), '{"version":1,"modules":{}}');
+  // A change to a build requirement alone reaches the next round.
+  const withPermission = p => JSON.stringify({ name: "watch-check-exit", type: "module", lith: { android: { ".": { permissions: [p] } } } });
+  writeFileSync(main, source(3));
+  writeFileSync(join(dir, "package.json"), withPermission("first"));
+  await waitForMatch(() => log, /up 3/);
+  const start = log.length;
+  writeFileSync(join(dir, "package.json"), withPermission("second"));
+  await waitForMatch(() => log.slice(start), /up 3/);
   assert.deepEqual(await check(), [0, false]);
   writeFileSync(join(dir, 'package.json'), '{"name":"watch-check-exit","type":"module","lith":{"toolchain":"0.0.0-none"}}');
   assert.deepEqual(await check(false, /the dev session did not answer/), [1, true]);

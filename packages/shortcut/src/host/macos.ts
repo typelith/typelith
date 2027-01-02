@@ -3,11 +3,11 @@
 // - scope "global": not implemented yet -> NOT_IMPLEMENTED.
 import type * as Contract from "../contract.d.ts";
 import { PlatformError } from "@lapisui/capability-types";
-import { registerAppShortcut } from "./app.js";
+import { openAppShortcut } from "./app.js";
 
-export const registerShortcut: typeof Contract.registerShortcut = async (accelerator, handler, options) => {
+export const open: typeof Contract.open = async (accelerator, options) => {
   const scope = options?.scope ?? "app";
-  if (scope === "app") return registerAppShortcut(accelerator, handler, options);
+  if (scope === "app") return openAppShortcut(accelerator, options);
   if (scope !== "global") {
     throw new PlatformError("UNSUPPORTED_OPTION", `unknown shortcut scope "${String(scope)}"`);
   }

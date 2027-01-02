@@ -18,6 +18,8 @@ mod edit_route;
 mod edit_t0_test;
 #[cfg(any(target_vendor = "apple", target_os = "linux", windows, target_os = "android", test))]
 pub mod input;
+#[cfg(any(target_os = "linux", windows, test))]
+mod edges;
 pub mod external;
 mod key_codes;
 mod keys;
@@ -32,6 +34,20 @@ pub mod platform_view;
 mod pixels;
 pub mod session;
 pub mod size_sync;
+/// What an app that draws its own title bar asks of the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleBar {
+    /// The held pointer moves the window from here on.
+    Move,
+    /// The desktop's menu of the window, where the pointer is.
+    Menu,
+}
+impl TitleBar {
+    pub fn from_index(i: u32) -> Option<Self> {
+        [Self::Move, Self::Menu].get(i as usize).copied()
+    }
+}
+
 /// What asking a window clock to pause returned.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PauseResult {

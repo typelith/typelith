@@ -1,9 +1,9 @@
 // @lapisui/location on Android, what needs no device: the mappings and the host over calls that the test answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
 
 import { permissionOf, providerPriority } from "../src/host/android-map.ts";
+import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("permission mapping and provider priority", () => {
   assert.deepEqual(permissionOf(true, true, false), { state: "granted", scope: "foreground", accuracy: "full" });
@@ -14,53 +14,91 @@ test("permission mapping and provider priority", () => {
   assert.deepEqual(providerPriority(false, true), ["network", "gps", "passive"]);
 });
 
-import { androidHost } from "../../bindgen-android/test-support/host.mjs";
-
 test("watch finishes pending reads even when releasing the listener fails", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts", import.meta.url), `
-    export const calls = [], LapisHost = {}, Location = {}, LocationManager = {}, LapisReceiver = {};
-    export const Looper = { getMainLooper() {} };
-    export const Lith_android_location_LocationListener = { from: () => ({ async close() { throw Error("release"); } }) };
-    const lm = { isProviderEnabled: () => true, requestLocationUpdatesStringLongFloatLocationListenerLooper() {},
-      removeUpdates() {}, removeUpdatesLocationListener() {}, close() { calls.push("manager"); } };
-    export const applicationContext = () => ({ checkSelfPermission: () => 0, getSystemService: () => lm });
+    export const calls = [];
+    export const Looper = { getMainLooper: () => ({ close() {}, [Symbol.dispose]() {} }) };
+    export const LocationListener = {
+      implement: () => ({ ref() { return this; }, close() { throw Error("release"); } }),
+    };
+    const lm = { isProviderEnabled: () => true, requestLocationUpdates() {}, removeUpdates() {}, close() { calls.push("manager"); } };
+    export class LocationManager { constructor(x) { return x; } }
+    export const hasPermission = () => true, permissionAsked = () => false, requestPermissions = async () => {};
+    export const systemService = () => ({ as: () => lm, close() {}, [Symbol.dispose]() {} });
   `);
-  const feed = await host.watch();
+  const feed = host.watch();
   const read = feed[Symbol.asyncIterator]().next();
+  await new Promise(resolve => setImmediate(resolve));
   await assert.rejects(feed.close(), /release/);
   assert.deepEqual(await Promise.race([read, Promise.resolve("still pending")]), { done: true, value: undefined });
   assert.deepEqual(fixture.calls, ["manager"]);
 });
 
+test("watch without permission throws on first read (not on call), and { signal } ends and releases", async () => {
+  const { host, fixture } = await androidHost(new URL("../src/host/android.ts?signal-and-denied", import.meta.url), `
+    export let granted = false;
+    export const setGranted = v => { granted = v; };
+    export const calls = [];
+    export const Looper = { getMainLooper: () => ({ close() {}, [Symbol.dispose]() {} }) };
+    export const LocationListener = {
+      implement: () => ({ ref() { return this; }, close() { calls.push("listener.close"); } }),
+    };
+    const lm = {
+      isProviderEnabled: () => true,
+      requestLocationUpdates() { calls.push("register"); },
+      removeUpdates() { calls.push("remove"); },
+      close() { calls.push("manager.close"); },
+    };
+    export class LocationManager { constructor(x) { return x; } }
+    export const hasPermission = () => granted, permissionAsked = () => false, requestPermissions = async () => {};
+    export const systemService = () => ({ as: () => lm, close() {}, [Symbol.dispose]() {} });
+  `);
+  // Without permission: watch() returns a Feed without throwing; first read throws PERMISSION_DENIED.
+  const denied = host.watch();
+  await assert.rejects(denied[Symbol.asyncIterator]().next(), { code: "PERMISSION_DENIED" });
+  assert.deepEqual(fixture.calls, []);
+
+  // With permission: aborting { signal } ends the feed and releases listener + manager.
+  fixture.setGranted(true);
+  const ac = new AbortController();
+  const feed = host.watch({ signal: ac.signal });
+  const pending = feed[Symbol.asyncIterator]().next();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(fixture.calls, ["register"]);
+  ac.abort();
+  assert.deepEqual(await pending, { done: true, value: undefined });
+  assert.deepEqual(fixture.calls, ["register", "remove", "listener.close", "manager.close"]);
+});
+
 test("current() does not leak a 15s timer or touch closed LocationManager when listener fires synchronously", async () => {
   const { host, fixture } = await androidHost(new URL("../src/host/android.ts?test=wp20-4", import.meta.url), `
     export const calls = [];
-    export const LapisHost = { permissionAsked: () => false };
-    export const LocationManager = {};
-    export const Looper = { getMainLooper: () => ({ close() { calls.push("looper.close"); } }) };
-    export const Lith_android_location_LocationListener = {
-      from: (fn) => ({ _fn: fn, close() { calls.push("listener.close"); } }),
+    export const Looper = { getMainLooper: () => ({ close() { calls.push("looper.close"); }, [Symbol.dispose]() { this.close(); } }) };
+    export const LocationListener = {
+      implement: (methods) => ({ _fn: methods.onLocationChanged, ref() { return this; }, close() { calls.push("listener.close"); } }),
     };
     const loc = {
       getLatitude: () => 37.77, getLongitude: () => -122.42,
       hasAccuracy: () => true, getAccuracy: () => 5,
       getTime: () => BigInt(Date.now()),
-      close() { calls.push("loc.close"); },
+      close() { calls.push("loc.close"); }, [Symbol.dispose]() { this.close(); },
     };
     let lmClosed = false;
     const lm = {
       isProviderEnabled: () => true,
-      requestLocationUpdatesStringLongFloatLocationListenerLooper(_p, _t, _d, listener) {
+      requestLocationUpdates(_p, _t, _d, listener) {
         listener._fn(loc);
       },
       getLastKnownLocation() {
         if (lmClosed) calls.push("getLastKnownLocation-after-close");
-        return undefined;
+        return null;
       },
       removeUpdates() { calls.push("removeUpdates"); },
       close() { lmClosed = true; calls.push("lm.close"); },
     };
-    export const applicationContext = () => ({ checkSelfPermission: () => 0, getSystemService: () => lm });
+    export class LocationManager { constructor(x) { return x; } }
+    export const hasPermission = () => true, permissionAsked = () => false, requestPermissions = async () => {};
+    export const systemService = () => ({ as: () => lm, close() {}, [Symbol.dispose]() {} });
   `);
   const activeTimers = new Set();
   const origSet = globalThis.setTimeout;
@@ -80,18 +118,26 @@ test("current() does not leak a 15s timer or touch closed LocationManager when l
 });
 
 test("current() always answers, and takes its listener off, whichever call fails", async () => {
-  const run = async (tag, { last = "undefined", remove = "" }) => {
+  const run = async (tag, { last = "null", remove = "" }) => {
     const { host, fixture } = await androidHost(new URL(`../src/host/android.ts?${tag}`, import.meta.url), `
-      export const calls = [], LapisHost = {}, LocationManager = {}, Looper = { getMainLooper() {} };
-      export const Lith_android_location_LocationListener = { from: () => ({ async close() { calls.push("listener"); } }) };
-      const fix = () => ({ getLatitude: () => 1, getLongitude: () => 2, hasAccuracy: () => true, getAccuracy: () => 5, getTime: () => BigInt(Date.now()), close() {} });
-      const lm = { isProviderEnabled: () => true, requestLocationUpdatesStringLongFloatLocationListenerLooper(provider) { calls.provider = provider; }, getLastKnownLocation() { ${last === "throw" ? 'throw new Error("cache")' : `return ${last}`}; },
-        removeUpdates() { calls.push("remove"); ${remove} }, close() { calls.push("manager"); } };
-      export const applicationContext = () => ({ checkSelfPermission: () => 0, getSystemService: () => lm });
+      export const calls = [];
+      export const Looper = { getMainLooper: () => null };
+      export const LocationListener = { implement: () => ({ ref() { return this; }, close() { calls.push("listener"); } }) };
+      const fix = () => ({ getLatitude: () => 1, getLongitude: () => 2, hasAccuracy: () => true, getAccuracy: () => 5, getTime: () => BigInt(Date.now()), close() {}, [Symbol.dispose]() {} });
+      const lm = {
+        isProviderEnabled: () => true,
+        requestLocationUpdates(provider) { calls.provider = provider; },
+        getLastKnownLocation() { ${last === "throw" ? 'throw new Error("cache")' : `return ${last}`}; },
+        removeUpdates() { calls.push("remove"); ${remove} },
+        close() { calls.push("manager"); },
+      };
+      export class LocationManager { constructor(x) { return x; } }
+      export const hasPermission = () => true, permissionAsked = () => false, requestPermissions = async () => {};
+      export const systemService = () => ({ as: () => lm, close() {}, [Symbol.dispose]() {} });
     `);
     const answer = await Promise.race([host.current({ timeoutMs: 20 }).then(p => p.latitude, e => `${e.code} ${e.message}`), new Promise(resolve => setTimeout(resolve, 500, "no answer"))]);
     assert.deepEqual([...fixture.calls], ["remove", "listener", "manager"], tag);
-    if (last === "undefined") assert.equal(fixture.calls.provider, "network", "high accuracy is off unless asked for");
+    if (last === "null") assert.equal(fixture.calls.provider, "network", "high accuracy is off unless asked for");
     return answer;
   };
   const broken = `throw new Error("remove");`;
@@ -102,7 +148,7 @@ test("current() always answers, and takes its listener off, whichever call fails
 
 test("a fence is ended by the lease that has it, all of them are tried, and one that failed can be tried again", async () => {
   const { importWithStubs } = await import("../../lapis-capability-types/test/support/stub-host.mjs");
-  const alerts = new Map(), refuse = new Set();
+  const alerts = new Map(), refuse = new Set(), log = [];
   let next = 0;
   const receiver = {
     addGeofence(app, id) {
@@ -115,10 +161,18 @@ test("a fence is ended by the lease that has it, all of them are tried, and one 
       if (refuse.has(id)) throw Error("refused " + id);
       alerts.delete(id);
     },
+    addCrossingListener() { log.push("add"); return 42; },
+    removeCrossingListener(t) { log.push("remove " + t); },
+    pendingCrossings: () => ["d1\thq\tenter\t1000"],
+    ackCrossing(_app, id) { log.push("ack " + id); },
   };
   const worker = () => importWithStubs(new URL("../src/host/background/android.ts", import.meta.url), {
-    "./android-bridge.js": "export const backgroundApplicationContext = () => ({ checkSelfPermission: () => 0 });",
-    "../../gen/android-background.gen.js": "export const LapisHost = {}, LapisReceiver = state;",
+    "lith:ffi": "export const jni = { JavaException: class JavaException extends Error {} };",
+    "@typelith/bindgen-android/context": "export const application = () => ({}), hasPermission = () => true, permissionAsked = () => false, requestPermissions = async () => {};",
+    "@typelith/bindgen-android/errors": "export const javaError = e => e, javaCall = f => f(), javaCallAsync = f => f();",
+    "../../gen/android-background.gen.js": `
+      export const LapisReceiver = state;
+      export const LapisReceiver_CrossingListener = { implement: m => ({ ...m, ref() { return this; }, close() {}, [Symbol.dispose]() {} }) };`,
   }, receiver);
   const host = await worker(), other = await worker();
   const fence = id => ({ id, latitude: 1, longitude: 2, radiusMeters: 3 });
@@ -141,4 +195,15 @@ test("a fence is ended by the lease that has it, all of them are tried, and one 
   assert.deepEqual([...alerts.keys()], ["home"]);
   await now.close();
   assert.deepEqual([...alerts.keys()], []);
+
+  // crossings() returns synchronously, delivers finish() for durable ack, and { signal } ends and unregisters.
+  const ac = new AbortController();
+  const feed = host.crossings({ signal: ac.signal });
+  const first = await feed[Symbol.asyncIterator]().next();
+  assert.equal(first.done, false);
+  assert.equal(first.value.fenceId, "hq");
+  await first.value.finish();
+  ac.abort();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(log, ["add", "ack d1", "remove 42"]);
 });

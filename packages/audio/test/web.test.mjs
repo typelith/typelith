@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openAudioPlayer } from "../src/host/web.ts";
-import { record, openPcmStream } from "../src/host/record/web.ts";
+import { open } from "../src/host/web.ts";
+import { permission, record, openPcmStream } from "../src/host/record/web.ts";
 
 test("playback needs no media capture and releases only its own lock screen metadata", async () => {
   globalThis.Audio = class extends EventTarget {
@@ -12,8 +12,8 @@ test("playback needs no media capture and releases only its own lock screen meta
   };
   navigator.mediaSession = {};
   globalThis.MediaMetadata = class { constructor({ title }) { this.title = title; } };
-  const a = await openAudioPlayer("a");
-  const b = await openAudioPlayer("b");
+  const a = await open("a");
+  const b = await open("b");
   await a.play();
   await a.setNowPlaying({ title: "one" });
   await b.setNowPlaying({ title: "two" });
@@ -62,4 +62,13 @@ test("disposal without saving drains and discards the recording once", async () 
   await Promise.all([recorder.close(), recorder[Symbol.asyncDispose]()]);
   assert.equal(stops, 1);
   await assert.rejects(recorder.stop(), { code: "HARDWARE_UNAVAILABLE" });
+});
+
+test("audio/record web permission.request() returns granted or denied", async () => {
+  let stops = 0;
+  navigator.mediaDevices = { async getUserMedia() { return { getTracks: () => [{ stop() { stops++; } }] }; } };
+  assert.equal(await permission.request(), "granted");
+  assert.equal(stops, 1);
+  navigator.mediaDevices = { async getUserMedia() { throw Object.assign(new Error("denied"), { name: "NotAllowedError" }); } };
+  assert.equal(await permission.request(), "denied");
 });

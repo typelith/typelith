@@ -1,26 +1,27 @@
 // The status of a player in a real browser, which plays a short tone. $CHROME names the browser; without one the tests say NOT RUN.
-import { openAudioPlayer } from "../src/host/web.ts";
+import { open } from "../src/host/web.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { inBrowser, skip } from "../../lapis-capability-types/test/support/browser.mjs";
 
 const watched = `
   const seen = [];
-  const read = (async () => { for await (const now of player.changes()) seen.push(now.state); })();
+  const read = (async () => { for await (const now of player.status()) seen.push(now.state); })();
+  const currentStatus = async () => { await using f = player.status(); return (await f.next()).value; };
   const until = async state => { for (let i = 0; i < 400 && seen.at(-1) !== state; i++) await new Promise(r => setTimeout(r, 20)); if (seen.at(-1) !== state) throw new Error(state + " never came: " + seen); };`;
 
 test("a play() that the browser refuses rejects and changes nothing", { skip, timeout: 60_000 }, async t => {
   assert.deepEqual(await inBrowser(t, ["--autoplay-policy=document-user-activation-required"], `
-    const player = await openAudioPlayer(tone(1)); ${watched}
+    const player = await openAudio(tone(1)); ${watched}
     const refused = await player.play().then(() => "played", e => e.code);
     await new Promise(r => setTimeout(r, 200));
-    return { refused, seen, status: await player.status() };`),
+    return { refused, seen, status: await currentStatus() };`),
   { refused: "PERMISSION_DENIED", seen: ["paused"], status: { state: "paused" } });
 });
 
 test("the statuses of a tone from its start to the end of the player", { skip, timeout: 60_000 }, async t => {
   assert.deepEqual(await inBrowser(t, ["--autoplay-policy=no-user-gesture-required"], `
-    const player = await openAudioPlayer(tone(1)); ${watched}
+    const player = await openAudio(tone(1)); ${watched}
     await player.play();
     await until("playing");
     await player.seek(0.3);
@@ -36,21 +37,20 @@ test("the statuses of a tone from its start to the end of the player", { skip, t
     await until("playing");
     elements[0].pause(); // and at once the application plays
     await player.play();
-    const atOnce = [(await player.status()).state, elements[0].paused];
+    const atOnce = [(await currentStatus()).state, elements[0].paused];
     await player.close();
     await read;
-    const closed = [await player.status().catch(e => e.code)];
-    try { player.changes(); } catch (e) { closed.push(e.code); }
+    const closed = [await player.status().next().catch(e => e.code)];
     return { afterSeek, seen: seen.slice(0, 7), atOnce, last: seen.at(-1), closed };`),
   { afterSeek: ["paused", "playing"], seen: ["paused", "playing", "paused", "playing", "ended", "paused", "playing"], atOnce: ["playing", false], last: "playing",
-    closed: ["HARDWARE_UNAVAILABLE", "HARDWARE_UNAVAILABLE"] });
+    closed: ["HARDWARE_UNAVAILABLE"] });
 });
 
 test("something that is no sound fails, and stays so", { skip, timeout: 60_000 }, async t => {
   const { status, played, details } = await inBrowser(t, ["--autoplay-policy=no-user-gesture-required"], `
-    const player = await openAudioPlayer(URL.createObjectURL(new Blob(["text"], { type: "audio/wav" }))); ${watched}
+    const player = await openAudio(URL.createObjectURL(new Blob(["text"], { type: "audio/wav" }))); ${watched}
     await until("failed");
-    return { status: await player.status(), ...await player.play().then(() => ({ played: "played" }),
+    return { status: await currentStatus(), ...await player.play().then(() => ({ played: "played" }),
       e => ({ played: e.code, details: "unsupportedMedia" in e })) };`);
   assert.equal(status.state, "failed");
   assert.equal(status.code, "INTERNAL");
@@ -61,7 +61,7 @@ test("something that is no sound fails, and stays so", { skip, timeout: 60_000 }
 
 test("a preloaded element takes over after a seek without an intermediate end", { skip, timeout: 60_000 }, async t => {
   const result = await inBrowser(t, ["--autoplay-policy=no-user-gesture-required"], `
-    const player = await openAudioPlayer({ url: tone(2) }); ${watched}
+    const player = await openAudio({ url: tone(2) }); ${watched}
     const tracks = player.tracks()[Symbol.asyncIterator]();
     const initial = (await tracks.next()).value;
     await player.setNext(tone(1));
@@ -103,8 +103,13 @@ function audioElements() {
   return elements;
 }
 
+async function currentStatus(player) {
+  await using f = player.status();
+  return (await f[Symbol.asyncIterator]().next()).value;
+}
+
 test("connection follows the selected URL and changes with the current track", async () => {
-  const elements = audioElements(), player = await openAudioPlayer("http://nas.local/a");
+  const elements = audioElements(), player = await open("http://nas.local/a");
   assert.deepEqual(player.connection(), { encrypted: false });
   elements[0].currentSrc = "https://media.example/a";
   assert.deepEqual(player.connection(), { encrypted: true });
@@ -121,8 +126,8 @@ test("connection follows the selected URL and changes with the current track", a
 
 test("Web refuses headers before opening either element, without echoing them", async () => {
   const elements = audioElements();
-  const player = await openAudioPlayer("a");
-  for (const request of [source => openAudioPlayer(source), source => player.setNext(source)]) {
+  const player = await open("a");
+  for (const request of [source => open(source), source => player.setNext(source)]) {
     for (const headers of [{ "": "secret" }, { "secret\r": "x" }, { x: "secret\n" }, { Authorization: "secret" }]) {
       await assert.rejects(request({ url: "b", headers }), e =>
         e.code === "UNSUPPORTED_OPTION" && !/secret|Authorization/.test(e.message) && (!headers.Authorization || /cookie/i.test(e.message)));
@@ -134,8 +139,8 @@ test("Web refuses headers before opening either element, without echoing them", 
 });
 
 test("late, replaced, failed and forgotten preparations never take over out of turn", async () => {
-  const elements = audioElements(), player = await openAudioPlayer("a");
-  const states = player.changes()[Symbol.asyncIterator](), tracks = player.tracks()[Symbol.asyncIterator]();
+  const elements = audioElements(), player = await open("a");
+  const states = player.status()[Symbol.asyncIterator](), tracks = player.tracks()[Symbol.asyncIterator]();
   assert.equal((await tracks.next()).value, 0);
   await player.play();
   assert.equal((await states.next()).value.state, "playing");
@@ -147,7 +152,7 @@ test("late, replaced, failed and forgotten preparations never take over out of t
   assert.equal(b.preload, "auto");
   assert.equal(stale.src, undefined);
   a.end();
-  assert.deepEqual(await player.status(), { state: "playing" });
+  assert.deepEqual(await currentStatus(player), { state: "playing" });
   assert.equal((await player.progress()).track, 0);
   b.send("canplay");
   await second;
@@ -176,7 +181,7 @@ test("late, replaced, failed and forgotten preparations never take over out of t
 
 test("waiting honors a pause, cancellation and a late preparation error", async () => {
   for (const outcome of ["pause", "cancel", "fail"]) {
-    const elements = audioElements(), player = await openAudioPlayer("a");
+    const elements = audioElements(), player = await open("a");
     await player.play();
     const preparing = player.setNext("b");
     const [a, b] = elements;
@@ -186,7 +191,7 @@ test("waiting honors a pause, cancellation and a late preparation error", async 
       b.send("canplay");
       await preparing;
       assert.equal(b.paused, true);
-      assert.equal((await player.status()).state, "paused");
+      assert.equal((await currentStatus(player)).state, "paused");
       await player.play();
       assert.equal(b.paused, false);
       assert.equal((await player.progress()).track, 1);
@@ -194,7 +199,7 @@ test("waiting honors a pause, cancellation and a late preparation error", async 
       if (outcome === "cancel") await player.setNext(null);
       else b.send("error");
       await assert.rejects(preparing, { code: outcome === "cancel" ? "USER_CANCELLED" : "INTERNAL" });
-      assert.equal((await player.status()).state, "ended");
+      assert.equal((await currentStatus(player)).state, "ended");
       assert.equal((await player.progress()).track, 0);
     }
     await player.close();
@@ -205,7 +210,7 @@ test("session owns artwork and offers both skip buttons exactly while subscribed
   const elements = audioElements(), handlers = {};
   navigator.mediaSession = { setActionHandler(name, fn) { handlers[name] = fn; } };
   globalThis.MediaMetadata = class { constructor(init) { Object.assign(this, init); } };
-  const player = await openAudioPlayer("a");
+  const player = await open("a");
   const bytes = new Uint8Array([1, 2, 3]);
   await player.setNowPlaying({ title: "a", artwork: bytes });
   const url = navigator.mediaSession.metadata.artwork[0].src;
@@ -225,6 +230,11 @@ test("session owns artwork and offers both skip buttons exactly while subscribed
   await queued;
   elements[0].end();
   assert.equal(navigator.mediaSession.metadata, null);
+  const ac = new AbortController();
+  const abortedReader = player.commands({ signal: ac.signal })[Symbol.asyncIterator]();
+  ac.abort();
+  assert.equal((await abortedReader.next()).done, true);
+  assert.equal(handlers.nexttrack, null);
   const reader = player.commands()[Symbol.asyncIterator]();
   handlers.nexttrack();
   await player.close();
@@ -235,7 +245,7 @@ test("session owns artwork and offers both skip buttons exactly while subscribed
 
 test("closing before, during and after preparation settles feeds and frees both elements", async () => {
   for (const state of ["paused", "playing", "waiting", "ready", "failed"]) {
-    const elements = audioElements(), player = await openAudioPlayer("a");
+    const elements = audioElements(), player = await open("a");
     if (state !== "paused") await player.play();
     const pending = player.setNext("b");
     const [a, b] = elements;
@@ -249,7 +259,7 @@ test("closing before, during and after preparation settles feeds and frees both 
       a.end();
       assert.equal(b.loads, 1);
       b.send("error");
-      assert.equal((await player.status()).state, "failed");
+      assert.equal((await currentStatus(player)).state, "failed");
     }
     const commands = player.commands()[Symbol.asyncIterator]().next();
     await player.close();
@@ -259,8 +269,9 @@ test("closing before, during and after preparation settles feeds and frees both 
     assert.ok((await commands).done);
     assert.ok(elements.every(media => media.paused && media.src === undefined));
     const closed = { code: "HARDWARE_UNAVAILABLE" };
-    for (const call of [player.play(), player.pause(), player.seek(0), player.progress(), player.setNext(null), player.setNowPlaying(null), player.status()])
+    for (const call of [player.play(), player.pause(), player.seek(0), player.progress(), player.setNext(null), player.setNowPlaying(null)])
       await assert.rejects(call, closed);
-    for (const call of [player.tracks, player.commands, player.changes]) assert.throws(call, closed);
+    for (const feed of [player.status(), player.tracks(), player.commands()])
+      await assert.rejects(feed[Symbol.asyncIterator]().next(), closed);
   }
 });

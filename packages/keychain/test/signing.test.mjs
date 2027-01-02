@@ -5,10 +5,11 @@ import * as passwords from "@lapisui/keychain";
 import * as apple from "../src/host/signing/unimplemented.ts";
 import * as web from "../src/host/signing/web.ts";
 import { rawSignature } from "../src/host/signing/der.ts";
-import { platformCode } from "@typelith/bindgen-dbus/errors";
+import "../../lapis-capability-types/test/support/dbus-shim.mjs";
+const { busError } = await import("@typelith/bindgen-dbus/errors");
 
 test("signing has its own entry and preserves platform errors", async () => {
-  const names = ["createSigningKey", "deleteSigningKey", "getSigningKey", "sign"];
+  const names = ["createKey", "getKey", "removeKey", "sign"];
   assert.equal(api.PlatformError, passwords.PlatformError);
   assert.deepEqual(Object.keys(api).sort(), ["PlatformError", ...names]);
   for (const name of names) {
@@ -17,7 +18,7 @@ test("signing has its own entry and preserves platform errors", async () => {
     await assert.rejects(apple[name]("ssh", new Uint8Array()), { code: "NOT_IMPLEMENTED" });
   }
   for (const code of ["LOCKED", "KEY_INVALIDATED", "UNSUPPORTED_OS", "PERMISSION_DENIED"])
-    assert.equal(platformCode(api.PlatformError.fromWire(code, "test")), code);
+    assert.equal(busError(api.PlatformError.fromWire(code, "test")).code, code);
 });
 
 const der = (r, s) => Uint8Array.of(48, r.length + s.length + 4, 2, r.length, ...r, 2, s.length, ...s);
@@ -69,15 +70,15 @@ test("web: concurrent creates, independent public copies, non-extractability, si
     return request;
   } } });
   const id = "ssh";
-  assert.equal(await web.getSigningKey(id), null);
-  const [a, b] = await Promise.all([web.createSigningKey(id), web.createSigningKey(id)]);
+  assert.equal(await web.getKey(id), null);
+  const [a, b] = await Promise.all([web.createKey(id), web.createKey(id)]);
   assert.deepEqual(a, b);
   assert.deepEqual(Object.keys(a).sort(), ["protection", "publicKey"]);
   assert.equal(a.protection, "system");
   assert.equal(a.publicKey.length, 65);
   assert.equal(a.publicKey[0], 4);
   a.publicKey.fill(0);
-  assert.deepEqual(await web.createSigningKey(id), b);
+  assert.deepEqual(await web.createKey(id), b);
   const key = rows.get(id).privateKey;
   assert.equal(key.extractable, false);
   await assert.rejects(crypto.subtle.exportKey("pkcs8", key));
@@ -87,12 +88,12 @@ test("web: concurrent creates, independent public copies, non-extractability, si
   const pub = await crypto.subtle.importKey("raw", b.publicKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
   assert.equal(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, sig, data), true);
   rows.set(id, { publicKey: pub });
-  await assert.rejects(web.createSigningKey(id), { code: "KEY_INVALIDATED" });
+  await assert.rejects(web.createKey(id), { code: "KEY_INVALIDATED" });
   await assert.rejects(web.sign(id, data), { code: "KEY_INVALIDATED" });
-  await web.deleteSigningKey(id);
-  await web.deleteSigningKey(id);
-  assert.equal(await web.getSigningKey(id), null);
+  await web.removeKey(id);
+  await web.removeKey(id);
+  assert.equal(await web.getKey(id), null);
   await assert.rejects(web.sign(id, data), { code: "KEY_INVALIDATED" });
   delete globalThis.indexedDB;
-  await assert.rejects(web.createSigningKey(id), { code: "UNSUPPORTED_OS" });
+  await assert.rejects(web.createKey(id), { code: "UNSUPPORTED_OS" });
 });

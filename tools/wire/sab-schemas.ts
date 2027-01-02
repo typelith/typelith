@@ -143,7 +143,8 @@ export const WindowMetricsMirror: SabMirrorSchema = {
     f("safe_area_top", "f64"), f("safe_area_right", "f64"), f("safe_area_bottom", "f64"), f("safe_area_left", "f64"),
     f("keyboard_height", "f64"), f("keyboard_duration_ms", "f64"), f("keyboard_curve", "f64"), f("font_scale", "f64"),
     f("dark", "bool"), f("high_contrast", "bool"), f("reduced_motion", "bool"), f("active", "bool"),
-    f("primary_pointer", "u32"), f("can_hover", "bool"),
+    f("primary_pointer", "u32"), f("can_hover", "bool"), f("state", "u32"),
+    f("title_bar_left", "f64"), f("title_bar_height", "f64"),
   ],
 };
 

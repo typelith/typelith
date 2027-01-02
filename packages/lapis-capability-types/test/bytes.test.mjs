@@ -32,7 +32,7 @@ declare function some<T>(): T;
 const results = {
   "picker: PickedFile.readBytes": `Result<Picker.PickedFile["readBytes"]>`,
   "picker: a chunk of PickedFile.openStream": `Chunk<Picker.PickedFile>`,
-  "app: a chunk of an opened file": `Chunk<App.OpenItemSelection["files"][number]>`,
+  "app: a chunk of an opened file": `Chunk<App.Launch["files"][number]>`,
   "audio: a chunk of a recording": `Chunk<Result<Audio.Recorder["stop"]>>`,
   "camera: a chunk of a photo": `Chunk<Result<Camera.CameraSession["capture"]>>`,
   "media-library: a chunk of an asset": `Chunk<MediaLibrary.MediaAsset>`,

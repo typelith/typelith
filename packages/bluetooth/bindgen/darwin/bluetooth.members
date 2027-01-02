@@ -1,7 +1,0 @@
-CBCentralManager=init,authorization,state,setDelegate,scanForPeripherals,stopScan,connect,cancelPeripheralConnection
-CBPeripheral=identifier,name,setDelegate,services,discoverServices,discoverCharacteristics,readValue,writeValueForType
-CBService=uuid,characteristics
-CBCharacteristic=uuid,value
-CBUUID=initString,uuidString
-Lith_CBCentralManagerDelegate=init
-Lith_CBPeripheralDelegate=init

@@ -24,9 +24,6 @@ export interface StoreTransaction {
 export type VerificationResult =
   | { verified: true; transaction: StoreTransaction }
   | { verified: false; signedTransaction: string; reason: string };
-export type PurchaseResult =
-  | { type: "success"; result: VerificationResult }
-  | { type: "pending" | "cancelled" };
 export interface PromotionalOffer {
   offerId: string;
   keyId: string;
@@ -43,10 +40,10 @@ export interface PurchaseOptions {
 }
 
 export declare function products(identifiers: readonly string[]): Promise<readonly StoreProduct[]>;
-export declare function purchase(productId: string, options?: PurchaseOptions): Promise<PurchaseResult>;
+export declare function purchase(productId: string, options?: PurchaseOptions): Promise<VerificationResult | "pending" | null>;
 /** Subscribe at app startup. Closing a cursor cancels its pending Swift next(). */
-export declare function updates(): Feed<VerificationResult>;
-export declare function currentEntitlements(): Feed<VerificationResult>;
-export declare function unfinished(): Feed<VerificationResult>;
+export declare function updates(opts?: { signal?: AbortSignal }): Feed<VerificationResult>;
+export declare function entitlements(): Promise<readonly VerificationResult[]>;
+export declare function unfinished(opts?: { signal?: AbortSignal }): Feed<VerificationResult>;
 export declare function sync(): Promise<void>;
-export declare function beginRefundRequest(transactionId: bigint, sceneId: string): Promise<"success" | "userCancelled">;
+export declare function requestRefund(transactionId: bigint): Promise<"submitted" | null>;

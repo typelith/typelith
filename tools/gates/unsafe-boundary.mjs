@@ -2,6 +2,7 @@
 // The unsafe boundary:
 //   ① modules named by the rule must be `#![forbid(unsafe_code)]`: the root of crates/lith, the scheduling / reflection / entry modules of lith-runtime, src/ui/ of lapis;
 //   ② cross-boundary FFI (external function declarations `extern "…" { … }`, `#[link(…)]`, calling external code through libc / objc2 / libloading) only in crates/lith-core and crates/lapis-host, with Metal device declarations limited to lapis-gpu/src/apple_metal.rs.
+//      objc2 itself is the language runtime, which lith-core calls for `objc` of lith:ffi; the crates of frameworks (objc2-app-kit and so on) are not for it.
 // The rules allow unsafe inside the runtime (object model, GC, isolates, the shared regions of the compositor thread) and it is not checked. Words in comments and string literals do not count.
 //   node tools/gates/unsafe-boundary.mjs      checks, prints each violation (file:line and kind) and exits 1
 import { balancedEnd, nearestCargoDir, stripRustComments } from './lex-strip.mjs';
@@ -55,7 +56,7 @@ const FFI = [
   { kind: 'asm!', re: /\b(?:asm|global_asm)\s*!/g },
   { kind: 'libc', re: /(?:\blibc\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?libc\b)/g },
   { kind: 'objc2', re: /(?:\bobjc2(?:_[a-z_]+)?\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?objc2(?:_[a-z_]+)?\b)/g },
-  { kind: 'windows-sys', re: /(?:\bwindows_sys\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?windows_sys\b)/g },
+  { kind: 'windows-sys', re: /(?:\bwindows_(?:sys|core|metadata)\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?windows_(?:sys|core|metadata)\b)/g },
   { kind: 'libloading', re: /(?:\blibloading\s*::|\b(?:use|extern\s+crate)\s+(?:::\s*)?libloading\b)/g },
 ];
 
@@ -92,7 +93,7 @@ export function check(root = defaultRoot) {
       if (file.endsWith('/Cargo.toml')) {
         if (SEAM.has(e.name) || e.name === 'lapis-gpu') {
           const deps = readFileSync(file, 'utf8').replace(/#.*$/gm, '');
-          const denied = e.name === 'lapis-gpu' ? 'lapis|lapis-host' : e.name === 'lith-core' ? 'lapis(?:-[\\w-]+)?|objc2(?:-[\\w-]+)?|accesskit(?:_[\\w-]+)?' : 'lapis|lapis-gpu|objc2(?:-[\\w-]+)?';
+          const denied = e.name === 'lapis-gpu' ? 'lapis|lapis-host' : e.name === 'lith-core' ? 'lapis(?:-[\\w-]+)?|objc2-[\\w-]+|accesskit(?:_[\\w-]+)?' : 'lapis|lapis-gpu|objc2(?:-[\\w-]+)?';
           if (new RegExp(`(?:^\\s*|dependencies\\.)["']?(?:${denied})["']?\\s*[.=\\]]|package\\s*=\\s*["'](?:${denied})["']`, 'm').test(deps))
             problems.push(`${relative(root, file)}: direct GUI dependencies and reverse dependencies are forbidden`);
         }
@@ -105,7 +106,7 @@ export function check(root = defaultRoot) {
       const rel = relative(root, file).replace(/\\/g, '/');
       const diagnostics = [];
       const rules = isAllowedSeam
-        ? [{ kind: 'GUI FFI', re: /\b(?:lgm_|lith_(?:mac|ios|edit|a11y|text|darwin|platform_input)_|lapis_host\b|objc2\s*::)/g }]
+        ? [{ kind: 'GUI FFI', re: /\b(?:lgm_|lith_(?:mac|ios|edit|a11y|text|darwin|platform_input)_|lapis_host\b|objc2_\w+\s*::)/g }]
         : ASM_EXEMPT_CRATES.has(e.name) ? FFI.filter(r => r.kind !== 'asm!') : FFI;
       for (const { kind, re } of rules) {
         for (const match of source.matchAll(re)) {

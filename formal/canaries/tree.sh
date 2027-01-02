@@ -10,8 +10,7 @@ cp "$here/../tools/lib/typescript.mjs" tools/lib/
 cp "$here/../crates/lith-runtime/src/isolate/units.rs" crates/lith-runtime/src/isolate/
 cp "$here"/../crates/lith-runtime/src/gc/{mod,collect,count,graph,solver}.rs crates/lith-runtime/src/gc/
 ln -s "$here/../node_modules" node_modules
-# Cross-package links (e.g. bindgen-runtime) lose their targets in this isolated copy.
-cp -RL "$here/../packages/compiler/src" packages/compiler/
+cp -R "$here/../packages/compiler/src" packages/compiler/
 diff -qr "$here/../packages/compiler/src" packages/compiler/src
 cp "$here/../packages/compiler/package.json" packages/compiler/
 # The macros of the library call proven functions too. They have to find the compiler of this copy, not that of the checkout.

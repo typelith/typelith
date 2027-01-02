@@ -48,22 +48,25 @@ const MEANS = new Map([
   // it reads all workspace manifests and packs public packages with their dependencies
   ["packages/lapis-compiler/test/packed-contracts.test.mjs", (file, inputs) => inputs.isPublished(file) || /^(?:LICENSE|packages\/[^/]+\/package\.json)$/.test(file)],
   ["packages/lapis-capability-types/test/conditions.test.mjs", /^packages\/[^/]+\/src\/(?:host\/.*(?:web|unsupported|unimplemented)|playback-web)\.ts$/],
+  ["packages/lapis-capability-types/test/contract-shape.test.mjs", /^packages\/[^/]+\/(?:package\.json|src\/[^/]+\.ts|src\/(?:network|power)\/contract\.ts)$/],
   // the plugin looks for the tsconfig above the file it transforms
   ["packages/web/test/serde.test.mjs", /^packages\/web\/tsconfig\.json$/],
   // cargo reads the manifests of the whole workspace
   ...["tools/build/crates.mjs", "tools/test/gates-crates.test.mjs"].map(file => [file, /(?:^|\/)Cargo\.toml$/]),
   // the programs of the platforms, found by a pattern
-  ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|windows)\/[^/]+\.tsx?$/],
+  ["packages/lapis-capability-types/test/programs.test.mjs", /^packages\/[^/]+\/test\/(?:android|linux|macos|windows)\/[^/]+\.tsx?$/],
   // the scripts that generate the D-Bus bindings, what they read, and what they wrote
-  ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/linux\/|src\/gen\/[^/]+\.dbus\.gen\.ts$|lith-native\.json$)/],
+  ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/bindgen\/linux\//],
   // the same for the Android bindings
-  ["packages/compiler/test/bindgen-android-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/android\/|test-support\/gen\.sh$|(?:test-support\/)?(?:src\/gen\/[^/]+\.gen\.ts|lith-native\.json)$)/],
+  ["packages/compiler/test/bindgen-android-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/android\/|test-support\/gen\.sh$|(?:test-support\/)?src\/gen\/[^/]+\.gen\.ts$)/],
+  // the same for the Objective-C bindings
+  ["packages/compiler/test/bindgen-objc-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/darwin\/gen-objc\.sh$|src\/gen\/macos\.gen\.ts$)/],
   // names in the same module say what they complete it with
   ["tools/gen.mjs", undefined], ["tools/test/gen-steps.test.mjs", undefined], ["tools/bench.mjs", undefined],
   ["packages/lapis-capability-types/test/support/browser.mjs", undefined], ["tests/lapis-probe/census.mjs", undefined], ["tools/test/test-results.test.mjs", undefined],
   // modules that the test writes, or that whoever starts it names
-  ...["packages/compiler/test/host-output.test.mjs", "packages/lapis-compiler/test/spec.test.mjs", "packages/bindgen-android/test-support/host.mjs", "packages/app/test/windows.test.mjs",
-    "packages/background/test/calls.mjs", "packages/bindgen-dbus/test/e2e.test.mjs", "packages/clipboard/test/linux.test.mjs"].map(file => [file, undefined]),
+  ...["packages/compiler/test/host-output.test.mjs", "packages/lapis-compiler/test/spec.test.mjs", "packages/bindgen-android/test-support/host.mjs", "packages/bindgen-android/test-support/e2e.mjs", "packages/app/test/windows.test.mjs",
+    "packages/background/test/calls.mjs", "packages/clipboard/test/linux.test.mjs"].map(file => [file, undefined]),
   // .git
   ["packages/host-node/src/cache-root.mjs", undefined],
   // it starts the script of a row, which the row leads to
@@ -309,7 +312,7 @@ export class Inputs {
   /** Whether a file is in its package on npm, as `files` says, or is the readme. */
   isPublished(file) {
     const [, dir, path] = /^(packages\/[^/]+)\/(.+)$/.exec(file) ?? [], manifest = dir && this.packages.values().find(one => one.dir === dir)?.manifest;
-    return manifest !== undefined && !manifest.private && ["README.md", "package.json", "lith-native.json", ...manifest.files ?? []].some(name => path === name || path.startsWith(name + "/"));
+    return manifest !== undefined && !manifest.private && ["README.md", "package.json", ...manifest.files ?? []].some(name => path === name || path.startsWith(name + "/"));
   }
 
   /** What the checks among NAMES read for themselves: each of them runs for every change. */
@@ -325,8 +328,6 @@ export class Inputs {
     if (CALLERS.has(file)) return [...edges, ...paths.some(({ path }) => path === SOURCES) ? ["core"] : []];
     // JSX imports its runtime without saying so
     if (asProgram && file.endsWith(".tsx")) edges.push(...this.#import(file, JSX, true));
-    // what a build reads of a package that a program has a file of
-    if (asProgram && own && this.files.has(posix.join(posix.dirname(own), "lith-native.json"))) edges.push(posix.join(posix.dirname(own), "lith-native.json"));
     // the macros of i18n read the catalogues of the program
     if (asProgram && imports.some(([specifier]) => /^@typelith\/i18n(?:\/|$)/.test(specifier))) {
       for (let dir = here; dir.includes("/"); dir = posix.dirname(dir)) edges.push(...this.below(dir + "/locales/").filter(name => name.endsWith(".po")));
@@ -420,11 +421,9 @@ export class Inputs {
     }
     // data that a package exports is there for a macro of another one, which reads it while it compiles whoever imports the package
     const data = field === "exports" ? Object.values(table).filter(value => typeof value === "string" && value.endsWith(".json")).map(value => posix.join(dir, value)).filter(file => this.files.has(file)) : [];
-    // a build takes these beside the sources: the native modules, and the licenses of what the package has from others
-    const native = [dir + "/lith-native.json", dir + "/lith-licenses.json"].filter(file => this.files.has(file));
-    if (this.files.has(dir + "/lith-licenses.json")) native.push(`below:${dir}/licenses/`);
+    const licenses = this.files.has(dir + "/lith-licenses.json") ? [dir + "/lith-licenses.json", `below:${dir}/licenses/`] : [];
     const macro = manifest.lith ? Object.values(manifest.lith).flatMap(part => typeof part === "object" && part?.entry ? [posix.join(dir, part.entry)] : []) : [];
-    return [`manifest:${dir}/package.json`, ...native, ...data, ...macro, ...(found.length ? found.map(path => this.files.has(path) ? mode(path) : `project:${dir}/src/`) : [`project:${dir}/src/`])];
+    return [`manifest:${dir}/package.json`, ...licenses, ...data, ...macro, ...(found.length ? found.map(path => this.files.has(path) ? mode(path) : `project:${dir}/src/`) : [`project:${dir}/src/`])];
   }
 
   /** A file that is named is started, compiled or read, by its kind; a workflow only read, for no test can start one. */

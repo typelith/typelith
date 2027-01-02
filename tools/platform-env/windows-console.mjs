@@ -16,8 +16,8 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import "../../packages/host-node/src/ts-loader.mjs"; // also where a test file is run by `node --test` alone
 import { nativeLith } from "../lib/native-lith.mjs";
-
 
 const LITH = resolve(import.meta.dirname, "../..");
 /** Runs a script in the console session as a one-shot interactive scheduled task. */

@@ -1,5 +1,4 @@
 import { PlatformError } from "@lapisui/capability-types";
-import type { BiometricOutcome } from "@lapisui/biometrics";
 import type { Interaction } from "./desktop.js";
 
 export const missing = -25300; // errSecItemNotFound
@@ -26,11 +25,9 @@ export function application(bundle: string | undefined, path: string): string {
   return service;
 }
 
-export function verified(outcome: BiometricOutcome): void {
-  switch (outcome) {
-    case "authenticated": return;
-    case "cancelled": throw new PlatformError("USER_CANCELLED");
-    case "failed": case "locked-out": throw new PlatformError("PERMISSION_DENIED");
-  }
+export function verified(outcome: boolean | null): void {
+  if (outcome === true) return;
+  if (outcome === null) throw new PlatformError("USER_CANCELLED");
+  if (outcome === false) throw new PlatformError("PERMISSION_DENIED");
   throw new PlatformError("INTERNAL");
 }

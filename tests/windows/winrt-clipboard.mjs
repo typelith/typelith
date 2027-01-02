@@ -1,61 +1,48 @@
-// (Windows only, interactive desktop): the real-WinRT proof. Generates the Clipboard projection from the system's
-// real metadata, builds a program with `lith build --release` on Windows, then sets the clipboard from it and reads it
-// back with PowerShell `Get-Clipboard`, and the other way round with `Set-Clipboard`.
-//   node tests/windows/winrt-clipboard.mjs            (run it inside the console session: tools/platform-env/winvm-interactive.ps1)
-// Environment: LITH_LLVM (LLVM 23 bin).
-// Exit 0 only when every check ran and passed; off Windows it exits 2 with the reason (never a silent pass).
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+// Windows only: classes written from the metadata of this Windows, in a program that puts text on the clipboard for PowerShell to read, and
+// reads what PowerShell put there. The clipboard belongs to the session of the user at the console.
+//   node tests/windows/winrt-clipboard.mjs
+// Exit 0 only when every check ran and passed; off Windows and without a user at the console it exits 2 with the reason.
+import { spawnSync } from "node:child_process";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { nativeLith } from "../../tools/lib/native-lith.mjs";
+import { windowsConsole } from "../../tools/platform-env/windows-console.mjs";
 
-const LITH = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-if (process.platform !== "win32") {
-  console.error("NOT-RUN: needs Windows (real combase); from an SSH session use tools/platform-env/winvm-interactive.ps1");
+const session = windowsConsole();
+if (session.skip) {
+  console.log(session.skip);
   process.exit(2);
 }
-const env = { ...process.env, LITH_LLVM: process.env.LITH_LLVM ?? "C:\\lith-tools\\llvm\\bin" };
-const lith = (args) => spawnSync(nativeLith(), args, { env, encoding: "utf8" });
-const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-Command", script], { encoding: "utf8" });
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
+const root = resolve(import.meta.dirname, "../.."), env = { ...process.env, LITH_LLVM: process.env.LITH_LLVM ?? "C:\\lith-tools\\llvm\\bin" };
+using work = mkdtempDisposableSync(join(tmpdir(), "lith-winrt-clipboard-"));
+const lith = (name, ...args) => {
+  const r = spawnSync(nativeLith(), args, { env, encoding: "utf8" });
+  check(name, r.status === 0, r.status === 0 ? "" : `rc=${r.status} ${r.stdout}${r.stderr}`);
+};
 
-const work = join(process.env.TEMP ?? ".", "lith-winrt-clipboard");
-rmSync(work, { recursive: true, force: true });
-mkdirSync(join(work, "gen"), { recursive: true });
-
-// 1. the projection from the real system metadata
-const meta = "C:\\Windows\\System32\\WinMetadata";
-const gen = lith(["bindgen", "winmd", ...["ApplicationModel", "Foundation", "Storage"].map((n) => join(meta, `Windows.${n}.winmd`)),
-  "--roots", "Clipboard,DataPackage,DataPackageView", "--module", "clipboard", "--name", "clipboard.gen.ts", "-o", join(work, "gen")]);
-check("lith bindgen winmd over the real Windows.*.winmd", gen.status === 0 && existsSync(join(work, "gen", "clipboard.winrt.gen.ts")), `rc=${gen.status}`);
-
-// 2. the program (imports the @typelith/bindgen-windows transport by relative path)
-const windowsPkg = relative(work, join(LITH, "packages/bindgen-windows/src/index.ts")).replaceAll("\\", "/");
-writeFileSync(join(work, "main.ts"), readFileSync(join(LITH, "tests/windows/winrt-clipboard.main.ts"), "utf8").replace("@WINDOWS_PACKAGE@", windowsPkg));
-writeFileSync(join(work, "package.json"), '{"name":"winrt-clipboard","type":"module"}\n');
-writeFileSync(join(work, "tsconfig.json"), JSON.stringify({
-  extends: join(LITH, "packages/tsconfig/tsconfig.json").replaceAll("\\", "/"),
-  compilerOptions: { lib: ["esnext", "lith.web", "lith", "lith.ffi"], moduleDetection: "force", allowImportingTsExtensions: true, noEmit: true },
-  files: ["main.ts"],
+const metadata = name => `C:\\Windows\\System32\\WinMetadata\\Windows.${name}.winmd`, exe = join(work.path, "clipboard.exe");
+lith("lith bindgen winmd", "bindgen", "winmd", metadata("ApplicationModel"), metadata("Foundation"), metadata("Storage"),
+  "--roots", "Clipboard,DataPackage,DataPackageView", "--members", "Clipboard=setContent,getContent,flush", "--members", "DataPackage=create,setText",
+  "--members", "DataPackageView=contains,getTextAsync", "--main", "Clipboard", "--name", "clipboard.gen.ts", "-o", work.path);
+writeFileSync(join(work.path, "main.ts"), readFileSync(join(import.meta.dirname, "winrt-clipboard.main.ts")));
+writeFileSync(join(work.path, "tsconfig.json"), JSON.stringify({
+  extends: join(root, "packages/tsconfig/tsconfig.json").replaceAll("\\", "/"),
+  compilerOptions: { lib: ["esnext", "lith.web", "lith", "lith.ffi"], noEmit: true }, files: ["main.ts"],
 }));
-const exe = join(work, "clip.exe");
-const build = lith(["build", "--release", "--project", join(work, "tsconfig.json"), "-o", exe]);
-check("lith build --release on Windows", build.status === 0 && existsSync(exe), `rc=${build.status}`);
-if (build.status !== 0) { console.log(build.stdout + build.stderr); process.exit(1); }
-const run = (...args) => spawnSync(exe, args, { encoding: "utf8" });
-
-// 3. program sets, PowerShell reads
-const text = "lith WinRT \u2713 \u526a\u8d34\u677f " + Date.now();
-const set = run("set", text);
-check("program: Clipboard.SetContent(DataPackage.SetText) + Flush", set.status === 0, `rc=${set.status} ${set.stdout.trim()} ${set.stderr.trim()}`);
-const seen = ps("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw").replace(/\r?\n$/, "");
-check("PowerShell Get-Clipboard sees what the program set", seen === text, JSON.stringify(seen));
-
-// 4. PowerShell sets, program reads
-const other = "set by PowerShell " + Date.now();
-ps(`Set-Clipboard -Value '${other}'`);
-const got = run("get");
-check("program reads (DataPackageView.GetTextAsync) what PowerShell set", got.status === 0 && got.stdout.replace(/\r?\n$/, "") === other, JSON.stringify(got.stdout) + got.stderr.trim());
-process.exit(failed === 0 ? 0 : 1);
+if (!failed) lith("lith build --release", "build", "--release", "--project", join(work.path, "tsconfig.json"), "-o", exe);
+if (!failed) {
+  const mark = Date.now(), text = `lith \u2713 \u526a\u8d34\u677f ${mark}`, other = `set by PowerShell ${mark}`;
+  // PowerShell 5 reads the script as ASCII
+  const said = session.run(`& '${exe}' set (-join (${[...text].map(c => c.charCodeAt(0)).join(", ")} | % { [char]$_ }))
+"seen " + (Get-Clipboard -Raw)
+Set-Clipboard -Value '${other}'
+& '${exe}' get
+`);
+  const lines = said.stdout.split("\n").map(line => line.trimEnd());
+  check("Get-Clipboard reads what the program set", lines[0] === "set" && lines[1] === "seen " + text, said.stdout);
+  check("the program reads what Set-Clipboard set", lines[2] === "text " + other, said.stdout);
+}
+process.exitCode = failed ? 1 : 0;

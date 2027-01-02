@@ -4,8 +4,7 @@ import { children, IrError, typesOf, type Decl, type Ir, type Requires, type Typ
 
 export interface Closure {
   readonly ir: Ir;
-  /** The reachable declarations, in the IR's own order (so the output does not depend on the order of the roots), but a base class
-   *  before the classes that extend it. A class is released on the main thread when it or a base class asks for that. */
+  /** The reachable declarations, in the IR's own order (so the output does not depend on the order of the roots). */
   readonly decls: readonly Decl[];
   /** The native requirements of every reachable declaration: per key, the union, sorted. */
   readonly requires: Requires;
@@ -30,17 +29,7 @@ export function reachable(ir: Ir, roots: readonly string[]): Closure {
     seen.add(name);
     for (const [t] of typesOf(byName.get(name)!)) visit(t);
   }
-  const placed = new Map<string, Decl>();
-  const place = (d: Decl): Decl => {
-    const done = placed.get(d.name);
-    if (done !== undefined) return done;
-    const base = d.kind === "class" && d.extends !== undefined ? place(byName.get(d.extends)!) : undefined; // parseIr refuses cycles
-    const out = d.kind === "class" && base?.kind === "class" && base.releaseOnMain ? { ...d, releaseOnMain: true } : d;
-    placed.set(d.name, out);
-    return out;
-  };
-  for (const d of ir.decls) if (seen.has(d.name)) place(d);
-  const decls = [...placed.values()];
+  const decls = ir.decls.filter(d => seen.has(d.name));
   const merged = new Map<string, Set<string>>();
   const add = (r: Requires): void => {
     for (const k of Object.keys(r)) {

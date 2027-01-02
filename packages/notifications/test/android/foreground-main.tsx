@@ -1,7 +1,7 @@
 // Built by ../android-foreground.test.mjs, which reads the service and its notification from the system after each line.
 import { Worker } from "lith:worker";
-import { View, render } from "@lapisui/core";
-import { startForeground, type ForegroundOptions, type ForegroundService } from "@lapisui/notifications/foreground";
+import { View, Window } from "@lapisui/core";
+import { start as startForeground, type ForegroundOptions, type ForegroundService } from "@lapisui/notifications/foreground";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
@@ -37,5 +37,5 @@ async function main(): Promise<void> {
   await pause(25000);
   await start("background", "connectedDevice");
 }
-render(() => <View class="w-full h-full bg-sky-500"/>);
+Window.open(() => <View class="w-full h-full bg-sky-500"/>);
 main().catch((e: unknown) => { logLine("error " + String(e)); });

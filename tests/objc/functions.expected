@@ -1,0 +1,13 @@
+structs by value: {{0, 1}, {6, 5.5}}
+on another thread: a:b:
+a missing name: Error: There is no NoSuchFunction: is its framework loaded (objc.load), and does this version of the system have it?
+a variable number: TypeError: NSLog cannot be called: it takes a variable number of arguments
+nothing to own: TypeError: The result of CGRectUnion is a struct of a struct of double, double, a struct of double, double, which nobody owns
+a wrong argument: TypeError: Argument 1 of NSStringFromSelector must be SEL
+a class by its name, and null: NSURL null
+a block at once: before, inside, after
+one that throws: RangeError: not today
+ten of them from the pool: 45n
+references, of one that is owned and of one that is not said to be: 1n 2n
+released: true
+a status: true | types of interfaces: true | stopped after one: true | cancelled

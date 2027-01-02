@@ -171,6 +171,7 @@ static BOOL closing(LithCtx *c); // no window any more, or one that is being clo
 @property(strong) NSTimer *axTimer;
 @property NSEventModifierFlags lastFlags;
 @property uint32_t downButtons;
+@property(strong) NSEvent *lastLeftDown;
 - (void)syncReleasedButtons:(NSEvent *)e;
 // Keys that ask TS first: [token, NSEvent], in order; the main thread handles them when the reply arrives
 @property(strong) NSMutableArray *askQueue;
@@ -432,6 +433,7 @@ static uint32_t button_of(NSEvent *e) {
 - (void)mouseDown:(NSEvent *)e {
   LITH_SESSION_SCOPE(self.session);
   DROP_REAL(e);
+  self.lastLeftDown = e;
   [self syncReleasedButtons:e];
   [self press:IN_DOWN event:e];
 }
@@ -984,6 +986,7 @@ static NSMenuItem *menu_item(NSString *title, SEL action, NSString *key, BOOL on
   Probe input;
   LithViewMetrics lastMetrics;
   BOOL hasMetrics;
+  _Atomic(uint32_t) stateStatus;
 }
 @property(strong) NSWindow *window;
 @property(strong) NSView *container;
@@ -992,6 +995,8 @@ static NSMenuItem *menu_item(NSString *title, SEL action, NSString *key, BOOL on
 @property(strong) CAMetalLayer *layer;
 @property(atomic) double scale;
 @property BOOL forcedScale;
+@property BOOL customTitleBar;
+@property uint8_t targetState;
 @property(strong) LithVsync *vsync;
 @property(strong) CADisplayLink *link;
 @property(strong) NSTimer *probes;
@@ -1003,6 +1008,25 @@ static NSMenuItem *menu_item(NSString *title, SEL action, NSString *key, BOOL on
 @implementation LithCtx
 @end
 static BOOL closing(LithCtx *c) { return !c || c.retiring; }
+static BOOL background_mode(void) {
+  const char *how = getenv("LITH_UI_WINDOW");
+  return how != NULL && strcmp(how, "background") == 0;
+}
+static uint8_t window_state_of(NSWindow *win) {
+  if (win.isMiniaturized) return 2;
+  if ((win.styleMask & NSWindowStyleMaskFullScreen) != 0) return 3;
+  return win.isZoomed ? 1 : 0;
+}
+// What the three buttons of the system take of a title bar that the program draws: nothing in full screen, where the system has a
+// bar of its own that comes from the top edge. There is the same space behind the last button as before the first.
+static void title_bar_metrics(LithCtx *c, float *left, float *height) {
+  NSWindow *win = c.window;
+  *left = *height = 0;
+  if (!c.customTitleBar || window_state_of(win) == 3) return;
+  NSButton *first = [win standardWindowButton:NSWindowCloseButton], *last = [win standardWindowButton:NSWindowZoomButton];
+  *left = (float)ceil(NSMinX([first convertRect:first.bounds toView:nil]) + NSMaxX([last convertRect:last.bounds toView:nil]));
+  *height = (float)ceil(NSHeight(win.frame) - NSMaxY(win.contentLayoutRect));
+}
 static void update_rate(LithCtx *c) {
   if (!c.link) return;
   float max = fmin(c.vsync.cap,c.maxFps);
@@ -1042,16 +1066,20 @@ static void publish_metrics(LithCtx *c) {
   NSSize size = v.bounds.size;
   NSString *scheme = [v.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
   NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
+  float tbLeft = 0.0f, tbHeight = 0.0f;
+  title_bar_metrics(c, &tbLeft, &tbHeight);
   LithViewMetrics metrics = {
       .width=size.width, .height=size.height, .scale=c.scale, .fps=fmin(c.vsync.cap, c.maxFps),
       .safe={safe.top, safe.right, safe.bottom, safe.left}, .textScale=1,
       .dark=[scheme isEqualToString:NSAppearanceNameDarkAqua],
       .highContrast=workspace.accessibilityDisplayShouldIncreaseContrast,
       .reduceMotion=workspace.accessibilityDisplayShouldReduceMotion, .foreground=c.visible,
-      .primaryPointer=0, .canHover=true
+      .primaryPointer=0, .canHover=true,
+      .windowState=c.container ? (uint8_t)0 : window_state_of(c.window),
+      .titleBarLeft=tbLeft, .titleBarHeight=tbHeight
   };
   // Ignore trailing struct padding after the last field.
-  const size_t bytes = offsetof(LithViewMetrics, canHover) + sizeof(metrics.canHover);
+  const size_t bytes = offsetof(LithViewMetrics, titleBarHeight) + sizeof(metrics.titleBarHeight);
   if (c->hasMetrics && memcmp(&c->lastMetrics, &metrics, bytes) == 0) return;
   memcpy(&c->lastMetrics, &metrics, sizeof(metrics));
   c->hasMetrics = YES;
@@ -1079,6 +1107,7 @@ static char mountKey;
 static NSMutableOrderedSet<NSView *> *pendingMounts;
 static void retire(LithCtx *c) {
   if (!c || c.retiring) return;
+  atomic_store(&c->stateStatus, 0);
   c.retiring = YES;
   c.visible = NO;
   [c.view dropHeld];
@@ -1107,6 +1136,20 @@ int lith_mac_unmount(void *container) {
   if (!delegate.ctx || delegate.ctx.retiring) return 0;
   retire(delegate.ctx);
   return 1;
+}
+
+// The next step to `targetState`. A window comes out of the Dock or of full screen before anything else, and only zooming is over
+// when the call returns: for the others the delegate hears of the end and takes the next step (`stepped:`).
+static void step_state(LithCtx *c) {
+  NSWindow *win = c.window;
+  uint8_t now = window_state_of(win), target = c.targetState;
+  if (now != target) {
+    if (now == 2) return [win deminiaturize:nil];
+    if (now == 3 || target == 3) return [win toggleFullScreen:nil];
+    if (target == 2) return [win miniaturize:nil];
+    [win zoom:nil];
+  }
+  atomic_store(&c->stateStatus, 1);
 }
 
 @interface LithWindowDelegate (Watched)
@@ -1197,6 +1240,28 @@ static void follow_window(LithCtx *c, NSWindow *w) {
   if (!c.forcedScale) apply_backing(c, c.window.backingScaleFactor);
   publish_metrics(c);
 }
+// Zooming changes the state after the view has its size.
+- (void)windowDidResize:(NSNotification *)n { publish_metrics(self.ctx); }
+// A step of `step_state` that AppKit took in its own time has ended.
+- (void)stepped:(BOOL)done {
+  LithCtx *c = self.ctx;
+  if (closing(c)) return;
+  // Out of the Dock or out of full screen, AppKit puts the window in front.
+  if (background_mode() && c.window.isVisible) [c.window orderBack:nil];
+  if (atomic_load(&c->stateStatus) == 3) {
+    if (done) step_state(c);
+    else atomic_store(&c->stateStatus, 0);
+  }
+  publish_metrics(c);
+  // The program may wait for the end of a change that no metric shows.
+  lith_session_wake(c.view.session);
+}
+- (void)windowDidMiniaturize:(NSNotification *)n { [self stepped:YES]; }
+- (void)windowDidDeminiaturize:(NSNotification *)n { [self stepped:YES]; }
+- (void)windowDidEnterFullScreen:(NSNotification *)n { [self stepped:YES]; }
+- (void)windowDidExitFullScreen:(NSNotification *)n { [self stepped:YES]; }
+- (void)windowDidFailToEnterFullScreen:(NSWindow *)window { [self stepped:NO]; }
+- (void)windowDidFailToExitFullScreen:(NSWindow *)window { [self stepped:NO]; }
 @end
 
 // ───────── Platform functions of text input (Rust → platform, main thread) ─────────
@@ -1336,7 +1401,64 @@ int lith_mac_activate(void *ctx, bool user_action) {
   });
 }
 
-void *lith_mac_open(int w, int h, uint32_t clear, int *error) {
+uint32_t lith_mac_state_status(void *ctx) { return atomic_load(&((__bridge LithCtx *)ctx)->stateStatus); }
+
+// 0 refused, 1 done, 3 under way: `lith_mac_state_status` says how it ends.
+uint32_t lith_mac_set_state(void *ctx, uint8_t target) {
+  LithCtx *c = (__bridge LithCtx *)ctx;
+  if (!owned_window(c) || target > 3) return 0;
+  c.targetState = target;
+  // A change that is under way goes on to the new state from where it ends.
+  if (atomic_exchange(&c->stateStatus, 3) != 3) step_state(c);
+  publish_metrics(c);
+  return atomic_load(&c->stateStatus);
+}
+
+int lith_mac_resize(void *ctx, int w, int h) {
+  LithCtx *c = (__bridge LithCtx *)ctx;
+  NSWindow *win = owned_window(c);
+  if (!win || w <= 0 || h <= 0) return 0;
+  if (window_state_of(win) >= 2) return 1;
+  NSRect oldFrame = win.frame;
+  NSRect newFrame = [win frameRectForContentRect:NSMakeRect(0, 0, w, h)];
+  newFrame.origin.x = oldFrame.origin.x;
+  newFrame.origin.y = NSMaxY(oldFrame) - NSHeight(newFrame);
+  [win setFrame:newFrame display:win.isVisible];
+  publish_metrics(c);
+  return 1;
+}
+
+// What the user chose in the settings of the Dock for a double click on a title bar.
+static void title_bar_double_click(LithCtx *c, NSString *action) {
+  NSWindow *win = c.window;
+  if ([action isEqualToString:@"None"] || window_state_of(win) == 3) return;
+  if ([action isEqualToString:@"Minimize"]) [win miniaturize:nil];
+  else [win zoom:nil];
+  publish_metrics(c);
+}
+
+// 0: the title bar is the system's, or the program asks for a menu of the window, which macOS does not have.
+int lith_mac_title_bar(void *ctx, uint32_t ask) {
+  LithCtx *c = (__bridge LithCtx *)ctx;
+  if (!owned_window(c) || !c.customTitleBar || ask != 0) return 0;
+  LithMacView *v = c.view;
+  NSEvent *press = v.lastLeftDown;
+  v.lastLeftDown = nil;
+  const uint32_t primary = 1u << LITH_BTN_PRIMARY;
+  const BOOL held = (v.downButtons & primary) != 0;
+  if (held) {
+    // AppKit keeps the release of a button that drags the window.
+    v.downButtons &= ~primary;
+    LITH_SESSION_SCOPE(v.session);
+    lith_platform_input(IN_CANCEL, LITH_BTN_PRIMARY, 0, -1, -1);
+  }
+  // A quick second click may be over before the program asks; a drag needs the button.
+  if (press.clickCount >= 2) title_bar_double_click(c, [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"]);
+  else if (press && held) [c.window performWindowDragWithEvent:press];
+  return 1;
+}
+
+void *lith_mac_open(int w, int h, uint32_t clear, bool custom_title_bar, int *error) {
   if (w <= 0 || h <= 0) { *error = LITH_OPEN_ERR_EMPTY_SIZE; return NULL; }
   if (![NSThread isMainThread]) { *error = LITH_OPEN_ERR_NOT_MAIN_THREAD; return NULL; }
   @autoreleasepool {
@@ -1350,9 +1472,12 @@ void *lith_mac_open(int w, int h, uint32_t clear, int *error) {
     // No display (headless host, no logged-in graphical session): the window would never be composited, so report failure
     if (NSScreen.screens.count == 0) { *error = LITH_OPEN_ERR_NO_DISPLAY; return NULL; }
     LithCtx *c = [[LithCtx alloc] init];
+    c.customTitleBar = !container && custom_title_bar;
     NSRect r = NSMakeRect(0, 0, w, h);
+    NSWindowStyleMask mask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
+    if (c.customTitleBar) mask |= NSWindowStyleMaskFullSizeContentView;
     NSWindow *win = container.window ?: [[LithWindow alloc] initWithContentRect:r
-                                                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                                                styleMask:mask
                                                   backing:NSBackingStoreBuffered
                                                     defer:NO];
     c.delegate = [[LithWindowDelegate alloc] init];
@@ -1367,6 +1492,11 @@ void *lith_mac_open(int w, int h, uint32_t clear, int *error) {
     if (!container) {
       win.releasedWhenClosed = NO;
       win.animationBehavior = NSWindowAnimationBehaviorNone;
+      win.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
+      if (c.customTitleBar) {
+        win.titlebarAppearsTransparent = YES;
+        win.titleVisibility = NSWindowTitleHidden;
+      }
       win.title = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: NSProcessInfo.processInfo.processName;
       win.delegate = c.delegate;
       win.contentView = v;
@@ -1410,8 +1540,7 @@ void *lith_mac_open(int w, int h, uint32_t clear, int *error) {
     } else {
       [win center];
       // LITH_UI_WINDOW=background opens behind other windows, without activating the app: automated runs must not steal focus.
-      const char *how = getenv("LITH_UI_WINDOW");
-      if (how != NULL && strcmp(how, "background") == 0) {
+      if (background_mode()) {
         [win orderBack:nil];
       } else {
         [win makeKeyAndOrderFront:nil];
@@ -1555,6 +1684,7 @@ void lith_mac_close(void *ctx) {
     tester_close(c.view);
 #endif
     if (!c.retiring) LDPInvalidate(c.layer);
+    atomic_store(&c->stateStatus, 0);
     c.retiring = YES;
     [c.view dropHeld];
     LithEffectsDetach(c.layer);

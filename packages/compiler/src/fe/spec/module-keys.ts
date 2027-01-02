@@ -115,6 +115,8 @@ export interface AppModuleFile {
 }
 
 export interface PackageOptions {
+  /** The runtime can say how to obtain a provider it does not include. */
+  readonly moduleHints?: ReadonlyMap<string, string> | undefined;
   /** The toolchain's own LLVM package root; the driver provides it from the prefix and JIT importers are limited by real path. */
   readonly llvmRoot?: string | undefined;
 }
@@ -389,11 +391,19 @@ interface PackageManifest {
   readonly sideEffects: false | readonly string[] | undefined;
   /** `"lith": { "ffi": true }`: the package says its own files call C functions. */
   readonly ffi: boolean;
+  readonly android: boolean;
+}
+
+export interface AndroidPackage {
+  readonly dir: string;
+  readonly entry: boolean;
+  readonly conditions: readonly string[];
 }
 
 export class ModuleKeys {
   private readonly spec: ProjectSpec;
   private readonly fs: ReadonlyFileSystem;
+  private readonly moduleHints: ReadonlyMap<string, string> | undefined;
   private readonly llvmRoot: string | undefined;
   private readonly platformByFile = new Map<string, PlatformModuleMeta>();
   // Scoped to this graph resolution. A subsequent snapshot rechecks symlinks.
@@ -404,6 +414,7 @@ export class ModuleKeys {
   constructor(spec: ProjectSpec, fs: ReadonlyFileSystem, opts?: PackageOptions) {
     this.spec = spec;
     this.fs = fs;
+    this.moduleHints = opts?.moduleHints;
     this.llvmRoot = opts?.llvmRoot === undefined ? undefined : realOf(fs, opts.llvmRoot);
     for (const [specifier, file] of spec.platformFiles) this.platformByFile.set(file, spec.platformModules.get(specifier)!);
   }
@@ -454,6 +465,14 @@ export class ModuleKeys {
     return this.packageOf(posixDirname(this.realPath(file)))?.dir;
   }
 
+  /** An application without exports can declare requirements for its own program entry. */
+  androidPackageOf(file: string): AndroidPackage | undefined {
+    const path = this.realPath(file), pkg = this.packageOf(posixDirname(path));
+    if (!pkg?.android) return undefined;
+    const conditions = (this.spec.compilerOptions["customConditions"] as readonly string[] | undefined) ?? [];
+    return { dir: pkg.dir, entry: this.spec.entryFiles.includes(path), conditions };
+  }
+
   /** Package contract: only unobserved module initialization may be removed. */
   noSideEffects(file: string): boolean {
     const norm = this.realPath(file);
@@ -478,13 +497,13 @@ export class ModuleKeys {
    * The package that names the modules below `dir`. A package.json without a name inside another package (zod's `v4/core`, the
    * `{"type": …}` files of dual builds) only sets how files there are read: two of them would share every key.
    */
-  private packageOf(dir: string): { readonly dir: string; readonly name: string; readonly ffi: boolean } | null {
+  private packageOf(dir: string): { readonly dir: string; readonly name: string; readonly ffi: boolean; readonly android: boolean } | null {
     let pkg = this.manifestOf(dir);
     for (let at = pkg; at !== null; at = this.manifestOf(posixDirname(at.dir))) {
       pkg = at; // without a named one around it the outermost counts, as "app"
       if (at.name !== undefined || this.holdsProject(at.dir)) break;
     }
-    return pkg === null ? null : { dir: pkg.dir, name: pkg.name ?? "app", ffi: pkg.ffi };
+    return pkg === null ? null : { dir: pkg.dir, name: pkg.name ?? "app", ffi: pkg.ffi, android: pkg.android };
   }
 
   private manifestOf(dir: string): PackageManifest | null {
@@ -495,13 +514,14 @@ export class ModuleKeys {
       const pkg = parseManifest(this.fs.readFileUtf8(posixJoin(dir, "package.json"))); // an unreadable one is not a package boundary
       if (pkg !== undefined) {
         const { name, type, sideEffects } = pkg;
-        const ffi = record(pkg.lith)?.["ffi"] === true;
+        const lith = record(pkg.lith);
         hit = {
           dir: this.realPath(dir),
           name: typeof name === "string" && name.length > 0 ? name : undefined,
           type: typeof type === "string" ? type : "",
           sideEffects: sideEffects === false ? false : Array.isArray(sideEffects) && sideEffects.every((x) => typeof x === "string") ? sideEffects as string[] : undefined,
-          ffi,
+          ffi: lith?.["ffi"] === true,
+          android: lith?.["android"] !== undefined,
         };
       } else {
         const parent = posixDirname(dir);
@@ -520,6 +540,8 @@ export class ModuleKeys {
     const realImporter = this.realPath(importer);
     const at = (code: string, message: string): RawDiag => ({ code, message, file: importer, utf8Pos, utf8End });
     const meta = this.spec.platformModules.get(specifier);
+    const hint = this.moduleHints?.get(specifier);
+    if (meta === undefined && hint !== undefined) return at("TSS1038", hint);
     const resolved = target === "" ? undefined : this.platformByFile.get(this.realPath(target));
     if (resolved !== undefined && resolved !== meta && (meta !== undefined || resolved.visibility === "toolchain")) {
       return at("TSS1038", `Cannot import platform implementation '${resolved.specifier}' through '${specifier}'.`);
@@ -584,4 +606,3 @@ export function sideEffectMatch(path: string, pattern: string): boolean {
   }
   return braces !== 0 || new RegExp(regex + "$").test(path);
 }
-

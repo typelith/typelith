@@ -4,16 +4,41 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "ffi": true,
+    "android": {
+      "./entry": {
+        "permissions": [
+          "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.RECEIVE_BOOT_COMPLETED"
+        ],
+        "components": [
+          "receiver:lith.lapis.LapisJobService$Boot:exported=false;action=android.intent.action.BOOT_COMPLETED",
+          "service:lith.lapis.LapisJobService:permission=android.permission.BIND_JOB_SERVICE;process=:task;exported=true;backgroundTasks=true"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
+    "./completion": "./src/completion.ts",
     "./entry": { "lith-android": "./src/host/android.ts" }
   },
   "dependencies": {
     "@typelith/bindgen-android": "workspace:*",
-    "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*"
   },
   "imports": {
+    "#host/completion": {
+      "lith-ios": "./src/host/completion/unimplemented.ts",
+      "lith-macos": "./src/host/completion/macos.ts",
+      "lith-darwin": "./src/host/completion/unimplemented.ts",
+      "lith-android": "./src/host/completion/unimplemented.ts",
+      "lith-windows": "./src/host/completion/windows.ts",
+      "lith-linux": "./src/host/completion/linux.ts",
+      "browser": "./src/host/completion/unsupported.ts",
+      "default": "./src/host/completion/unsupported.ts"
+    },
     "#host": {
       "lith-ios": "./src/host/unimplemented.ts",
       "lith-macos": "./src/host/unimplemented.ts",

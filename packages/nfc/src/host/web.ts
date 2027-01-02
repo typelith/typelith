@@ -13,10 +13,10 @@ type Reading = Event & {
 function constructorForNfc() {
   return (globalThis as typeof globalThis & { NDEFReader?: new () => Reader }).NDEFReader;
 }
-export async function readingAvailable() {
+export async function available() {
   return typeof constructorForNfc() === "function";
 }
-export async function openSession({ technology, signal }: Contract.NfcSessionOptions): Promise<Contract.NfcTag> {
+export async function open({ technology, signal }: Contract.NfcSessionOptions): Promise<Contract.NfcTag> {
   const Reader = constructorForNfc() ?? unsupported();
   if (technology !== "ndef") throw new PlatformError("UNSUPPORTED_OPTION");
   const scan = new AbortController();
@@ -46,12 +46,12 @@ export async function openSession({ technology, signal }: Contract.NfcSessionOpt
   } catch (e) { throw webError(e); }
   finally { scan.abort(); }
 }
-export async function writeNdef(records: readonly Contract.NdefRecord[], signal?: AbortSignal) {
+export async function write(records: readonly Contract.NdefRecord[], opts?: { signal?: AbortSignal }) {
   const Reader = constructorForNfc() ?? unsupported();
-  try { await new Reader().write({ records }, signal ? { signal } : {}); }
+  try { await new Reader().write({ records }, opts?.signal ? { signal: opts.signal } : {}); }
   catch (e) { throw webError(e); }
 }
 
-readingAvailable satisfies typeof Contract.readingAvailable;
-openSession satisfies typeof Contract.openSession;
-writeNdef satisfies typeof Contract.writeNdef;
+available satisfies typeof Contract.available;
+open satisfies typeof Contract.open;
+write satisfies typeof Contract.write;

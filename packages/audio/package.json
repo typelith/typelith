@@ -4,6 +4,21 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "ffi": true,
+    "android": {
+      "./android-runtime": {
+        "permissions": [
+          "android.permission.INTERNET"
+        ]
+      },
+      "./record": {
+        "permissions": [
+          "android.permission.RECORD_AUDIO"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./record": "./src/record.ts",
@@ -11,7 +26,6 @@
     "./android-runtime": { "lith-android": "./src/host/android.ts" }
   },
   "dependencies": {
-    "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-dbus": "workspace:*",
     "@typelith/bindgen-android": "workspace:*"

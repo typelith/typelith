@@ -4,7 +4,7 @@ import { dlopen } from "lith:ffi";
 import { execPath } from "lith:process";
 import { PlatformError, type Bytes } from "@lapisui/capability-types";
 import type { Interaction } from "./desktop.js";
-import * as cf from "@typelith/bindgen-darwin/cf";
+import * as cf from "@lapisui/capability-types/cf";
 import { application, checkStatus, checkUnlocked, duplicate, interactionNotAllowed, missing } from "./macos-map.js";
 
 const { lib, functions: sec } = dlopen("/System/Library/Frameworks/Security.framework/Security", {
@@ -17,6 +17,12 @@ const { lib, functions: sec } = dlopen("/System/Library/Frameworks/Security.fram
   SecKeychainGetUserInteractionAllowed: { arguments: ["pointer"], return: "int32" },
   SecKeychainSetUserInteractionAllowed: { arguments: ["uint8"], return: "int32" },
 });
+const { functions: objcRuntime } = dlopen("/usr/lib/libobjc.A.dylib", {
+  objc_getClass: { arguments: ["string"], return: "pointer" },
+  objc_sync_enter: { arguments: ["pointer"], return: "int32" },
+  objc_sync_exit: { arguments: ["pointer"], return: "int32" },
+});
+const accessLock = objcRuntime.objc_getClass("NSObject");
 
 const itemClass = cf.constant(lib.getSymbol("kSecClass"));
 const password = cf.constant(lib.getSymbol("kSecClassGenericPassword"));
@@ -50,28 +56,34 @@ function checkResult(item: Item, keychain: bigint, status: number, expected?: nu
   if (status !== expected) checkStatus(status, item.interaction);
 }
 
-// The file-based implementation does not honor LAContext's interactionNotAllowed. Keep the
-// Security setting scoped to synchronous work, including the lookup of the default keychain.
+// The file-based implementation does not honor LAContext's interactionNotAllowed, and the
+// Security flag is process-wide. Serialize synchronous access across isolates with objc_sync
+// on a shared Objective-C class, including the lookup of the default keychain.
 function access<T>(item: Item, use: (keychain: bigint) => T): T {
-  const allowed = new Uint8Array(1);
-  if (item.interaction === "deny") {
-    checkStatus(sec.SecKeychainGetUserInteractionAllowed(allowed));
-    if (allowed[0]) checkStatus(sec.SecKeychainSetUserInteractionAllowed(0));
-  }
+  if (!accessLock || objcRuntime.objc_sync_enter(accessLock) !== 0) throw new PlatformError("INTERNAL");
   try {
-    let ref = item.keychain;
-    if (ref === undefined) {
-      const out = new Uint8Array(8);
-      checkStatus(sec.SecKeychainCopyDefault(out));
-      ref = cf.pointer(out);
+    const allowed = new Uint8Array(1);
+    if (item.interaction === "deny") {
+      checkStatus(sec.SecKeychainGetUserInteractionAllowed(allowed));
+      if (allowed[0]) checkStatus(sec.SecKeychainSetUserInteractionAllowed(0));
     }
-    if (!ref) throw new PlatformError("INTERNAL");
     try {
-      if (item.interaction !== "allow") requireUnlocked(ref);
-      return use(ref);
-    } finally { if (item.keychain === undefined) cf.release(ref); }
+      let ref = item.keychain;
+      if (ref === undefined) {
+        const out = new Uint8Array(8);
+        checkStatus(sec.SecKeychainCopyDefault(out));
+        ref = cf.pointer(out);
+      }
+      if (!ref) throw new PlatformError("INTERNAL");
+      try {
+        if (item.interaction !== "allow") requireUnlocked(ref);
+        return use(ref);
+      } finally { if (item.keychain === undefined) cf.release(ref); }
+    } finally {
+      if (allowed[0]) checkStatus(sec.SecKeychainSetUserInteractionAllowed(1));
+    }
   } finally {
-    if (allowed[0]) checkStatus(sec.SecKeychainSetUserInteractionAllowed(1));
+    objcRuntime.objc_sync_exit(accessLock);
   }
 }
 

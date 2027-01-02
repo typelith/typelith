@@ -55,7 +55,8 @@ input.value?.innerHTML;
 context.value='x';
 import {onMount} from '@lapisui/core';
 
-import {Await,Suspense,Theme,Window} from '@lapisui/core';
+import {Await,Suspense,Theme,Window,render} from '@lapisui/core';
+import type {WindowStateKind,TitleBarArea,CloseRequest} from '@lapisui/core';
 import {ResizeObserver} from '@lapisui/core';
 const asyncUI=<Suspense fallback={<Text>loading</Text>}><Await of={Promise.resolve('ok')} catch={error=><Text>{String(error)}</Text>}>{(value,pending)=><Text>{value.value.toUpperCase()}{pending.value}</Text>}</Await></Suspense>;
 const theme=<Theme.Provider value={{colors:{'brand-500':'red'}}}><View style={{width:Window.innerWidth/2,height:Window.innerHeight}}/></Theme.Provider>;
@@ -65,10 +66,24 @@ Theme.color('misspelled');
 const localScheme=<Theme.Provider value={{colorScheme:'dark'}}>{null}</Theme.Provider>;
 // @ts-expect-error breakpoint overrides are static only
 const badTheme=<Theme.Provider value={{screens:{md:500}}}>{null}</Theme.Provider>;
-// @ts-expect-error static-only class
+// @ts-expect-error Window constructor is private; use Window.open()
 new Window();
-// @ts-expect-error no Window.current()
+// @ts-expect-error Window.current is a getter, not a method
 Window.current();
+// @ts-expect-error render requires a mount target element
+render(()=><View/>);
+function checkWindowApi(target:Element):void{
+  const mounted=render(()=><View/>,target,{url:'/embed'});void mounted;
+  const w:Window=Window.open(win=><Text>{win.title}{win.state}</Text>,{title:'Hi',width:640,height:480,url:'/',customTitleBar:false});
+  const w2:Window=Window.open({url:'/popup'});void w2;
+  const main:Window|null=Window.main,cur:Window=Window.current,all:readonly Window[]=Window.all,can:boolean=Window.canOpen;
+  const st:WindowStateKind=w.state,area:TitleBarArea=w.titleBarArea,act:boolean=w.active,u:URL=w.url;
+  w.title='Next';
+  const off:()=>void=w.onClose((e:CloseRequest)=>{if(!e.defaultPrevented)e.preventDefault();});
+  void main;void cur;void all;void can;void st;void area;void act;void u;void off;
+  void w.opened;void w.closed;void w.setState('maximized');void w.resize(800,600);void w.activate();void w.protectFromCapture(true);void w.beginMove();void w.showMenu();w.close();
+}
+void checkWindowApi;
 const safe:number=Window.safeArea.top+Window.keyboard.height+Window.devicePixelRatio;void safe;
 const scheme:'light'|'dark'=Window.systemColorScheme;void scheme;
 const coarse:boolean=Window.pointer.coarse;void coarse;

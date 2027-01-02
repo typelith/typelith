@@ -1,6 +1,6 @@
 // The Lapis application of ../android.test.mjs: a full-window sky-800 view with one Input. It logs a run id (a new process or a
 // second lith_ts_main shows as another id), a beat, and the keys and values the Input reports.
-import { Input, View, render } from "@lapisui/core";
+import { Input, View, Window } from "@lapisui/core";
 import { signal } from "@lapisui/core/signals";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
 
@@ -16,11 +16,11 @@ function App() {
 }
 
 async function main(): Promise<void> {
-  const app = render(() => App(), { clearColor: 0x075985ff });
+  const win = Window.open(() => App(), { clearColor: 0x075985ff });
   let beat = 0;
   const timer = setInterval(() => logLine(`beat ${id} ${++beat}`), 500);
   logLine(`run ${id}`);
-  await app.closed;
+  await win.closed;
   clearInterval(timer);
   logLine(`closed ${id}`);
 }

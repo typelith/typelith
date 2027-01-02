@@ -1,69 +1,11 @@
-<!-- Written for Typelith: what a tray icon asks of the bus and of the desktop, and the two interfaces it answers for itself. Names and
-     types on the wire are those of the public documentation, specifications.freedesktop.org/status-notifier-item and the reference of
-     libdbusmenu. The two it answers are whole: a desktop may read or call any member. -->
+<!-- Written for Typelith: what a tray icon asks of the bus and of the desktop watcher. Names and
+     types on the wire are those of the public documentation, specifications.freedesktop.org/status-notifier-item. -->
 <node>
   <interface name="org.freedesktop.DBus">
-    <method name="RequestName"><arg name="wanted" type="s" direction="in"/><arg name="how" type="u" direction="in"/><arg name="answer" type="u" direction="out"/></method>
-    <method name="ReleaseName"><arg name="held" type="s" direction="in"/><arg name="answer" type="u" direction="out"/></method>
     <method name="NameHasOwner"><arg name="asked" type="s" direction="in"/><arg name="owned" type="b" direction="out"/></method>
     <signal name="NameOwnerChanged"><arg name="which" type="s"/><arg name="before" type="s"/><arg name="now" type="s"/></signal>
   </interface>
   <interface name="org.kde.StatusNotifierWatcher">
     <method name="RegisterStatusNotifierItem"><arg name="item" type="s" direction="in"/></method>
-  </interface>
-  <interface name="org.kde.StatusNotifierItem">
-    <property name="Category" type="s" access="read"/>
-    <property name="Id" type="s" access="read"/>
-    <property name="Title" type="s" access="read"/>
-    <property name="Status" type="s" access="read"/>
-    <property name="WindowId" type="u" access="read"/>
-    <property name="IconThemePath" type="s" access="read"/>
-    <property name="Menu" type="o" access="read"/>
-    <property name="ItemIsMenu" type="b" access="read"/>
-    <property name="IconName" type="s" access="read"/>
-    <property name="IconPixmap" type="a(iiay)" access="read"/>
-    <property name="OverlayIconName" type="s" access="read"/>
-    <property name="OverlayIconPixmap" type="a(iiay)" access="read"/>
-    <property name="AttentionIconName" type="s" access="read"/>
-    <property name="AttentionIconPixmap" type="a(iiay)" access="read"/>
-    <property name="AttentionMovieName" type="s" access="read"/>
-    <property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
-    <method name="ContextMenu"><arg type="i" name="x" direction="in"/><arg type="i" name="y" direction="in"/></method>
-    <method name="Activate"><arg type="i" name="x" direction="in"/><arg type="i" name="y" direction="in"/></method>
-    <method name="SecondaryActivate"><arg type="i" name="x" direction="in"/><arg type="i" name="y" direction="in"/></method>
-    <method name="Scroll"><arg type="i" name="steps" direction="in"/><arg type="s" name="axis" direction="in"/></method>
-    <signal name="NewTitle"/>
-    <signal name="NewIcon"/>
-    <signal name="NewMenu"/>
-    <signal name="NewAttentionIcon"/>
-    <signal name="NewOverlayIcon"/>
-    <signal name="NewToolTip"/>
-    <signal name="NewStatus"><arg type="s" name="now"/></signal>
-  </interface>
-  <interface name="com.canonical.dbusmenu">
-    <method name="GetLayout">
-      <arg type="i" name="top" direction="in"/><arg type="i" name="levels" direction="in"/><arg type="as" name="wanted" direction="in"/>
-      <arg type="u" name="edition" direction="out"/><arg type="(ia{sv}av)" name="tree" direction="out"/>
-    </method>
-    <method name="GetGroupProperties">
-      <arg type="ai" name="items" direction="in"/><arg type="as" name="wanted" direction="in"/>
-      <arg type="a(ia{sv})" name="values" direction="out"/>
-    </method>
-    <method name="GetProperty"><arg type="i" name="item" direction="in"/><arg type="s" name="property" direction="in"/><arg type="v" name="value" direction="out"/></method>
-    <method name="Event">
-      <arg type="i" name="item" direction="in"/><arg type="s" name="what" direction="in"/><arg type="v" name="detail" direction="in"/><arg type="u" name="time" direction="in"/>
-    </method>
-    <method name="EventGroup"><arg type="a(isvu)" name="list" direction="in"/><arg type="ai" name="unknown" direction="out"/></method>
-    <method name="AboutToShow"><arg type="i" name="item" direction="in"/><arg type="b" name="stale" direction="out"/></method>
-    <method name="AboutToShowGroup">
-      <arg type="ai" name="items" direction="in"/><arg type="ai" name="stale" direction="out"/><arg type="ai" name="unknown" direction="out"/>
-    </method>
-    <property name="Version" type="u" access="read"/>
-    <property name="TextDirection" type="s" access="read"/>
-    <property name="Status" type="s" access="read"/>
-    <property name="IconThemePath" type="as" access="read"/>
-    <signal name="ItemsPropertiesUpdated"><arg type="a(ia{sv})" name="changed"/><arg type="a(ias)" name="dropped"/></signal>
-    <signal name="LayoutUpdated"><arg type="u" name="edition"/><arg type="i" name="top"/></signal>
-    <signal name="ItemActivationRequested"><arg type="i" name="item"/><arg type="u" name="time"/></signal>
   </interface>
 </node>

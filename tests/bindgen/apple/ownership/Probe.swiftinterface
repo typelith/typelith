@@ -1,8 +1,0 @@
-public final class Thing {
-  public let n: Swift.Int32
-  public init(n: Swift.Int32)
-}
-public func pair(n: Swift.Int32) -> [Probe.Thing]
-public func sum(a: Probe.Thing, b: Probe.Thing) -> Swift.Int32
-public func refuse(a: Probe.Thing) throws -> Swift.Int32
-public func later(n: Swift.Int32) async throws -> Probe.Thing

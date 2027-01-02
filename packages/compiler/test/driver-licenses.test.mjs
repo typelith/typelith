@@ -117,7 +117,7 @@ test("thirdPartyNotices() gives a program its own list", async t => {
 
 test("a Linux Lapis app without media costs the same with AV in the catalog or absent", async t => {
   if (process.platform !== "linux") return t.skip("requires Linux: about that toolchain prefix");
-  const dir = program(t, { "main.ts": 'import { render, View } from "@lapisui/core";\nrender(() => View({}), { width: 64, height: 64 }).close();\n' });
+  const dir = program(t, { "main.ts": 'import { View, Window } from "@lapisui/core";\nWindow.open(() => View({}), { width: 64, height: 64 }).close();\n' });
   const target = join(prefix, "lib/lith", rustTriple("linux", process.arch));
   const manifest = join(target, "manifest.json"), summary = join(target, "abi-manifest.json");
   const catalog = JSON.parse(readFileSync(manifest)), media = "lith:native:av", part = catalog.shards["runtime-lapis"];
@@ -155,7 +155,7 @@ test("a Linux Lapis app without media costs the same with AV in the catalog or a
 test("Linux shared rows of an imported module copy from the target prefix without linking and carry their notices", async t => {
   if (process.platform !== "linux") return t.skip("requires Linux: about that toolchain prefix");
   // Only the package that owns the native module may import it, so the program goes through it.
-  const media = "lith:native:av", dir = program(t, { "main.ts": 'import { openAudioPlayer } from "@lapisui/audio";\nconsole.log(typeof openAudioPlayer);\n' });
+  const media = "lith:native:av", dir = program(t, { "main.ts": 'import { open } from "@lapisui/audio";\nconsole.log(typeof open);\n' });
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "app", type: "module", dependencies: { "@lapisui/audio": "file:" + join(LITH, "packages/audio") } }));
   mkdirSync(join(dir, "node_modules/@lapisui"), { recursive: true });
   symlinkSync(join(LITH, "packages/audio"), join(dir, "node_modules/@lapisui/audio"), "dir");

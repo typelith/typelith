@@ -1,6 +1,5 @@
 import { eachChunk, PlatformError } from "@lapisui/capability-types";
-import { fds } from "@typelith/bindgen-dbus";
-import { mkdtemp, rm } from "lith:fs";
+import { mkdtemp, open, rm } from "lith:fs";
 import { env } from "lith:process";
 import type { SharePayload } from "../contract.d.ts";
 
@@ -20,10 +19,8 @@ export class Attachments {
       const dir = await mkdtemp(root + "/lapis-email-");
       this.dirs.push(dir);
       const path = dir + "/" + file.name;
-      const handle = fds.open(path, true);
-      try {
-        await eachChunk(file instanceof Blob ? file.stream() : await file.openStream(), chunk => fds.write(handle, chunk));
-      } finally { fds.close(handle); }
+      await using handle = await open(path, "w");
+      await eachChunk(file instanceof Blob ? file.stream() : await file.openStream(), async chunk => { await handle.write(chunk); });
       this.paths.push(path);
     }
   }

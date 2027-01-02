@@ -3,11 +3,11 @@
 // other binding qualifies, so a program carries only the platform families it uses. A user package may promise too much: once
 // its module runs, dropping an initializer takes a proof for the entire right-hand side.
 import { NO_TYPE, asBindingId, asDefRef, asExprId, asNodeId, type DefKey, type LocalTypeId, type ModuleKey, type NodeId, splitDefKey } from "../../hir/ids.ts";
-import { forEachChild, readBinaryOp, readUnaryOp, readCallArgCount, readSliceAt, readSliceLen } from "../../hir/tree/ops.ts";
+import { forEachChild, readBinaryOp, readUnaryOp, readCallArgCount, readHeadSliceLen, readPropNameId, readPropObject, readPropSetNameId, readPropSetObject, readPropSetValue, readSliceAt, readSliceLen } from "../../hir/tree/ops.ts";
 import {
   BOP_IN, BOP_INSTANCEOF, CONV_COERCE, CONV_COERCE_DEFAULT, HK_CONVERT, FLAG_TDZ_CHECK, HK_ARRAY_LIT, HK_BINARY, HK_BLOCK, HK_BOX_SET, HK_CALL_DIRECT, HK_CLOSURE, HK_COND, HK_EXPR_STMT,
   HK_GLOBAL_GET, HK_GLOBAL_SET, HK_LET, HK_NEW_DIRECT, HK_LOCAL_GET, HK_LOCAL_SET, HK_OBJECT_LIT, HK_OBJ_PROP, HK_RETURN,
-  HK_LOGICAL, HK_STR_JOIN, HK_UNARY, UOP_IS_NULLISH, UOP_NOT, UOP_TYPEOF, UOP_VOID,
+  HK_LOGICAL, HK_PROP, HK_PROP_SET, HK_STR_JOIN, HK_UNARY, UOP_IS_NULLISH, UOP_NOT, UOP_TYPEOF, UOP_VOID,
 } from "../../hir/schema.ts";
 import { DECL_FLAG_AMBIENT, DECL_FLAG_ASYNC, DECL_FLAG_GENERATOR, DECL_FLAG_HIDDEN, DECL_FUNC, DECL_GLOBAL, defRefIndex, isLocalDefRef, type TreeSeg } from "../../hir/tree/segment.ts";
 import { LIT_BIGINT, TY_BOOLEAN, TY_FUNC, TY_LIT, TY_NUMBER, TY_STRING, TY_UNION, TypeTable } from "../../hir/types/types.ts";
@@ -67,6 +67,15 @@ function needsArgument(cls: ClassLayoutInfo | undefined, program: AssembledProgr
   return type?.tag === TY_FUNC && type.signatures.some(s => s.params.some(p => !p.optional && !p.rest));
 }
 
+// A declared function has fixed data slots for its expando properties (TSS1066). A read, escape or
+// freeze of the function keeps the whole group. A value merely typed as a function can have accessors.
+function functionSlot(seg: TreeSeg, obj: NodeId, name: string, program: AssembledProgram): DefKey | undefined {
+  if (seg.kindOf(obj) !== HK_CLOSURE || readHeadSliceLen(seg, obj) !== 0) return undefined;
+  if (name === "name" || name === "length" || name === "prototype" || name === "arguments" || name === "caller" || name === "__proto__") return undefined;
+  const d = program.decls.resolveAndGet(seg.resolveDefKey(asDefRef(seg.slotA(obj))));
+  return d?.kind === DECL_FUNC && !(d.flags & DECL_FLAG_AMBIENT) ? d.defKey : undefined;
+}
+
 export function pureInit(seg: TreeSeg, stmt: NodeId, program: AssembledProgram, segments: ReadonlyMap<ModuleKey, TreeSeg>,
   stdModules: ReadonlySet<ModuleKey>, shipped: ReadonlySet<ModuleKey>, pureModule: boolean): PureInit | undefined {
   const ours = shipped.has(seg.moduleKey);
@@ -82,7 +91,16 @@ export function pureInit(seg: TreeSeg, stmt: NodeId, program: AssembledProgram, 
   }
   let target: InitTarget;
   let declares = false;
+  let rhs = asNodeId(seg.slotA(expr));
   switch (seg.kindOf(expr)) {
+    case HK_PROP_SET: {
+      const set = seg.at(expr, HK_PROP_SET);
+      const def = functionSlot(seg, readPropSetObject(seg, set), seg.strings.get(readPropSetNameId(seg, set)), program);
+      if (def === undefined || splitDefKey(def).moduleKey !== seg.moduleKey) return undefined;
+      target = { global: def };
+      rhs = readPropSetValue(seg, set);
+      break;
+    }
     case HK_GLOBAL_SET:
       if (!ours && seg.flagsOf(expr) & FLAG_TDZ_CHECK) return undefined;
       target = { global: decls.canonicalDefKey(seg.resolveDefKey(asDefRef(seg.slotB(expr)))) }; break;
@@ -90,13 +108,18 @@ export function pureInit(seg: TreeSeg, stmt: NodeId, program: AssembledProgram, 
     case HK_LET: target = { local: seg.slotB(expr) }; declares = true; break;
     default: return undefined;
   }
-  if (ours) return writesOtherBinding(seg, asNodeId(seg.slotA(expr)), target, program) ? undefined : { target, declares };
-  const stack = [asNodeId(seg.slotA(expr))];
+  if (ours) return writesOtherBinding(seg, rhs, target, program) ? undefined : { target, declares };
+  const stack = [rhs];
   while (stack.length) {
     const value = stack.pop()!;
     if (!value) continue;
     const n = skipWiden(seg, asExprId(value));
     switch (seg.kindOf(n)) {
+      case HK_PROP: {
+        const get = seg.at(n, HK_PROP);
+        if (functionSlot(seg, readPropObject(seg, get), seg.strings.get(readPropNameId(seg, get)), program) === undefined) return undefined;
+        break;
+      }
       case HK_GLOBAL_GET: {
         const d = decls.resolveAndGet(seg.resolveDefKey(asDefRef(seg.slotA(n))));
         if ((seg.flagsOf(n) & FLAG_TDZ_CHECK) || d?.moduleKey !== seg.moduleKey || d.localTypeId !== seg.typeOf(n)) return undefined;

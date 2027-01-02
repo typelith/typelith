@@ -1,13 +1,13 @@
 //! Against a real `dbus-daemon` (a private bus started here from a minimal config; on PATH; without
 //! one the tests fail). It covers SASL EXTERNAL over a path and an abstract socket, Hello, bus methods and their error replies, a method call
-//! between two connections (serials and reply serials, a Bincode-LE body converted both ways), and AddMatch-selected
+//! between two connections (serials and reply serials), and AddMatch-selected
 //! signals (one of ours and the bus's NameOwnerChanged); and the threaded [`Client`] (overlapping calls, signals on its
 //! reader thread, the UnknownMethod answer to a call addressed to it, calls failing once it is closed); and an object exported through `server` (a method, `Properties.Get`, `Introspect`,
 //! `Peer.Ping`, `InvalidArgs` / `UnknownObject` replies, a declared signal).
 #![cfg(target_os = "linux")]
-use lith_dbus::bincode::{body_from_bincode, body_to_bincode};
 use lith_dbus::client::Client;
 use lith_dbus::conn::{Connection, MatchRule, BUS_NAME, BUS_PATH};
+use lith_dbus::sig::Sig;
 use lith_dbus::wire::Value;
 use lith_dbus::{Error, Message, MessageType};
 use std::time::{Duration, Instant};
@@ -56,12 +56,10 @@ fn against_a_private_dbus_daemon() {
     let svc = service.unique_name.clone().unwrap();
     assert_eq!(sig.values().unwrap(), vec![Value::str("org.example.LithTest"), Value::str(""), Value::Str(svc.clone())]);
 
-    // a call from client to service, the body converted from / to Bincode-LE as a generated .gen.ts writes / reads it
-    let mut args = vec![5, 0, 0, 0, 0, 0, 0, 0];
-    args.extend_from_slice(b"hello");
-    args.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, b'k', 5, 0, 0, 0, 42, 0, 0, 0]); // a{sv} {"k": <u 42>}
+    // a call from client to service and its reply
+    let args = vec![Value::str("hello"), Value::Dict(Sig::Str, Sig::Variant, vec![(Value::str("k"), Value::variant(Value::U32(42)))])];
     let call = Message::method_call(Some("org.example.LithTest"), "/org/example/Obj", Some("org.example.Echo"), "Echo")
-        .with_body("sa{sv}", body_from_bincode("sa{sv}", &args).unwrap())
+        .with_values(&args)
         .unwrap();
     let serial = client.send(call).unwrap();
     let got = loop {
@@ -72,11 +70,11 @@ fn against_a_private_dbus_daemon() {
     };
     assert_eq!(got.sender.as_deref(), Some(me.as_str()));
     assert_eq!(got.serial, serial);
-    assert_eq!(body_to_bincode(&got.signature, &got.body, got.big_endian).unwrap(), args);
+    assert_eq!(got.values().unwrap(), args);
     let reply = Message::method_return(&got).with_body(&got.signature, got.body.clone()).unwrap();
     service.send(reply).unwrap();
     let back = client.reply_to(serial).unwrap();
-    assert_eq!(body_to_bincode(&back.signature, &back.body, back.big_endian).unwrap(), args);
+    assert_eq!(back.values().unwrap(), args);
 
     // an error reply from the service
     let serial = client.send(Message::method_call(Some("org.example.LithTest"), "/org/example/Obj", Some("org.example.Echo"), "Fail")).unwrap();

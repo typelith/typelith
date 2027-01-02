@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openAccelerometer, openGyroscope, openAttitude, orientations, pedometerSteps } from "../src/host/web.ts";
+import { getEventListeners } from "node:events";
+import { openAccelerometer, openGyroscope, openAttitude, watchOrientation, watchSteps } from "../src/host/web.ts";
 
 test("Generic Sensor preserves SI values, device axes and monotonic time", async () => {
   let stops = 0;
@@ -25,7 +26,8 @@ test("Generic Sensor preserves SI values, device axes and monotonic time", async
     assert.equal(sensor.readLatest(out), false);
   }
   assert.equal(stops, 3);
-  assert.throws(pedometerSteps, { code: "UNSUPPORTED_OS" });
+  const steps = watchSteps();
+  await assert.rejects(steps[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OS" });
 });
 
 test("an incomplete quaternion leaves the last sample intact", async () => {
@@ -55,18 +57,31 @@ test("missing hardware and denied activation surface different errors", async ()
   assert.equal(stopped, true);
 });
 
-test("orientation is a live feed whose close wakes a waiting reader", async () => {
+test("orientation is a live feed whose close or signal wakes a waiting reader", async () => {
+  delete globalThis.screen;
+  const missing = watchOrientation();
+  await assert.rejects(missing[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OS" });
+
   const orientation = Object.assign(new EventTarget(), { type: "portrait-primary" });
   globalThis.screen = { orientation };
-  const feed = orientations();
+  const feed = watchOrientation();
   const cursor = feed[Symbol.asyncIterator]();
   assert.equal((await cursor.next()).value, orientation.type);
-  await assert.rejects(feed[Symbol.asyncIterator]().next(), { code: "UNSUPPORTED_OPTION" });
   const next = cursor.next();
+  await assert.rejects(feed[Symbol.asyncIterator]().next(), TypeError);
   orientation.type = "landscape-primary";
   orientation.dispatchEvent(new Event("change"));
   assert.equal((await next).value, orientation.type);
   const pending = cursor.next();
   await feed.close();
   assert.equal((await pending).done, true);
+  assert.equal(getEventListeners(orientation, "change").length, 0);
+
+  const caller = new AbortController();
+  const bySignal = watchOrientation({ signal: caller.signal })[Symbol.asyncIterator]();
+  assert.equal((await bySignal.next()).value, orientation.type);
+  const waiting = bySignal.next();
+  caller.abort();
+  assert.equal((await waiting).done, true);
+  assert.equal(getEventListeners(orientation, "change").length, 0);
 });

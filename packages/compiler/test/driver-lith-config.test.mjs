@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { programLocales } from '../src/driver/project/intl-data.ts';
-import { macroOptionsOf, parseLithConfig, publishedFor, resolveProjectLibs, tooNewPackages } from '../src/driver/project/lith-config.ts';
+import { macroOptionsOf, parseLithConfig, publishedFor, resolveProjectLib, tooNewPackages } from '../src/driver/project/lith-config.ts';
 import { checkArchiveSources, resolveToolchain, rustTriple } from '../src/driver/project/prefix.ts';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { runLith } from './support/lith.mjs';
@@ -33,7 +33,7 @@ test('parseLithConfig validates lib, locales and the options of macros, and refu
       macros: { 'my-macro': { debug: true } },
     },
   });
-  assert.deepEqual(cfg.lib, ['./libs/custom.a']);
+  assert.equal(cfg.lib, './libs/custom.a');
   assert.deepEqual(cfg.locales, ['en', 'zh-CN']);
   assert.deepEqual(cfg.macros, { 'my-macro': { debug: true } });
 
@@ -95,17 +95,16 @@ test('programLocales consumes unified lith-config parser', () => {
 test('lith.lib expands every ${triple} relative to its package and rejects other placeholders', () => {
   const triple = 'aarch64-apple-ios-sim';
   const archive = '/proj/native/' + triple + '/lib-' + triple + '.a';
-  const resolveLib = lib => resolveProjectLibs(memFs({
+  const resolveLib = lib => resolveProjectLib(memFs({
     '/proj/package.json': JSON.stringify({ lith: { lib } }),
     '/proj/src/main.ts': '',
     [archive]: '',
   }), '/proj/src/main.ts', triple);
-  assert.deepEqual(resolveLib('native/${triple}/lib-${triple}.a'), [archive]);
-  assert.deepEqual(resolveLib(archive), [archive]);
-  assert.deepEqual(resolveLib([archive, 'native/${triple}/lib-${triple}.a']), [archive, archive]);
-  assert.deepEqual(resolveLib(undefined), []);
-  assert.throws(() => resolveLib([archive, 'greeter']), /"lith\.lib" must be an explicit \.a archive path, got "greeter"/);
-  assert.throws(() => resolveLib([archive, 3]), /"lith\.lib"/);
+  assert.equal(resolveLib('native/${triple}/lib-${triple}.a'), archive);
+  assert.equal(resolveLib(archive), archive);
+  assert.equal(resolveLib(undefined), undefined);
+  assert.throws(() => resolveLib('greeter'), /"lith\.lib" must be an explicit \.a or \.lib archive path, got "greeter"/);
+  assert.throws(() => resolveLib([archive]), /"lith\.lib"/);
   assert.throws(() => resolveLib('native/${triple}/${arch}/../lib.a'), /"lith\.lib" unknown placeholder \$\{arch\}/);
 });
 
@@ -205,14 +204,14 @@ test('e2e: package.json "lith": { "lib": "..." } works without CLI --lib, and CL
 
     const named = await runLith(['check', entry, '--lib', 'lapis']);
     assert.equal(named.code, 1);
-    assert.match(named.stderr, /--lib must be an explicit \.a archive path, got "lapis"/);
+    assert.match(named.stderr, /--lib must be an explicit \.a or \.lib archive path, got "lapis"/);
 
     // Even an existing extensionless file cannot act as a variant or archive.
     writeFileSync(join(dir, 'lapis'), '');
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'lib-from-pkgjson', lith: { lib: 'lapis' } }));
     const inPackage = await runLith(['check', entry]);
     assert.equal(inPackage.code, 1);
-    assert.match(inPackage.stderr, /"lith\.lib" must be an explicit \.a archive path, got "lapis"/);
+    assert.match(inPackage.stderr, /"lith\.lib" must be an explicit \.a or \.lib archive path, got "lapis"/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(cache, { recursive: true, force: true });
@@ -264,4 +263,16 @@ test("packages that need a newer toolchain are named, through others and not by 
   for (const version of ["0.1.0-main.10.gbbbbbbb", "0.1.0", "dev"]) assert.deepEqual(tooNew(version), []);
   assert.equal(publishedFor(fs, "/proj/node_modules/ui/src/index.ts"), "ui 2.0.0 was made for lith 0.1.0-main.8.gaaaaaaa");
   assert.equal(publishedFor(fs, "/proj/node_modules/plain/index.ts"), undefined);
+});
+
+test("Android requirements are checked at their package entry, including dependency entries", () => {
+  const file = "/pkg/package.json", exports = { ".": "./main.ts", "./alarm": { "lith-android": "./alarm.ts" } };
+  const read = android => parseLithConfig(file, { exports, lith: { android } }, false);
+  for (const entry of [{ permission: [] }, { permissions: "p" }, { permissions: [1] }, { permissions: ["p:bad"] },
+    { components: ["service:.Bad:exported=3"] }, { queries: ["service:x"] }, null]) {
+    assert.throws(() => read({ "./alarm": entry }), /\/pkg\/package.json.*lith.android.*\.\/alarm/);
+  }
+  assert.throws(() => read({ "./absent": {} }), /\/pkg\/package.json.*\.\/absent.*exports/);
+  assert.throws(() => read([]), /\/pkg\/package.json.*lith.android/);
+  assert.deepEqual(read({ "./alarm": { permissions: ["p:maxSdkVersion=30"] } }).android.get("./alarm").permissions, ["p:maxSdkVersion=30"]);
 });

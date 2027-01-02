@@ -1,4 +1,4 @@
-// The packer links exception tables to their functions in the object files (tools/build/unwind-tables.mjs). A wrong link shows only when something
+// The packer links exception tables to their functions in the object files (driver/toolchain/unwind-tables.ts). A wrong link shows only when something
 // unwinds, so this is a small archive of two crates and C code, built as the runtime is, whose panics have to arrive after the linker took what is dead.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { trimArchive } from "../build/liblith-cas.mjs";
-import { linkUnwindTables } from "../build/unwind-tables.mjs";
+import { linkUnwindTables } from "../../packages/compiler/src/driver/toolchain/unwind-tables.ts";
 
 const DEEP = `
 pub struct Guard(pub &'static str);
@@ -69,6 +69,8 @@ test("a linked exception table goes with its function, and every panic still arr
   assert.ok(tables > 100, `${tables} tables`); // std has most of them
   assert.equal(linkUnwindTables(archive), 0, "a second time there is nothing to do");
   writeFileSync(at("linked.a"), archive);
+  assert.ok(linkUnwindTables(archive, true) > 0, "debug information alone is a change too, which has to be written");
+  assert.equal(linkUnwindTables(archive, true), 0);
   assert.notDeepEqual(archive, before);
 
   const outputs = [];

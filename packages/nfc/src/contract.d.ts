@@ -22,10 +22,10 @@ export interface NfcSessionOptions {
   signal?: AbortSignal;
 }
 /** Probe at runtime. Web reports API presence without prompting. */
-export declare function readingAvailable(): Promise<boolean>;
-/** Request reader permission from a user gesture. The caller closes the session on tag loss or suspension: neither is detected. Android: UNSUPPORTED_OPTION while another call of openSession or
- * writeNdef waits for its tap; the signal of that one ends it. */
-export declare function openSession(options: NfcSessionOptions): Promise<NfcTag>;
+export declare function available(): Promise<boolean>;
+/** Request reader permission from a user gesture. The caller closes the session on tag loss or suspension: neither is detected. Android: UNSUPPORTED_OPTION while another call of open or
+ * write waits for its tap; the signal of that one ends it. */
+export declare function open(options: NfcSessionOptions): Promise<NfcTag>;
 /** A separate tap, not an assertion that the previous tag is still in range. */
 /** Rejects with USER_CANCELLED only when nothing was written: on Android a write that has begun ends as it ends. */
-export declare function writeNdef(records: readonly NdefRecord[], signal?: AbortSignal): Promise<void>;
+export declare function write(records: readonly NdefRecord[], opts?: { signal?: AbortSignal }): Promise<void>;

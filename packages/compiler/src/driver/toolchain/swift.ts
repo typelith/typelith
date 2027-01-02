@@ -1,20 +1,17 @@
-// The Swift of a program's `lith bindgen swift` modules (lith-native.json `swiftSources` / `swiftModules`), compiled by
-// swiftc into object files the link takes. All the generated glue is one Swift module with the toolchain's LithBindgen.swift, so the
-// program has one handle table; code a package writes itself (`swiftModules`, "Module=file") is a module of its own that
-// the glue imports. lith-core's dispatcher finds the glue's C entries by name, so each is named to the linker here.
+// The Swift of a program's `lith bindgen swift` modules (`swiftSources` and `swiftModules`), compiled by swiftc into object files that the link
+// takes. All the generated files are one Swift module; code that a package writes itself ("Module=file") is a module of its own, which they import.
+// Nothing names their classes to the linker: it keeps every class of Objective-C of an object file.
 import type { NativeRequirements } from "../project/app-modules.ts";
 import type { CliHost } from "../cli-host.ts";
 import type { TargetSpec } from "../packaging/mobile.ts";
 import { MACOS_MINIMUM } from "../../util/target.ts";
-
-const ENTRIES = ["install", "call", "call_async", "batch", "release"] as const;
 
 export interface SwiftBuild {
   readonly objects: readonly string[];
   readonly linkFlags: readonly string[];
 }
 
-export async function buildSwift(host: Pick<CliHost, "runTool" | "join" | "arch" | "platform" | "compilerSrc">, needs: NativeRequirements,
+export async function buildSwift(host: Pick<CliHost, "runTool" | "join" | "arch" | "platform" | "readFile">, needs: NativeRequirements,
   darwin: TargetSpec | undefined, workDir: string): Promise<SwiftBuild | undefined> {
   /** Both kinds of Swift files are `Module=path` (nativeRequirements). */
   const files = (kind: string): (readonly [module: string, file: string])[] =>
@@ -39,14 +36,18 @@ export async function buildSwift(host: Pick<CliHost, "runTool" | "join" | "arch"
       "-emit-object", "-o", object, ...files]);
     objects.push(object);
   }
+  // the names of the classes follow from the text: two copies of one package have the same
+  const texts = new Set<string>(), sources = glue.map(([, file]) => file).filter(file => {
+    const text = new TextDecoder().decode(host.readFile(file)), first = !texts.has(text);
+    texts.add(text);
+    return first;
+  });
   const object = host.join(workDir, "swift-glue.o");
-  await xcrun([...base, "-module-name", "LithSwiftGlue", "-I", workDir, "-emit-object", "-o", object, host.join(host.compilerSrc, "bindgen", "LithBindgen.swift"), ...glue.map(([, file]) => file)]);
+  await xcrun([...base, "-module-name", "LithSwiftGlue", "-I", workDir, "-emit-object", "-o", object, ...sources]);
   objects.push(object);
   // the toolchain's compatibility archives lie beside its swiftc
   const toolchain = (await xcrun(["--find", "swiftc"])).trim().replace(/bin\/swiftc$/, "lib/swift/macosx");
   // the objects name their libraries themselves (-lswiftCore …): the SDK has the stubs, the toolchain the compatibility archives
   const sdk = (await xcrun(["--show-sdk-path"])).trim();
-  const linkFlags = [`-L${sdk}/usr/lib/swift`, "-L" + toolchain, "-Wl,-rpath,/usr/lib/swift"];
-  for (const [module] of glue) for (const entry of ENTRIES) linkFlags.push(`-Wl,-u,_lith_bindgen_${module}_${entry}`);
-  return { objects, linkFlags };
+  return { objects, linkFlags: [`-L${sdk}/usr/lib/swift`, "-L" + toolchain, "-Wl,-rpath,/usr/lib/swift"] };
 }

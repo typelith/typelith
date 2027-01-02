@@ -70,6 +70,7 @@ export function reference(w: Writer, n: Node, of: Sym): number {
     return w.bad(n);
   }
   const sym = exportSymbol(c, of) || of, known = w.binds.get(sym);
+  if (sym === w.nativeSymbol) return w.unsupported(n, "reading a native binding that exists only at build time");
   let type: number;
   if (isWriteOnly(n)) type = w.variableType(sym);
   else if (known !== undefined && isLoopKey(sym) && u.types.tag(u.seg.bindType(known)) === TY_STRING) type = u.types.prim(TY_STRING);

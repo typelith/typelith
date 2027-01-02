@@ -1,6 +1,6 @@
 # @typelith/bindgen-runtime
 
-Install this only with modules that `lith bindgen` generates: it is the codec and the transport that they call.
+`PlatformError`, and the types of what the capability packages hand out: `Lease`, `Feed`, `Source`. They depend on it, so an application installs it only to name these itself.
 
 ## Install
 
@@ -12,8 +12,14 @@ npm install @typelith/bindgen-runtime@latest
 
 ## Example
 
-A generated module imports it. [@typelith/bindgen-dbus](https://www.npmjs.com/package/@typelith/bindgen-dbus) shows one from end to end.
+```ts
+import { PlatformError } from "@typelith/bindgen-runtime/error";
+
+const refused = (error: unknown): boolean => error instanceof PlatformError && error.code === "PERMISSION_DENIED";
+
+console.log(refused(new PlatformError("PERMISSION_DENIED")));
+```
 
 ## Platforms
 
-Those of the generated module that imports it. More: [FFI and bindgen](https://github.com/typelith/typelith/blob/main/docs/toolchain/ffi-and-bindgen.md#lith-bindgen).
+All, and browsers.

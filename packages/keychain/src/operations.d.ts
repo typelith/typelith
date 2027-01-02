@@ -6,4 +6,4 @@ export declare function getPassword(account: string, opts?: KeychainOptions): Pr
 export declare function getBytes(account: string, opts?: KeychainOptions): Promise<Bytes | null>;
 export declare function setPassword(account: string, password: string, opts?: KeychainOptions): Promise<void>;
 export declare function setBytes(account: string, bytes: Uint8Array, opts?: KeychainOptions): Promise<void>;
-export declare function deleteItem(account: string, opts?: KeychainOptions): Promise<void>;
+export declare function remove(account: string, opts?: KeychainOptions): Promise<void>;

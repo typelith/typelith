@@ -1,68 +1,104 @@
 // Linux: the Secret Service (org.freedesktop.secrets) on the session bus: gnome-keyring, KWallet's ksecretd, KeePassXC.
-// The proxies come from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/org.freedesktop.secrets.xml) and run through
-// @typelith/bindgen-dbus; a secret travels over a `dh-ietf1024-sha256-aes128-cbc-pkcs7` session (the key stays in Rust, lith-core's
-// platform::secret_service), `plain` only when the service refuses DH. Items live in the default collection (the `default`
-// alias), identified by the attributes service + account, with the schema attribute libsecret tools list them under. The default
-// service is the program's own (sandbox id, else program name).
+// The classes come from ../gen/linux.gen.ts (`lith bindgen dbus` of bindgen/linux/org.freedesktop.secrets.xml) over `dbus`
+// of lith:ffi; a secret travels over a `dh-ietf1024-sha256-aes128-cbc-pkcs7` session (the key exchange and AES-128-CBC cipher
+// stay in Rust, lith:native:secret-service), `plain` only when the service refuses DH. Items live in the default collection
+// (the `default` alias), identified by the attributes service + account, with the schema attribute libsecret tools list them
+// under. The default service is the program's own (sandbox id, else program name).
+import { dbus } from "lith:ffi";
+import { start as startHandshake, type Cipher } from "lith:native:secret-service";
 import type * as Contract from "../contract.ts";
 import { ownBytes, PlatformError, type Bytes, type PlatformErrorCode } from "@lapisui/capability-types";
-import { DBusTransport, SECRET_PLAIN, dbusErrorName, dbusServiceAbsent, platformCode, type SecretSession } from "@typelith/bindgen-dbus";
+import { listen, sessionBus } from "@typelith/bindgen-dbus/bus";
+import { UNKNOWN_IS_FAULT, dbusErrorName, withBusError } from "@typelith/bindgen-dbus/errors";
 import { programName, sandboxId } from "@typelith/bindgen-dbus/service";
-import { DBUS_MEMBERS } from "../gen/linux.dbus.gen.js";
 import { checkItem, type Interaction } from "./desktop.js";
 import { passwordOf, withPassword } from "./password.js";
-import { DBus, Collection, Item, Prompt, Service, installTransport, type DBusValue } from "../gen/linux.gen.js";
+import { Collection, DBus, Item, Prompt, Service, Session } from "../gen/linux.gen.js";
 
 const NAME = "org.freedesktop.secrets";
 const SERVICE_PATH = "/org/freedesktop/secrets";
-const BUS = { kind: "session" } as const;
 const SCHEMA = "org.lapis.keychain.Password";
 const NONE = "/";
+const DH = "dh-ietf1024-sha256-aes128-cbc-pkcs7";
+const PLAIN = "plain";
 
-const transport = new DBusTransport(DBUS_MEMBERS);
-installTransport(transport);
+const ERRORS: Readonly<Record<string, PlatformErrorCode>> = {
+  "org.freedesktop.Secret.Error.IsLocked": "LOCKED",
+  ...UNKNOWN_IS_FAULT,
+};
 
-/** A failure of the service in the package's vocabulary: absent → UNSUPPORTED_OS, the generated module's own codes kept. */
-function fail(error: unknown): PlatformError {
-  if (dbusErrorName(error) === "org.freedesktop.Secret.Error.IsLocked") return new PlatformError("LOCKED");
-  if (error instanceof PlatformError && error.code !== "INTERNAL") return error;
-  if (dbusServiceAbsent(error)) return new PlatformError("UNSUPPORTED_OS", error);
-  const code = platformCode(error);
-  return new PlatformError(code === null ? "INTERNAL" : code as PlatformErrorCode, error);
+/** An open Secret Service session; closing wipes the AES key and sends `Session.Close` with noReply. */
+class SecretSession implements Disposable {
+  readonly path: string;
+  readonly plain: boolean;
+  readonly #bus: dbus.Bus;
+  readonly #cipher: Cipher | undefined;
+  #closed = false;
+  constructor(bus: dbus.Bus, path: string, cipher: Cipher | undefined) {
+    this.#bus = bus;
+    this.path = path;
+    this.#cipher = cipher;
+    this.plain = cipher === undefined;
+  }
+  encrypt(bytes: Uint8Array): { readonly parameters: Uint8Array; readonly value: Uint8Array } {
+    if (this.#cipher === undefined) return { parameters: new Uint8Array(0), value: bytes.slice() };
+    const sealed = this.#cipher.encrypt(bytes);
+    return { parameters: new Uint8Array(sealed.parameters), value: new Uint8Array(sealed.value) };
+  }
+  decrypt(parameters: Uint8Array, value: Uint8Array): Uint8Array {
+    if (this.#cipher === undefined) return value.slice();
+    return this.#cipher.decrypt(parameters, value);
+  }
+  close(): void {
+    if (this.#closed) return;
+    this.#closed = true;
+    if (this.#cipher !== undefined) this.#cipher.close();
+    // Send Close without waiting: the caller is done whatever the service answers, and it ends with the connection at the latest.
+    void new Session(this.#bus, NAME, this.path).close().catch(() => undefined);
+  }
+  [Symbol.dispose](): void { this.close(); }
 }
 
-async function openSession(): Promise<SecretSession> {
+async function openSession(bus: dbus.Bus, service: Service): Promise<SecretSession> {
+  const handshake = startHandshake();
   try {
-    return await transport.openSecretSession(BUS);
+    const [output, path] = await service.openSession(DH, dbus.variant("ay", handshake.publicKey()));
+    try {
+      const cipher = handshake.finish(output.get("ay"));
+      return new SecretSession(bus, path, cipher);
+    } catch (error) {
+      void new Session(bus, NAME, path).close().catch(() => undefined);
+      throw error;
+    }
   } catch (dh) {
     if (dbusErrorName(dh) !== "org.freedesktop.DBus.Error.NotSupported") throw dh;
     try {
-      return await transport.openSecretSession(BUS, SECRET_PLAIN);
+      const [, path] = await service.openSession(PLAIN, dbus.variant("s", ""));
+      return new SecretSession(bus, path, undefined);
     } catch {
       // no service that talks the Secret Service protocol answered
       throw new PlatformError("UNSUPPORTED_OS", dh);
     }
+  } finally {
+    handshake.close();
   }
 }
 
 /** Waits for a prompt of the service: dismissed → USER_CANCELLED; a deny-interaction caller never sees one. */
-async function prompted(path: string, interaction: Interaction): Promise<DBusValue | undefined> {
+async function prompted(bus: dbus.Bus, path: string, interaction: Interaction): Promise<dbus.Variant | undefined> {
   if (path === NONE) return undefined;
-  await using prompt = Prompt.proxy(BUS, NAME, path);
+  const prompt = new Prompt(bus, NAME, path);
   if (interaction === "deny") {
     await prompt.dismiss().catch(() => undefined);
     throw new PlatformError("PERMISSION_DENIED", "the keyring needs a prompt and interaction is denied");
   }
-  type Answer = { dismissed: boolean; result: DBusValue };
-  let done: (r: Answer | null) => void = () => {};
-  const completed = new Promise<Answer | null>(resolve => { done = resolve; });
+  const { promise: completed, resolve: done } = Promise.withResolvers<{ dismissed: boolean; result: dbus.Variant } | null>();
   // A replacement cannot complete a prompt made by the previous owner. Subscribe before Prompt
   // so even a service that exits immediately after replying cannot strand the caller.
-  await using bus = DBus.proxy(BUS, "org.freedesktop.DBus", "/org/freedesktop/DBus");
-  await using owner = await bus.onNameOwnerChanged((name, previous) => {
-    if (name === NAME && previous !== "") done(null);
-  });
-  await using match = await prompt.onCompleted((dismissed, result) => { done({ dismissed, result }); });
+  using owners = new DBus(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus").onNameOwnerChanged();
+  using completions = prompt.onCompleted();
+  void listen(owners, ([name, previous]) => { if (name === NAME && previous !== "") done(null); }).then(() => done(null));
+  void listen(completions, ([dismissed, result]) => { done({ dismissed, result }); }).then(() => done(null));
   const r = await Promise.race([completed, prompt.prompt("").then(() => completed)]);
   if (r === null) throw new PlatformError("UNSUPPORTED_OS");
   if (r.dismissed) throw new PlatformError("USER_CANCELLED");
@@ -70,23 +106,23 @@ async function prompted(path: string, interaction: Interaction): Promise<DBusVal
 }
 
 /** The default collection path. Only a write can ask the service to create it. */
-async function defaultCollection(service: Service, interaction: Interaction, create: boolean): Promise<string | null> {
+async function defaultCollection(bus: dbus.Bus, service: Service, interaction: Interaction, create: boolean): Promise<string | null> {
   let path = await service.readAlias("default");
   if (path === NONE) {
     if (!create) return null;
-    const made = await service.createCollection(new Map<string, DBusValue>([["org.freedesktop.Secret.Collection.Label", { kind: "string", value: "Login" }]]), "default");
-    const result = await prompted(made.prompt, interaction);
-    path = made.collection !== NONE ? made.collection : result?.kind === "objectPath" ? result.value : NONE;
+    const [collection, prompt] = await service.createCollection(new Map([["org.freedesktop.Secret.Collection.Label", dbus.variant("s", "Login")]]), "default");
+    const result = await prompted(bus, prompt, interaction);
+    path = collection !== NONE ? collection : result?.signature === "o" ? result.get("o") : NONE;
     if (path === NONE) throw new PlatformError("INTERNAL", "the Secret Service made no default collection");
   }
   return path;
 }
 
-async function unlock(service: Service, collection: Collection, path: string, interaction: Interaction): Promise<void> {
+async function unlock(bus: dbus.Bus, service: Service, collection: Collection, path: string, interaction: Interaction): Promise<void> {
   if (await collection.getLocked()) {
     if (interaction === "requireUnlocked") throw new PlatformError("LOCKED");
-    const unlocked = await service.unlock([path]);
-    await prompted(unlocked.prompt, interaction);
+    const [, prompt] = await service.unlock([path]);
+    await prompted(bus, prompt, interaction);
     if (await collection.getLocked()) throw new PlatformError("PERMISSION_DENIED", "the default keyring is locked");
   }
 }
@@ -97,49 +133,45 @@ function attributes(account: string, opts: Contract.KeychainOptions | undefined)
 }
 
 /** Runs with the default collection; null when there is none and it is not to be made. */
-async function withVault<T>(interaction: Interaction, create: boolean,
-  run: (collection: Collection, session: SecretSession) => Promise<T>): Promise<T | null> {
-  try {
-    const session = await openSession();
-    try {
-      await using service = Service.proxy(BUS, NAME, SERVICE_PATH);
-      const path = await defaultCollection(service, interaction, create);
-      if (path === null) return null;
-      await using collection = Collection.proxy(BUS, NAME, path);
-      await unlock(service, collection, path, interaction);
-      return await run(collection, session);
-    } finally {
-      session.close();
-    }
-  } catch (error) {
-    throw fail(error);
-  }
+function withVault<T>(interaction: Interaction, create: boolean,
+  run: (bus: dbus.Bus, collection: Collection, session: SecretSession) => Promise<T>): Promise<T | null> {
+  return withBusError(async () => {
+    const bus = await sessionBus();
+    const service = new Service(bus, NAME, SERVICE_PATH);
+    using session = await openSession(bus, service);
+    const path = await defaultCollection(bus, service, interaction, create);
+    if (path === null) return null;
+    const collection = new Collection(bus, NAME, path);
+    await unlock(bus, service, collection, path, interaction);
+    return await run(bus, collection, session);
+  }, ERRORS);
 }
 
 export async function readSecret(attrs: ReadonlyMap<string, string>, interaction: Interaction): Promise<Bytes | null> {
-  return withVault(interaction, false, async (collection, session) => {
+  return withVault(interaction, false, async (bus, collection, session) => {
     const [first] = await collection.searchItems(attrs);
     if (first === undefined) return null;
-    await using item = Item.proxy(BUS, NAME, first);
-    const secret = await item.getSecret(session.path);
-    try { return ownBytes(session.decrypt(secret.f1, secret.f2)); }
-    finally { if (session.algorithm === SECRET_PLAIN) secret.f2.fill(0); }
+    const item = new Item(bus, NAME, first);
+    const [sessionPath, parameters, value] = await item.getSecret(session.path);
+    try {
+      if (sessionPath !== session.path) throw new PlatformError("INTERNAL", "the Secret belongs to another session");
+      return ownBytes(session.decrypt(parameters, value));
+    } finally { if (session.plain) value.fill(0); }
   });
 }
 
 export async function writeSecret(attrs: ReadonlyMap<string, string>, interaction: Interaction, label: string,
   bytes: Uint8Array, contentType: string, replace: boolean): Promise<void> {
-  await withVault(interaction, true, async (collection, session) => {
-    const props = new Map<string, DBusValue>([
-      ["org.freedesktop.Secret.Item.Label", { kind: "string", value: label }],
-      ["org.freedesktop.Secret.Item.Attributes", { kind: "dict", keySignature: "s", valueSignature: "s",
-        entries: [...attrs].map(([key, value]) => ({ key: { kind: "string", value: key }, value: { kind: "string", value } })) }],
+  await withVault(interaction, true, async (bus, collection, session) => {
+    const props = new Map<string, dbus.Variant>([
+      ["org.freedesktop.Secret.Item.Label", dbus.variant("s", label)],
+      ["org.freedesktop.Secret.Item.Attributes", dbus.variant("a{ss}", attrs)],
     ]);
     const sealed = session.encrypt(bytes);
     try {
-      const made = await collection.createItem(props, { f0: session.path, f1: sealed.parameters, f2: sealed.value, f3: contentType }, replace);
-      await prompted(made.prompt, interaction);
-    } finally { if (session.algorithm === SECRET_PLAIN) sealed.value.fill(0); }
+      const [, prompt] = await collection.createItem(props, [session.path, sealed.parameters, sealed.value, contentType], replace);
+      await prompted(bus, prompt, interaction);
+    } finally { if (session.plain) sealed.value.fill(0); }
   });
 }
 
@@ -159,11 +191,11 @@ export const setBytes: typeof Contract.setBytes = async (account, bytes, opts) =
   write(account, bytes, "application/octet-stream", opts);
 
 export async function removeSecret(attrs: ReadonlyMap<string, string>, interaction: Interaction): Promise<void> {
-  await withVault(interaction, false, async collection => {
+  await withVault(interaction, false, async (bus, collection) => {
     for (const path of await collection.searchItems(attrs)) {
-      await using item = Item.proxy(BUS, NAME, path);
-      await prompted(await item.dbusDelete(), interaction);
+      const item = new Item(bus, NAME, path);
+      await prompted(bus, await item.dbusDelete(), interaction);
     }
   });
 }
-export const deleteItem: typeof Contract.deleteItem = async (account, opts) => removeSecret(attributes(account, opts), opts?.interaction ?? "allow");
+export const remove: typeof Contract.remove = async (account, opts) => removeSecret(attributes(account, opts), opts?.interaction ?? "allow");

@@ -8,8 +8,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::SeqCst};
 #[derive(Default)]
 struct Cell {
     seq: AtomicU64,
-    words: [AtomicU32; 12],
-    reserved: [u32; 2],
+    words: [AtomicU32; 14],
 }
 const _: () = {
     assert!(std::mem::size_of::<Cell>() == 64);
@@ -34,10 +33,12 @@ impl Store {
             if a == 0 || a & 1 != 0 {
                 continue;
             }
-            let mut raw = Raw { seq: a, words: [0; 24] };
-            for i in 0..12 {
+            let mut raw = Raw { seq: a, words: [0; 26] };
+            for i in 0..14 {
                 raw.words[i] = self.cell.words[i].load(SeqCst);
-                raw.words[12 + i] = self.keyboard[i].load(SeqCst);
+            }
+            for i in 0..12 {
+                raw.words[14 + i] = self.keyboard[i].load(SeqCst);
             }
             if self.cell.seq.load(SeqCst) == a {
                 return Some(raw);
@@ -47,12 +48,14 @@ impl Store {
     }
 
     /// One writer (OS Main). The odd generation marks a write in progress.
-    pub(super) fn write(&self, words: &[u32; 24]) {
+    pub(super) fn write(&self, words: &[u32; 26]) {
         let s = self.cell.seq.load(SeqCst);
         self.cell.seq.store(s + 1, SeqCst);
-        for i in 0..12 {
+        for i in 0..14 {
             self.cell.words[i].store(words[i], SeqCst);
-            self.keyboard[i].store(words[12 + i], SeqCst);
+        }
+        for i in 0..12 {
+            self.keyboard[i].store(words[14 + i], SeqCst);
         }
         self.cell.seq.store(s + 2, SeqCst);
     }
@@ -81,10 +84,10 @@ mod tests {
                     let mut seen = 0u32;
                     while !done.load(SeqCst) || seen == 0 {
                         let Some(raw) = store.read() else { continue };
-                        // Generation g is stored as word 23; every other word derives from it.
-                        let g = raw.words[23];
+                        // Generation g is stored as word 25; every other word derives from it.
+                        let g = raw.words[25];
                         for (i, &actual) in raw.words.iter().enumerate() {
-                            let want = if i == 23 { g } else { word(g, i as u32) };
+                            let want = if i == 25 { g } else { word(g, i as u32) };
                             assert_eq!(actual, want, "torn snapshot at word {i}");
                         }
                         assert_eq!(raw.seq % 2, 0);
@@ -93,16 +96,16 @@ mod tests {
                 });
             }
             for g in 1..=20_000u32 {
-                let mut words = [0u32; 24];
+                let mut words = [0u32; 26];
                 for (i, w) in words.iter_mut().enumerate() {
-                    *w = if i == 23 { g } else { word(g, i as u32) };
+                    *w = if i == 25 { g } else { word(g, i as u32) };
                 }
                 store.write(&words);
             }
             done.store(true, SeqCst);
         });
         let last = store.read().expect("a published snapshot");
-        assert_eq!((last.seq, last.words[23]), (40_000, 20_000));
+        assert_eq!((last.seq, last.words[25]), (40_000, 20_000));
     }
 
     // Original Darwin stress workload, including the keyboard extension.

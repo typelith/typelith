@@ -4,11 +4,23 @@
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
+  "lith": {
+    "ffi": true,
+    "android": {
+      ".": {
+        "permissions": [
+          "com.android.vending.BILLING"
+        ],
+        "queries": [
+          "package:com.android.vending"
+        ]
+      }
+    }
+  },
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@typelith/bindgen-runtime": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*"
   },

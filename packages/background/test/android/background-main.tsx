@@ -1,4 +1,4 @@
-import { View, render } from "@lapisui/core";
+import { View, Window } from "@lapisui/core";
 import { existsSync, readFileSync } from "lith:fs";
 import { cancel, schedule } from "@lapisui/background";
 import { logLine } from "../../../bindgen-android/test-support/log.js";
@@ -7,8 +7,8 @@ const base = "dev.typelith.e2ebg.";
 const path = "/data/user/0/dev.typelith.e2ebg/task.txt";
 
 async function main(): Promise<void> {
-  const app = render(() => <View class="w-full h-full bg-sky-800" onClick={() => logLine("clicked")}/>);
-  await app.nextFrame();
+  const win = Window.open(() => <View class="w-full h-full bg-sky-800" onClick={() => logLine("clicked")}/>);
+  await win.opened;
   if (existsSync(path)) {
     logLine("file " + readFileSync(path, "utf8"));
   } else {

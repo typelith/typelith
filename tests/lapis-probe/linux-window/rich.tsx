@@ -1,6 +1,6 @@
 // The window rich-e2e.mjs types into: an editor with a paragraph and a table. Ctrl+K keeps this thread busy.
 // Prints the document as it changes, and the result once "stop" exists and nothing has changed it for a while.
-import { View, cls, render } from "@lapisui/core";
+import { View, Window, cls } from "@lapisui/core";
 import { composeExtensions, editor, type Doc, type EditorView } from "@lapisui/editor";
 import { paragraphExtension, tableExtension } from "@lapisui/editor/extensions";
 import * as process from "lith:process";
@@ -41,7 +41,7 @@ function App() {
   </View>;
 }
 
-render(App, { width: 620, height: 460 });
+Window.open(App, { width: 620, height: 460 });
 setTimeout(() => { view!.focus(); console.log("ready"); }, 300);
 setInterval(() => {
   const doc = view!.state.doc;
