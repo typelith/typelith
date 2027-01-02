@@ -16,7 +16,7 @@ const GENERATED = [
   "packages/camera/src/gen", "packages/contacts/src/gen", "packages/device/src/gen", "packages/location/src/gen",
   "packages/notifications/src/gen", "packages/picker/src/gen", "packages/speech/src/gen",
 ];
-const skip = process.platform === "darwin" ? false : "NOT RUN: requires macOS and the macOS SDK";
+const skip = process.platform === "darwin" ? false : "requires macOS and its SDK";
 
 test("every package with Objective-C bindings is compared below", () => {
   const found = globSync("packages/*/bindgen/darwin/gen-objc.sh", { cwd: LITH })

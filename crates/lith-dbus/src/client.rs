@@ -124,7 +124,7 @@ struct Calls {
 struct Pending {
     replies: Option<mpsc::SyncSender<Message>>,
     slots: HashMap<u32, oneshot::Sender<Result<Message>>>,
-    /// Set once the reader stopped: why (every later call fails with it).
+    /// Why the connection ended, set by `close` or by the reader that stopped: every later call fails with it.
     closed: Option<Error>,
 }
 
@@ -245,11 +245,11 @@ impl Client {
             };
             if let Some(shared) = weak.upgrade() {
                 let _ = shared.socket.shutdown(Shutdown::Both);
-                let slots = {
+                let (why, slots) = {
                     let mut p = shared.pending.lock();
-                    p.closed = Some(why.clone());
+                    let why = p.closed.get_or_insert(why).clone();
                     p.replies = None; // wake the reply writer even if Client handles remain
-                    std::mem::take(&mut p.slots)
+                    (why, std::mem::take(&mut p.slots))
                 };
                 for slot in slots.into_values() {
                     let _ = slot.send(Err(why.clone()));
@@ -364,8 +364,10 @@ impl Client {
         self.shared.pending.lock().slots.retain(|_, slot| !slot.is_closed());
     }
 
-    /// Shuts the socket down: the reader thread ends and every waiting call fails, also one still being written.
+    /// Shuts the socket down: the reader thread ends and every waiting call fails, also one still being written. The connection
+    /// counts as ended at once, not when the reader has seen it.
     pub fn close(&self) {
+        self.shared.pending.lock().closed.get_or_insert_with(|| Error::Io("the connection closed".into()));
         let _ = self.shared.socket.shutdown(Shutdown::Both);
     }
 }
@@ -496,6 +498,16 @@ pub(crate) mod tests {
         assert_eq!(within(move || first.wait()).unwrap().reply_serial, Some(asked.serial));
         within(move || client.close());
         assert!(within(move || blocked.join().unwrap()).is_err());
+    }
+
+    #[test]
+    fn a_closed_connection_has_ended_before_the_reader_sees_it() {
+        for _ in 0..200 {
+            let (client, _far) = pair();
+            client.close();
+            assert!(client.closed());
+            assert!(matches!(client.call(Message::method_call(None, "/", None, "Any")).wait(), Err(Error::Io(why)) if why == "the connection closed"));
+        }
     }
 
     #[test]

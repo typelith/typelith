@@ -29,8 +29,8 @@ function example(readme) {
   const files = {}, section = /^## Example\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readme)?.[1];
   if (section === undefined) throw Error("a readme without a section Example");
   for (const [, block, path] of section.matchAll(/^```\w+\n((?:\/\/|#|<!--) ([\w./-]+\.\w+)(?: -->)?\n[\s\S]*?)^```$/gm)) files[path] = block;
-  const { "package.json": json, ...rest } = files;
-  return { files: rest, manifest: json === undefined ? {} : JSON.parse(json.slice(json.indexOf("\n"))),
+  const { "package.json": manifest, "tsconfig.json": config, ...rest } = files, json = text => text === undefined ? {} : JSON.parse(text.slice(text.indexOf("\n")));
+  return { files: rest, manifest: json(manifest), config: json(config),
     needs: /^npm install (.+)$/m.exec(readme)?.[1].split(" ") ?? [], commands: [...section.matchAll(/^lith (bindgen [^<>\n]+)$/gm)].map(match => match[1].split(" ")) };
 }
 
@@ -115,12 +115,16 @@ async function tryProgram([name, program]) {
   const { template, prints, vite, contains, wants, readme, on } = program, shown = readme === undefined ? {} : example(readmes.get(readme));
   if (on !== undefined && on !== process.platform) { console.log(`NOT RUN  ${name}: only on ${on}`); return; }
   const needs = [...new Set([...program.needs ?? [], ...(shown.needs ?? []).map(need => need.replace(/@latest$/, ""))])], files = { ...program.files, ...shown.files }, manifest = shown.manifest ?? program.manifest ?? {};
-  const dir = join(temp.path, name), start = Date.now(), read = () => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  const dir = join(temp.path, name), start = Date.now(), read = (file = "package.json") => JSON.parse(readFileSync(join(dir, file), "utf8"));
   try {
     if (template) await run(temp.path, lith, "init", name, "--template", template);
     else { mkdirSync(dir); writeFileSync(join(dir, "package.json"), JSON.stringify({ name, private: true, type: "module" })); }
     for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), text); }
     writeFileSync(join(dir, "package.json"), JSON.stringify({ ...read(), ...manifest, lith: { ...read().lith, ...manifest.lith } }, null, 2));
+    if (shown.config?.compilerOptions) {
+      const config = read("tsconfig.json");
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ ...config, compilerOptions: { ...config.compilerOptions, ...shown.config.compilerOptions } }, null, 2));
+    }
     await run(dir, "npm", "install", ...(vite ? [...vite, ...needs, "vite@8.4.3"] : needs));
     for (const args of shown.commands ?? []) await run(dir, lith, ...args);
     if (vite) {

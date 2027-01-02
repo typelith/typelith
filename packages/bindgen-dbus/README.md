@@ -12,14 +12,16 @@ npm install @typelith/bindgen-dbus@latest
 
 ## Example
 
-Enable `lith:ffi` in `package.json`:
+The generated module imports `lith:ffi`, which a project opens in `compilerOptions.lib`. Add to the options of `lith init`:
 
 ```json
-// package.json
+// tsconfig.json
 {
-  "lith": { "ffi": true }
+  "compilerOptions": { "lib": ["esnext", "lith.web", "lith", "lith.ffi"] }
 }
 ```
+
+A package that other projects install has `"lith": { "ffi": true }` in its `package.json` instead.
 
 Describe the interface:
 
