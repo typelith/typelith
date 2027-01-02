@@ -3,9 +3,8 @@ import { canRequireAuthentication, cancel, createChannel, getPermission, interac
 import { canScheduleExactAlarms, cancelExact, scheduleExact } from "@lapisui/notifications/alarm";
 import { register, unregister } from "@lapisui/notifications/push";
 import { startForeground } from "@lapisui/notifications/foreground";
-import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as UN from "../../src/gen/macos.gen.js";
-import { requestFor } from "../../src/host/macos.js";
+import { notificationDelegate, requestFor } from "../../src/host/macos.js";
 import { icon } from "../icon-source.js";
 
 async function refuses(work: Promise<unknown>, code: string): Promise<void> {
@@ -46,34 +45,28 @@ await refuses(startForeground({ notification: notice, type: "dataSync", stopTitl
 console.log("refusals checked");
 
 async function objects(): Promise<void> {
-  UN.installTransport(swiftTransport("UserNotifications"));
-  await using immediate = await requestFor({ id: "now", title: "Now" }, false);
-  await using now = immediate.content();
-  const sound = now.sound();
-  if (sound === undefined || now.body() !== "" || immediate.trigger() !== undefined) throw new Error("immediate notice");
-  await sound.close();
+  using immediate = await requestFor({ id: "now", title: "Now" }, false);
+  using now = immediate.content;
+  using sound = now.sound;
+  if (sound === null || now.body !== "" || immediate.trigger !== null) throw new Error("immediate notice");
 
   const before = Date.now();
   const target = before + 123456;
-  await using request = await requestFor(notice, true, "buttons", target);
-  await using content = request.content();
-  if (request.identifier() !== notice.id || content.title() !== notice.title || content.body() !== notice.body ||
-      content.categoryIdentifier() !== "buttons" || content.sound() !== undefined) throw new Error("alarm content");
-  const trigger = request.trigger();
-  if (trigger === undefined) throw new Error("missing trigger");
-  try {
-    const timer = new UN.UNTimeIntervalNotificationTrigger(trigger.handle);
-    const next = timer.nextTriggerDate();
-    if (trigger.repeats() || next === undefined || Math.abs(next * 1000 - target) >= 1000) throw new Error("alarm date");
-    const delay = timer.timeInterval() * 1000;
-    if (!(delay > 0 && delay <= target - before && delay >= target - Date.now())) throw new Error("alarm interval");
-  } finally {
-    await trigger.close();
-  }
-  // Retained delegate callbacks would keep the process alive after close.
-  const delegate = UN.Lith_UNUserNotificationCenterDelegate.init(() => {}, () => {}, () => {});
-  await delegate.close();
-  await delegate.close();
+  using request = await requestFor(notice, true, "buttons", target);
+  using content = request.content;
+  if (request.identifier !== notice.id || content.title !== notice.title || content.body !== notice.body ||
+      content.categoryIdentifier !== "buttons" || content.sound !== null) throw new Error("alarm content");
+  using trigger = request.trigger;
+  if (trigger === null) throw new Error("missing trigger");
+  using timer = new UN.UNTimeIntervalNotificationTrigger(trigger.as("UNTimeIntervalNotificationTrigger"));
+  using next = timer.nextTriggerDate();
+  if (trigger.repeats || next === null || Math.abs(next.timeIntervalSince1970 * 1000 - target) >= 1000) throw new Error("alarm date");
+  const delay = timer.timeInterval * 1000;
+  if (!(delay > 0 && delay <= target - before && delay >= target - Date.now())) throw new Error("alarm interval");
+  // The shared delegate object is created once and starts unref'd so the process exits without active feeds.
+  const first = notificationDelegate();
+  const second = notificationDelegate();
+  if (first !== second) throw new Error("expected one delegate");
 }
 await objects();
 console.log("requests checked");

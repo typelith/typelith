@@ -1,14 +1,16 @@
+import { PlatformError } from "@lapisui/capability-types";
 import type { AppInfo, AutostartStatus, Locale } from "../contract.d.ts";
 
 export function packaging(bundled: boolean, container?: string): AppInfo["packaging"] {
   return container ? "sandbox" : bundled ? "bundle" : "bare";
 }
 
-export function measurementOf(identifier: string): Locale["measurementSystem"] {
-  switch (identifier) {
-    case "ussystem": return "us";
-    case "uksystem": return "uk";
-    case "metric": return "metric";
+/** Maps NSLocaleMeasurementSystem values directly to contract measurement systems. */
+export function measurementOf(value: string): Locale["measurementSystem"] {
+  switch (value) {
+    case "U.S.": return "us";
+    case "U.K.": return "uk";
+    case "Metric": return "metric";
     default: return null;
   }
 }
@@ -26,11 +28,13 @@ export function parseLaunch(text: string): Launch | undefined {
   return { args, from };
 }
 
-/** A login item waiting for approval cannot start the application. */
-export function loginStatus(state: "enabled" | "notRegistered" | "requiresApproval" | "notFound"): AutostartStatus {
-  switch (state) {
-    case "enabled": return "enabled";
-    case "notFound": return "unsupported";
-    case "requiresApproval": case "notRegistered": return "disabled";
+/** Maps SMAppServiceStatus values directly to contract AutostartStatus. A login item waiting for approval cannot start the application. */
+export function loginStatus(status: bigint): AutostartStatus {
+  switch (status) {
+    case 1n: return "enabled";     // SMAppServiceStatusEnabled
+    case 0n:                       // SMAppServiceStatusNotRegistered
+    case 2n: return "disabled";    // SMAppServiceStatusRequiresApproval
+    case 3n: return "unsupported"; // SMAppServiceStatusNotFound
+    default: throw new PlatformError("UNSUPPORTED_OS", "unknown SMAppServiceStatus");
   }
 }

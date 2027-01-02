@@ -17,7 +17,7 @@ const entries = {
 // not here (their @typelith/bindgen-dbus import only exists inside a lith build). `null` = not importable under Node.
 const implemented = {
   linux: { "audio/index": null, "biometrics/index": null, "notifications/index": null, "camera/index": null, "bluetooth/index": null, "location/index": null, "location/background": "UNSUPPORTED_OS" },
-  // Swift bindings, covered on a Mac by packages/bindgen-darwin/test/packages.test.mjs
+  // Objective-C bindings, covered on a Mac by packages/lapis-capability-types/test/macos-packages.test.mjs
   macos: { "camera/index": null, "camera/preview": null, "camera/scanner": null, "biometrics/index": null, "notifications/index": null,
     "notifications/alarm": null, "location/index": null, "bluetooth/index": null },
   windows: { "biometrics/index": null, "notifications/index": null },

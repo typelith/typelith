@@ -1,50 +1,100 @@
-// macOS: UNUserNotificationCenter through `lith bindgen swift` (../gen/macos.gen.ts, bindgen/darwin/gen-swift.sh) and
-// @typelith/bindgen-darwin. No channels (a channel is its importance: a low one is silent), no inline reply, no ongoing notice or
-// progress bar. A click that started the program is not delivered (notification cold start).
+// macOS: UNUserNotificationCenter through `lith bindgen objc --ffi` (../gen/macos.gen.ts, bindgen/darwin/gen-objc.sh).
+// No channels (a channel is its importance: a low one is silent), no inline reply, no ongoing notice or progress bar.
+// A click that started the program is not delivered (notification cold start).
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type Feed } from "@lapisui/capability-types";
 import { queuedFeed, type EventFeed } from "@lapisui/capability-types/feed";
+import { objcError } from "@lapisui/capability-types/objc";
+import { objc } from "lith:ffi";
 import { execPath } from "lith:process";
-import { swiftTransport } from "@typelith/bindgen-darwin";
 import * as UN from "../gen/macos.gen.js";
 import { checkNotice } from "./actions.js";
 import { actionIdOf, actionKey, alarmInterval, permissionOf } from "./macos-map.js";
 
-// UNAuthorizationOptions badge | sound | alert; UNNotificationPresentationOptions sound | list | banner
-const AUTHORIZE = 7n;
+const AUTHORIZE = UN.UNAuthorizationOptionBadge | UN.UNAuthorizationOptionSound | UN.UNAuthorizationOptionAlert;
+// UNNotificationPresentationOptions sound (2) | list (8) | banner (16)
 const PRESENT = 26n;
 
 const channels = new Map<string, Contract.Channel>();
 let updates = Promise.resolve();
 const feeds = new Set<EventFeed<Contract.Interaction>>();
 let shared: UN.UNUserNotificationCenter | undefined;
-let delegate: UN.Lith_UNUserNotificationCenterDelegate | undefined;
+let listening = false;
 let delivery = 0;
+
+// UserNotifications.framework does not register UNUserNotificationCenterDelegate in objc_getProtocol unless another
+// framework like AppKit is loaded, so we extend NSObject once.
+let delegateClass: objc.Extension<"NSObject"> | undefined;
+let delegateObject: objc.Instance<"id<UNUserNotificationCenterDelegate>"> | undefined;
+
+export function notificationDelegate(): objc.Instance<"id<UNUserNotificationCenterDelegate>"> {
+  if (delegateObject === undefined) {
+    delegateClass = objc.find("NSObject").extend({
+      methods: {
+        "userNotificationCenter:willPresentNotification:withCompletionHandler:": {
+          arguments: ["UNUserNotificationCenter", "UNNotification", { block: ["NSUInteger"], return: "void" }],
+          return: "void",
+          call(self, from, notification, completion) {
+            self.close();
+            from.close();
+            notification.close();
+            completion(PRESENT);
+          },
+        },
+        "userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:": {
+          arguments: ["UNUserNotificationCenter", "UNNotificationResponse", { block: [], return: "void" }],
+          return: "void",
+          call(self, from, response, completion) {
+            self.close();
+            from.close();
+            received(new UN.UNNotificationResponse(response), completion);
+          },
+        },
+        "userNotificationCenter:openSettingsForNotification:": {
+          arguments: ["UNUserNotificationCenter", "UNNotification?"],
+          return: "void",
+          call(self, from, notification) {
+            self.close();
+            from.close();
+            notification?.close();
+          },
+        },
+      },
+    });
+    using raw = delegateClass.constructorMethod("init", { arguments: [] })();
+    delegateObject = raw.as("id<UNUserNotificationCenterDelegate>");
+  }
+  return delegateObject;
+}
 
 function center(): UN.UNUserNotificationCenter {
   // Outside an application bundle +currentNotificationCenter raises an Objective-C exception, which ends the process.
   if (!execPath.includes(".app/Contents/MacOS/")) throw new PlatformError("BUNDLE_REQUIRED", "notifications need an application bundle");
-  if (shared === undefined) {
-    UN.installTransport(swiftTransport("UserNotifications"));
-    shared = UN.UNUserNotificationCenter.current();
-  }
+  shared ??= UN.UNUserNotificationCenter.currentNotificationCenter();
   return shared;
 }
 
 export async function getPermission(): Promise<Contract.NotificationPermission> {
-  await using settings = await center().notificationSettings();
-  return permissionOf(settings.authorizationStatus());
+  const c = center();
+  using settings = await new Promise<UN.UNNotificationSettings>(resolve => {
+    c.getNotificationSettingsWithCompletionHandler(s => resolve(new UN.UNNotificationSettings(s)));
+  });
+  return permissionOf(settings.authorizationStatus);
 }
 getPermission satisfies typeof Contract.getPermission;
 
 export async function requestPermission(): Promise<Contract.NotificationPermission> {
   const c = center();
-  await using options = UN.UNAuthorizationOptions.init(AUTHORIZE);
   try {
-    await c.requestAuthorization(options);
+    await new Promise<boolean>((resolve, reject) => {
+      c.requestAuthorizationWithOptionsCompletionHandler(AUTHORIZE, (granted, error) => {
+        if (error !== null) reject(error);
+        else resolve(granted);
+      });
+    });
   } catch (error) {
     // a refusal may come as an error: what the user chose is the answer
-    if (await getPermission() === "prompt") throw error;
+    if (await getPermission() === "prompt") throw objcError(error);
   }
   return getPermission();
 }
@@ -60,18 +110,18 @@ createChannel satisfies typeof Contract.createChannel;
 async function categoryOf(actions: NonNullable<Contract.Notice["actions"]>): Promise<string> {
   const buttons = actions.map(a => [actionKey(a.id), a.title] as const);
   const id = "lith:" + JSON.stringify(buttons);
-  await using none = UN.UNNotificationActionOptions.init(0n);
-  await using options = UN.UNNotificationCategoryOptions.init(0n);
   const made: UN.UNNotificationAction[] = [];
-  const categories = await center().notificationCategories();
+  const categories = [...await new Promise<Set<objc.Instance<"UNNotificationCategory">>>(resolve => {
+    center().getNotificationCategoriesWithCompletionHandler(resolve);
+  })].map(c => new UN.UNNotificationCategory(c));
   try {
-    if (categories.some(c => c.identifier() === id)) return id;
-    for (const [key, title] of buttons) made.push(UN.UNNotificationAction.initIdentifierTitleOptions(key, title, none));
-    await using category = UN.UNNotificationCategory.initIdentifierActionsIntentIdentifiersOptions(id, made, [], options);
-    center().setNotificationCategories([...categories, category]);
+    if (categories.some(c => c.identifier === id)) return id;
+    for (const [key, title] of buttons) made.push(UN.UNNotificationAction.actionWithIdentifierTitleOptions(key, title, 0n));
+    using category = UN.UNNotificationCategory.categoryWithIdentifierActionsIntentIdentifiersOptions(id, made, [], 0n);
+    center().setNotificationCategories(new Set([...categories, category]));
   } finally {
-    for (const action of made) await action.close();
-    for (const category of categories) await category.close();
+    for (const action of made) action.close();
+    for (const category of categories) category.close();
   }
   return id;
 }
@@ -99,32 +149,36 @@ async function submit(notice: Contract.Notice, epochMs?: number): Promise<void> 
   }
   if (await getPermission() !== "granted") throw new PlatformError("PERMISSION_DENIED", "notifications are not allowed");
   const category = actions.length > 0 ? await categoryOf(actions) : undefined;
-  await using request = await requestFor(notice, channel?.importance === "low", category, epochMs);
+  using request = await requestFor(notice, channel?.importance === "low", category, epochMs);
   try {
     // The center replaces a pending request with this identifier in one operation.
-    await center().add(request);
+    await new Promise<void>((resolve, reject) => {
+      center().addNotificationRequestWithCompletionHandler(request, error => {
+        if (error !== null) reject(error);
+        else resolve();
+      });
+    });
   } catch (error) {
     // Permission can change between notificationSettings and add.
     if (await getPermission() !== "granted") throw new PlatformError("PERMISSION_DENIED", error);
-    throw error;
+    throw objcError(error);
   }
 }
 
 /** The request owns copies of its content and trigger. Only the original handles need closing here. */
 export async function requestFor(notice: Contract.Notice, silent: boolean, category?: string, epochMs?: number): Promise<UN.UNNotificationRequest> {
-  await using content = UN.UNMutableNotificationContent.init();
-  content.setTitle(notice.title);
-  content.setBody(notice.body ?? "");
-  if (category !== undefined) content.setCategoryIdentifier(category);
+  using content = UN.UNMutableNotificationContent.init();
+  content.title = notice.title;
+  content.body = notice.body ?? "";
+  if (category !== undefined) content.categoryIdentifier = category;
   if (!silent) {
-    await using sound = UN.UNNotificationSound.default_();
-    content.setSound(sound);
+    using sound = UN.UNNotificationSound.defaultSound;
+    content.sound = sound;
   }
-  const value = new UN.UNNotificationContent(content.handle);
-  if (epochMs === undefined) return UN.UNNotificationRequest.init(notice.id, value, undefined);
+  if (epochMs === undefined) return UN.UNNotificationRequest.requestWithIdentifierContentTrigger(notice.id, content, null);
   // Permission and category registration may have taken time. Measure the remaining interval here.
-  await using trigger = UN.UNTimeIntervalNotificationTrigger.init(alarmInterval(epochMs, Date.now()), false);
-  return UN.UNNotificationRequest.init(notice.id, value, new UN.UNNotificationTrigger(trigger.handle));
+  using trigger = UN.UNTimeIntervalNotificationTrigger.triggerWithTimeIntervalRepeats(alarmInterval(epochMs, Date.now()), false);
+  return UN.UNNotificationRequest.requestWithIdentifierContentTrigger(notice.id, content, trigger);
 }
 
 export async function show(notice: Contract.Notice): Promise<void> {
@@ -135,8 +189,8 @@ show satisfies typeof Contract.show;
 export function removeNotice(id: string, delivered: boolean): Promise<void> {
   return inOrder(async () => {
     const c = center();
-    c.removePendingNotificationRequests([id]);
-    if (delivered) c.removeDeliveredNotifications([id]);
+    c.removePendingNotificationRequestsWithIdentifiers([id]);
+    if (delivered) c.removeDeliveredNotificationsWithIdentifiers([id]);
   });
 }
 
@@ -146,20 +200,17 @@ export function cancel(id: string): Promise<void> {
 cancel satisfies typeof Contract.cancel;
 
 /** `completion` answers the system; only `ack` does, when somebody is there to take the interaction. */
-function received(response: UN.UNNotificationResponse, completion: UN.Lith_UNUserNotificationCenterDelegate_didReceive): void {
-  const notification = response.notification();
-  const request = notification.request();
-  const notificationId = request.identifier();
-  const actionId = actionIdOf(response.actionIdentifier());
-  void request.close();
-  void notification.close();
-  void response.close();
+function received(response: UN.UNNotificationResponse, completion: () => void): void {
+  using resp = response;
+  using notification = resp.notification;
+  using request = notification.request;
+  const notificationId = request.identifier;
+  const actionId = actionIdOf(resp.actionIdentifier);
   let answered = false;
   const ack = async (): Promise<void> => {
     if (answered) return;
     answered = true;
-    completion.call();
-    await completion.close();
+    completion();
   };
   if (actionId === undefined || feeds.size === 0) { void ack(); return; }
   const interaction = { deliveryId: `${notificationId}:${delivery++}`, notificationId, actionId,
@@ -169,30 +220,21 @@ function received(response: UN.UNNotificationResponse, completion: UN.Lith_UNUse
 
 /** The delegate: banners while the program is in front, and what the user does with a notice. */
 function listen(): void {
-  if (delegate !== undefined) return;
+  if (listening) return;
   const c = center();
-  delegate = UN.Lith_UNUserNotificationCenterDelegate.init(
-    (from, notification, completion) => {
-      const options = UN.UNNotificationPresentationOptions.init(PRESENT);
-      completion.call(options);
-      for (const handle of [options, completion, notification, from]) void handle.close();
-    },
-    (from, response, completion) => { void from.close(); received(response, completion); },
-    (from, notification) => { void from.close(); void notification?.close(); },
-  );
-  c.setDelegate(delegate);
+  c.delegate = notificationDelegate();
+  delegateClass!.ref();
+  listening = true;
 }
 
 export async function interactions(_options?: Contract.InteractionOptions): Promise<Feed<Contract.Interaction>> {
   listen();
   const feed: EventFeed<Contract.Interaction> = queuedFeed<Contract.Interaction>(async () => {
     feeds.delete(feed);
-    if (feeds.size > 0 || delegate === undefined) return;
-    // A feed opened during release must install a fresh delegate.
-    const previous = delegate;
-    center().setDelegate(undefined);
-    delegate = undefined;
-    await previous.close();
+    if (feeds.size > 0 || !listening) return;
+    listening = false;
+    center().delegate = null;
+    delegateClass?.unref();
   });
   feeds.add(feed);
   return feed;

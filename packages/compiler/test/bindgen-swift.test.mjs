@@ -254,7 +254,7 @@ public struct S { public let a: Int; public let b: [String: Double?]\n public in
   assert.throws(() => lowerSwift(parseSwiftInterface("public struct S { public let x: Int }"), "ios", undefined), /--module/);
 });
 
-test("protocol extension members, DataProtocol generics and digests cross as bytes; --implement makes a delegate class", () => {
+test("protocol extension members, DataProtocol generics and digests cross as bytes", () => {
   const source = iface(`public protocol Digest : Swift.Sequence where Self.Element == Swift.UInt8 {}
 public struct Sum : M.Digest {}
 public protocol Hasher {}
@@ -263,28 +263,14 @@ extension M.Hasher {
   public func finalize() -> Self.Value
 }
 public struct H { public typealias Value = M.Sum\n public init() }
-extension M.H : M.Hasher {}
-public protocol Watcher : ObjectiveC.NSObjectProtocol {
-  optional func watcher(_ c: M.H, will n: Swift.String, done: @escaping @Sendable (Swift.Int) -> Swift.Void)
-  optional func watcher(_ c: M.H, will n: Swift.String) async -> Swift.Int
-  optional func closed()
-}
-public final class Center { public var delegate: (any M.Watcher)? { get set } }`);
-  const { doc, skipped } = lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), ["Watcher"]);
-  const closure = reachable(parseIr(doc), ["H", "Center", "Lith_Watcher"]);
+extension M.H : M.Hasher {}`);
+  const { doc, skipped } = lowerSwift(parseSwiftInterface(source), "macos", undefined);
+  const closure = reachable(parseIr(doc), ["H"]);
   const of = (name) => closure.decls.find((d) => d.name === name);
   assert.deepEqual(of("H").methods.map((m) => [m.name, m.params.map((p) => p.type.kind), m.returns.kind]),
     [["init", [], "ref"], ["update", ["attachment"], "void"], ["finalize", [], "bytes"]], skipped.join("\n"));
-  assert.deepEqual(of("Center").methods.map((m) => m.name), ["setDelegate"], "a delegate is set, never read back");
-  assert.deepEqual(of("Lith_Watcher").methods[0].params.map((p) => p.name), ["will", "closed"]);
-  assert.deepEqual(of("Lith_Watcher_will").methods.map((m) => m.name), ["call"]);
-  const swift = emitSwift(closure, ["H", "Center", "Lith_Watcher"]);
-  assert.match(swift, /^final class Lith_Watcher: NSObject, M\.Watcher \{$/m);
-  assert.match(swift, /func watcher\(_ a0: M\.H, will a1: Swift\.String, done a2: @escaping @Sendable \(Swift\.Int\) -> Swift\.Void\) \{ f_will\(a0, a1, Lith_Watcher_will\(a2\)\) \}/);
+  const swift = emitSwift(closure, ["H"]);
   assert.match(swift, /bytesInline\(Array\(result\)\)/);
-  const some = lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), ["Watcher=closed"]);
-  assert.deepEqual(reachable(parseIr(some.doc), ["Lith_Watcher"]).decls.find((d) => d.name === "Lith_Watcher").methods[0].params.map((p) => p.name), ["closed"]);
-  assert.throws(() => lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), ["Watcher=gone"]), /no method gone/);
 });
 
 test("what does not project is said, not dropped: actor setters, overloads, computed struct properties, inherited inits", () => {
@@ -327,27 +313,15 @@ test("a callback argument that cannot be encoded is logged, and a release waits 
   assert.match(swift, /LithBindgen\.release\(main, reply, ctx, handle\)/);
 });
 
-test("an NSPredicate is a handle without members, and keys to fetch cross as strings", () => {
-  const { doc, skipped } = lower(iface(`public protocol CNKeyDescriptor {}
-public final class Store {
+test("an NSPredicate is a handle without members", () => {
+  const { doc, skipped } = lower(iface(`public final class Store {
   public static func matching(name: Swift.String) -> Foundation.NSPredicate
-  public func fetch(matching predicate: Foundation.NSPredicate, keys: [any M.CNKeyDescriptor]) -> Int
-  public static func all() -> any M.CNKeyDescriptor
+  public func fetch(matching predicate: Foundation.NSPredicate) -> Int
 }`));
   const closure = reachable(parseIr(doc), ["Store"]);
   assert.deepEqual(closure.decls.find((d) => d.name === "NSPredicate").methods, [], skipped.join("\n"));
   const swift = emitSwift(closure, ["Store"]);
   assert.match(swift, /as: Foundation\.NSPredicate\.self\)/);
-  assert.match(swift, /as Foundation\.NSString/);
-  assert.match(skipped.join("\n"), /Store\.all\(\): an existential result/);
-});
-
-test("--mutable gives the mutable copy of a class that has one", () => {
-  const source = iface(`public class CNContact {}\npublic final class CNMutableContact : M.CNContact { public init() }\npublic class Other {}`);
-  const { doc } = lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), [], [], ["CNContact"]);
-  const swift = emitSwift(reachable(parseIr(doc), ["Lith_Mutable_CNContact"]), ["Lith_Mutable_CNContact"]);
-  assert.match(swift, /value\.mutableCopy\(\) as! M\.CNMutableContact/);
-  assert.throws(() => lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), [], [], ["Other"]), /no class with a Mutable name/);
 });
 
 test("declarations the module keeps to itself are not projected, the rest is", () => {
@@ -373,31 +347,6 @@ public func info() -> M.Info`));
   const info = reachable(parseIr(doc), ["info"]).decls.find((d) => d.name === "Info");
   assert.equal(info.kind, "class");
   assert.deepEqual(info.methods.map((m) => m.name), ["id", "late"]);
-});
-
-test("--main calls every member of a class on the main actor", () => {
-  const source = iface(`public class Manager { public init()\n public func start() }`);
-  const { doc } = lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), [], [], [], ["Manager"]);
-  const swift = emitSwift(reachable(parseIr(doc), ["Manager"]), ["Manager"]);
-  assert.match(swift, /@MainActor private func \w*Manager_start/);
-  assert.throws(() => lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), [], [], [], ["Nothing"]), /not a type of M/);
-});
-
-test("a delegate method's error crosses as its domain and code", () => {
-  const source = iface(`public protocol D : AnyObject { func failed(_ sender: M.S, error: any Swift.Error) }\npublic class S {}`);
-  const { doc } = lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), ["D"]);
-  const swift = emitSwift(reachable(parseIr(doc), ["Lith_D"]), ["Lith_D"]);
-  assert.match(swift, /\(a1 as NSError\)\.domain/);
-});
-
-test("a property list parameter is left to its default, or out of what a delegate is told", () => {
-  const source = iface(`public protocol D : AnyObject { func found(_ sender: M.S, data: [Swift.String : Any]) }
-public class S { public func scan(named: Swift.String, options: [Swift.String : Any]? = nil) }`);
-  const { doc, skipped } = lowerSwift(parseSwiftInterface(source), "macos", undefined, new Map(), ["D"]);
-  const roots = ["S", "Lith_D"];
-  const swift = emitSwift(reachable(parseIr(doc), roots), roots);
-  assert.match(swift, /\.scan\(named: a0\)/, skipped.join("\n"));
-  assert.match(swift, /func found\(_ a0: M\.S, data a1: \[Swift\.String ?: Any\]\) \{ f_found\(a0\) \}|f_found\(a0\)/);
 });
 
 test("a property of the type wins over an instance property of the same name", () => {
@@ -468,6 +417,7 @@ test("lith bindgen swift writes the .gen.ts, its runtime, and the .gen.swift, wi
   assert.deepEqual((await binding(join(gen, "uikit.gen.ts"))).requires.swiftSources, ["../sw/UIKit.gen.swift"]);
   assert.deepEqual((await binding(join(gen, "ios.gen.ts"))).requires.swiftSources, ["swift/StoreKit.gen.swift"]);
   messages.length = 0;
+  assert.equal(await lith(["bindgen", "swift", join(APPLE, "UIKit.swift"), "--platform", "ios", "--module", "UIKit", "--roots", "UIDevice", "-o", gen, "--name", "../bad.gen.ts"]), 2);
   assert.equal(await lith(["bindgen", "swift", join(APPLE, "UIKit.swift"), "--roots", "UIDevice", "-o", gen]), 2);
   assert.match(messages.join(""), /--platform ios or --platform macos/);
   assert.equal(await lith(["bindgen", "swift", join(APPLE, "UIKit.swift"), "--platform", "ios", "--roots", "UIDevice", "-o", gen]), 1, "no module name");
@@ -477,34 +427,6 @@ test("lith bindgen swift writes the .gen.ts, its runtime, and the .gen.swift, wi
   messages.length = 0;
   assert.equal(await lith(["bindgen", "swift", bad, "--platform", "ios", "--roots", "S", "-o", gen]), 1);
   assert.match(messages.join(""), /bad\.swiftinterface: line/);
-});
-
-test("named package bindings keep separate requirements and resolve imported and re-exported types", async () => {
-  using tmp = mkdtempDisposableSync(join(LITH, "lith-bindgen-modules-"));
-  const dir = tmp.path, { lith, messages } = host(dir);
-  const main = join(dir, "main.swiftinterface"), types = join(dir, "types.swiftinterface");
-  writeFileSync(types, "// swift-module-flags: -module-name Types\npublic typealias Unit = Int\npublic struct Point { public let x: Types.Unit }\n");
-  writeFileSync(main, "import Types\npublic class Source { public func get() -> Types.Point }\n");
-  const bind = (mod, file, option) => lith(["bindgen", "swift", main, "--module", mod, "--platform", "macos", "--roots", "Source",
-    "--package", "--name", file, "-o", dir, option, "Types=" + types]);
-  assert.equal(await bind("First", "first.gen.ts", "--import"), 0, messages.join(""));
-  assert.equal(await bind("Second", "second.gen.ts", "--reexport"), 0, messages.join(""));
-  assert.equal(await bind("Third", "../bad.gen.ts", "--import"), 2);
-  for (const f of ["first", "second"]) assert.match(readFileSync(join(dir, "src/gen", f + ".gen.ts"), "utf8"), /get\(\): Point/);
-  const first = readFileSync(join(dir, "swift/First.gen.swift"), "utf8");
-  assert.match(first, /native side of first\.gen\.ts/);
-  assert.match(first, /^import Types$/m);
-  assert.match(first, /Types\.Point/);
-  const second = readFileSync(join(dir, "swift/Second.gen.swift"), "utf8");
-  assert.doesNotMatch(second, /^import Types$/m);
-  assert.match(second, /Second\.Point/);
-  const firstBinding = await binding(join(dir, "src/gen/first.gen.ts"));
-  assert.deepEqual(firstBinding.requires.frameworks, ["First", "Types"]);
-  assert.deepEqual(firstBinding.requires.swiftSources, ["../../swift/First.gen.swift"]);
-  assert.deepEqual((await binding(join(dir, "src/gen/second.gen.ts"))).requires.frameworks, ["Second"]);
-  writeFileSync(types, "public struct Source {}");
-  assert.equal(await bind("Third", "third.gen.ts", "--import"), 1);
-  assert.match(messages.join(""), /ambiguous type Source/);
 });
 
 test("the generated .gen.ts of every probe type-checks under a stock tsc with the lith checker options", () => {

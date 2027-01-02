@@ -9,7 +9,7 @@ import type * as Contract from "../contract.d.ts";
 import { activationArgs, instanceDigest, primary } from "./instance.js";
 import { launched } from "./launches.js";
 import { parseLaunch } from "./macos-map.js";
-import { Application } from "./macos-services.js";
+import { bundleIdentifier, cacheDirectory } from "./macos-files.js";
 
 const system = dlopen("/usr/lib/libSystem.B.dylib", {
   geteuid: { arguments: [], return: "uint32" },
@@ -20,13 +20,13 @@ const LIMIT = 64 * 1024, TIMEOUT = 10000;
 
 function endpoint(scope?: string): string {
   // macOS can remove idle files in the temporary directory after three days, even while the primary is running.
-  const dir = join(Application.cacheDirectory(), ".lapis");
+  const dir = join(cacheDirectory(), ".lapis");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stat = lstatSync(dir);
   if (!stat.isDirectory() || stat.uid !== system.geteuid() || (stat.mode & 0o077) !== 0)
     throw new PlatformError("PERMISSION_DENIED", "the single-instance directory must be private");
   // Leave room for a long sandbox container path. Darwin's sockaddr_un has 104 bytes including the terminating NUL.
-  const key = instanceDigest(Application.identifier() ?? execPath, scope);
+  const key = instanceDigest(bundleIdentifier() ?? execPath, scope);
   const path = join(dir, key.slice(0, 16));
   if (new TextEncoder().encode(path).length >= 104) throw new PlatformError("TOO_LARGE", "cache path too long for a socket");
   return path;

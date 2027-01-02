@@ -89,6 +89,9 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 @interface OwnView : OwnBase
 @property (nonatomic, getter=isHidden) BOOL hidden;
+@property (readonly) NSInteger kind;
+@property (class, readonly) NSInteger kind;
+@property (copy, nullable) NSString *tag API_UNAVAILABLE(tvos);
 @property (readonly) OwnSize size;
 - (instancetype)initWithName:(NSString *)name NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
@@ -112,6 +115,11 @@ NS_ASSUME_NONNULL_END
       `const $OwnSize = { struct: { width: "double", kind: "uint8" } } as const;`,
       "export const OwnKindTwo = 2n;",
       `const $OwnView_hidden = $OwnView.property("hidden", "BOOL", { thread: "main" });`,
+      `const $OwnView_kind = $OwnView.property("kind", "NSInteger", { thread: "main" });`,
+      `const $OwnView_kind_ = $OwnView.staticProperty("kind", "NSInteger", { thread: "main" });`,
+      `const $OwnView_tag = $OwnView.property("tag", "NSString?", { thread: "main" });`,
+      `  getKind(): Promise<bigint> { return $OwnView_kind.get(this); }`,
+      `  static getKind(): Promise<bigint> { return $OwnView_kind_.get(); }`,
       `const $OwnView_viewOfDone = $OwnView.method("viewOf:done:", { arguments: ["NSUInteger", { block: ["NSArray<OwnView>", { out: "BOOL" }], return: "void", nullable: true }], return: "OwnView?", thread: "main" });`,
       `  save(): Promise<boolean> { return $OwnView_save(this); }`,
       `  async viewOfDone(kinds: bigint | number, done: ((a1: objc.Instance<"OwnView">[], a2: objc.Cell<boolean>) => void) | null): Promise<OwnView | null> { return OwnView.$of((await $OwnView_viewOfDone(this, kinds, done))); }`,

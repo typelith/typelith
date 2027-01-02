@@ -94,15 +94,11 @@ test("the desktop, login item and App Store interactions in test/macos/manual.ts
 
 const target = (process.arch === "arm64" ? "arm64" : "x86_64") + "-apple-macosx14.0";
 
-test("the Swift observers receive in-process notifications only until released", mac, () => {
+test("the Objective-C observers receive in-process notifications only until released and decode locales", mac, () => {
   const dir = mkdtempSync(join(tmpdir(), "observer-"));
   try {
-    const exe = join(dir, "observers");
-    const compiled = spawnSync("xcrun", ["swiftc", "-target", target, "-swift-version", "5",
-      resolve(import.meta.dirname, "../bindgen/darwin/AppServices.swift"),
-      resolve(import.meta.dirname, "macos/observers.swift"), "-o", exe], { encoding: "utf8", timeout: 30000 });
-    assert.equal(compiled.status, 0, compiled.stderr);
-    run(exe, privateHome(dir));
+    const exe = build(dir, resolve(import.meta.dirname, "macos/observers.ts"), ["lith.ffi"]);
+    assert.deepEqual(run(exe, privateHome(dir)), ["observers and locales ok"]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

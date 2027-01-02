@@ -198,7 +198,7 @@ Also:
 | Package | Purpose |
 | --- | --- |
 | `@typelith/bindgen-android` | JNI transport for Android bindings |
-| `@typelith/bindgen-darwin` | Swift and Objective-C transport for Apple bindings |
+| `@typelith/bindgen-darwin` | Swift transport and CoreFoundation helpers for Apple bindings |
 | `@typelith/bindgen-windows` | WinRT and Win32 transport |
 | `@typelith/bindgen-dbus` | Shared D-Bus connections, signal loops, error mapping and XDG portal helpers over `dbus` of `lith:ffi` |
 

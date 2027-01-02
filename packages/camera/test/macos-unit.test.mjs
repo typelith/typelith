@@ -6,11 +6,11 @@ import { PlatformError, $fail, $ok, $writeVoid } from "@typelith/bindgen-runtime
 import { writeBytes, writeStr } from "@typelith/bindgen-runtime/bincode-le";
 
 test("camera authorization has one prompt state and two refusals", () => {
-  assert.equal(permission("authorized"), "granted");
-  assert.equal(permission("notDetermined"), "prompt");
-  assert.equal(permission("restricted"), "denied");
-  assert.equal(permission("denied"), "denied");
-  assert.throws(() => permission("unknown"), { code: "INTERNAL" });
+  assert.equal(permission(3n), "granted");
+  assert.equal(permission(0n), "prompt");
+  assert.equal(permission(1n), "denied");
+  assert.equal(permission(2n), "denied");
+  assert.throws(() => permission(99n), { code: "INTERNAL" });
 });
 
 const qr = "org.iso.QRCode";
@@ -39,7 +39,7 @@ const error = code => $fail(new PlatformError(code)).bytes;
 const jpeg = Uint8Array.of(255, 216, 1, 255, 217);
 
 async function fixture() {
-  const state = { status: "authorized", declared: true, grants: false, requests: 0, users: [], closes: 0, stops: 0, scans: [], hides: 0, detached: [] };
+  const state = { status: 3n, declared: true, grants: false, requests: 0, users: [], closes: 0, stops: 0, scans: [], hides: 0, detached: [] };
   state.Camera = class {
     static declared() { return state.declared; }
     static async start(_, user) { state.users.push(user); return state.start ?? ok; }
@@ -60,12 +60,10 @@ async function fixture() {
   const session = "export const { MacSession, result } = state.session;";
   const host = await importWithStubs(new URL("../src/host/macos.ts", import.meta.url), {
     ...native, "./macos-session.js": session,
-    "@typelith/bindgen-darwin": "export const swiftTransport = () => undefined;",
     "../gen/macos.gen.js": `
-      export const installTransport = () => {};
       export const AVCaptureDevice = {
-        authorizationStatus(media) { state.queried = media; return { kind: state.status }; },
-        async requestAccess(media) { state.requested = media; state.requests++; return state.grants; }
+        authorizationStatusForMediaType(media) { state.queried = media; return state.status; },
+        requestAccessForMediaTypeCompletionHandler(media, cb) { state.requested = media; state.requests++; queueMicrotask(() => cb(state.grants)); }
       };`,
   }, state);
   const { scan } = await importWithStubs(new URL("../src/host/scanner/macos.ts", import.meta.url), {
@@ -86,20 +84,20 @@ async function fixture() {
 test("only an undetermined grant with a usage description can ask", async () => {
   const { state, getPermission, open } = await fixture();
   state.declared = false;
-  state.status = "notDetermined";
+  state.status = 0n;
   assert.equal(await getPermission(), "prompt");
-  assert.deepEqual(state.queried, { rawValue: "vide" });
+  assert.equal(state.queried, "vide");
   await assert.rejects(open(), { code: "BUNDLE_REQUIRED" });
   state.declared = true;
-  for (state.status of ["denied", "restricted"]) await assert.rejects(open(), { code: "PERMISSION_DENIED" });
+  for (state.status of [2n, 1n]) await assert.rejects(open(), { code: "PERMISSION_DENIED" });
   assert.equal(state.requests, 0);
-  state.status = "notDetermined";
+  state.status = 0n;
   await assert.rejects(open(), { code: "PERMISSION_DENIED" });
   assert.deepEqual(state.users, []);
-  assert.deepEqual(state.requested, { rawValue: "vide" });
+  assert.equal(state.requested, "vide");
   state.grants = true;
   await (await open({ facing: "user" })).close();
-  state.status = "authorized";
+  state.status = 3n;
   state.start = error("HARDWARE_UNAVAILABLE");
   await assert.rejects(open(), { code: "HARDWARE_UNAVAILABLE" });
   assert.equal(state.requests, 2);

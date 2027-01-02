@@ -18,7 +18,8 @@ import { projectionName } from "../../emit/runtime/rt-signature.ts";
 import { sha256Utf8 } from "../../hir/shared/hash.ts";
 import { PLATFORM_MODULE_TABLE, isAppSpecifier, posixDirname, posixJoin, posixNormalize, type AppModuleFile } from "../../fe/spec/module-keys.ts";
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
-import type { ManifestRow } from "../toolchain/archive.ts";
+import type { ManifestRow, ShardIndex } from "../toolchain/archive.ts";
+import { selectSlots } from "../toolchain/cas/slots.ts";
 import type { DriverHost } from "../host.ts";
 import type { TargetOs } from "../../util/target.ts";
 
@@ -375,7 +376,8 @@ function androidSource(fs: ReadonlyFileSystem, dir: string, target: string): str
 export function nativeRequirements(host: DriverHost & { readonly frontendFs: ReadonlyFileSystem },
   modules: NonNullable<FrontendSuccessOutput["moduleFiles"]>,
   reachable: ReadonlySet<string>, os: TargetOs, headless: ReadonlySet<string>,
-  tracked?: { readonly fs?: ReadonlyFileSystem | undefined; readonly absent?: Set<string> | undefined }): NativeRequirements {
+  tracked?: { readonly fs?: ReadonlyFileSystem | undefined; readonly absent?: Set<string> | undefined },
+  shards?: ShardIndex): NativeRequirements {
   const result: NativeRequirements = new Map();
   const fs = tracked?.fs;
   const packages = new Map<string, { files: Set<string>; entry: boolean; conditions: readonly string[] }>();
@@ -435,6 +437,16 @@ export function nativeRequirements(host: DriverHost & { readonly frontendFs: Rea
         if (values) result.set(name, [...new Set([...(result.get(name) ?? []), ...values])].sort());
       }
     }
+  }
+  if (shards !== undefined) {
+    // Non-base shards (e.g. lapis-camera linking AVFoundation) carry link rows instead of a Swift binding's $native;
+    // include their frameworks here so `--requirements` matches the frameworks linked into the binary.
+    const selected = new Set(selectSlots(Object.fromEntries(shards.slots), [...reachable]));
+    const extra = shards.rows
+      .filter(row => row.k === "link" && row["os"] === os && typeof row["framework"] === "string"
+        && typeof row["shard"] === "string" && selected.has(row["shard"]) && !shards.slots.get(row["shard"])?.always)
+      .map(row => row["framework"] as string);
+    if (extra.length) result.set("frameworks", [...new Set([...result.get("frameworks") ?? [], ...extra])].sort());
   }
   return result;
 }

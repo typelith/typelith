@@ -9,7 +9,7 @@ import { pathToFileURL } from "lith:path";
 const dir = argv[2]!;
 const path = (name: string) => dir + "/" + name;
 const picks = (...paths: string[]) => posixPicker(async () => paths);
-const ids = (accept: FileType["accept"]) => withContentTypes([{ accept }], async types => types.map(t => t.identifier()).join(","));
+const ids = (accept: FileType["accept"]) => withContentTypes([{ accept }], async types => types.map(t => t.identifier).join(","));
 
 async function code(run: () => Promise<unknown>): Promise<string> {
   try { await run(); return "no error"; }

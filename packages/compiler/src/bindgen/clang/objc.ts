@@ -386,7 +386,7 @@ class Emitter {
       });
     };
     const property = (p: ObjcNode, scope: Scope): void => {
-      const own = p.name!, fixed = p.class === true, at = `${name}.${own}`, self = fixed ? "" : "this";
+      const own = p.name!, fixed = p.class === true, at = `${fixed ? "+" : "-"}${name}.${own}`, self = fixed ? "" : "this";
       if (selectors.has(at)) return;
       selectors.add(at);
       if ((p.inner ?? []).some(a => a.kind === "UnavailableAttr")) return;

@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "lith": {
+    "ffi": true,
     "android": {
       ".": {
         "queries": [
@@ -27,7 +28,6 @@
   },
   "dependencies": {
     "@typelith/bindgen-runtime": "workspace:*",
-    "@typelith/bindgen-darwin": "workspace:*",
     "@lapisui/capability-types": "workspace:*",
     "@typelith/bindgen-android": "workspace:*"
   },

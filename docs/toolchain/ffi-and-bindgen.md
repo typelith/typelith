@@ -525,7 +525,7 @@ LITH_EXPORT(string, name, (number, engine)) { return make_string(isolate, engine
 | Windows metadata | `lith bindgen winmd <winmd>` |
 | A prepared declaration IR | `lith bindgen ir <json>` |
 
-All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes, `--implement` for delegates, `--weave` for abstract Android classes, `--listener` for a pair of Android methods where one takes back the callback object the other was given, and `--package` for a package layout.
+All take `--roots <names>`: only the closure reachable from the roots is generated. Declarations that cannot be projected are listed one by one. `lith bindgen --help` documents every option, including `--members` to narrow large classes, `--weave` for abstract Android classes, `--listener` for a pair of Android methods where one takes back the callback object the other was given, and `--package` for a package layout.
 
 The generated binding uses a typed constant for facts from the declarations, such as JVM classes and frameworks, and the compiler reads library names from calls to `new DynamicLibrary(...)`. Put Android permissions, components and queries in `package.json` under `lith.android` for each entry of `exports` that needs them (use `.` for the program entry of an application without `exports`). The text Apple shows when asking for a permission belongs in the application’s own `lapis.app.json`, under `permissions`.
 
@@ -543,8 +543,6 @@ The generated binding uses a typed constant for facts from the declarations, suc
 `lith build --requirements <file>` combines the needs of the modules the program reaches, including the entries selected for the target. The constant is for generated code only and does not appear in the program. Use `--kind foreground`, `--kind ui` or `--kind gpu` to keep a background task from calling the binding. Use `--jvm-class` for a class the Java implementation needs outside its projected API.
 
 For a package with several Swift modules, `--package --name power.gen.ts` writes `src/gen/power.gen.ts`. Give each module its own file name. Paths to the generated glue and any `--swift-source` files in a binding are relative to that TypeScript file.
-
-Use `--import UniformTypeIdentifiers=types.swiftinterface` to read types from another framework and link it. Use `--reexport _LocationEssentials=types.swiftinterface` when the main module re-exports those types under its own name. Both options can be repeated. The interfaces must have distinct top-level type names.
 
 Output:
 

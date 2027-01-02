@@ -214,6 +214,24 @@ it("the Swift glue of all modules is compiled with the one runtime of the toolch
   for (const name of ["bad", "unnamed"]) assert.throws(() => needs(name), /Swift glue is one source of a named module/);
 });
 
+it("nativeRequirements includes link frameworks of reached non-base shards", async () => {
+  const { nativeRequirements } = await import("../src/driver/project/app-modules.ts");
+  const host = { join: (...p) => p.join("/"), frontendFs: {} };
+  const shards = {
+    slots: new Map([
+      ["runtime", { always: true, provides: [], requires: [] }],
+      ["runtime-camera", { always: false, provides: ["lith:native:camera"], requires: ["runtime"] }],
+    ]),
+    rows: [
+      { k: "link", os: "macos", framework: "Foundation", shard: "runtime" },
+      { k: "link", os: "macos", framework: "AVFoundation", shard: "runtime-camera" },
+      { k: "link", os: "ios", framework: "UIKit", shard: "runtime-camera" },
+    ],
+  };
+  assert.deepEqual(nativeRequirements(host, new Map(), new Set(["lith:native:camera"]), "macos", new Set(), undefined, shards).get("frameworks"), ["AVFoundation"]);
+  assert.equal(nativeRequirements(host, new Map(), new Set(), "macos", new Set(), undefined, shards).get("frameworks"), undefined);
+});
+
 it("tracked nativeRequirements and digestReads.readFileBytes invalidate ProgramGraph on binding/Swift/asset changes", async () => {
   const { nativeRequirements } = await import("../src/driver/project/app-modules.ts");
   const { digestReads, programSources, sourceReads } = await import("../src/driver/cache/program.ts");

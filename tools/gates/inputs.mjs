@@ -58,6 +58,8 @@ const MEANS = new Map([
   ["packages/compiler/test/bindgen-dbus-packages.test.mjs", /^packages\/[^/]+\/bindgen\/linux\//],
   // the same for the Android bindings
   ["packages/compiler/test/bindgen-android-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/android\/|test-support\/gen\.sh$|(?:test-support\/)?src\/gen\/[^/]+\.gen\.ts$)/],
+  // the same for the Objective-C bindings
+  ["packages/compiler/test/bindgen-objc-packages.test.mjs", /^packages\/[^/]+\/(?:bindgen\/darwin\/gen-objc\.sh$|src\/gen\/macos\.gen\.ts$)/],
   // names in the same module say what they complete it with
   ["tools/gen.mjs", undefined], ["tools/test/gen-steps.test.mjs", undefined], ["tools/bench.mjs", undefined],
   ["packages/lapis-capability-types/test/support/browser.mjs", undefined], ["tests/lapis-probe/census.mjs", undefined], ["tools/test/test-results.test.mjs", undefined],

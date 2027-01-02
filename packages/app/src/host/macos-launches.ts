@@ -1,21 +1,31 @@
 import { PlatformError } from "@lapisui/capability-types";
+import { observeNotifications } from "@lapisui/capability-types/objc";
 import type * as Contract from "../contract.d.ts";
+import * as App from "../gen/macos.gen.js";
 import { deepLinks as links, launched, openItems as items, type WatchLaunches } from "./launches.js";
-import { LaunchObserver } from "./macos-services.js";
+
+// The window host owns the delegate, including launches received before this package subscribes.
+// The observer only wakes the reader. A synchronous take also orders a live subscription after its backlog.
+export function takeLaunches(): string[][] {
+  using batches = App.NSMutableArray.init();
+  using center = App.NSNotificationCenter.defaultCenter;
+  center.postNotificationNameObject("LapisTakeLaunches", batches);
+  return batches.as("NSArray<NSArray<NSString>>");
+}
 
 const watch: WatchLaunches = fail => {
   let closed = false;
   function drain(): void {
     // A single take transfers each batch once, even when both feeds heard the notification.
-    for (const urls of observer.take()) launched(urls, "/");
+    for (const urls of takeLaunches()) launched(urls, "/");
   }
-  const observer = LaunchObserver.init(() => {
+  const observer = observeNotifications("LapisLaunchAvailable", () => {
     if (closed) return;
     try { drain(); } catch (error) { fail(new PlatformError("INTERNAL", error)); }
   });
-  const close = (): Promise<void> => {
+  const close = async (): Promise<void> => {
     closed = true;
-    return observer.close();
+    observer.close();
   };
   try { drain(); } catch (error) {
     void close();

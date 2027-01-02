@@ -1,5 +1,4 @@
 import { PlatformError } from "@lapisui/capability-types";
-import { swiftTransport } from "@typelith/bindgen-darwin";
 import { $readVoid } from "@typelith/bindgen-runtime";
 import { MacCamera } from "lith:native:camera";
 import type * as Contract from "../contract.d.ts";
@@ -9,13 +8,11 @@ import { permission } from "./macos-values.js";
 
 export { MacSession, result };
 
-AV.installTransport(swiftTransport("AVFoundation"));
-
-// AVMediaType.video.rawValue is the four-character media code for video.
-const video: AV.AVMediaType = { rawValue: "vide" };
+// AVMediaTypeVideo is the four-character media code for video.
+const VIDEO = "vide";
 
 export const getPermission: typeof Contract.getPermission = async () => {
-  return permission(AV.AVCaptureDevice.authorizationStatus(video).kind);
+  return permission(AV.AVCaptureDevice.authorizationStatusForMediaType(VIDEO));
 };
 
 export const open: typeof Contract.open = async (options = {}) => {
@@ -23,7 +20,12 @@ export const open: typeof Contract.open = async (options = {}) => {
   if (!MacCamera.declared()) throw new PlatformError("BUNDLE_REQUIRED", "Info.plist needs NSCameraUsageDescription");
   const state = await getPermission();
   if (state === "denied") throw new PlatformError("PERMISSION_DENIED");
-  if (state === "prompt" && !await AV.AVCaptureDevice.requestAccess(video)) throw new PlatformError("PERMISSION_DENIED");
+  if (state === "prompt") {
+    const granted = await new Promise<boolean>(resolve => {
+      AV.AVCaptureDevice.requestAccessForMediaTypeCompletionHandler(VIDEO, resolve);
+    });
+    if (!granted) throw new PlatformError("PERMISSION_DENIED");
+  }
   const camera = new MacCamera();
   await result(MacCamera.start(camera, options.facing === "user"), $readVoid);
   return new MacSession(camera);

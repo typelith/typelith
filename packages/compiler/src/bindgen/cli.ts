@@ -37,12 +37,6 @@ export const BINDGEN_USAGE = `Output uses @typelith/bindgen-runtime when its pac
       Projects the reachable closure of the roots from lith bindgen declaration IR: <output directory>/<platform>.gen.ts with native requirements and runtime/ when vendored (Bincode-LE cursor, Transport seam and binding runtime)
       The output directory defaults to the current one.
   lith bindgen swift <interface> --platform ios|macos --roots <name,…> [--module <module>] [-o <output directory>] [--name <file.gen.ts>] [--swift-out <directory>]
-      [--implement <protocol>[=method,…]]…: generates a Lith_<protocol> class (one TS function per method; =method implements only those listed) usable as a delegate; a method with completionHandler
-      also gets a Lith_<protocol>_<method> object whose call you invoke when the work is done.
-      [--init <class>]…: adds the init() that the class inherits from NSObject and the interface does not spell out. --members applies too.
-      [--mutable <class>]…: generates Lith_Mutable_<class>.of(value), its mutable copy (the class Contacts needs to change or delete a contact).
-      [--main <class>]…: all members of the class are called as @MainActor (for frameworks that call back on the thread that created the object, such as CLLocationManager).
-      [--import <module>=<interface>]… reads types from another framework. Use --reexport instead when the main module re-exports them.
       [--swift-source <.swift>]…: source of a Swift module of this package whose interface is given (the framework of that name is not linked).
       --callback module.function.parameter=capture-before-return|native-sync is repeatable: the former hard-links the URL synchronously (the receiver deletes it after use), the latter pre-binds the return value.
       Projects from a Swift textual interface (the .swiftinterface of a pure Swift framework, or the interface the Swift clang importer synthesizes for an @objc framework): the same .gen.ts
@@ -136,11 +130,6 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
   let nativeOut: string | undefined;
   const extraClasses: string[] = [];
   const swiftSources: string[] = [];
-  const swiftInterfaces = new Map<string, { path: string; reexport: boolean }>();
-  const frameworks: string[] = [];
-  const implemented: string[] = [];
-  const inits: string[] = [];
-  const mutables: string[] = [];
   const mains: string[] = [];
   const policies = new Map<string, string>();
   let batch = true;
@@ -231,18 +220,9 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       if (weaves.includes(v)) throw new BindgenUsageError("bindgen: --weave takes each abstract class once");
       weaves.push(v);
     }
-    else if (frontend === "swift" && (a === "--import" || a === "--reexport")) {
-      const pair = /^([A-Za-z_][A-Za-z_0-9]*)=(.+)$/.exec(value());
-      if (!pair || swiftInterfaces.has(pair[1]!)) throw new BindgenUsageError(`bindgen swift: ${a} needs a unique module=interface`);
-      swiftInterfaces.set(pair[1]!, { path: host.resolvePath(pair[2]!), reexport: a === "--reexport" });
-      if (a === "--import") frameworks.push(pair[1]!);
-    }
     else if (frontend === "swift" && a === "--swift-out") nativeOut = value();
     else if (frontend === "swift" && a === "--swift-source") swiftSources.push(value());
-    else if (frontend === "swift" && a === "--implement") implemented.push(value());
-    else if (frontend === "swift" && a === "--init") inits.push(value());
-    else if (frontend === "swift" && a === "--mutable") mutables.push(value());
-    else if ((frontend === "swift" || frontend === "objc") && a === "--main") mains.push(value());
+    else if (frontend === "objc" && a === "--main") mains.push(value());
     else if (a.startsWith("-")) throw new BindgenUsageError(`bindgen: unknown option ${a}`);
     else if (input === undefined) input = a;
     else if (frontend === "winmd") more.push(a);
@@ -360,15 +340,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
     projection = lowered;
     notes = lowered.notes;
   } else if (frontend === "swift") {
-    const reexports = [...swiftInterfaces].filter(([, f]) => f.reexport).map(([name]) => name);
-    const read = (file: string, owner: string | undefined) => {
-      if (!host.exists(file)) throw new BindgenUsageError(`bindgen: declaration file does not exist: ${file}`);
-      return parseInput(file, () => parseSwiftInterface(decode(host.readFile(file)), reexports, owner));
-    };
-    const primary = read(path, module);
-    const owner = module ?? primary.moduleName;
-    const extra = [...swiftInterfaces].map(([name, f]) => ({ name, owner: f.reexport ? owner : name, iface: read(f.path, owner) }));
-    projection = lowerSwift(primary, platform as ApplePlatform, module, policies, implemented, inits, mutables, mains, extra);
+    const primary = parseInput(path, () => parseSwiftInterface(decode(host.readFile(path))));
+    projection = lowerSwift(primary, platform as ApplePlatform, module, policies);
   } else {
     if (kind !== undefined) throw new BindgenUsageError("bindgen dbus: --kind is not supported");
     const interfaces = parseInput(path, () => parseIntrospection(decode(host.readFile(path))));
@@ -424,9 +397,8 @@ export function runBindgen(host: BindgenHost, argv: readonly string[]): number {
       requires.swiftModules = swiftSources.map(f => beside(host.resolvePath(f)));
       delete requires.frameworks;
     }
-    if (frameworks.length) requires.frameworks = [...new Set([...(requires.frameworks ?? []), ...frameworks])].sort();
     mkdirp(sdir);
-    write(host.join(sdir, `${ir.module}.gen.swift`), emitSwift(closure, roots, file, frameworks));
+    write(host.join(sdir, `${ir.module}.gen.swift`), emitSwift(closure, roots, file));
     say(`${host.join(sdir, `${ir.module}.gen.swift`)}\n`);
   }
   if (winrt !== undefined) {
@@ -469,18 +441,34 @@ function bindObjc(host: BindgenHost, input: string, platform: string, clangArgs:
   if (!isHeader && sdk === undefined) throw new BindgenUsageError("bindgen objc: give the path of the header together with a sysroot");
   const header = isHeader ? host.resolvePath(input) : host.join(sdk!, "System", "Library", "Frameworks", `${input}.framework`, "Headers", `${input}.h`);
   if (!host.exists(header)) throw new BindgenUsageError(`bindgen: declaration file does not exist: ${header}`);
-  const args = ["-x", "objective-c", "-fobjc-arc", `--target=${CLANG_TARGETS[platform]!}`, ...sdk === undefined ? [] : ["-isysroot", sdk], ...clangArgs];
+  const common = ["-fobjc-arc", `--target=${CLANG_TARGETS[platform]!}`, ...sdk === undefined ? [] : ["-isysroot", sdk], ...clangArgs];
+  // Preprocess once: Clang wraps attributes like API_UNAVAILABLE in a MacroQualifiedType that hides _Nullable from qualType.
+  // Clang's -E eats `_Pragma("clang arc_cf_code_audited ...")`, so preserve CF_IMPLICIT_BRIDGING_{ENABLED,DISABLED} across -E.
+  const preprocessed = run("clang", [
+    "-x", "objective-c", ...common, "-E",
+    "-DCF_IMPLICIT_BRIDGING_ENABLED=__LITH_CF_AUDIT_BEGIN__",
+    "-DCF_IMPLICIT_BRIDGING_DISABLED=__LITH_CF_AUDIT_END__",
+    header,
+  ]).replaceAll("__LITH_CF_AUDIT_BEGIN__", "\n#pragma clang arc_cf_code_audited begin\n")
+    .replaceAll("__LITH_CF_AUDIT_END__", "\n#pragma clang arc_cf_code_audited end\n");
+  const mi = run("mktemp", ["-t", "lith-objc"]).trim();
+  host.writeFile(mi, preprocessed);
+  const args = ["-x", "objective-c-cpp-output", "-Wno-unused-command-line-argument", ...common];
   const known = new Map<string, readonly ObjcNode[]>();
-  let categories: Map<string, string[]> | undefined;
-  // a header of one's own is of a library that the program links or loads itself
-  return write({ name: isHeader ? /([^/]+)\.framework\/Headers\//.exec(header)?.[1] ?? "" : input, headers: {
-    declarations(name) {
-      const found = known.get(name) ?? parseDeclarations(run("clang", [...args, "-fsyntax-only", "-Xclang", "-ast-dump=json", "-Xclang", `-ast-dump-filter=${name}`, header]));
-      known.set(name, found);
-      return found;
-    },
-    categories(of) { return (categories ??= categoriesOf(run("clang", [...args, "-E", "-P", header]))).get(of) ?? []; },
-  } });
+  const categories = categoriesOf(preprocessed);
+  try {
+    // a header of one's own is of a library that the program links or loads itself
+    return write({ name: isHeader ? /([^/]+)\.framework\/Headers\//.exec(header)?.[1] ?? "" : input, headers: {
+      declarations(name) {
+        const found = known.get(name) ?? parseDeclarations(run("clang", [...args, "-fsyntax-only", "-Xclang", "-ast-dump=json", "-Xclang", `-ast-dump-filter=${name}`, mi]));
+        known.set(name, found);
+        return found;
+      },
+      categories(of) { return categories.get(of) ?? []; },
+    } });
+  } finally {
+    host.run("rm", ["-f", mi]);
+  }
 }
 
 /** The one file of `--ffi`. */

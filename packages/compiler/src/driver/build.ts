@@ -398,7 +398,7 @@ async function afterPoolStart(
       }
     }
     const needs = nativeRequirements(host, fe.moduleFiles ?? new Map(), fe.executedModules ?? runtimeNeeds(fe), os, foregroundGuard,
-      sources !== undefined ? { fs: digestReads(host.frontendFs, sources), absent: sources.absent } : undefined);
+      sources !== undefined ? { fs: digestReads(host.frontendFs, sources), absent: sources.absent } : undefined, index);
     // The Android permission of std follows the reached calls.
     if (os === "android" && usesNetwork(fe)) needs.set("permissions", [...new Set([...needs.get("permissions") ?? [], "android.permission.INTERNET"])].sort());
     const java = os === "android" ? parts.javaParts(target.app, fe) : undefined;

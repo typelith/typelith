@@ -1,7 +1,6 @@
 // Project Swift interfaces into wire types and handles. Only swift-emit.ts
 // consumes the native spellings, labels, availability and call effects in the IR.
 import { IrError, isMapKey, reservedDeclaration, LEASE_MEMBERS, Unsupported, projection, skipUnsupported, type Projection, type IrType, ScopeNamer } from "../ir.ts";
-import { implement, mutable, SYNTHETIC } from "./swift-implement.ts";
 import { printSwiftType, type SAttr, type SDecl, type SInterface, type SParam, type SRequirement, type SType } from "./swift-syntax.ts";
 
 export type ApplePlatform = "ios" | "macos";
@@ -39,12 +38,9 @@ export const BUILTINS: Readonly<Record<string, Builtin>> = {
   "Foundation.UUID": { ir: "string", toWire: v => `${v}.uuidString`, fromWire: v => `try LithBindgen.uuid(${v})` },
   "Foundation.Decimal": { ir: "string", toWire: v => `LithBindgen.decimalString(${v})`, fromWire: v => `try LithBindgen.decimal(${v})` },
   "CoreGraphics.CGFloat": { ir: "f64", toWire: v => `Double(${v})`, fromWire: v => `CoreGraphics.CGFloat(${v})` },
-  "Foundation.NSString": { ir: "string", toWire: v => `${v} as Swift.String`, fromWire: v => `${v} as Foundation.NSString` },
 };
 /** Foundation classes a framework hands out and takes back: handles with no members of their own. */
 const OPAQUE = new Set(["Foundation.NSPredicate"]);
-/** Protocols whose conforming values are strings at the call (Contacts' keys to fetch). */
-const STRING_PROTOCOL = /(^|\.)CNKeyDescriptor$/;
 const BARE = new Map(Object.keys(BUILTINS).map(k => [k.slice(k.indexOf(".") + 1), k] as const));
 const VOID_NAMES = new Set(["Void", "Swift.Void"]);
 const STREAMS = new Map<string, string>(["AsyncStream", "AsyncThrowingStream"].flatMap((k): [string, string][] => [[k, k], [`_Concurrency.${k}`, k]]));
@@ -96,7 +92,6 @@ interface Avail { readonly unavailable: boolean; readonly version: string | unde
 class Lowerer {
   readonly module: string;
   readonly platform: ApplePlatform;
-  readonly owners = new Map<string, string>(); // top-level type or alias → declaring module
   readonly types = new Map<string, TypeInfo>(); // key: path joined by "."
   readonly topAliases = new Map<string, SType>();
   readonly decls: unknown[] = [];
@@ -105,9 +100,6 @@ class Lowerer {
   readonly done = new Map<string, string | Unsupported>();
 
   readonly policies = new Map<string, string>();
-  /** Protocol name → the class that implements it, and the Swift source of each synthetic class. */
-  readonly implemented = new Map<string, string>();
-  readonly sources = new Map<string, string>();
   constructor(module: string, platform: ApplePlatform) { this.module = module; this.platform = platform; }
 
   index(decls: readonly SDecl[], scope: readonly string[], context: readonly SAttr[]): void {
@@ -142,8 +134,7 @@ class Lowerer {
     }
   }
   qualified(parts: readonly string[]): boolean {
-    if (parts.length < 2) return false;
-    return parts[0] === (this.owners.get(parts[1]!) ?? this.module);
+    return parts.length >= 2 && parts[0] === this.module;
   }
   /** `StoreKit.Product` / `Product` → ["Product"] when the module declares it. */
   ownPath(parts: readonly string[]): string[] | undefined {
@@ -194,9 +185,6 @@ class Lowerer {
         if (t.items.length === 0) return { ir: "void", swift: { k: "named", name: "Swift.Void", args: [] } };
         throw new Unsupported("a tuple type");
       case "some": case "any": {
-        const by = t.of.k === "named" ? this.implemented.get(t.of.name.slice(t.of.name.lastIndexOf(".") + 1)) : undefined;
-        if (by !== undefined) return this.named({ k: "named", name: by, args: [] }, [], subst, at);
-        if (t.of.k === "named" && STRING_PROTOCOL.test(t.of.name)) return { ir: "string", swift: { k: "named", name: "Foundation.NSString", args: [] } };
         const coll = this.collectionElement(t.of, scope, subst, at);
         if (coll !== undefined && t.k === "some") return coll;
         throw new Unsupported(`an existential / opaque type (${printSwiftType(t)})`);
@@ -269,8 +257,7 @@ class Lowerer {
     // each enclosing generic type contributes its arguments: from the reference for the type itself, from the generic
     // parameters in scope for the types around it (`VerificationResult<Transaction>.VerificationError`)
     const inner = new Map<string, { ir: IrType; swift: SType }>();
-    // a synthetic class lives in the glue, not in the module
-    const segs: string[] = this.sources.has(info.path[0]!) ? [] : [this.owners.get(info.path[0]!) ?? this.module];
+    const segs: string[] = [this.module];
     const nameParts: string[] = [];
     for (let i = 0; i < info.path.length; i++) {
       const own = i === info.path.length - 1;
@@ -308,8 +295,7 @@ class Lowerer {
     const where = printSwiftType(swift);
     const typeAvail = this.avail([...info.context, ...d.attrs]);
     if (typeAvail.unavailable) throw new Unsupported(`unavailable on ${AVAILABILITY_NAME[this.platform]}`);
-    const source = this.sources.get(d.name);
-    const declNative = { swift: where, ...(source === undefined ? {} : { source }),
+    const declNative = { swift: where,
       ...(typeAvail.version === undefined ? {} : { available: `${AVAILABILITY_NAME[this.platform]} ${typeAvail.version}` }) };
     const scope = info.path;
     if (d.kind === "protocol") throw new Unsupported("a protocol (no concrete type to call)");
@@ -453,7 +439,6 @@ class Lowerer {
           const params = this.params(errorOut === undefined ? md.params : md.params.slice(0, -1), scope, gsubst, at);
           if (params.some(p => (p as { native: { swift: string } }).native.swift.includes(BYTE_SEQUENCE)))
             throw new Unsupported("a digest as a parameter (it cannot be rebuilt from its bytes)");
-          if (md.k === "func" && inputOnly(md.result)) throw new Unsupported(`an existential result (${printSwiftType(md.result)}), which is only taken as a parameter`);
           const ret = md.k === "init"
             ? { ir: md.failable ? { opt: { ref: name } } : { ref: name }, swift: md.failable ? { k: "opt" as const, of: swift } : swift }
             : this.type(md.result, scope, gsubst, at);
@@ -465,13 +450,10 @@ class Lowerer {
               mutating: md.modifiers.includes("mutating"), returns: printSwiftType(ret.swift), ...(errorOut === undefined ? {} : { errorOut }), ...available },
           } });
         } else if (md.k === "var") {
-          if (inputOnly(md.type)) throw new Unsupported(`an existential property (${printSwiftType(md.type)}), which is only taken as a parameter`);
           const vt = this.type(md.type, scope, subst, at);
-          // a delegate property takes the synthetic class; what it holds is not necessarily one of those
-          const delegate = printSwiftType(vt.swift).includes(SYNTHETIC);
           const isStatic = !instance(md);
           const common = { ...(main ? { thread: "main" } : {}), ...(isStatic ? { static: true } : {}), requires: { frameworks: [this.module] } };
-          if (!delegate) methodsOut.push({ base: md.name, labels: [], json: { name: "", params: [], returns: vt.ir, ...common, ...(md.accessorAsync || isolated ? { async: true } : {}),
+          methodsOut.push({ base: md.name, labels: [], json: { name: "", params: [], returns: vt.ir, ...common, ...(md.accessorAsync || isolated ? { async: true } : {}),
             native: { swift: md.name, member: "get", throws: md.accessorThrows, await: md.accessorAsync || isolated, returns: printSwiftType(vt.swift), ...available } } });
           if (md.settable && value) this.skipped.push(`${at}: the setter of a value enum (the change would not reach TypeScript)`);
           else if (md.settable && isolated) this.skipped.push(`${at}: the setter of an actor's property (Swift assigns it only inside the actor)`);
@@ -688,18 +670,10 @@ class Lowerer {
   }
 }
 
-/** Holds a value of a protocol that crosses as a string: the string conforms, what the framework answers need not be one. */
-function inputOnly(t: SType): boolean {
-  if (t.k === "opt" || t.k === "array") return inputOnly(t.of);
-  return (t.k === "some" || t.k === "any") && t.of.k === "named" && STRING_PROTOCOL.test(t.of.name);
-}
-
 /** What only the module itself sees: an interface lists `@usableFromInline internal` declarations too. */
 function visible(decls: readonly SDecl[]): SDecl[] {
   return decls.filter(d => !("modifiers" in d && d.modifiers.some(m => m === "internal" || m === "private" || m === "fileprivate" || m === "package")))
-    .map(d => d.k === "type" ? { ...d, members: visible(d.members) }
-      // `options: [String: Any]? = nil` has no wire form: the call leaves it to its default
-      : (d.k === "func" || d.k === "init") ? { ...d, params: d.params.filter(p => !(p.hasDefault && /\bAny\b/.test(printSwiftType(p.type)))) } : d);
+    .map(d => d.k === "type" ? { ...d, members: visible(d.members) } : d);
 }
 
 /** Whether `a` is a later OS version than `b`; no version is the earliest. */
@@ -756,47 +730,13 @@ function irSuffix(t: SType): string {
 }
 
 /** Lowers a parsed interface for `platform`; `module` overrides the interface's `-module-name` (required without one). */
-export function lowerSwift(iface: SInterface, platform: ApplePlatform, module: string | undefined, policies: ReadonlyMap<string, string> = new Map(),
-  protocols: readonly string[] = [], inits: readonly string[] = [], mutables: readonly string[] = [],
-  mains: readonly string[] = [], extra: readonly { name: string; owner: string | undefined; iface: SInterface }[] = []): Lowered {
+export function lowerSwift(iface: SInterface, platform: ApplePlatform, module: string | undefined, policies: ReadonlyMap<string, string> = new Map()): Lowered {
   const name = module ?? iface.moduleName;
   if (name === undefined) throw new IrError("bindgen swift: the interface has no `// swift-module-flags: … -module-name`; pass --module");
   const l = new Lowerer(name, platform);
   for (const [key, mode] of policies) l.policies.set(key, mode);
-  const own = visible(iface.decls);
-  // `--main`: a class whose framework answers on the run loop it was made on, which only the main thread runs
-  const decls = own.map(d => d.k === "type" && mains.includes(d.name) ? { ...d, attrs: [...d.attrs, { name: "MainActor", args: "" }] } : d);
-  const unknown = mains.find(n => !own.some(d => d.k === "type" && d.name === n));
-  if (unknown !== undefined) throw new IrError(`bindgen swift: --main ${unknown}: not a type of ${name}`);
-  for (const protocol of protocols) {
-    const made = implement(own, protocol, name);
-    decls.push(...made.decls);
-    for (const [k, v] of made.sources) l.sources.set(k, v);
-    const short = made.protocol.slice(made.protocol.lastIndexOf(".") + 1);
-    l.implemented.set(short, SYNTHETIC + short);
-  }
-  for (const cls of mutables) {
-    const made = mutable(own, cls, name);
-    decls.push(...made.decls);
-    for (const [k, v] of made.sources) l.sources.set(k, v);
-  }
-  // `--init`: an initializer the class inherits from NSObject, which no interface writes down
-  for (const cls of inits) decls.push({ k: "type", kind: "extension", name: cls, attrs: [], modifiers: [], generics: [], inherits: [], where: [],
-    members: [{ k: "init", attrs: [], modifiers: ["public", "convenience"], failable: false, generics: [], where: [], async: false, throws: false, params: [] }] });
+  const decls = visible(iface.decls);
   l.index(decls, [], []);
-  for (const dep of extra) {
-    if (dep.name === name || (dep.iface.moduleName !== undefined && dep.iface.moduleName !== dep.name))
-      throw new IrError(`bindgen swift: expected a separate interface for ${dep.name}`);
-    for (const d of visible(dep.iface.decls)) {
-      if (d.k !== "type" && d.k !== "typealias") continue;
-      if (d.k !== "type" || d.kind !== "extension") {
-        if (l.types.has(d.name) || l.topAliases.has(d.name)) throw new IrError(`bindgen swift: ambiguous type ${d.name} in ${dep.name}`);
-        l.owners.set(d.name, dep.owner ?? name);
-        l.index([d], [], []);
-      }
-      decls.push(d);
-    }
-  }
   l.extensions(decls);
   l.topLevel(decls);
   l.rebuildable();
