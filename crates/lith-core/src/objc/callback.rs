@@ -14,51 +14,31 @@ use super::abi::{Head, Memory, Passing, Registers, Returned};
 use super::runtime::{counted, foundation, passing, protected, selector_named, unmanaged, Class, Known, Protocol, Reference};
 use super::types::{Family, Object, Signature, Type};
 use super::value::{self, Frame};
-use super::{Asked, Fail, Function, Program, Result, Value};
-use crate::seat::Seat;
+use super::{Answer, Fail, Function, Program, Result, Value};
+use crate::called::{Caller, Registry, Silence};
 use objc2::ffi;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::ffi::{c_void, CStr, CString};
-use std::sync::{mpsc, Arc};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// How a method answers that the program does not answer.
 struct Patience { limit: Option<Duration>, otherwise: Option<Value> }
-struct Functions { program: Arc<dyn Program>, seat: Arc<Seat>, methods: Vec<Patience> }
-#[derive(Default)]
-struct Registry { last: u64, entries: Option<HashMap<u64, Arc<Functions>>> }
-static REGISTRY: Mutex<Registry> = Mutex::new(Registry { last: 0, entries: None });
+struct Functions { caller: Caller<Value, Answer>, methods: Vec<Patience> }
+static REGISTRY: Registry<Functions> = Registry::new();
 
-fn register(program: Arc<dyn Program>, methods: Vec<Patience>) -> u64 {
-    let mut r = REGISTRY.lock();
-    r.last += 1;
-    let id = r.last;
-    r.entries.get_or_insert_default().insert(id, Arc::new(Functions { program, seat: Seat::of_functions(), methods }));
-    id
-}
-fn functions(id: u64) -> Option<Arc<Functions>> {
-    REGISTRY.lock().entries.as_ref().and_then(|e| e.get(&id).cloned())
-}
 /// The functions are not called any more.
 pub fn forget(id: u64) {
-    let entry = REGISTRY.lock().entries.as_mut().and_then(|e| e.remove(&id));
-    drop(entry); // outside the lock: what it holds may have objects to release
+    REGISTRY.remove(id);
 }
 /// The program has ended.
-pub fn forget_all(program: &Arc<dyn Program>) {
-    let gone: Vec<_> = {
-        let mut r = REGISTRY.lock();
-        r.entries.iter_mut().flat_map(|all| all.extract_if(|_, f| Arc::ptr_eq(&f.program, program))).collect()
-    };
-    drop(gone);
+pub fn forget_all(program: &Arc<Program>) {
+    REGISTRY.remove_all(|f| f.caller.is_of(program));
 }
 fn collected(id: u64) {
-    if let Some(f) = functions(id) {
-        forget(id);
-        f.program.collected(id);
-    }
+    if let Some(f) = REGISTRY.remove(id) { f.caller.collected(id) }
 }
 
 // ---- Blocks
@@ -137,11 +117,11 @@ fn make(target: Target, hidden: &str) -> Reference {
 }
 
 /// A block for a function, and the number of the function.
-pub fn block(program: Arc<dyn Program>, f: Function) -> Result<(u64, Reference)> {
+pub fn block(program: Arc<Program>, f: Function) -> Result<(u64, Reference)> {
     foundation();
     let label: Arc<str> = "a block".into();
     let passing = callback_passing(&f.signature, 1, &label)?;
-    let id = register(program, vec![Patience { limit: f.patience, otherwise: f.otherwise }]);
+    let id = REGISTRY.add(Functions { caller: Caller::new(program), methods: vec![Patience { limit: f.patience, otherwise: f.otherwise }] });
     let target = Target { id: Some(id), index: 0, method: false, extends: false, signature: f.signature, passing, owned: false, label };
     Ok((id, make(target, "@?")))
 }
@@ -234,7 +214,7 @@ fn patience(functions: Vec<Function>) -> Vec<Patience> {
 }
 
 /// An object that implements protocols with functions, and the number of the functions.
-pub fn implement(program: Arc<dyn Program>, protocols: &[Protocol], functions: Vec<Function>) -> Result<(u64, Reference)> {
+pub fn implement(program: Arc<Program>, protocols: &[Protocol], functions: Vec<Function>) -> Result<(u64, Reference)> {
     // one class for one shape, so that a program can make any number of objects
     static CLASSES: Mutex<Option<HashMap<String, &'static AnyClass>>> = Mutex::new(None);
     let root = Class::find("NSObject")?;
@@ -262,7 +242,7 @@ pub fn implement(program: Arc<dyn Program>, protocols: &[Protocol], functions: V
             }
         }
     };
-    let id = register(program, patience(functions));
+    let id = REGISTRY.add(Functions { caller: Caller::new(program), methods: patience(functions) });
     protected(|| {
         // SAFETY: the class is one of ours, whose parent is NSObject.
         unsafe {
@@ -274,19 +254,17 @@ pub fn implement(program: Arc<dyn Program>, protocols: &[Protocol], functions: V
     }).inspect_err(|_| forget(id))
 }
 /// A class that extends another one with functions, and the number of the functions.
-pub fn extend(program: Arc<dyn Program>, parent: &Class, name: Option<&str>, protocols: &[Protocol], functions: Vec<Function>) -> Result<(u64, Class)> {
+pub fn extend(program: Arc<Program>, parent: &Class, name: Option<&str>, protocols: &[Protocol], functions: Vec<Function>) -> Result<(u64, Class)> {
     static MADE: Mutex<u64> = Mutex::new(0);
     let name = name.map_or_else(|| {
         let mut made = MADE.lock();
         *made += 1;
         format!("Lith{}{}", parent.name, *made)
     }, str::to_owned);
-    // the functions are known by their number before the class can be used
-    let id = register(program, Vec::new());
+    let id = REGISTRY.number();
     let made = methods(&parent.name, parent.class, true, protocols, &functions, Some(id)).and_then(|methods| {
-        if let Some(f) = REGISTRY.lock().entries.as_mut().and_then(|e| e.get_mut(&id)).and_then(Arc::get_mut) {
-            f.methods = patience(functions);
-        }
+        // they are known by their number before the class can be used
+        REGISTRY.insert(id, Functions { caller: Caller::new(program), methods: patience(functions) });
         define(&name, parent.class, protocols, methods, false)
     });
     match made {
@@ -352,7 +330,7 @@ impl Target {
         let id = self.id.unwrap_or_else(|| unsafe { *number(object) });
         let types = || self.signature.arguments.iter().zip(arguments);
         let mut frame = Frame::default();
-        let given = match functions(id) {
+        let given = match REGISTRY.get(id) {
             Some(f) => {
                 let mut values = Vec::with_capacity(arguments.len() + 1);
                 if self.extends {
@@ -411,46 +389,21 @@ impl Target {
         let Patience { limit, otherwise } = &f.methods[self.index as usize];
         let void = self.signature.result.is_void();
         let nothing = || Given { result: otherwise.clone(), behind: Vec::new(), fault: None };
-        let (answer, answered) = mpsc::channel();
-        let asked = Asked { id, method: self.index, values, answer };
-        let given = |a: super::Answer| match a {
-            Ok(mut all) => {
-                let result = (!all.is_empty() && !void).then(|| all.remove(0));
-                Given { result, behind: all, fault: None }
-            }
-            Err(fault) => Given { fault, ..nothing() },
-        };
         let zero = || if void { "the caller goes on" } else if otherwise.is_some() { "the caller gets the value of otherwise" } else { "the caller gets zero" };
-        if f.seat.is_current() {
-            return Ok(match f.program.run(asked) {
-                Ok(()) => answered.try_recv().map_or_else(|_| {
-                    eprintln!("lith: objc: the program gave no answer to {}. Now {}.", self.label, zero());
-                    nothing()
-                }, given),
-                // releasing an object can call one, with nobody above who could run it at once
-                Err(asked) if void => {
-                    f.program.post(asked);
-                    nothing()
-                }
-                Err(_) => {
-                    eprintln!("lith: objc: {} was called on the thread of the program while it was not inside a call to Objective-C. Now {}.", self.label, zero());
-                    nothing()
-                }
-            });
-        }
-        f.program.post(asked);
-        let Some(limit) = limit else { return Ok(nothing()) };
-        Ok(match answered.recv_timeout(*limit) {
-            Ok(a) => given(a),
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
-                eprintln!("lith: objc: the program gave no answer to {}: it has ended. Now {}.", self.label, zero());
-                nothing()
+        // releasing an object can call one, with nobody above who could run it at once, so what has no result may come later
+        let why = match f.caller.ask(id, self.index, values, *limit, void) {
+            Ok(Ok(mut all)) => {
+                let result = (!all.is_empty() && !void).then(|| all.remove(0));
+                return Ok(Given { result, behind: all, fault: None });
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                let busy = f.seat.call().map_or_else(String::new, |call| format!("; its thread is inside {call}, which should have thread: \"pool\" if it waits for this"));
-                eprintln!("lith: objc: the program did not answer {} within {} ms{busy}. Now {}.", self.label, limit.as_millis(), zero());
-                nothing()
-            }
-        })
+            Ok(Err(fault)) => return Ok(Given { fault, ..nothing() }),
+            Err(Silence::Posted) => return Ok(nothing()),
+            Err(Silence::Unanswered) => format!("the program gave no answer to {}", self.label),
+            Err(Silence::Outside) => format!("{} was called on the thread of the program while it was not inside a call to Objective-C", self.label),
+            Err(Silence::Ended) => format!("the program gave no answer to {}: it has ended", self.label),
+            Err(Silence::Late(busy)) => format!("the program did not answer {} within {} ms{busy}", self.label, limit.unwrap_or_default().as_millis()),
+        };
+        eprintln!("lith: objc: {why}. Now {}.", zero());
+        Ok(nothing())
     }
 }

@@ -73,8 +73,8 @@ pub mod callback {
     use std::sync::Arc;
 
     pub fn forget(_: u64) {}
-    pub fn forget_all(_: &Arc<dyn Program>) {}
-    pub fn block(_: Arc<dyn Program>, _: Function) -> Result<(u64, Reference)> { none() }
-    pub fn implement(_: Arc<dyn Program>, _: &[Protocol], _: Vec<Function>) -> Result<(u64, Reference)> { none() }
-    pub fn extend(_: Arc<dyn Program>, _: &Class, _: Option<&str>, _: &[Protocol], _: Vec<Function>) -> Result<(u64, Class)> { none() }
+    pub fn forget_all(_: &Arc<Program>) {}
+    pub fn block(_: Arc<Program>, _: Function) -> Result<(u64, Reference)> { none() }
+    pub fn implement(_: Arc<Program>, _: &[Protocol], _: Vec<Function>) -> Result<(u64, Reference)> { none() }
+    pub fn extend(_: Arc<Program>, _: &Class, _: Option<&str>, _: &[Protocol], _: Vec<Function>) -> Result<(u64, Class)> { none() }
 }

@@ -9,36 +9,21 @@ use super::member::{Class, Kind, Member};
 use super::sys::{jclass, jobject, jobjectArray, jvalue, native_method, Env, JNIEnv, JNINativeMethod};
 use super::value::Value;
 use super::vm::{core, env, framed, name_of, result, Fail, Reference, Result};
+use crate::called::{self, Caller, Registry, Silence};
 pub use crate::seat::can_call;
-use crate::seat::Seat;
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::ffi::c_void;
-use std::sync::{mpsc, Arc, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 pub const CLASS: &str = "lith.ffi.Callback";
 
-/// The program that the functions belong to: one isolate.
-pub trait Program: Send + Sync {
-    /// Runs the function now, on the thread of the program. False when that cannot be, because the thread is not inside a call to Java.
-    fn run(&self, asked: Asked) -> bool;
-    /// Has the program run it when it gets there.
-    fn post(&self, asked: Asked);
-    /// Java has collected the object.
-    fn collected(&self, object: u64);
-}
 /// What the function gave, or the exception to throw.
 pub type Answer = std::result::Result<Value, Reference>;
-/// A call that waits for an answer. Dropping it tells the caller that none will come.
-pub struct Asked {
-    pub object: u64,
-    /// The index of the method.
-    pub method: u32,
-    /// The object itself when it extends a class, then the arguments.
-    pub values: Vec<Value>,
-    pub answer: mpsc::Sender<Answer>,
-}
+/// The values are those of the arguments, after the object itself when it extends a class.
+pub type Call = called::Call<Value, Answer>;
+pub type Program = called::Program<Value, Answer>;
 
 /// A method with a function.
 pub struct Function {
@@ -55,8 +40,7 @@ struct Handled {
     otherwise: Option<Value>,
 }
 struct Functions {
-    program: Arc<dyn Program>,
-    seat: Arc<Seat>,
+    caller: Caller<Value, Answer>,
     methods: Vec<Handled>,
     /// The object extends a class: the functions get it.
     extends: bool,
@@ -64,37 +48,19 @@ struct Functions {
     others: Mutex<HashMap<usize, Arc<Member>>>,
 }
 type Job = Box<dyn FnOnce() + Send>;
-#[derive(Clone)]
 enum Entry {
-    Functions(Arc<Functions>),
-    Job(Arc<Mutex<Option<Job>>>),
+    Functions(Functions),
+    Job(Mutex<Option<Job>>),
 }
-#[derive(Default)]
-struct Registry {
-    last: u64,
-    entries: Option<HashMap<u64, Entry>>,
-}
-static REGISTRY: Mutex<Registry> = Mutex::new(Registry { last: 0, entries: None });
+static REGISTRY: Registry<Entry> = Registry::new();
 
-fn register(entry: Entry) -> u64 {
-    let mut r = REGISTRY.lock();
-    r.last += 1;
-    let id = r.last;
-    r.entries.get_or_insert_default().insert(id, entry);
-    id
-}
 /// The functions of `object` are not called any more; Java gets an exception instead.
 pub fn forget(object: u64) {
-    let entry = REGISTRY.lock().entries.as_mut().and_then(|e| e.remove(&object));
-    drop(entry); // outside the lock: what it holds may have references to delete
+    REGISTRY.remove(object);
 }
 /// The program has ended.
-pub fn forget_all(program: &Arc<dyn Program>) {
-    let gone: Vec<Entry> = {
-        let mut r = REGISTRY.lock();
-        r.entries.iter_mut().flat_map(|all| all.extract_if(|_, e| matches!(e, Entry::Functions(f) if Arc::ptr_eq(&f.program, program)))).map(|(_, e)| e).collect()
-    };
-    drop(gone);
+pub fn forget_all(program: &Arc<Program>) {
+    REGISTRY.remove_all(|e| matches!(e, Entry::Functions(f) if f.caller.is_of(program)));
 }
 
 // ---- Making objects
@@ -140,7 +106,7 @@ fn new_handler(env: Env, id: u64) -> Result<Reference> {
 }
 
 /// The number and the `lith.ffi.Callback` of functions for methods of `class`, on the thread of the program.
-pub fn handler(program: Arc<dyn Program>, class: &Class, functions: Vec<Function>, extends: bool) -> Result<(u64, Reference)> {
+pub fn handler(program: Arc<Program>, class: &Class, functions: Vec<Function>, extends: bool) -> Result<(u64, Reference)> {
     const PUBLIC_OR_PROTECTED: i32 = 1 | 4;
     const FINAL: i32 = 16;
     let mut methods = Vec::with_capacity(functions.len());
@@ -155,7 +121,7 @@ pub fn handler(program: Arc<dyn Program>, class: &Class, functions: Vec<Function
         methods.push(Handled { member, patience: f.patience, otherwise: f.otherwise });
     }
     let env = env()?;
-    let id = register(Entry::Functions(Arc::new(Functions { program, seat: Seat::of_functions(), methods, extends, others: Mutex::default() })));
+    let id = REGISTRY.add(Entry::Functions(Functions { caller: Caller::new(program), methods, extends, others: Mutex::default() }));
     new_handler(env, id).map(|object| (id, object)).inspect_err(|_| forget(id))
 }
 /// The object that implements the interface with a handler.
@@ -196,7 +162,7 @@ pub fn on_main(job: impl FnOnce() + Send + 'static) -> Result<()> {
             let (create, post) = (env.method_id(class, "<init>", "(Landroid/os/Looper;)V", false), env.method_id(class, "post", "(Ljava/lang/Runnable;)Z", false));
             result(env, jvalue { j: 0 })?;
             let queue = result(env, jvalue { l: env.new_object(class, create, &[main]) })?.l;
-            let id = register(Entry::Job(Arc::new(Mutex::new(Some(Box::new(job))))));
+            let id = REGISTRY.add(Entry::Job(Mutex::new(Some(Box::new(job)))));
             let posted = new_handler(env, id).and_then(|r| result(env, env.call(b'Z', queue, post, &[jvalue { l: r.raw() }])));
             if posted.as_ref().map_or(true, |p| !p.z) {
                 forget(id);
@@ -209,9 +175,8 @@ pub fn on_main(job: impl FnOnce() + Send + 'static) -> Result<()> {
 // ---- The natives
 
 extern "system" fn collected(_: *mut JNIEnv, _: jclass, id: i64) {
-    let entry = REGISTRY.lock().entries.as_mut().and_then(|e| e.remove(&(id as u64)));
-    if let Some(Entry::Functions(f)) = entry {
-        f.program.collected(id as u64);
+    if let Some(Entry::Functions(f)) = REGISTRY.remove(id as u64).as_deref() {
+        f.caller.collected(id as u64);
     }
 }
 
@@ -220,8 +185,7 @@ extern "system" fn call(env: *mut JNIEnv, _: jclass, id: i64, method: jobject, i
     // SAFETY: Java passes the live env of this thread.
     let env = unsafe { Env::from_raw(env) };
     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let entry = REGISTRY.lock().entries.as_ref().and_then(|e| e.get(&(id as u64)).cloned());
-        match entry {
+        match REGISTRY.get(id as u64).as_deref() {
             None => Err(Fail::Missing("The program has closed this object, or has ended".into())),
             Some(Entry::Job(job)) => {
                 forget(id as u64);
@@ -305,27 +269,14 @@ impl Functions {
     }
 
     fn ask(&self, object: u64, index: u32, m: &Handled, values: Vec<Value>) -> Result<Value> {
-        let (answer, answered) = mpsc::channel();
-        let asked = Asked { object, method: index, values, answer };
-        let given = |a: Answer| a.map_err(|t| t.thrown().map_or_else(|e| e, Fail::Java));
-        let none = || Err(Fail::Missing(format!("The program gave no answer to {}: it has ended", m.member.label)));
-        if self.seat.is_current() {
-            if !self.program.run(asked) {
-                return Err(Fail::Missing(format!("{} was called on the thread of the program while it was not inside a call to Java", m.member.label)));
-            }
-            return answered.try_recv().map_or_else(|_| none(), given);
-        }
-        self.program.post(asked);
-        let Some(patience) = m.patience else { return Ok(Value::Null) };
-        match answered.recv_timeout(patience) {
-            Ok(a) => given(a),
-            Err(mpsc::RecvTimeoutError::Disconnected) => none(),
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                let (label, ms) = (&m.member.label, patience.as_millis());
-                let busy = match self.seat.call() {
-                    Some(call) => format!("; its thread is inside {call}, which should have thread: \"pool\" if it waits for this"),
-                    None => String::new(),
-                };
+        let label = &m.member.label;
+        match self.caller.ask(object, index, values, m.patience, false) {
+            Ok(answer) => answer.map_err(|t| t.thrown().map_or_else(|e| e, Fail::Java)),
+            Err(Silence::Posted) => Ok(Value::Null),
+            Err(Silence::Outside) => Err(Fail::Missing(format!("{label} was called on the thread of the program while it was not inside a call to Java"))),
+            Err(Silence::Unanswered | Silence::Ended) => Err(Fail::Missing(format!("The program gave no answer to {label}: it has ended"))),
+            Err(Silence::Late(busy)) => {
+                let ms = m.patience.unwrap_or_default().as_millis();
                 let fixed = m.otherwise.clone().or_else(|| m.member.result.is_void().then_some(Value::Null));
                 let then = if m.otherwise.is_some() { "the caller gets the value of otherwise" } else if fixed.is_some() { "the caller goes on" } else { "the caller gets an exception" };
                 eprintln!("lith: jni: the program did not answer {label} within {ms} ms{busy}. Now {then}.");

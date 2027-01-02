@@ -1,6 +1,8 @@
 //! The Java VM of this process, for `jni` of `lith:ffi`: found and started at run time ([`start`]), or the one that loaded the
 //! program ([`adopt`], from `JNI_OnLoad`). Nothing links to it. [`Reference`] is an object as safe code can hold it, [`Fail`] is why
 //! something did not work, and [`member`](super::member) has the calls.
+// without `rt` nothing calls Java: whoever brings the VM only hands it over (`adopt`)
+#![cfg_attr(not(feature = "rt"), allow(dead_code))]
 use super::sys::{jclass, jmethodID, jobject, jvalue, Env, Vm, PRIM_ORDER};
 use std::sync::{Arc, OnceLock};
 

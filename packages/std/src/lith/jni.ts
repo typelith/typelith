@@ -12,6 +12,7 @@
 // The last overload of a generic function takes `Nobody`, so no call means it (see dbus.ts). lith:ffi exports this file as one namespace,
 // so a program without `jni` has nothing of it. The calls are made in Rust (crates/lith-jni-rt).
 import { JniClass, JniFunctions, JniInbox, JniObject, JniValues, JniVm, type JniCallback } from "lith:internal:system";
+import { Calls, patienceOf, type Registration, type Target as Kept } from "./calls.js";
 import { bad, callbackClass, descriptorOf, extensionClass, extensionName, typeOf, valueType, type Type } from "./jni-class.js";
 
 // ---- Types
@@ -510,8 +511,8 @@ export class JavaClass<C extends string> {
   /** @internal */
   implement(...args: Nobody): never;
   implement(methods: unknown): unknown {
-    const native = this.#native(), list = handled(methods), callback = register(native, list, ""), failed = new JniValues();
-    return new Implementation(found(callback.implement(native, failed), failed), this.name, callback);
+    const native = this.#native(), { callback, registration } = register(native, handled(methods), ""), failed = new JniValues();
+    return new Implementation(found(callback.implement(native, failed), failed), this.name, registration);
   }
 
   /**
@@ -525,12 +526,12 @@ export class JavaClass<C extends string> {
   extend(...args: Nobody): never;
   extend(definition: unknown): unknown {
     const { arguments: parameters, methods } = definition as { readonly arguments: readonly string[]; readonly methods: unknown };
-    const types = parameters.map(valueType), list = handled(methods), create = descriptorOf(types, "V"), callback = register(this.#native(), list, this.name);
+    const types = parameters.map(valueType), list = handled(methods), create = descriptorOf(types, "V"), { callback, registration } = register(this.#native(), list, this.name);
     const shape = { parent: this.name as string, create, methods: list.map(h => ({ name: h.name, descriptor: h.descriptor })) }, name = extensionName(shape), failed = new JniValues();
     // another thread of the program may have made it, and on Android the build has to
     const made = JniClass.find(name, failed) ?? JniClass.define(name, extensionClass(shape), failed) ?? found(JniClass.find(name, new JniValues()), failed);
     const member = new Member(() => made, "<init>", `(Llith/ffi/Callback;${create.slice(1)}`, CONSTRUCTOR), self = typeOf(this.name);
-    return new Extension(callback, args => {
+    return new Extension(registration, args => {
       if (args.length !== types.length) throw new TypeError(`new ${this.name} takes ${types.length} arguments, got ${args.length}`);
       return member.call(values => {
         values.putObject(callback.object());
@@ -560,26 +561,16 @@ export function find(name: string): unknown {
 const VOID = typeOf("void");
 
 /** What the program and Java are doing with each other. Every thread of the program has its own. */
-class State {
-  /** Errors of the program that are on their way through Java. They come out as they went in. */
-  readonly passing: { readonly exception: JniObject; readonly error: unknown }[] = [];
-  /** Calls, in either direction, that are not over. */
-  open = 0;
-  /** What has functions, by the number that its calls come with. */
-  readonly targets = new Map<number, Target>();
+class State extends Calls<{ readonly exception: JniObject; readonly error: unknown }, Target> {
   /** Where the calls arrive. It is there once something has functions. */
   inbox: JniInbox | undefined = undefined;
-  /** How many want the program to keep running. */
-  keeping = 0;
   /** An exception is being asked for its cause, which can end with another one. */
   asking = false;
   readonly causeOf = new JavaClass("java.lang.Throwable").method("getCause", { arguments: [], return: "java.lang.Throwable?" });
   readonly textOf = new JavaClass("java.lang.Object").method("toString", { arguments: [], return: "java.lang.String?" });
   readonly newRuntimeException = new JavaClass("java.lang.RuntimeException").constructorMethod({ arguments: ["java.lang.String"] });
 
-  over(): void {
-    if (--this.open === 0) this.passing.length = 0;
-  }
+  override keepRunning(keep: boolean): void { inbox().keepRunning(keep); }
 }
 const state = new State();
 
@@ -624,14 +615,12 @@ interface Handled {
 function handled(methods: unknown): Handled[] {
   const all = methods as { readonly [key: string]: AnyFunction };
   return Object.keys(all).map(key => {
-    const f = all[key]!, name = f.name ?? key, parameters = f.arguments.map(valueType), result = typeOf(f.return), timeout = f.timeout ?? 5000;
-    if (!(timeout >= 0 && timeout <= 0xffffffff)) throw new RangeError(`The timeout of ${name} must be a number of milliseconds`);
-    if (timeout === 0 && result.code !== "V") throw new RangeError(`The timeout of ${name} must be more than 0: its caller waits for a ${result.name}`);
-    return { name, parameters, returned: result, descriptor: descriptorOf(parameters, result.descriptor), patience: timeout === 0 ? -1 : timeout, function: f };
+    const f = all[key]!, name = f.name ?? key, parameters = f.arguments.map(valueType), result = typeOf(f.return);
+    return { name, parameters, returned: result, descriptor: descriptorOf(parameters, result.descriptor), patience: patienceOf(name, f.timeout ?? 5000, result.code === "V" ? undefined : `a ${result.name}`), function: f };
   });
 }
 
-interface Target {
+interface Target extends Kept {
   readonly methods: readonly Handled[];
   /** The class that is extended, whose functions get the object; "" for an interface */
   readonly parent: string;
@@ -644,7 +633,7 @@ function inbox(): JniInbox {
   }
   return state.inbox;
 }
-function register(class_: JniClass, methods: readonly Handled[], parent: string): JniCallback {
+function register(class_: JniClass, methods: readonly Handled[], parent: string): { readonly callback: JniCallback; readonly registration: Registration } {
   const functions = new JniFunctions(), failed = new JniValues();
   for (const m of methods) {
     const otherwise = new JniValues();
@@ -652,8 +641,7 @@ function register(class_: JniClass, methods: readonly Handled[], parent: string)
     functions.add(m.name, m.descriptor, m.patience, otherwise);
   }
   const callback = found(inbox().handler(class_, functions, parent !== "", failed), failed);
-  state.targets.set(callback.id(), { methods, parent });
-  return callback;
+  return { callback, registration: state.register(callback.id(), { methods, parent, kept: false }, () => { callback.close(); }) };
 }
 
 /** Something arrived. Nothing leaves this function as an exception. */
@@ -661,10 +649,7 @@ function receive(ticket: number): void {
   const call = state.inbox?.take(ticket);
   if (call === undefined) return;
   const target = state.targets.get(call.object()), method = call.method();
-  if (method < 0) {
-    state.targets.delete(call.object());
-    return;
-  }
+  if (method < 0) return state.ended(call.object());
   const m = target?.methods[method];
   state.open++;
   try {
@@ -686,31 +671,13 @@ function receive(ticket: number): void {
   }
 }
 
-/** What has functions for Java. It ends with `close` or `using`, or when neither the program nor Java uses it any more. */
-class Registration {
-  readonly #callback: JniCallback;
-  #kept = false;
-  constructor(callback: JniCallback) { this.#callback = callback; }
-  keep(keep: boolean): void {
-    if (this.#kept === keep) return;
-    this.#kept = keep;
-    state.keeping += keep ? 1 : -1;
-    if (state.keeping === (keep ? 1 : 0)) inbox().keepRunning(keep);
-  }
-  end(): void {
-    this.keep(false);
-    this.#callback.close();
-    state.targets.delete(this.#callback.id());
-  }
-}
-
 /** An object that implements an interface with functions of the program. */
 export class Implementation<C extends string> extends JavaObject<C | "java.lang.Object"> {
   readonly #registration: Registration;
   /** @internal */
-  constructor(native: JniObject, type: string, callback: JniCallback) {
+  constructor(native: JniObject, type: string, registration: Registration) {
     super(native, type);
-    this.#registration = new Registration(callback);
+    this.#registration = registration;
   }
   /** The program keeps running to be called, until `unref` or `close`. Without this it ends when it has nothing else to do. */
   ref(): this { this.#registration.keep(true); return this; }
@@ -727,8 +694,8 @@ export class Extension<C extends string, P extends readonly string[]> implements
   readonly #registration: Registration;
   readonly #create: (args: readonly unknown[]) => unknown;
   /** @internal */
-  constructor(callback: JniCallback, create: (args: readonly unknown[]) => unknown) {
-    this.#registration = new Registration(callback);
+  constructor(registration: Registration, create: (args: readonly unknown[]) => unknown) {
+    this.#registration = registration;
     this.#create = create;
   }
   /** A new object of the class. */

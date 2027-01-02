@@ -9,10 +9,13 @@
 //! Compiled on every target (no NDK dependency: the JNI function tables are plain structs of function pointers), so the
 //! dispatcher is tested on a host against a fake env (`fake`, feature `jni-fake` or tests).
 pub mod bridge;
+#[cfg(feature = "rt")]
 pub mod callback;
+#[cfg(feature = "rt")]
 pub mod member;
 pub mod sys;
 pub mod table;
+#[cfg(feature = "rt")]
 pub mod value;
 pub mod vm;
 pub mod wire;

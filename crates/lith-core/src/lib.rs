@@ -65,6 +65,9 @@ pub mod jni;
 pub mod com;
 #[cfg(feature = "ffi")]
 pub mod objc;
+#[cfg(feature = "rt")]
+pub mod called;
+#[cfg(feature = "rt")]
 mod seat;
 
 #[cfg(any(feature = "rt", feature = "embed"))]

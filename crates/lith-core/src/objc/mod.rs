@@ -18,8 +18,8 @@ mod absent;
 #[cfg(not(target_vendor = "apple"))]
 pub use absent::{callback, runtime};
 
+use crate::called;
 use runtime::Reference;
-use std::sync::mpsc;
 use std::time::Duration;
 use types::Signature;
 
@@ -56,27 +56,12 @@ pub enum Fail {
 }
 pub type Result<T> = std::result::Result<T, Fail>;
 
-/// The program that functions belong to: one isolate.
-pub trait Program: Send + Sync {
-    /// Runs the function now, on the thread of the program. Gives the call back when that thread is not inside a call to Objective-C.
-    fn run(&self, asked: Asked) -> std::result::Result<(), Asked>;
-    /// Has the program run it when it gets there.
-    fn post(&self, asked: Asked);
-    /// Nobody can call the functions any more.
-    fn collected(&self, id: u64);
-}
 /// The result and the values behind the pointers among the arguments, or that the function threw, with the `NSError` for the caller if
 /// there is one.
 pub type Answer = std::result::Result<Vec<Value>, Option<Value>>;
-/// A call that waits for an answer. Dropping it tells the caller that none will come.
-#[derive(Debug)]
-pub struct Asked {
-    pub id: u64,
-    pub method: u32,
-    /// The object itself when the function belongs to a class, then the arguments.
-    pub values: Vec<Value>,
-    pub answer: mpsc::Sender<Answer>,
-}
+/// The values are those of the arguments, after the object itself when the function belongs to a class.
+pub type Call = called::Call<Value, Answer>;
+pub type Program = called::Program<Value, Answer>;
 /// A function for a method, or for a block, which has no selector.
 #[derive(Debug)]
 pub struct Function {

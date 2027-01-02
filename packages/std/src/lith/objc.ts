@@ -16,6 +16,7 @@ import {
   ObjcCallable, ObjcClass as NativeClass, ObjcFunctions, ObjcInbox, ObjcMember, ObjcObject as NativeObject, ObjcProtocol as NativeProtocol, ObjcProtocols, ObjcRuntime,
   ObjcType, ObjcTypes, ObjcValues, type ObjcHandler,
 } from "lith:internal:system";
+import { Calls, patienceOf, type Registration, type Target as Kept } from "./calls.js";
 
 // ---- Types
 
@@ -767,7 +768,7 @@ export class ObjcClass<C extends string> {
   extend(definition: unknown): unknown {
     const { methods, protocols = [], name = "" } = definition as { readonly methods: unknown; readonly protocols?: readonly string[]; readonly name?: string };
     const list = handled(methods), handler = inbox().extend(this.#native(), name, protocolsOf(protocols), functionsOf(list));
-    return new Extension(name === "" ? this.name : name, handler.class()!, register(handler, list, this.name, false));
+    return new Extension(name === "" ? this.name : name, handler.class()!, register(handler, list, this.name));
   }
 
   /** The class as an object, for a method that wants a `Class` in an `id`. */
@@ -808,7 +809,7 @@ export class ObjcProtocol<C extends string> {
   implement(...args: Nobody): never;
   implement(methods: unknown): unknown {
     const list = handled(methods), handler = inbox().implement(protocolsOf(this.#names), functionsOf(list));
-    return new Implementation(handler.object()!, `id<${this.#names.join(", ")}>`, register(handler, list, "", false));
+    return new Implementation(handler.object()!, `id<${this.#names.join(", ")}>`, register(handler, list, ""));
   }
 }
 export function protocol<const P extends string>(...names: readonly P[]): ObjcProtocol<`id<${P}>`>;
@@ -846,25 +847,15 @@ export { exported as function };
 // ---- Objective-C calls the program
 
 /** What the program and Objective-C are doing with each other. Every thread of the program has its own. */
-class State {
-  /** Errors of the program that are on their way as an `NSError`. They come out as they went in. */
-  readonly passing: { readonly object: NativeObject; readonly error: unknown }[] = [];
-  /** Calls, in either direction, that are not over. */
-  open = 0;
-  /** Those of them that this thread is in. */
+class State extends Calls<{ readonly object: NativeObject; readonly error: unknown }, Target> {
+  /** The open calls that this thread is in. */
   inside = 0;
   /** What a function threw that the innermost of them called. */
   failed: { readonly error: unknown } | undefined = undefined;
-  /** What has functions, by the number that its calls come with. */
-  readonly targets = new Map<number, Target>();
   /** Where the calls arrive. It is there once something has functions. */
   inbox: ObjcInbox | undefined = undefined;
-  /** How many want the program to keep running. */
-  keeping = 0;
 
-  over(): void {
-    if (--this.open === 0) this.passing.length = 0;
-  }
+  override keepRunning(keep: boolean): void { inbox().keepRunning(keep); }
   rethrow(): void {
     if (this.failed !== undefined) throw this.failed.error;
   }
@@ -910,9 +901,7 @@ interface Handled {
 interface Bound { readonly handled: Handled; readonly call: AnyBlock }
 function handle(name: string, parameters: readonly AnyType[], returned: AnyType, timeout = 5000, otherwise?: unknown): Handled {
   const types = parameters.map(argumentType), result = typeOf(returned);
-  if (!(timeout >= 0 && timeout <= 0xffffffff)) throw new RangeError(`The timeout of ${name} must be a number of milliseconds`);
-  if (timeout === 0 && result.code !== "v") throw new RangeError(`The timeout of ${name} must be more than 0: its caller waits for ${result.name}`);
-  return { name, types: typesOf(types), parameters: types, returned: result, patience: timeout === 0 ? -1 : timeout, otherwise };
+  return { name, types: typesOf(types), parameters: types, returned: result, patience: patienceOf(name, timeout, result.code === "v" ? undefined : result.name), otherwise };
 }
 function handled(methods: unknown): Bound[] {
   const all = methods as { readonly [selector: string]: AnyFunction };
@@ -931,29 +920,19 @@ function functionsOf(methods: readonly Bound[]): ObjcFunctions {
   return functions;
 }
 
-interface Target {
+interface Target extends Kept {
   readonly methods: readonly Bound[];
   /** The class that is extended, whose functions get the object; "" for anything else */
   readonly parent: string;
-  /** The program keeps running for it. */
-  kept: boolean;
 }
 function inbox(): ObjcInbox { return state.inbox ??= ObjcInbox.open(receive); }
-function keep(target: Target, kept: boolean): void {
-  if (target.kept === kept) return;
-  target.kept = kept;
-  state.keeping += kept ? 1 : -1;
-  if (state.keeping === (kept ? 1 : 0)) inbox().keepRunning(kept);
-}
-function register(handler: ObjcHandler, methods: readonly Bound[], parent: string, kept: boolean): Registration {
-  const target: Target = { methods, parent, kept: false };
-  state.targets.set(handler.id(), target);
-  keep(target, kept);
-  return new Registration(handler, target);
+function register(handler: ObjcHandler, methods: readonly Bound[], parent: string): Registration {
+  return state.register(handler.id(), { methods, parent, kept: false }, () => { handler.close(); });
 }
 function makeBlock(of: Handled, call: AnyBlock, kept: boolean): { readonly object: NativeObject; readonly registration: Registration } {
-  const methods = [{ handled: of, call }], handler = inbox().block(functionsOf(methods));
-  return { object: handler.object()!, registration: register(handler, methods, "", kept) };
+  const methods = [{ handled: of, call }], handler = inbox().block(functionsOf(methods)), registration = register(handler, methods, "");
+  if (kept) registration.keep(true);
+  return { object: handler.object()!, registration };
 }
 /** A block of Objective-C as a function. */
 function functionOf(block: NativeObject, of: Handled): AnyBlock {
@@ -970,11 +949,7 @@ function receive(ticket: number): void {
   const call = state.inbox?.take(ticket);
   if (call === undefined) return;
   const target = state.targets.get(call.id()), method = call.method();
-  if (method < 0) {
-    if (target !== undefined) keep(target, false);
-    state.targets.delete(call.id());
-    return;
-  }
+  if (method < 0) return state.ended(call.id());
   const m = target?.methods[method];
   // closed after it was called and before it came here: the caller gets what it gets for no answer
   if (target === undefined || m === undefined) return call.throw(new ObjcValues());
@@ -1016,22 +991,6 @@ function errorFor(error: unknown): NativeObject {
   const values = new ObjcValues();
   writeError(values, error instanceof ObjcError ? error : new ObjcError("lith.ffi", 1, error instanceof Error ? `${error.name}: ${error.message}` : String(error)));
   return NativeObject.make(values, typeOf("NSError").native);
-}
-
-/** What has functions for Objective-C. It ends with `close` or `using`, or when nobody can call it any more. */
-class Registration {
-  readonly #handler: ObjcHandler;
-  readonly #target: Target;
-  constructor(handler: ObjcHandler, target: Target) {
-    this.#handler = handler;
-    this.#target = target;
-  }
-  keep(kept: boolean): void { keep(this.#target, kept); }
-  end(): void {
-    this.keep(false);
-    this.#handler.close();
-    state.targets.delete(this.#handler.id());
-  }
 }
 
 /** An object that implements a protocol with functions of the program, or a block that is one. */
