@@ -5,7 +5,7 @@ use crate::values::{ObjcObject, ObjcValues};
 use lith::__native::StaticCompletion;
 use lith::{Any, Error, Pinned, Promise, Scope};
 use lith_core::kernel::lend;
-use lith_core::objc::runtime::{self, Callable, Class, Kind, Member, Protocol};
+use lith_core::objc::runtime::{self, Callable, Class, Exported, Kind, Member, Protocol};
 use lith_core::objc::Value;
 use std::sync::Arc;
 
@@ -114,15 +114,15 @@ fn call_elsewhere(scope: &mut Scope<'_>, values: &Pinned<ObjcValues>, main: bool
     })
 }
 
-/// A method with the signature that the program declared.
+/// A method or a C function with the signature that the program declared.
 #[lith::class]
 #[repr(C)]
 pub struct ObjcMember {
-    member: Arc<Member>,
+    call: Arc<dyn Fn(&[Value]) -> lith_core::objc::Result<Vec<Value>> + Send + Sync>,
 }
 impl ObjcMember {
     fn new(made: lith_core::objc::Result<Member>) -> lith::Result<ObjcMember> {
-        made.map(|m| ObjcMember { member: Arc::new(m) }).map_err(failure)
+        made.map(|m| ObjcMember { call: Arc::new(move |values| m.call(values)) }).map_err(failure)
     }
 }
 #[lith::methods]
@@ -132,16 +132,21 @@ impl ObjcMember {
         let signature = signature(scope, &parameters, &result)?;
         ObjcMember::new(Member::new(None, &owner, &selector, signature, Kind::Method))
     }
+    /// A C function. `owned`: its result belongs to the caller.
+    pub fn function(scope: &mut Scope<'_>, name: String, parameters: Pinned<ObjcTypes>, result: Pinned<ObjcType>, owned: bool) -> lith::Result<ObjcMember> {
+        let signature = signature(scope, &parameters, &result)?;
+        Exported::find(&name, signature, owned).map(|f| ObjcMember { call: Arc::new(move |values| f.call(values)) }).map_err(failure)
+    }
     /// `values` has the object first, when the method belongs to one.
     #[lith(receiver)]
     pub fn call(this: Pinned<ObjcMember>, scope: &mut Scope<'_>, values: Pinned<ObjcValues>, receive: Pinned<Any>) -> lith::Result<()> {
-        let member = this.get(scope)?.with(scope, |m| m.member.clone())?;
-        call(scope, &values, &receive, |v| member.call(v))
+        let member = this.get(scope)?.with(scope, |m| m.call.clone())?;
+        call(scope, &values, &receive, |v| member(v))
     }
     #[lith(receiver)]
     pub fn call_elsewhere(this: Pinned<ObjcMember>, scope: &mut Scope<'_>, values: Pinned<ObjcValues>, main: bool, completion: StaticCompletion) -> lith::Result<Promise<ObjcValues>> {
-        let member = this.get(scope)?.with(scope, |m| m.member.clone())?;
-        call_elsewhere(scope, &values, main, completion, move |v| member.call(v))
+        let member = this.get(scope)?.with(scope, |m| m.call.clone())?;
+        call_elsewhere(scope, &values, main, completion, move |v| member(v))
     }
 }
 

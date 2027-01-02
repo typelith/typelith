@@ -203,8 +203,8 @@ pub(super) fn foundation() {
     static LOADED: OnceLock<bool> = OnceLock::new();
     LOADED.get_or_init(|| load("Foundation").is_ok());
 }
-/// A constant that a framework exports. The runtime does not know its type, so the program asserts it, as that of every C function.
-pub fn constant(name: &str, t: &Type) -> Result<Value> {
+/// The address of what a loaded library exports under this name.
+fn exported(name: &str) -> Result<*mut c_void> {
     foundation();
     let symbol = c_string(name)?;
     // SAFETY: it looks among everything that is loaded.
@@ -212,6 +212,11 @@ pub fn constant(name: &str, t: &Type) -> Result<Value> {
     if at.is_null() {
         return Err(Fail::Missing(format!("There is no {name}: is its framework loaded (objc.load), and does this version of the system have it?")));
     }
+    Ok(at)
+}
+/// A constant that a framework exports. The runtime does not know its type, so the program asserts it, as that of every C function.
+pub fn constant(name: &str, t: &Type) -> Result<Value> {
+    let at = exported(name)?;
     let mut memory: Memory = vec![0; t.size().div_ceil(8).max(1)];
     // SAFETY: the program asserts that there is a value of this type.
     unsafe { std::ptr::copy_nonoverlapping(at.cast::<u8>(), memory.as_mut_ptr().cast(), t.size()) };
@@ -594,6 +599,30 @@ impl Callable {
             let _inside = inside(&self.label);
             // SAFETY: the function of this block, which has this signature as far as the block says, and the values were made for it.
             unsafe { frame.call(&self.signature, &self.passing, invoke, &memory, false, &self.label) }
+        })
+    }
+}
+
+/// A C function that a loaded library exports.
+#[derive(Debug)]
+pub struct Exported { function: usize, signature: Signature, passing: Passing, owned: bool, label: Arc<str> }
+impl Exported {
+    /// `owned`: the result comes with a reference that belongs to the caller. The runtime knows nothing of a C function, so the program
+    /// asserts the signature, as for every function of lith:ffi.
+    pub fn find(name: &str, signature: Signature, owned: bool) -> Result<Exported> {
+        if owned && !matches!(*signature.result, Type::Object(_) | Type::Block(_)) {
+            return Err(Fail::Type(format!("The result of {name} is {}, which nobody owns", signature.result)));
+        }
+        let function = exported(name)? as usize;
+        Ok(Exported { function, passing: passing(&signature, 0, name)?, signature, owned, label: name.into() })
+    }
+    pub fn call(&self, values: &[Value]) -> Result<Vec<Value>> {
+        protected(|| {
+            let (mut frame, mut memory) = (Frame::default(), Vec::new());
+            frame.fill(&self.signature, values, &mut memory, &self.label)?;
+            let _inside = inside(&self.label);
+            // SAFETY: the program asserts that the function has this signature, and the values were made for it.
+            unsafe { frame.call(&self.signature, &self.passing, self.function as *const c_void, &memory, self.owned, &self.label) }
         })
     }
 }

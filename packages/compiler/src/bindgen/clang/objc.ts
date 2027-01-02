@@ -1,5 +1,5 @@
-// `lith bindgen objc --ffi`: classes and protocols of Objective-C as classes over `objc` of lith:ffi. What is written here uses public names
-// only, so it is what a person would write by hand.
+// `lith bindgen objc --ffi`: classes and protocols of Objective-C, and C functions of frameworks, over `objc` of lith:ffi. What is written here
+// uses public names only, so it is what a person would write by hand.
 //
 // Clang parses the headers. The tree of a framework with everything that it includes is 200 MB of JSON, so each declaration is asked for by
 // its name when it is needed (`Headers`).
@@ -22,7 +22,7 @@ export interface ObjcNode {
   readonly class?: boolean;
   readonly readonly?: boolean;
   readonly returnType?: { readonly qualType: string };
-  readonly type?: { readonly qualType: string };
+  readonly type?: { readonly qualType: string; readonly desugaredQualType?: string };
   readonly fixedUnderlyingType?: { readonly qualType: string };
   readonly completeDefinition?: boolean;
   /** Of a constant, in digits; of other expressions in other forms */
@@ -111,6 +111,8 @@ class Tokens {
   #at = 0;
   constructor(text: string) { this.#all = Array.from(text.matchAll(/\w+|\.\.\.|[^\s\w]/g), m => m[0]); }
   get next(): string | undefined { return this.#all[this.#at]; }
+  /** What is next is the start of `(^` or `(*`, and not the parameters of a function. */
+  get declarator(): boolean { return this.next === "(" && (this.#all[this.#at + 1] === "^" || this.#all[this.#at + 1] === "*"); }
   take(): string | undefined { return this.#all[this.#at++]; }
   is(text: string): boolean {
     if (this.next !== text) return false;
@@ -120,6 +122,21 @@ class Tokens {
   expect(text: string): void { if (!this.is(text)) throw new Unsupported(`"${text}" expected in a type, and not "${this.next ?? ""}"`); }
 }
 const QUALIFIERS = new Set(["volatile", "restrict", "__kindof", "__strong", "__weak", "__autoreleasing", "_Nonnull", "_Null_unspecified", "struct", "enum", "oneway", "bycopy", "byref", "in", "inout", "out", "const", "_Nullable", "__unsafe_unretained", "_Nullable_result"]);
+
+/** An object of Core Foundation, and whether a declaration says that it is one. */
+const FOUNDATION = plain("CFTypeRef", `objc.Instance<"CFTypeRef">`, "objc.ObjcObject");
+const bridged = (node: ObjcNode | undefined): boolean => node?.inner?.some(a => a.kind === "ObjCBridgeAttr" || a.kind === "ObjCBridgeMutableAttr") ?? false;
+
+/** The names and the values of an enum. */
+function enumerators(node: ObjcNode): (readonly [string, bigint])[] {
+  const value = (n: ObjcNode): string | undefined => typeof n.value === "string" ? n.value : n.inner?.map(value).find(v => v !== undefined);
+  let next = 0n;
+  return (node.inner ?? []).filter(c => c.kind === "EnumConstantDecl").map((c): readonly [string, bigint] => {
+    const own = c.inner?.map(value).find(v => v !== undefined), is = own === undefined ? next : BigInt(own);
+    next = is + 1n;
+    return [c.name!, is];
+  });
+}
 
 class Emitter {
   readonly headers: Headers;
@@ -177,7 +194,7 @@ class Emitter {
     qualifiers();
     let stars = 0;
     while (t.is("*")) { stars++; nullable = false; qualifiers(); }
-    if (t.next === "(") {
+    if (t.declarator) {
       if (stars > 0) return this.declarator(t, this.pointed(base, generics, protocols, stars, constant, nullable, scope), scope);
       return this.declarator(t, this.base(base, generics, protocols, nullable, scope), scope);
     }
@@ -225,17 +242,24 @@ class Emitter {
       return this.nullable({ ...plain(name, `objc.Instance<${quoted(name)}>`, name === "id" ? ANY : `objc.ObjcObject<${quoted(name)}>`), element: name }, nullable);
     }
     const typedef = this.find(base, "TypedefDecl");
+    // CFTypeRef is an address without a struct, and says at its typedef that it is an object
+    if (bridged(typedef)) return this.nullable(FOUNDATION, nullable);
     if (typedef?.type !== undefined && typedef.type.qualType !== base && typedef.type.qualType !== "struct " + base && typedef.type.qualType !== "enum " + base) {
       const of = this.type(new Tokens(typedef.type.qualType), { self: scope.self, parameters: new Set() });
       return nullable && !of.nullable ? this.nullable(of, true) : of;
     }
-    const enumeration = this.find(base, "EnumDecl");
+    // one without a name of its own, in `typedef struct { … } CMTime;`, is found by what the typedef says it is
+    const own = typedef?.inner?.find(i => i.decl !== undefined)?.decl!.id;
+    const declared = (kind: string): ObjcNode | undefined => this.find(base, kind) ?? this.headers.declarations(base).find(d => d.kind === kind && d.id !== undefined && d.id === own);
+    const enumeration = declared("EnumDecl");
     if (enumeration !== undefined) {
-      const of = this.type(new Tokens(enumeration.fixedUnderlyingType?.qualType ?? "unsigned int"), scope);
-      this.enumerate(base, enumeration, of.got === "bigint");
+      const values = enumerators(enumeration);
+      // C takes a type with a sign only if a value needs one
+      const of = this.type(new Tokens(enumeration.fixedUnderlyingType?.qualType ?? (values.some(v => v[1] < 0n) ? "int" : "unsigned int")), scope);
+      if (!this.enums.has(base)) this.enums.set(base, values.map(([name, value]) => `export const ${name} = ${value}${of.got === "bigint" ? "n" : ""};`));
       return of;
     }
-    const own = typedef?.inner?.find(i => i.decl !== undefined)?.decl!.id, record = this.find(base, "RecordDecl") ?? this.headers.declarations(base).find(d => d.kind === "RecordDecl" && d.id === own);
+    const record = declared("RecordDecl");
     if (record !== undefined) return this.struct(base, record, scope);
     throw new Unsupported(`the type ${base}`);
   }
@@ -249,7 +273,7 @@ class Emitter {
     }
     if (base === "BOOL" && stars === 1 && !constant) return this.out(plain("BOOL", "boolean"));
     const record = stars === 1 ? this.find(base, "RecordDecl") : undefined;
-    if (record?.inner?.some(a => a.kind === "ObjCBridgeAttr" || a.kind === "ObjCBridgeMutableAttr")) return this.nullable(plain("CFTypeRef", `objc.Instance<"CFTypeRef">`, "objc.ObjcObject"), nullable);
+    if (bridged(record)) return this.nullable(FOUNDATION, nullable);
     return address;
   }
   out(of: Shape): Shape {
@@ -291,17 +315,6 @@ class Emitter {
     if (!this.structs.has(name)) this.structs.set(name, [`const ${constant} = { struct: { ${fields.map(f => `${f.name}: ${f.type.text}`).join(", ")} } } as const;`]);
     return { text: constant, got: side("got"), given: side("given"), nullable: false, layout: [Math.ceil(end / align) * align, align] };
   }
-  enumerate(name: string, node: ObjcNode, big: boolean): void {
-    if (this.enums.has(name)) return;
-    let next = 0n;
-    this.enums.set(name, (node.inner ?? []).filter(c => c.kind === "EnumConstantDecl").map(c => {
-      const value = (n: ObjcNode): string | undefined => typeof n.value === "string" ? n.value : n.inner?.map(value).find(v => v !== undefined), own = c.inner?.map(value).find(v => v !== undefined);
-      const is = own === undefined ? next : BigInt(own);
-      next = is + 1n;
-      return `export const ${c.name!} = ${is}${big ? "n" : ""};`;
-    }));
-  }
-
   /** `value`, which `objc` gave for the type, as the generated class. */
   wrap(of: Shape, value: string): string {
     if (of.each !== undefined) return `${value}${of.nullable ? "?" : ""}.map(v => new ${of.each}(v))${of.nullable ? " ?? null" : ""}`;
@@ -406,6 +419,25 @@ class Emitter {
       `  constructor(object: objc.Instance<${quoted(name)}>) { super(object); }`,
       `  static $of(object: objc.Instance<${quoted(name)}> | null): ${name} | null { return object && new ${name}(object); }`, ...body, "}"];
   }
+  emitFunction(name: string): string[] {
+    const node = this.find(name, "FunctionDecl"), has = (...kinds: string[]): boolean => node?.inner?.some(a => kinds.some(k => k === a.kind)) ?? false;
+    if (node?.type === undefined) throw new Unsupported(`no class, no protocol and no function ${name} in the headers`);
+    if (node.variadic === true) throw new Unsupported(`${name} takes any number of arguments`);
+    const scope = { self: "id", parameters: new Set<string>() }, params = this.parameters(node, scope), result = this.type(new Tokens(node.type.qualType), scope);
+    if ((node.inner ?? []).some(p => p.kind === "ParmVarDecl" && p.inner?.some(a => a.kind === "NSConsumedAttr" || a.kind === "CFConsumedAttr" || a.kind === "OSConsumedAttr")))
+      throw new Unsupported(`${name} takes over a reference to an argument`);
+    const object = result.element !== undefined || result.cls !== undefined || result.text.startsWith('"CFTypeRef'), audited = has("CFAuditedTransferAttr");
+    // for an object of Objective-C the attribute is a part of the type of the function, which a macro can hide in the text of the header
+    const retained = /__attribute__\(\(ns_returns_retained\)\)/.test(`${node.type.qualType} ${node.type.desugaredQualType ?? ""}`);
+    const marked = retained || has("CFReturnsRetainedAttr", "OSReturnsRetainedAttr");
+    if (marked && !object) throw new Unsupported(`${name} gives a reference to ${result.text}, which is no object here`);
+    const owned = object && (marked || audited && !has("CFReturnsNotRetainedAttr") && creates(name));
+    if (!owned && !audited && result.text.startsWith('"CFTypeRef') && !has("CFReturnsNotRetainedAttr")) throw new Unsupported(`the header does not say who releases the result of ${name}`);
+    const visible = params.filter(p => p.type.text !== '"NSError**"'), args = visible.map(p => p.name).join(", ");
+    return ["", `const $${name} = objc.function(${quoted(name)}, { arguments: [${params.map(p => p.type.text).join(", ")}], return: ${result.text}${owned ? ", owned: true" : ""} });`, `/** \`${name}\` */`,
+      `export function ${name}(${visible.map(p => `${p.name}: ${p.type.given}`).join(", ")}): ${result.got} { ${result.got === "void" ? "" : "return "}${this.wrap(result, `$${name}(${args})`)}; }`];
+  }
+
   emitProtocol(name: string, wanted: ReadonlySet<string> | undefined): string[] {
     const node = this.find(name, "ObjCProtocolDecl");
     if (node === undefined) throw new Unsupported(`no class and no protocol ${name} in the headers`);
@@ -441,15 +473,18 @@ class Emitter {
   }
 }
 
+/** Whether a name says that the caller owns the result (the Create rule of Core Foundation), which headers promise where they are audited. */
+const creates = (name: string): boolean => /(?:Create|Copy)(?![a-z])|^(?:create|copy)(?![a-z])/.test(name);
+
 /** `framework` is loaded by the output, unless it is "". `members` has the names that are wanted, by class or protocol; `main` the classes that belong to the main thread. */
 export function emitObjcClasses(headers: Headers, framework: string, roots: readonly string[], members: ReadonlyMap<string, ReadonlySet<string>>, main: ReadonlySet<string>): ObjcClasses {
   const unused = [...members.keys(), ...main].filter(n => !roots.includes(n));
   if (unused.length > 0) throw new Unsupported(`--members or --main names ${unused.join(", ")}, which is no root`);
   const twice = roots.find((n, i) => !isIdent(n) || roots.indexOf(n) !== i);
   if (twice !== undefined) throw new Unsupported(`"${twice}" cannot be the name of one class`);
-  const isClass = (name: string): boolean => headers.declarations(name).some(d => d.kind === "ObjCInterfaceDecl" && d.name === name);
-  const e = new Emitter(headers, new Set(roots.filter(isClass)), main);
-  const out = roots.flatMap(r => e.classes.has(r) ? e.emitClass(r, members.get(r)) : e.emitProtocol(r, members.get(r)));
+  const is = (name: string, kind: string): boolean => headers.declarations(name).some(d => d.kind === kind && d.name === name);
+  const e = new Emitter(headers, new Set(roots.filter(r => is(r, "ObjCInterfaceDecl"))), main);
+  const out = roots.flatMap(r => e.classes.has(r) ? e.emitClass(r, members.get(r)) : is(r, "ObjCProtocolDecl") ? e.emitProtocol(r, members.get(r)) : e.emitFunction(r));
   const code = [
     "// SPDX-License-Identifier: MIT",
     "// Generated by `lith bindgen objc`. Do not edit: re-run lith bindgen.",

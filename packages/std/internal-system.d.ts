@@ -582,6 +582,7 @@ declare module "lith:internal:system" {
     private constructor();
     call(values: ObjcValues, receive: unknown): void;
     callElsewhere(values: ObjcValues, main: boolean): Promise<ObjcValues>;
+    static function(name: string, parameters: ObjcTypes, result: ObjcType, owned: boolean): ObjcMember;
     static ofProtocol(owner: string, selector: string, parameters: ObjcTypes, result: ObjcType): ObjcMember;
   }
   export class ObjcObject {

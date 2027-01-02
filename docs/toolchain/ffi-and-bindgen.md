@@ -298,7 +298,27 @@ A method has the name of its selector, with every colon. Types are those of Appl
 - **Errors.** A method with an `NSError**` that fails throws an `objc.ObjcError` with `domain`, `code`, `message` and `cause`. An `NSException` is an `objc.ObjcException` with its `name`. Cocoa throws one for a mistake of the program, and does not promise to work well after it.
 - **Threads.** A call runs on the thread of the program, which waits for it. With `thread: "pool"` it runs on another thread and returns a promise: use that for everything that can block. With `thread: "main"` it runs on the main thread, which AppKit and UIKit need. What needs a run loop, such as a timer, belongs there too, because the thread of the program has none.
 - **Release.** Objects are released with `using`, with `close`, and when they are collected. Ownership follows the names of methods, as in ARC. What came on the main thread is released there.
+- **C functions of a framework** take the same types, and are written as a method without a selector; see [below](#c-functions-of-a-framework).
 - **With C.** `object.pointer` is the address for a function of `dlopen`. `objc.fromPointer("id", address)` is the object at one; `{ owned: true }` is for a function with Create or Copy in its name.
+
+### C functions of a framework
+
+`objc.function` calls a C function with the types above: objects, blocks, structs and `NSError**` work as for a method, and so does `thread`.
+
+```ts
+const rectText = objc.function("NSStringFromRect", { arguments: ["CGRect"], return: "NSString" });
+console.log(rectText({ origin: { x: 1, y: 2 }, size: { width: 3, height: 4 } })); // {{1, 2}, {3, 4}}
+
+objc.load("Network");
+const createMonitor = objc.function("nw_path_monitor_create", { arguments: [], return: "id", owned: true });
+using monitor = createMonitor(); // released at the end
+```
+
+- **Nothing checks the signature.** The runtime knows nothing of C functions, so a wrong declaration breaks the program, as with `dlopen`.
+- **The name** is looked up in everything that is loaded, when the function is called first. A name that is not there is an error.
+- **Who releases the result.** `owned: true` says that the caller gets a reference, which is released with the object. That is so for functions of Core Foundation with Create or Copy in their name, and for those that the header marks with `RETURNS_RETAINED`. Without it such a result is never freed; with it on any other function an object is released too early, and the program crashes. The name of the function decides nothing here.
+- **What cannot be called:** functions with a variable number of arguments, such as `NSLog`, and functions that take over a reference to an argument (`CF_CONSUMED`, `NS_CONSUMED`), because it would be released twice.
+- **`CFErrorRef *`** is no `NSError**`: that error belongs to the caller. Give a `pointer` to eight bytes, and read them with `objc.fromPointer(…, { owned: true })`.
 
 ### Objective-C calls the program
 
@@ -336,7 +356,7 @@ NSXMLParser.method("parse", { arguments: [], return: "BOOL" })(parser);
 - **After `close`** a caller gets zero, and a warning is printed.
 - **A class stays** until the program ends, so make it once and not for each object. `name` in `extend` gives it a name by which the system can find it, and `protocols` what it conforms to.
 
-`lith bindgen objc <framework> --ffi --roots <names>` writes a class for each class and functions for each protocol, over the same functions; it needs the SDK. A program that does not use `objc` contains none of it. `tests/objc/tour.ts` is a longer example. Swift APIs that are not visible to Objective-C cannot be called, and neither can methods with vectors, unions or a variable number of arguments.
+`lith bindgen objc <framework> --ffi --roots <names>` writes a class for each class, functions for each protocol, and a function for each C function that is named, over the same functions; it needs the SDK. A program that does not use `objc` contains none of it. `tests/objc/tour.ts` is a longer example. Swift APIs that are not visible to Objective-C cannot be called, and neither can methods with vectors, unions or a variable number of arguments.
 
 ## `lith:ffi`: Node-API addons
 

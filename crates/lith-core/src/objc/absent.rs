@@ -56,6 +56,12 @@ pub mod runtime {
         pub fn new(_: Signature) -> Result<Callable> { none() }
         pub fn call(&self, _: &Reference, _: &[Value]) -> Result<Vec<Value>> { match self.0 {} }
     }
+    #[derive(Debug)]
+    pub struct Exported(Never);
+    impl Exported {
+        pub fn find(_: &str, _: Signature, _: bool) -> Result<Exported> { none() }
+        pub fn call(&self, _: &[Value]) -> Result<Vec<Value>> { match self.0 {} }
+    }
     pub fn load(_: &str) -> Result<()> { none() }
     pub fn constant(_: &str, _: &Type) -> Result<Value> { none() }
     pub fn on_main(_: impl FnOnce() + Send + 'static) -> Result<()> { none() }

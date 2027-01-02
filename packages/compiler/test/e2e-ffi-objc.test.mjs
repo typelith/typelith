@@ -22,7 +22,7 @@ describe("objc of lith:ffi", () => {
     dir = mkdtempDisposableSync(join(LITH, "lith-e2e-objc-"));
     writeFileSync(join(dir.path, "package.json"), JSON.stringify({ name: "objc-test", type: "module" }));
     writeFileSync(join(dir.path, "tsconfig.json"), JSON.stringify({ extends: join(LITH, "packages/tsconfig/tsconfig.json"), compilerOptions: { lib: ["esnext", "lith.web", "lith", "lith.ffi"] } }));
-    for (const file of ["tour.ts", "cases.ts", "generated.ts", "xml.gen.ts"]) copyFileSync(join(OBJC, file), join(dir.path, file));
+    for (const file of ["tour.ts", "cases.ts", "generated.ts", "functions.ts", "xml.gen.ts"]) copyFileSync(join(OBJC, file), join(dir.path, file));
   });
   after(() => dir?.[Symbol.dispose]());
 
@@ -53,6 +53,12 @@ describe("objc of lith:ffi", () => {
       `lith: objc: the program did not answer a block within 150 ms; ${busy}. Now the caller gets the value of otherwise.`,
       `lith: objc: the program did not answer a block within 50 ms; ${busy}. Now the caller gets zero.`,
     ]);
+  });
+
+  it("C functions: structs, blocks, results that are owned, and a monitor of the network", { skip }, () => {
+    const r = run(build("functions"));
+    assert.equal(r.stdout, expected("functions"));
+    assert.equal(r.stderr, "");
   });
 
   it("an error that nobody can hear of ends the program", { skip }, () => {
@@ -121,6 +127,52 @@ NS_ASSUME_NONNULL_END
     assert.equal(checked.code, 0, checked.output);
   });
 
+  it("bindgen writes C functions, and says who owns their results", { skip: skip || (spawnSync("xcrun", ["--show-sdk-path"]).status === 0 ? false : "requires the SDK of macOS") }, async () => {
+    const generate = async (input, roots, name) => {
+      const { code, output } = await runLith(["bindgen", "objc", input, "--ffi", "--roots", roots, "-o", dir.path, "--name", name]);
+      return { code, output, text: code === 0 ? readFileSync(join(dir.path, name), "utf8") : "" };
+    };
+    const contains = ({ code, output, text }, lines) => {
+      assert.equal(code, 0, output);
+      for (const line of lines) assert.ok(text.includes(line + "\n"), `${line}\nis not in\n${text}`);
+    };
+    contains(await generate("Network", "nw_path_monitor_create,nw_path_enumerate_interfaces,nw_path_get_status", "network.gen.ts"), [
+      `objc.load("Network");`,
+      `export const nw_path_status_satisfied = 1;`,
+      `const $nw_path_monitor_create = objc.function("nw_path_monitor_create", { arguments: [], return: "NSObject", owned: true });`,
+      `const $nw_path_enumerate_interfaces = objc.function("nw_path_enumerate_interfaces", { arguments: ["NSObject", { block: ["NSObject"], return: "bool" }], return: "void" });`,
+      `export function nw_path_enumerate_interfaces(path: objc.ObjcObject<"NSObject">, enumerate_block: (a1: objc.Instance<"NSObject">) => boolean): void { $nw_path_enumerate_interfaces(path, enumerate_block); }`,
+    ]);
+    contains(await generate("CoreGraphics", "CGRectUnion,CGColorCreateGenericRGB,CGColorGetColorSpace", "graphics.gen.ts"), [
+      `const $CGRectUnion = objc.function("CGRectUnion", { arguments: [$CGRect, $CGRect], return: $CGRect });`,
+      `const $CGColorCreateGenericRGB = objc.function("CGColorCreateGenericRGB", { arguments: ["CGFloat", "CGFloat", "CGFloat", "CGFloat"], return: "CFTypeRef", owned: true });`,
+      `const $CGColorGetColorSpace = objc.function("CGColorGetColorSpace", { arguments: ["CFTypeRef?"], return: "CFTypeRef?" });`,
+    ]);
+    writeFileSync(join(dir.path, "functions.h"), `#import <Foundation/Foundation.h>
+NSString *ownMake(NSError **error) NS_RETURNS_RETAINED;
+NSString *ownLook(void);
+CFTypeRef ownMarked(void) CF_RETURNS_RETAINED;
+CFStringRef ownCreate(void);
+void ownTake(NS_RELEASES_ARGUMENT id object);
+void ownPrint(NSString *format, ...);
+`);
+    contains(await generate(join(dir.path, "functions.h"), "ownMake,ownLook,ownMarked", "own-functions.gen.ts"), [
+      `const $ownMake = objc.function("ownMake", { arguments: ["NSError**"], return: "NSString", owned: true });`,
+      `export function ownMake(): string { return $ownMake(); }`,
+      `const $ownLook = objc.function("ownLook", { arguments: [], return: "NSString" });`,
+      `const $ownMarked = objc.function("ownMarked", { arguments: [], return: "CFTypeRef", owned: true });`,
+    ]);
+    for (const [root, said] of [["ownCreate", /does not say who releases the result of ownCreate/], ["ownTake", /ownTake takes over a reference to an argument/], ["ownPrint", /ownPrint takes any number of arguments/], ["ownNone", /no function ownNone/]]) {
+      const { code, output } = await generate(join(dir.path, "functions.h"), root, "refused.gen.ts");
+      assert.notEqual(code, 0);
+      assert.match(output, said);
+    }
+    for (const name of ["network", "graphics", "own-functions"]) {
+      const { code, output } = await runLith(["check", join(dir.path, name + ".gen.ts")], { cwd: dir.path });
+      assert.equal(code, 0, output);
+    }
+  });
+
   it("the example of the documentation", { skip }, () => {
     const document = readFileSync(join(LITH, "docs/toolchain/ffi-and-bindgen.md"), "utf8");
     const chapter = document.slice(document.indexOf("\n## `lith:ffi`: Objective-C\n") + 1).split("\n## ")[0];
@@ -133,12 +185,12 @@ NS_ASSUME_NONNULL_END
   it("says where there is no Objective-C", { skip: process.platform === "linux" ? false : "requires Linux" }, () => {
     writeFileSync(join(dir.path, "none.ts"), `import { objc } from "lith:ffi";
 const length = objc.find("NSString").method("length", { arguments: [], return: "NSUInteger" });
-for (const action of [() => objc.box("NSString", "a"), () => objc.load("AVFoundation"), () => objc.find("NSObject").constructorMethod("init", { arguments: [] })()]) {
+for (const action of [() => objc.box("NSString", "a"), () => objc.load("AVFoundation"), () => objc.function("f", { arguments: [], return: "void" })(), () => objc.find("NSObject").constructorMethod("init", { arguments: [] })()]) {
   try { action(); } catch (e) { console.log(String(e)); }
 }
 console.log(objc.find("NSObject").exists, typeof length);
 `);
-    assert.equal(run(build("none")).stdout, "Error: There is no Objective-C runtime on this system: objc works on macOS and iOS\n".repeat(3) + "false function\n");
+    assert.equal(run(build("none")).stdout, "Error: There is no Objective-C runtime on this system: objc works on macOS and iOS\n".repeat(4) + "false function\n");
   });
 
   it("the types follow from the signatures", async () => {
@@ -163,6 +215,10 @@ export async function f(url: objc.ObjcObject<"NSURL">, any: objc.ObjcObject): Pr
   C.method("m:", { arguments: [{ out: "NSInteger" }], return: "BOOL" })(c, cell) satisfies boolean;
   C.method("m", { arguments: [], return: { block: ["NSInteger"], return: "BOOL" } })(c)(1) satisfies boolean;
   c.as("NSCopying") satisfies objc.ObjcObject<"NSCopying">;
+  objc.function("f", { arguments: ["CGRect", { block: ["id"], return: "BOOL" }, "NSError**"], return: "NSURL", owned: true })({ origin: { x: 1, y: 2 }, size: { width: 1, height: 2 } }, o => o.isSame(c)) satisfies objc.ObjcObject<"NSURL">;
+  await objc.function("f", { arguments: [], return: "int32", thread: "pool" })() satisfies number;
+  objc.function("f", { arguments: ["int32"], return: "void" })("1"); // error
+  objc.function("f", { arguments: ["NSURL"], return: "void" })(c); // error
   C.method("m:", { arguments: ["NSURL"], return: "void" })(c, c); // error
   C.method("m", { arguments: [], return: "void" })(any); // error
   C.method("m", { arguments: [], return: "void" })(); // error

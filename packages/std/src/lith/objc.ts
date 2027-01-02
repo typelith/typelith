@@ -131,6 +131,13 @@ export interface MethodDefinition extends ThreadOption {
   /** The type of the result, or `"void"`. */
   readonly return: AnyType;
 }
+export interface FunctionDefinition extends MethodDefinition {
+  /**
+   * The result comes with a reference that the caller has to release, which is done here. The documentation says so of functions with Create or
+   * Copy in their name, and the header of others with `RETURNS_RETAINED`.
+   */
+  readonly owned?: boolean;
+}
 type Returned<D, R> = D extends { readonly thread: Thread } ? Promise<R> : R;
 export type Constructor<C extends string, D extends ConstructorDefinition> =
   (...args: Arguments<D["arguments"]>) => Returned<D, D extends { readonly nullable: true } ? Instance<C> | null : Instance<C>>;
@@ -820,6 +827,21 @@ function protocolsOf(names: readonly string[]): ObjcProtocols {
   }
   return all;
 }
+
+/**
+ * A C function that a framework exports, with the types of a method. It is looked up when it is called first. Nothing at run time knows its
+ * signature: a wrong one breaks the program, as with `dlopen`. One with a variable number of arguments cannot be called, and neither can one that
+ * takes over a reference to an argument.
+ */
+function exported<const D extends FunctionDefinition>(name: string, definition: D): StaticMethod<D>;
+/** @internal */
+function exported(...args: Nobody): never;
+function exported(name: string, definition: FunctionDefinition): unknown {
+  if (definition.arguments.includes("...")) throw new TypeError(`${name} cannot be called: it takes a variable number of arguments`);
+  return new Member(name, definition.arguments.map(argumentType), typeOf(definition.return), false,
+    (types, result) => ObjcMember.function(name, types, result, definition.owned === true)).function(definition.thread);
+}
+export { exported as function };
 
 // ---- Objective-C calls the program
 
