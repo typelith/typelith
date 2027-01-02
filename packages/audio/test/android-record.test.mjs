@@ -23,19 +23,15 @@ function makeRecordStubs() {
       export const permissionAsked = () => state.permAsked ?? false;
       export const requestPermissions = async () => { state.asked++; state.permAsked = true; if (state.grantOnRequest) state.granted = true; };
       export const ensurePermissions = async () => { state.asked++; };
+      export const temporaryFile = (prefix, suffix) => "/tmp/cache/" + prefix + "1" + suffix;
     `,
     "lith:fs": `
-      export const readdirSync = () => [];
       export const unlinkSync = p => { state.unlinked.push(p); };
       export const statSync = () => ({ size: 12 });
       export const readStream = () => new ReadableStream({ start(c) { c.enqueue(new Uint8Array(12)); c.close(); } });
     `,
     "../../gen/android-record.gen.js": `
       const disp = (o = {}) => ({ ...o, close() {}, [Symbol.dispose]() {} });
-      export class Context {
-        constructor() {}
-        getCacheDir() { return disp({ getPath: () => "/tmp/cache" }); }
-      }
       export const MediaRecorder_AudioSource = { MIC: 1 };
       export const MediaRecorder_OutputFormat = { THREE_GPP: 1, MPEG_4: 2, OGG: 11 };
       export const MediaRecorder_AudioEncoder = { AMR_NB: 1, AAC: 3, OPUS: 7 };

@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import java.util.ArrayList;
 
 /**
  * Window-level settings for {@link LapisActivity}: title, capture protection, system bar appearance, and
@@ -26,7 +27,9 @@ public final class LapisWindow {
     // Main thread only.
     private static String title;
     private static boolean secure;
-    private static int awake;
+    /** Who keeps the screen on: callbacks of {@code lith:ffi}, which tell whether their program or Worker still runs. */
+    private static final ArrayList<Object> awake = new ArrayList<>();
+    private static final Runnable KEEP_SCREEN_ON = LapisWindow::keepScreenOn;
     /** The application's color scheme; until it has one, the system's. */
     private static Boolean dark;
 
@@ -34,7 +37,7 @@ public final class LapisWindow {
     static void apply(Activity a) {
         if (title != null) label(a);
         if (secure) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        if (awake > 0) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (!awake.isEmpty()) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         bars(a);
     }
 
@@ -67,15 +70,24 @@ public final class LapisWindow {
         }
     }
 
-    /** One more (true) or one less reason to keep the screen on while the window is visible. */
-    public static boolean keepScreenOn(boolean more) {
+    /** The screen stays on while the window is visible, until {@code holder} lets go of it or ends. */
+    public static boolean keepScreenOn(Object holder, boolean on) {
         return onMain(() -> {
-            awake += more ? 1 : -1;
-            Activity a = LapisNative.activity;
-            if (a == null) return;
-            if (awake > 0) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (on) awake.add(holder);
+            else awake.removeIf(h -> h == holder); // not equals, which a holder that has ended does not answer
+            keepScreenOn();
         });
+    }
+
+    /** Nobody tells that a Worker has ended, so this looks again while somebody keeps the screen on. */
+    private static void keepScreenOn() {
+        awake.removeIf(h -> !LapisOwner.isAlive(h));
+        MAIN.removeCallbacks(KEEP_SCREEN_ON);
+        if (!awake.isEmpty()) MAIN.postDelayed(KEEP_SCREEN_ON, 5000);
+        Activity a = LapisNative.activity;
+        if (a == null) return;
+        if (!awake.isEmpty()) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     public static boolean setTitle(String value) {

@@ -58,7 +58,7 @@ public final class LapisAudioSession {
         }
         ArrayList<Integer> dead = null;
         for (Map.Entry<Integer, PauseHook> e : snap) {
-            if (!LapisOwner.notify(e.getValue()::onPause)) {
+            if (!LapisOwner.notify(e.getValue(), PauseHook::onPause)) {
                 if (dead == null) dead = new ArrayList<>();
                 dead.add(e.getKey());
             }
@@ -151,7 +151,7 @@ public final class LapisAudioSession {
             private void dispatch(Consumer<SessionCallback> fn) {
                 LapisOwner<SessionCallback> cur;
                 synchronized (LapisAudioSession.class) { cur = owner; }
-                if (cur != null && !LapisOwner.notify(() -> fn.accept(cur.value))) {
+                if (cur != null && !LapisOwner.notify(cur.value, fn)) {
                     synchronized (LapisAudioSession.class) {
                         if (LapisOwner.owns(owner, cur.token)) clearSessionLocked();
                     }

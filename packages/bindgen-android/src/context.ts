@@ -27,6 +27,7 @@ const PermissionResultCallback = jni.find("lith.lapis.LapisHost$PermissionResult
 const ActivityResultCallback = jni.find("lith.lapis.LapisHost$ActivityResultCallback");
 
 let cachedApp: jni.Instance<"android.content.Context"> | undefined;
+let cachedAndroidApp: jni.Instance<"android.app.Application"> | undefined;
 
 /** The process-wide application Context (one cached global ref for the process lifetime; never close it). */
 export function application(): jni.Instance<"android.content.Context"> {
@@ -48,6 +49,34 @@ export function activity(): jni.Instance<"android.app.Activity"> | null {
   if (!jni.running()) return null;
   try {
     return getActivity();
+  } catch (error) {
+    throw javaError(error);
+  }
+}
+
+/** The application as what Activity lifecycle callbacks are registered with. Never close it. */
+export function androidApp(): jni.Instance<"android.app.Application"> {
+  return cachedAndroidApp ??= application().as("android.app.Application");
+}
+
+// What only the packages with a window need is found inside the functions: at the top of the file every program would have it.
+
+/** Whether `object` is the window of the application, and no Activity of a library. */
+export function isLapisActivity(object: jni.JavaObject | null): boolean {
+  using lapis = jni.find("lith.lapis.LapisActivity").toObject();
+  return jni.find("java.lang.Class").method("isInstance", { arguments: ["java.lang.Object?"], return: "boolean" })(lapis, object);
+}
+
+/** Whether the window `activity` is in the foreground. Another Activity counts as one that is. */
+export function lapisActivityResumed(activity: jni.JavaObject): boolean {
+  return !isLapisActivity(activity) || jni.find("lith.lapis.LapisActivity").field("resumed", "boolean").get(activity.as("lith.lapis.LapisActivity"));
+}
+
+/** The path of a new file in the cache directory. The next process that asks for `prefix` deletes what this one left. */
+export function temporaryFile(prefix: string, suffix: string): string {
+  try {
+    application();
+    return LapisHost.staticMethod("temporaryFile", { arguments: ["java.lang.String", "java.lang.String"], return: "java.lang.String" })(prefix, suffix);
   } catch (error) {
     throw javaError(error);
   }

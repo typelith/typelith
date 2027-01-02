@@ -22,8 +22,6 @@ import { commonMimeType, sendExtras, shareable } from "./android-map.js";
 
 const app = (): Context => new Context(application());
 
-let tokenSeq = 0;
-
 interface StagedFile {
   readonly token: string;
   readonly uri: Uri;
@@ -33,7 +31,7 @@ interface StagedFile {
 export const canShare: typeof Contract.canShare = payload => shareable(payload);
 
 async function stageInput(item: Source | File): Promise<StagedFile> {
-  const token = `s-${Date.now()}-${++tokenSeq}`;
+  const token = `s-${crypto.randomUUID()}`;
   const source = item instanceof Blob ? undefined : item;
   const name = item.name || "shared";
   const mimeType = (source !== undefined ? source.mimeType : (item as File).type) || "application/octet-stream";

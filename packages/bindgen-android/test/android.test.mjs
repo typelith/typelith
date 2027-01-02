@@ -143,3 +143,30 @@ test("two Workers get their own callbacks, and one that was terminated gets no m
     app.cleanup();
   }
 });
+
+test("a listener of a Worker that has ended does nothing when the system calls it", { skip }, async t => {
+  const id = "dev.typelith.e2eended", KIND = "/data/local/tmp/lith-listener";
+  const app = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/ended-main.ts"), appId: id, name: "E2EEnded", mode: "release", ffi: true,
+    extraFiles: { "ended-worker.ts": readFileSync(join(PKG, "test/android/ended-worker.ts"), "utf8") } });
+  try {
+    for (const [kind, call] of [
+      ["lifecycle", () => shell("input", "keyevent", "KEYCODE_HOME")],
+      ["sensor", () => {}], // it goes on sending
+      ["battery", () => { for (const level of ["31", "32"]) shell("dumpsys", "battery", "set", "level", level); }],
+    ]) await t.test(kind, () => {
+      adb("logcat", "-b", "crash", "-c");
+      installAndStart(app.apk, id, { before: () => shell(`echo ${kind} > ${KIND}; chmod 644 ${KIND}`) });
+      waitLog(ls => ls.includes("ended " + kind) || undefined, "ended " + kind);
+      const pid = appPid(id);
+      call();
+      spawnSync("sleep", ["3"]);
+      assert.doesNotMatch(adb("logcat", "-d", "-b", "crash").stdout, new RegExp(id));
+      assert.ok(pid !== "" && appPid(id) === pid, "the application still runs");
+    });
+  } finally {
+    shell("dumpsys", "battery", "reset");
+    shell("rm", "-f", KIND);
+    stopApp(id);
+    app.cleanup();
+  }
+});

@@ -72,7 +72,7 @@ public class LapisActivity extends Activity {
                 launch.start(code);
             } catch (Throwable t) {
                 final LapisHost.ActivityResultCallback cb = activityResults.remove(code);
-                if (cb != null) LapisOwner.notify(() -> cb.onResult(Activity.RESULT_CANCELED, null, t.toString()));
+                if (cb != null) LapisOwner.notify(cb, c -> c.onResult(Activity.RESULT_CANCELED, null, t.toString()));
             }
         });
     }
@@ -110,7 +110,7 @@ public class LapisActivity extends Activity {
                 final int[] denied = new int[next.permissions.length];
                 for (int i = 0; i < denied.length; i++) denied[i] = PackageManager.PERMISSION_DENIED;
                 final LapisHost.PermissionResultCallback cb = next.callback;
-                LapisOwner.notify(() -> cb.onResult(next.permissions, denied));
+                LapisOwner.notify(cb, c -> c.onResult(next.permissions, denied));
             }
         }
     }
@@ -223,7 +223,7 @@ public class LapisActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         final LapisHost.ActivityResultCallback cb = activityResults.remove(requestCode);
         if (cb != null) {
-            LapisOwner.notify(() -> cb.onResult(resultCode, data, null));
+            LapisOwner.notify(cb, c -> c.onResult(resultCode, data, null));
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
@@ -243,7 +243,7 @@ public class LapisActivity extends Activity {
             final int[] results = grantResults != null ? grantResults : new int[0];
             LapisHost.recordPermissionsAsked(names);
             final LapisHost.PermissionResultCallback cb = finished.callback;
-            LapisOwner.notify(() -> cb.onResult(names, results));
+            LapisOwner.notify(cb, c -> c.onResult(names, results));
             runOnUiThread(LapisActivity::drainPermissionQueue);
             return;
         }
@@ -284,7 +284,7 @@ public class LapisActivity extends Activity {
         if (isFinishing()) {
             for (Map.Entry<Integer, LapisHost.ActivityResultCallback> e : activityResults.entrySet()) {
                 final LapisHost.ActivityResultCallback cb = activityResults.remove(e.getKey());
-                if (cb != null) LapisOwner.notify(() -> cb.onResult(Activity.RESULT_CANCELED, null, null));
+                if (cb != null) LapisOwner.notify(cb, c -> c.onResult(Activity.RESULT_CANCELED, null, null));
             }
             List<PermissionRequest> cancelled = new ArrayList<>();
             synchronized (PERMISSION_LOCK) {
@@ -296,7 +296,7 @@ public class LapisActivity extends Activity {
             }
             for (PermissionRequest req : cancelled) {
                 final LapisHost.PermissionResultCallback cb = req.callback;
-                LapisOwner.notify(() -> cb.onResult(new String[0], new int[0]));
+                LapisOwner.notify(cb, c -> c.onResult(new String[0], new int[0]));
             }
         }
         if (isFinishing()) LapisNative.nativeLifecycle(LapisNative.DESTROYED);
@@ -374,7 +374,7 @@ public class LapisActivity extends Activity {
                             if (inText && table[i + 3] == 0) break;
                             final int hitId = table[i];
                             final ShortcutListener l = group.listener;
-                            if (l != null && !LapisOwner.notify(() -> l.onShortcut(hitId))) {
+                            if (l != null && !LapisOwner.notify(l, x -> x.onShortcut(hitId))) {
                                 it.remove();
                                 break;
                             }
@@ -394,7 +394,7 @@ public class LapisActivity extends Activity {
         java.util.Iterator<Map.Entry<Integer, ShortcutGroup>> it = shortcutGroups.entrySet().iterator();
         while (it.hasNext()) {
             final ShortcutProvider p = it.next().getValue().provider;
-            if (p != null && !LapisOwner.notify(() -> p.onProvideKeyboardShortcuts(data))) it.remove();
+            if (p != null && !LapisOwner.notify(p, x -> x.onProvideKeyboardShortcuts(data))) it.remove();
         }
     }
 

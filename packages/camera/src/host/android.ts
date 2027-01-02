@@ -4,7 +4,7 @@
 import { jni } from "lith:ffi";
 import type * as Contract from "../contract.d.ts";
 import { PlatformError, type OwnedSource, type PlatformErrorCode } from "@lapisui/capability-types";
-import { activity, application, ensurePermissions, hasPermission, permissionAsked, requestPermissions, systemService } from "@typelith/bindgen-android/context";
+import { activity, androidApp, application, ensurePermissions, hasPermission, isLapisActivity, lapisActivityResumed, permissionAsked, requestPermissions, systemService } from "@typelith/bindgen-android/context";
 import { javaError } from "@typelith/bindgen-android/errors";
 import {
   Activity, Application, Application_ActivityLifecycleCallbacks, ArrayList, CameraCaptureSession,
@@ -64,19 +64,6 @@ function largest(cc: CameraCharacteristics, format: number, limit: number): Dim 
 }
 
 // ---- Activity lifecycle watcher shared across active camera sessions ----
-const LapisActivityClass = jni.find("lith.lapis.LapisActivity");
-const lapisActivityResumed = LapisActivityClass.field("resumed", "boolean");
-const classIsInstance = jni.find("java.lang.Class").method("isInstance", { arguments: ["java.lang.Object?"], return: "boolean" });
-
-function isLapisActivity(obj: jni.JavaObject | null): boolean {
-  if (obj === null) return false;
-  using cls = LapisActivityClass.toObject();
-  return classIsInstance(cls, obj);
-}
-
-let appInstance: Application | undefined;
-const androidApp = (): Application => appInstance ??= new Application(application().as("android.app.Application"));
-
 let nextSessionId = 1;
 const activeSessions = new Set<AndroidCameraSession>();
 let lifecycleCb: jni.Implementation<"android.app.Application$ActivityLifecycleCallbacks"> | null = null;
@@ -105,14 +92,14 @@ function registerSession(session: AndroidCameraSession): void {
         }
       },
     }, 0).ref();
-    androidApp().registerActivityLifecycleCallbacks(lifecycleCb);
+    new Application(androidApp()).registerActivityLifecycleCallbacks(lifecycleCb);
   }
 }
 
 function unregisterSession(session: AndroidCameraSession): void {
   activeSessions.delete(session);
   if (activeSessions.size === 0 && lifecycleCb !== null) {
-    try { androidApp().unregisterActivityLifecycleCallbacks(lifecycleCb); } catch {}
+    try { new Application(androidApp()).unregisterActivityLifecycleCallbacks(lifecycleCb); } catch {}
     const cb = lifecycleCb;
     lifecycleCb = null;
     queueMicrotask(() => cb.close());
@@ -552,7 +539,7 @@ export const open: typeof Contract.open = async (options = {}) => {
   {
     using rawAct = activity();
     if (rawAct !== null && !new Activity(rawAct).isFinishing()) {
-      resumedNow = isLapisActivity(rawAct) ? lapisActivityResumed.get(rawAct.as("lith.lapis.LapisActivity")) : true;
+      resumedNow = lapisActivityResumed(rawAct);
     }
   }
   session.setResumed(resumedNow);

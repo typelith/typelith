@@ -1,6 +1,7 @@
 package lith.lapis;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
  * Ownership tokens and listener liveness checks shared by firmware classes.
@@ -23,9 +24,8 @@ final class LapisOwner<T> {
     }
 
     /**
-     * False once a {@code lith:ffi} callback's program or Worker has ended or closed it: every proxy call
-     * (including {@link Object#hashCode()}) goes through {@code lith.ffi.Callback.invoke}, which throws
-     * {@link IllegalStateException} after the callback is removed from the native registry.
+     * False once the program or Worker of a {@code lith:ffi} callback has ended or closed it. Its own methods then do nothing when they
+     * are {@code void}, so this asks for one without a function of the program: that throws {@link IllegalStateException}.
      */
     static boolean isAlive(Object listener) {
         try {
@@ -36,16 +36,10 @@ final class LapisOwner<T> {
         }
     }
 
-    /**
-     * Runs {@code call} against a listener proxy, returning {@code false} if its program or Worker has ended
-     * or closed it (signalled by {@link IllegalStateException} from {@code lith.ffi.Callback.invoke}).
-     */
-    static boolean notify(Runnable call) {
-        try {
-            call.run();
-            return true;
-        } catch (IllegalStateException e) {
-            return false;
-        }
+    /** Calls a listener; false when nobody listens any more. */
+    static <T> boolean notify(T listener, Consumer<T> call) {
+        if (!isAlive(listener)) return false;
+        call.accept(listener);
+        return true;
     }
 }

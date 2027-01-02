@@ -142,15 +142,6 @@ export class Application_ActivityLifecycleCallbacks extends jni.JavaObject<"andr
   }
 }
 
-const $Context = jni.find("android.content.Context");
-const $Context_getCacheDir = $Context.method("getCacheDir", { arguments: [], return: "java.io.File?" });
-/** `android.content.Context` */
-export class Context extends jni.JavaObject<"android.content.Context" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.content.Context">) { super(object); }
-  static $of(object: jni.Instance<"android.content.Context"> | null): Context | null { return object && new Context(object); }
-  getCacheDir(): File | null { return File.$of($Context_getCacheDir(this)); }
-}
-
 const $ImageFormat = jni.find("android.graphics.ImageFormat");
 /** `android.graphics.ImageFormat` */
 export class ImageFormat extends jni.JavaObject<"android.graphics.ImageFormat" | "java.lang.Object"> {
@@ -298,17 +289,6 @@ export class Build_VERSION extends jni.JavaObject<"android.os.Build$VERSION" | "
   constructor(object: jni.Instance<"android.os.Build$VERSION">) { super(object); }
   static $of(object: jni.Instance<"android.os.Build$VERSION"> | null): Build_VERSION | null { return object && new Build_VERSION(object); }
   static get SDK_INT(): number { return $Build_VERSION_$s_SDK_INT.get(); }
-}
-
-const $File = jni.find("java.io.File");
-const $File_getPath = $File.method("getPath", { arguments: [], return: "java.lang.String" });
-const $File_$s_createTempFile = $File.staticMethod("createTempFile", { arguments: ["java.lang.String", "java.lang.String?", "java.io.File?"], return: "java.io.File" });
-/** `java.io.File` */
-export class File extends jni.JavaObject<"java.io.File" | "java.lang.Object" | "java.io.Serializable" | "java.lang.Comparable"> {
-  constructor(object: jni.Instance<"java.io.File">) { super(object); }
-  static $of(object: jni.Instance<"java.io.File"> | null): File | null { return object && new File(object); }
-  getPath(): string { return $File_getPath(this); }
-  static createTempFile(p0: string, p1: string | null, p2: jni.JavaObject<"java.io.File"> | null): File { return new File($File_$s_createTempFile(p0, p1, p2)); }
 }
 
 const $HashMap = jni.find("java.util.HashMap");

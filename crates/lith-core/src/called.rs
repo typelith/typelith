@@ -111,6 +111,11 @@ impl<V, A> Caller<V, A> {
     pub(crate) fn is_of(&self, program: &Arc<Program<V, A>>) -> bool {
         Arc::ptr_eq(&self.program, program)
     }
+    /// The program does not take calls of these functions any more: the callers that wait hear that there is no answer.
+    pub(crate) fn forget(&self, id: u64) {
+        let calls: Vec<_> = self.program.waiting.lock().calls.extract_if(|_, call| call.id == id).collect();
+        drop(calls); // outside the lock: what it holds may have objects to release
+    }
     /// Nobody can call the functions any more.
     pub(crate) fn collected(&self, id: u64) {
         self.program.post(Call { id, method: -1, values: Vec::new(), answer: None });
@@ -163,6 +168,9 @@ impl<T> Registry<T> {
     }
     pub(crate) fn remove(&self, id: u64) -> Option<Arc<T>> {
         self.0.lock().1.as_mut().and_then(|all| all.remove(&id))
+    }
+    pub(crate) fn numbers(&self, of: impl Fn(&T) -> bool) -> Vec<u64> {
+        self.0.lock().1.iter().flatten().filter(|(_, e)| of(e)).map(|(id, _)| *id).collect()
     }
     pub(crate) fn remove_all(&self, gone: impl Fn(&T) -> bool) {
         let gone: Vec<_> = self.0.lock().1.iter_mut().flat_map(|all| all.extract_if(|_, e| gone(e))).collect();

@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { statusOf } from "../src/host/network/android-map.ts";
@@ -79,6 +80,24 @@ for (const mode of ["dev", "release"]) {
     }
   });
 }
+
+test("the screen may turn off again when the Worker that kept it on has ended", { skip }, async () => {
+  const id = "dev.typelith.e2ewake", SEEN = "/data/local/tmp/lith-wake-seen";
+  const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/wake-main.ts"), appId: id, name: "E2EWake", mode: "release",
+    extraFiles: { "wake-worker.ts": readFileSync(join(PKG, "test/android/wake-worker.ts"), "utf8") } });
+  try {
+    installAndStart(built.apk, id, { before: () => shell("rm", "-f", SEEN) });
+    waitLog(ls => ls.includes("held") || undefined, "held");
+    until(() => keepsScreenOn() || undefined, "the window manager holds the screen on for the application");
+    shell("touch", SEEN);
+    waitLog(ls => ls.includes("ended") || undefined, "ended");
+    until(() => !keepsScreenOn() || undefined, "the screen may turn off again");
+  } finally {
+    shell("rm", "-f", SEEN);
+    stopApp(id);
+    built.cleanup();
+  }
+});
 
 /** Ground truth: ConnectivityService's default network, from `dumpsys connectivity`: null (none) or its capability names. */
 function platformNetwork() {

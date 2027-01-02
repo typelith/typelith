@@ -91,7 +91,7 @@ public final class LapisIntents {
             if (session == null) return false;
             id = nextRedirectId++;
         }
-        LapisOwner.notify(() -> session.value.listener.onIntent(id, intent));
+        LapisOwner.notify(session.value.listener, l -> l.onIntent(id, intent));
         return true;
     }
 
@@ -102,7 +102,7 @@ public final class LapisIntents {
             if (launchListeners.isEmpty()) return;
             snap = new ArrayList<>(launchListeners.values());
         }
-        for (LaunchListener l : snap) LapisOwner.notify(l::onLaunch);
+        for (LaunchListener l : snap) LapisOwner.notify(l, LaunchListener::onLaunch);
     }
 
     /** Removes and returns the oldest queued launch Intent, or null when the queue is empty. */

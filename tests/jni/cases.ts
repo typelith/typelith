@@ -106,6 +106,19 @@ async function functions(): Promise<void> {
   console.log("before and after close:", attempt(view.as("org.example.words.Cases$Work")));
   closing.close();
   console.log("before and after close:", attempt(view.as("org.example.words.Cases$Work")));
+  // where a late caller gets an answer, one that comes after the end does too
+  const answered = Work.implement({ run: { arguments: ["int"], return: "int", otherwise: 7, call: n => n } }), held = new jni.JavaObject(jni.box("java.lang.Object[]", [answered]).as("java.lang.Object[]")[0]!);
+  const Runnable = jni.find("java.lang.Runnable"), runnable = Runnable.implement({ run: { arguments: [], return: "void", call() {} } }), alsoHeld = new jni.JavaObject(jni.box("java.lang.Object[]", [runnable]).as("java.lang.Object[]")[0]!);
+  answered.close();
+  runnable.close();
+  console.log("after close, with otherwise:", attempt(held.as("org.example.words.Cases$Work")));
+  Runnable.method("run", { arguments: [], return: "void" })(alsoHeld.as("java.lang.Runnable"));
+  console.log("after close, without a result: nothing");
+  // a method without a function still tells that nobody listens any more: LapisOwner.java asks for this one
+  console.log("after close, hashCode:", failure(() => jni.find("java.lang.Object").method("hashCode", { arguments: [], return: "int" })(alsoHeld)));
+  const ended = jni.find("org.example.words.Cases$Derived").implement({}), base = ended.as("org.example.words.Cases$Base");
+  ended.close();
+  console.log("after close, a default method:", jni.find("org.example.words.Cases$Base").method("greet", { arguments: ["java.lang.String", "int"], return: "java.lang.String" })(base, "hi", 2));
 
   // an error of the program comes out of Java as it went in, and as the cause of an exception of Java
   const error = new SyntaxError("mine"), elsewhere = Cases.staticMethod("elsewhere", { arguments: ["org.example.words.Cases$Work", "int"], return: "int", thread: "pool" });

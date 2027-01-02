@@ -2,32 +2,14 @@
 // openPcmStream is NOT_IMPLEMENTED because the optional real-time AAudio audio-rt SPSC micro-shard is not linked.
 import type * as Contract from "../../contract.d.ts";
 import { ownBytes, PlatformError, type Bytes, type OwnedSource } from "@lapisui/capability-types";
-import { application, ensurePermissions, hasPermission, permissionAsked, requestPermissions } from "@typelith/bindgen-android/context";
-import { readdirSync, readStream, statSync, unlinkSync } from "lith:fs";
+import { ensurePermissions, hasPermission, permissionAsked, requestPermissions, temporaryFile } from "@typelith/bindgen-android/context";
+import { readStream, statSync, unlinkSync } from "lith:fs";
 import {
-  Context, MediaRecorder, MediaRecorder_AudioEncoder, MediaRecorder_AudioSource, MediaRecorder_OutputFormat,
+  MediaRecorder, MediaRecorder_AudioEncoder, MediaRecorder_AudioSource, MediaRecorder_OutputFormat,
 } from "../../gen/android-record.gen.js";
 
 const RECORD_AUDIO = "android.permission.RECORD_AUDIO";
 const CHUNK_SIZE = 32768;
-
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
-let nextRecId = 1;
-let sweptRecordings = false;
-
-/** A finished recording belongs to the Source the application got; no Source outlives the process, so an earlier run's go now. */
-function sweepRecordings(dirPath: string): void {
-  if (sweptRecordings) return;
-  sweptRecordings = true;
-  try {
-    for (const name of readdirSync(dirPath)) {
-      if (name.startsWith("lith-rec-")) {
-        try { unlinkSync(`${dirPath}/${name}`); } catch {}
-      }
-    }
-  } catch {}
-}
 
 class RecordingSource implements OwnedSource {
   readonly name: string;
@@ -169,11 +151,7 @@ export const record: typeof Contract.record = async (options) => {
   }
   await ensurePermissions([RECORD_AUDIO], "record audio");
   const spec = formatSpec(mimeType);
-  using dir = app().getCacheDir();
-  if (dir === null) throw new PlatformError("HARDWARE_UNAVAILABLE", "missing cache directory");
-  const dirPath = dir.getPath();
-  sweepRecordings(dirPath);
-  const outPath = `${dirPath}/lith-rec-${nextRecId++}${spec.ext}`;
+  const outPath = temporaryFile("lith-rec-", spec.ext);
   const mr = MediaRecorder.create();
   try {
     mr.setAudioSource(MediaRecorder_AudioSource.MIC);

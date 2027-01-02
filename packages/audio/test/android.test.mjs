@@ -143,3 +143,36 @@ test("main program and Worker share one process-wide audio focus and MediaSessio
     built.cleanup();
   }
 });
+
+test("a recording of the program stays when a Worker makes its first one, and what an earlier process left goes", { skip }, async () => {
+  const id = "dev.typelith.e2eaudio.recordings", cache = `/data/user/0/${id}/cache`;
+  const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/recordings-main.ts"), appId: id, name: "E2ERecordings", mode: "release",
+    extraFiles: { "recordings-worker.ts": readFileSync(join(PKG, "test/android/recordings-worker.ts"), "utf8") } });
+  try {
+    installAndStart(built.apk, id, { grant: ["android.permission.RECORD_AUDIO"], before: () => {
+      const left = `${cache}/lith-rec-left.m4a`;
+      const made = adb("shell", `su 0 sh -c 'echo left > ${left} && chcon $(stat -c %C ${cache}) ${left}'`);
+      assert.equal(made.status, 0, made.stderr);
+    } });
+    const { size, read } = JSON.parse(waitLog(afterPrefix("kept "), "kept"));
+    assert.ok(size > 0 && read === size, `the whole recording is read, got ${read} of ${size}`);
+    const files = shell(`su 0 ls ${cache}`).split(/\s+/).filter(f => f.startsWith("lith-rec-"));
+    assert.equal(files.length, 2, "one of the program and one of the Worker: " + files.join(" "));
+    assert.ok(!files.includes("lith-rec-left.m4a"));
+  } finally {
+    stopApp(id);
+    built.cleanup();
+  }
+});
+
+test("a player that lost the focus for a moment keeps playing when it is started again", { skip }, async () => {
+  const id = "dev.typelith.e2eaudio.focus";
+  const built = await buildApk({ pkgDir: PKG, mainTs: join(PKG, "test/android/focus-main.ts"), appId: id, name: "E2EFocus", mode: "release", ffi: true });
+  try {
+    installAndStart(built.apk, id);
+    assert.deepEqual(JSON.parse(waitLog(afterPrefix("states "), "states")), ["playing", "paused", "playing"]);
+  } finally {
+    stopApp(id);
+    built.cleanup();
+  }
+});

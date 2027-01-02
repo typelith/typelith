@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import "../../host-node/src/ts-loader.mjs";
 import { jni } from "../test-support/jni-shim.mjs";
 import { PlatformError } from "@typelith/bindgen-runtime/transport";
@@ -258,6 +258,7 @@ const FIRMWARE_FAKES = {
       public static final int MODE_PRIVATE = 0;
       public final SharedPreferences prefs = new SharedPreferences();
       public SharedPreferences getSharedPreferences(String n, int m) { return prefs; }
+      public java.io.File getCacheDir() { return new java.io.File(System.getProperty("cache")); }
     }`,
   "android/content/pm/ActivityInfo": "public class ActivityInfo { public android.os.Bundle metaData; }",
   "android/content/pm/PackageManager": `public class PackageManager {
@@ -337,6 +338,38 @@ const FIRMWARE_FAKES = {
   "lith/lapis/LapisIntents": "public class LapisIntents { public static void enqueue(android.content.Intent i) {} public static void onNewIntent(android.content.Intent i) {} }",
   "lith/lapis/LapisWindow": "public class LapisWindow { public static void apply(android.app.Activity a) {} }",
 };
+
+/** The firmware's Activity and what it uses, with `main` on a plain JVM. Returns the directory of the classes. */
+function compileFirmware(dir, main) {
+  const sources = Object.entries({ ...FIRMWARE_FAKES, ...main }).map(([name, body]) => {
+    const file = join(dir, name + ".java");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `package ${dirname(name).replaceAll("/", ".")};\n${body}\n`);
+    return file;
+  });
+  const firmware = ["LapisOwner", "LapisHost", "LapisActivity"].map(name => resolve(import.meta.dirname, `../../../crates/lapis-host/android/lith/lapis/${name}.java`));
+  const built = spawnSync(javac, ["-d", join(dir, "out"), ...sources, ...firmware], { encoding: "utf8" });
+  assert.equal(built.status, 0, built.stderr);
+  return join(dir, "out");
+}
+
+test("LapisHost makes temporary files and deletes those of earlier processes once", { skip: noJdk }, t => {
+  const dir = mkdtempSync(join(tmpdir(), "lith-temporary-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cache = join(dir, "cache");
+  mkdirSync(cache);
+  for (const name of ["made-left.tmp", "b-other.tmp"]) writeFileSync(join(cache, name), "");
+  const classes = compileFirmware(dir, { "lith/lapis/TemporaryMain": `public class TemporaryMain {
+      public static void main(String[] args) throws Exception {
+        for (int i = 0; i < 3; i++) System.out.println(LapisHost.temporaryFile("made-", ".tmp"));
+      }
+    }` });
+  const run = spawnSync(javac.replace(/javac$/, "java"), ["-Dcache=" + cache, "-cp", classes, "lith.lapis.TemporaryMain"], { encoding: "utf8", timeout: 20_000 });
+  assert.equal(run.status, 0, run.stderr);
+  const made = run.stdout.trim().split("\n").map(file => basename(file));
+  assert.equal(new Set(made).size, 3);
+  assert.deepEqual(readdirSync(cache).sort(), [...made, "b-other.tmp"].sort());
+});
 
 test("LapisActivity serializes runtime permission requests process-wide and skips or survives terminated Workers", { skip: noJdk }, t => {
   const dir = mkdtempSync(join(tmpdir(), "lith-perms-java-"));
@@ -433,20 +466,8 @@ test("LapisActivity serializes runtime permission requests process-wide and skip
         }
       }`,
   };
-  const sources = Object.entries({ ...FIRMWARE_FAKES, ...main }).map(([name, body]) => {
-    const file = join(dir, name + ".java");
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, `package ${dirname(name).replaceAll("/", ".")};\n${body}\n`);
-    return file;
-  });
-  const firmware = [
-    resolve(import.meta.dirname, "../../../crates/lapis-host/android/lith/lapis/LapisOwner.java"),
-    resolve(import.meta.dirname, "../../../crates/lapis-host/android/lith/lapis/LapisHost.java"),
-    resolve(import.meta.dirname, "../../../crates/lapis-host/android/lith/lapis/LapisActivity.java"),
-  ];
-  const built = spawnSync(javac, ["-d", join(dir, "out"), ...sources, ...firmware], { encoding: "utf8" });
-  assert.equal(built.status, 0, built.stderr);
-  const run = spawnSync(javac.replace(/javac$/, "java"), ["-cp", join(dir, "out"), "lith.lapis.PermsMain"], { encoding: "utf8", timeout: 20_000 });
+  const classes = compileFirmware(dir, main);
+  const run = spawnSync(javac.replace(/javac$/, "java"), ["-cp", classes, "lith.lapis.PermsMain"], { encoding: "utf8", timeout: 20_000 });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.equal(run.stdout.trim(), "OK");
 });

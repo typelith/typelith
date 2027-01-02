@@ -184,3 +184,24 @@ test("files that were not handed over are deleted, and a mail draft does not sta
   await assert.rejects(full.host.share({ files: [file()] }), /disk full/);
   assert.deepEqual([full.fixture.calls, cancelled], [["stage", "revoke"], 1]);
 });
+
+test("the program and a Worker that share in one millisecond stage their files apart", async t => {
+  t.mock.method(Date, "now", () => 1);
+  const tokens = [];
+  for (const isolate of ["program", "worker"]) {
+    const { host, fixture } = await androidHost(new URL("../src/host/android.ts?isolate=" + isolate, import.meta.url), `
+      ${stubContext}
+      export const tokens = [];
+      export const FileOutputStream = { create: () => ({ write() {}, close_() {}, close() {}, [Symbol.dispose]() {} }) };
+      export const LapisFileProvider = {
+        expireShared() {}, revoke() {}, uriForStage: () => ({ close() {} }),
+        prepareStage(_context, token) { tokens.push(token); return { getName: () => "a.txt", close() {}, [Symbol.dispose]() {} }; },
+      };
+      export const ClipData = {}, ClipData_Item = {}, Intent = {}, Uri = {};
+    `);
+    await host.prepare({ files: [new File(["x"], "a.txt")] });
+    tokens.push(...fixture.tokens);
+  }
+  assert.equal(new Set(tokens).size, 2, tokens.join(" "));
+  for (const token of tokens) assert.match(token, /^s-/, "LapisFileProvider deletes such files after a day");
+});

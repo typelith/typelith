@@ -58,21 +58,3 @@ export class MediaRecorder_AudioEncoder extends jni.JavaObject<"android.media.Me
   static readonly AMR_NB: number = 1;
   static readonly OPUS: number = 7;
 }
-
-const $Context = jni.find("android.content.Context");
-const $Context_getCacheDir = $Context.method("getCacheDir", { arguments: [], return: "java.io.File?" });
-/** `android.content.Context` */
-export class Context extends jni.JavaObject<"android.content.Context" | "java.lang.Object"> {
-  constructor(object: jni.Instance<"android.content.Context">) { super(object); }
-  static $of(object: jni.Instance<"android.content.Context"> | null): Context | null { return object && new Context(object); }
-  getCacheDir(): File | null { return File.$of($Context_getCacheDir(this)); }
-}
-
-const $File = jni.find("java.io.File");
-const $File_getPath = $File.method("getPath", { arguments: [], return: "java.lang.String" });
-/** `java.io.File` */
-export class File extends jni.JavaObject<"java.io.File" | "java.lang.Object" | "java.io.Serializable" | "java.lang.Comparable"> {
-  constructor(object: jni.Instance<"java.io.File">) { super(object); }
-  static $of(object: jni.Instance<"java.io.File"> | null): File | null { return object && new File(object); }
-  getPath(): string { return $File_getPath(this); }
-}

@@ -75,17 +75,20 @@ export const watch: typeof Contract.watch = opts => latest<Contract.PowerStatus>
   }
 }), opts?.signal);
 
-let activeWakeLocks = 0;
+/** What the window holds for a lease: it can see when the program or Worker of that has ended. */
+const Holder = jni.find("java.lang.Runnable");
 
 class AndroidWakeLock implements Contract.WakeLock {
   readonly released: Promise<"closed" | "revoked" | "lost">;
+  readonly #holder: jni.Implementation<"java.lang.Runnable">;
   readonly #resolve: (reason: "closed" | "revoked" | "lost") => void;
   readonly #signal: AbortSignal | undefined;
   readonly #onAbort: () => void;
   #closing: Promise<void> | undefined = undefined;
   #done = false;
 
-  constructor(signal?: AbortSignal) {
+  constructor(holder: jni.Implementation<"java.lang.Runnable">, signal?: AbortSignal) {
+    this.#holder = holder;
     const { promise, resolve } = Promise.withResolvers<"closed" | "revoked" | "lost">();
     this.released = promise;
     this.#resolve = resolve;
@@ -100,9 +103,8 @@ class AndroidWakeLock implements Contract.WakeLock {
     if (this.#done) return;
     this.#done = true;
     this.#signal?.removeEventListener("abort", this.#onAbort);
-    if (activeWakeLocks > 0 && --activeWakeLocks === 0) {
-      LapisWindow.keepScreenOn(false);
-    }
+    LapisWindow.keepScreenOn(this.#holder, false);
+    this.#holder.close();
     this.#resolve("closed");
   }
 
@@ -113,10 +115,11 @@ export const keepAwake: typeof Contract.keepAwake = opts => {
   opts?.signal?.throwIfAborted();
   return javaCallAsync(async () => {
     application();
-    if (activeWakeLocks === 0 && !LapisWindow.keepScreenOn(true)) {
+    const holder = Holder.implement({});
+    if (!LapisWindow.keepScreenOn(holder, true)) {
+      holder.close();
       throw new PlatformError("INTERNAL", "Android did not apply keepAwake");
     }
-    activeWakeLocks++;
-    return new AndroidWakeLock(opts?.signal);
+    return new AndroidWakeLock(holder, opts?.signal);
   });
 };

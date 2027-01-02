@@ -41,6 +41,10 @@ no such method: java.lang.NoSuchMethodError: org.example.words.Cases$Work.walk()
 an exception of Java: java.io.IOException: no disk
 before and after close: result 1
 before and after close: java.lang.IllegalStateException: The program has closed this object, or has ended
+after close, with otherwise: result 7
+after close, without a result: nothing
+after close, hashCode: java.lang.IllegalStateException: The program has closed this object, or has ended
+after close, a default method: hix2
 calls inside calls: result 45
 the same error: true
 the same JavaException: true true

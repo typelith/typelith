@@ -42,9 +42,12 @@ struct Handled {
 struct Other {
     member: Member,
     is_abstract: bool,
+    /// It is a method of `java.lang.Object`, and no default of an interface.
+    of_object: bool,
 }
 struct Functions {
-    caller: Caller<Value, Answer>,
+    /// None: the program has closed the object, or has ended.
+    caller: Mutex<Option<Arc<Caller<Value, Answer>>>>,
     methods: Vec<Handled>,
     /// The object extends a class: the functions get it.
     extends: bool,
@@ -58,13 +61,20 @@ enum Entry {
 }
 static REGISTRY: Registry<Entry> = Registry::new();
 
-/// The functions of `object` are not called any more; Java gets an exception instead.
+/// The functions of `object` are not called any more. What its methods answer without them stays until Java has collected the object: the
+/// system goes on calling a listener, and an exception on its thread would end the application.
 pub fn forget(object: u64) {
-    REGISTRY.remove(object);
+    if let Some(Entry::Functions(f)) = REGISTRY.get(object).as_deref() {
+        let caller = f.caller.lock().take();
+        if let Some(caller) = caller {
+            caller.forget(object);
+        }
+    }
 }
 /// The program has ended.
 pub fn forget_all(program: &Arc<Program>) {
-    REGISTRY.remove_all(|e| matches!(e, Entry::Functions(f) if f.caller.is_of(program)));
+    let of = |e: &Entry| matches!(e, Entry::Functions(f) if f.caller.lock().as_ref().is_some_and(|c| c.is_of(program)));
+    REGISTRY.numbers(of).into_iter().for_each(forget);
 }
 
 // ---- Making objects
@@ -125,8 +135,8 @@ pub fn handler(program: Arc<Program>, class: &Class, functions: Vec<Function>, e
         methods.push(Handled { member, patience: f.patience, otherwise: f.otherwise });
     }
     let env = env()?;
-    let id = REGISTRY.add(Entry::Functions(Functions { caller: Caller::new(program), methods, extends, others: Mutex::default() }));
-    new_handler(env, id).map(|object| (id, object)).inspect_err(|_| forget(id))
+    let id = REGISTRY.add(Entry::Functions(Functions { caller: Mutex::new(Some(Arc::new(Caller::new(program)))), methods, extends, others: Mutex::default() }));
+    new_handler(env, id).map(|object| (id, object)).inspect_err(|_| drop(REGISTRY.remove(id)))
 }
 /// The object that implements the interface with a handler.
 pub fn implement(class: &Class, handler: &Reference) -> Result<Reference> {
@@ -169,7 +179,7 @@ pub fn on_main(job: impl FnOnce() + Send + 'static) -> Result<()> {
             let id = REGISTRY.add(Entry::Job(Mutex::new(Some(Box::new(job)))));
             let posted = new_handler(env, id).and_then(|r| result(env, env.call(b'Z', queue, post, &[jvalue { l: r.raw() }])));
             if posted.as_ref().map_or(true, |p| !p.z) {
-                forget(id);
+                REGISTRY.remove(id);
             }
             posted.map(drop)
         }
@@ -180,7 +190,9 @@ pub fn on_main(job: impl FnOnce() + Send + 'static) -> Result<()> {
 
 extern "system" fn collected(_: *mut JNIEnv, _: jclass, id: i64) {
     if let Some(Entry::Functions(f)) = REGISTRY.remove(id as u64).as_deref() {
-        f.caller.collected(id as u64);
+        if let Some(caller) = f.caller.lock().as_ref() {
+            caller.collected(id as u64);
+        }
     }
 }
 
@@ -190,9 +202,9 @@ extern "system" fn call(env: *mut JNIEnv, _: jclass, id: i64, method: jobject, i
     let env = unsafe { Env::from_raw(env) };
     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         match REGISTRY.get(id as u64).as_deref() {
-            None => Err(Fail::Missing("The program has closed this object, or has ended".into())),
+            None => Err(gone()),
             Some(Entry::Job(job)) => {
-                forget(id as u64);
+                REGISTRY.remove(id as u64);
                 if let Some(job) = job.lock().take() {
                     job();
                 }
@@ -214,6 +226,9 @@ extern "system" fn call(env: *mut JNIEnv, _: jclass, id: i64, method: jobject, i
     }
     std::ptr::null_mut()
 }
+fn gone() -> Fail {
+    Fail::Missing("The program has closed this object, or has ended".into())
+}
 /// Throws a `java.lang.IllegalStateException`.
 fn throw_state(env: Env, text: &str) {
     let text = env.new_string(&text.encode_utf16().collect::<Vec<_>>());
@@ -234,6 +249,12 @@ fn throw_state(env: Env, text: &str) {
     }
 }
 
+impl Handled {
+    /// What a caller gets when the program does not answer. None: an exception.
+    fn unanswered(&self) -> Option<Value> {
+        self.otherwise.clone().or_else(|| self.member.result.is_void().then_some(Value::Null))
+    }
+}
 impl Functions {
     /// # Safety
     /// The arguments are those that Java gave the native: `args` has the values of the method, wrapped as for `InvocationHandler`, and
@@ -275,14 +296,16 @@ impl Functions {
 
     fn ask(&self, object: u64, index: u32, m: &Handled, values: Vec<Value>) -> Result<Value> {
         let label = &m.member.label;
-        match self.caller.ask(object, index, values, m.patience, false) {
+        let caller = self.caller.lock().clone();
+        match caller.map_or(Err(Silence::Ended), |c| c.ask(object, index, values, m.patience, false)) {
             Ok(answer) => answer.map_err(|t| t.thrown().map_or_else(|e| e, Fail::Java)),
             Err(Silence::Posted) => Ok(Value::Null),
             Err(Silence::Outside) => Err(Fail::Missing(format!("{label} was called on the thread of the program while it was not inside a call to Java"))),
-            Err(Silence::Unanswered | Silence::Ended) => Err(Fail::Missing(format!("The program gave no answer to {label}: it has ended"))),
+            Err(Silence::Unanswered) => Err(Fail::Missing(format!("The program gave no answer to {label}"))),
+            Err(Silence::Ended) => m.unanswered().ok_or_else(gone),
             Err(Silence::Late(busy)) => {
                 let ms = m.patience.unwrap_or_default().as_millis();
-                let fixed = m.otherwise.clone().or_else(|| m.member.result.is_void().then_some(Value::Null));
+                let fixed = m.unanswered();
                 let then = if m.otherwise.is_some() { "the caller gets the value of otherwise" } else if fixed.is_some() { "the caller goes on" } else { "the caller gets an exception" };
                 eprintln!("lith: jni: the program did not answer {label} within {ms} ms{busy}. Now {then}.");
                 fixed.ok_or_else(|| Fail::Missing(format!("The program did not answer {label} within {ms} ms")))
@@ -307,6 +330,10 @@ impl Functions {
         };
         if other.is_abstract {
             return Err(Fail::Missing(format!("The program has no function for {}", other.member.label)));
+        }
+        // hashCode is how LapisOwner.java finds out whether the program still listens. A default works without the program.
+        if other.of_object && self.caller.lock().is_none() {
+            return Err(gone());
         }
         let member = &other.member;
         // SAFETY: by the caller, `this` is the object and the arguments are those of the method.
@@ -346,6 +373,7 @@ unsafe fn reflected(env: Env, id: usize, method: jobject) -> Result<Other> {
             };
             let owner = get("getDeclaringClass", "()Ljava/lang/Class;")?;
             let owner = Class { object: Reference::new(env, owner)?, name: name_of(env, core, owner)?.into() };
+            let of_object = &*owner.name == "java.lang.Object";
             let name = String::from_utf16_lossy(&env.string_units(get("getName", "()Ljava/lang/String;")?));
             let parameters = get("getParameterTypes", "()[Ljava/lang/Class;")?;
             let mut desc = String::from("(");
@@ -355,7 +383,7 @@ unsafe fn reflected(env: Env, id: usize, method: jobject) -> Result<Other> {
             desc = desc + ")" + &descriptor(get("getReturnType", "()Ljava/lang/Class;")?)?;
             const ABSTRACT: i32 = 1024;
             let member = Member::from_id(env, owner, &name, &desc, Kind::Super, id)?;
-            Ok(Other { member, is_abstract: modifiers & ABSTRACT != 0 })
+            Ok(Other { member, is_abstract: modifiers & ABSTRACT != 0, of_object })
         }
     })
 }

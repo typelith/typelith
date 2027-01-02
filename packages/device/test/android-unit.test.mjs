@@ -42,11 +42,12 @@ test("only /network declares the permission to look at the network", () => {
 import { androidHost } from "../../bindgen-android/test-support/host.mjs";
 
 test("keepAwake() removes its AbortSignal listener when closed normally", async () => {
-  const { host } = await androidHost(new URL("../src/host/power/android.ts", import.meta.url), `
+  const { host, fixture: { holders } } = await androidHost(new URL("../src/host/power/android.ts", import.meta.url), `
     export class Context {}
     export const Intent = { ACTION_BATTERY_CHANGED: "ACTION_BATTERY_CHANGED" };
     export const IntentFilter = {};
-    export const LapisWindow = { keepScreenOn(more) { (globalThis.__e2eAwake ??= []).push(more); return true; } };
+    export const holders = [];
+    export const LapisWindow = { keepScreenOn(holder, on) { on ? holders.push(holder) : holders.splice(holders.indexOf(holder), 1); return true; } };
     export const PowerManager = {};
     export const application = () => ({});
     export const systemService = () => null;
@@ -61,17 +62,18 @@ test("keepAwake() removes its AbortSignal listener when closed normally", async 
 
   const wake = await host.keepAwake({ signal: ac.signal });
   assert.equal(added, 1);
+  assert.equal(holders.length, 1);
   await wake.close();
   await wake.close();
   assert.equal(await wake.released, "closed");
-  assert.deepEqual(globalThis.__e2eAwake, [true, false], "one flag per lease, given back once");
-  globalThis.__e2eAwake = [];
+  assert.equal(holders.length, 0, "given back");
   const w1 = await host.keepAwake();
   const w2 = await host.keepAwake();
+  const [first, second] = holders;
   await w1.close();
-  assert.deepEqual(globalThis.__e2eAwake, [true], "screen stays on while second lease is still active");
+  await w1.close();
+  assert.deepEqual([holders.length, holders[0] === second, first.closed, second.closed], [1, true, true, false], "screen stays on while second lease is still active");
   await w2.close();
-  assert.deepEqual(globalThis.__e2eAwake, [true, false], "screen released only after last active lease closes");
-  delete globalThis.__e2eAwake;
+  assert.equal(holders.length, 0, "screen released only after last active lease closes");
   assert.equal(removed, 1, `leaked AbortSignal listener on close(): added=${added}, removed=${removed}`);
 });

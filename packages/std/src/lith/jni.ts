@@ -596,7 +596,10 @@ export type Functions<A extends ArgumentTypes, R extends ResultTypes, O extends 
    * thread, and then only this ends it. With 0 the method must be `void`, and its caller goes on at once.
    */
   readonly timeout?: number;
-  /** The result for a caller that has waited as long as `timeout`. Without it that caller gets a `java.lang.IllegalStateException`, or for `void` goes on. A warning is printed. */
+  /**
+   * The result for a caller that has waited as long as `timeout`; a warning is printed then. Also for one that calls after `close`, or after
+   * the program or Worker has ended. Without it such callers get a `java.lang.IllegalStateException`, or for `void` go on.
+   */
   readonly otherwise?: K extends keyof R ? Answer<R[K]> : never;
 } } & { readonly [K in keyof R]: { readonly return: R[K] } };
 
@@ -682,7 +685,7 @@ export class Implementation<C extends string> extends JavaObject<C | "java.lang.
   /** The program keeps running to be called, until `unref` or `close`. Without this it ends when it has nothing else to do. */
   ref(): this { this.#registration.keep(true); return this; }
   unref(): this { this.#registration.keep(false); return this; }
-  /** Java gets a `java.lang.IllegalStateException` when it still calls the object. */
+  /** Java gets the value of `otherwise` when it still calls the object, nothing for `void`, else a `java.lang.IllegalStateException`. */
   override close(): void {
     this.#registration.end();
     super.close();
@@ -706,7 +709,7 @@ export class Extension<C extends string, P extends readonly string[]> implements
   /** As `ref` of an `Implementation`. */
   ref(): this { this.#registration.keep(true); return this; }
   unref(): this { this.#registration.keep(false); return this; }
-  /** The objects stay. Java gets a `java.lang.IllegalStateException` when it calls a method that has a function. */
+  /** The objects stay. Methods that have a function answer as those of a closed `Implementation`. */
   close(): void { this.#registration.end(); }
   [Symbol.dispose](): void { this.close(); }
 }

@@ -4,7 +4,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentSender;
 import android.content.SharedPreferences;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,7 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Foreground Activity hooks exposed to {@code @lapisui/*} capability packages via {@code lith bindgen android}:
  * Activity-result launching ({@link #launchIntentForResult}), runtime-permission requests
- * ({@link #requestRuntimePermissions}), and Activity resume hooks.
+ * ({@link #requestRuntimePermissions}), and Activity resume hooks; and what the program and its Workers share: locks, slots and
+ * temporary files.
  */
 public final class LapisHost {
     private LapisHost() {}
@@ -134,6 +138,19 @@ public final class LapisHost {
         }
     }
 
+    private static final HashSet<String> swept = new HashSet<>();
+
+    /**
+     * A new file in the cache directory. No such file is of use after its process, so the first call of a process for {@code prefix}
+     * deletes those of earlier ones; here, because a Worker cannot know what the program and other Workers have made already.
+     */
+    public static synchronized String temporaryFile(String prefix, String suffix) throws IOException {
+        File dir = LapisContext.application().getCacheDir();
+        File[] left = swept.add(prefix) ? dir.listFiles((d, name) -> name.startsWith(prefix)) : null;
+        if (left != null) for (File file : left) file.delete();
+        return File.createTempFile(prefix, suffix, dir).getPath();
+    }
+
     private static final Object RESUME_LOCK = new Object();
     private static int nextResumeToken = 1;
     private static final LinkedHashMap<Integer, ResumeEntry> resumeListeners = new LinkedHashMap<>();
@@ -170,7 +187,7 @@ public final class LapisHost {
         if (snap != null) {
             for (int i = 0; i < snap.size(); i++) {
                 final ResumeListener l = snap.get(i);
-                if (!LapisOwner.notify(l::onResumed)) removeResumeListener(tokens.get(i));
+                if (!LapisOwner.notify(l, ResumeListener::onResumed)) removeResumeListener(tokens.get(i));
             }
         }
     }

@@ -31,13 +31,11 @@ async function createVideoEnv(initial = {}) {
     paused: 0,
     closed: 0,
     failures: [],
+    unlinked: [],
     ...initial,
   };
   globalThis.__lithJniShim = {
     running: () => true,
-    classObject: name => ({ name, close() {}, [Symbol.dispose]() {} }),
-    fieldGet: (_cls, name) => () => name === "resumed" ? state.resumed : false,
-    method: (_cls, name) => name === "isInstance" ? (_c, obj) => obj?.isLapis !== false : () => false,
   };
   const playbackUrl = new URL("../../audio/src/host/playback.ts", import.meta.url).href;
   const stubs = {
@@ -99,10 +97,14 @@ async function createVideoEnv(initial = {}) {
         close() {},
         [Symbol.dispose]() {},
       });
+      export const androidApp = () => ({});
+      export const isLapisActivity = object => object?.isLapis !== false;
+      export const lapisActivityResumed = () => state.resumed;
+      export const temporaryFile = () => "/tmp/lith-video-1.tmp";
     `,
     "lith:fs": `
-      export const readdirSync = () => [];
-      export const unlinkSync = () => {};
+      export const readdirSync = () => ["video-of-the-program.tmp"];
+      export const unlinkSync = path => { state.unlinked.push(path); };
       export const unlink = async () => {};
       export const writeStream = () => new WritableStream();
     `,
@@ -120,8 +122,6 @@ async function createVideoEnv(initial = {}) {
         unregisterActivityLifecycleCallbacks() { state.lifecycleCb = null; }
       }
       export const Application_ActivityLifecycleCallbacks = { implement: methods => disp({ methods }) };
-      export class Context { constructor() {} getCacheDir() { return disp({ getPath: () => "/tmp" }); } }
-      export const File = { createTempFile: () => disp({ getPath: () => "/tmp/video-1.tmp" }) };
       export const HashMap = { create: () => disp({ put() { return null; } }) };
       export const ImageFormat = { YUV_420_888: 35 };
       export const MediaCodecInfo_CodecProfileLevel = {
@@ -311,4 +311,11 @@ test("playback speed, Activity lifecycle, info 805, pending network error, and r
   assert.equal(state.closed, 1);
   await player.close();
   await assert.rejects(player.presentation()[Symbol.asyncIterator]().next(), { code: "HARDWARE_UNAVAILABLE" });
+});
+
+test("the first video of a Worker leaves the files of the program alone", async () => {
+  const { host, state } = await createVideoEnv();
+  const player = await host.open({ openStream: async () => new Blob(["x"]).stream() });
+  await player.close();
+  assert.deepEqual(state.unlinked, []);
 });

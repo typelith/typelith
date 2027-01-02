@@ -8,10 +8,10 @@ import { mediaRequest, PlatformError, type Feed, type MediaRequest, type Source 
 import { latest } from "@lapisui/capability-types/feed";
 import { openPlayerWithOutput, parseError, type VideoOutput, type VideoOutputContext } from "@lapisui/audio/android-runtime";
 import { installFrames } from "@lapisui/camera/android-frames";
-import { activity, application } from "@typelith/bindgen-android/context";
-import { readdirSync, unlink, unlinkSync, writeStream } from "lith:fs";
+import { activity, androidApp, application, isLapisActivity, lapisActivityResumed, temporaryFile } from "@typelith/bindgen-android/context";
+import { unlink, writeStream } from "lith:fs";
 import {
-  Activity, Application, Application_ActivityLifecycleCallbacks, Build_VERSION, Context, File,
+  Activity, Application, Application_ActivityLifecycleCallbacks, Build_VERSION,
   HashMap, ImageFormat, LapisVideo, LapisVideo_FailCallback, MediaCodecInfo_CodecProfileLevel,
   MediaExtractor, MediaFormat, MediaHttp, MediaPlayer, MediaPlayer_OnVideoSizeChangedListener,
   MediaPlayer_TrackInfo, Uri,
@@ -21,39 +21,6 @@ const YCBCR_P010 = 54; // ImageFormat.YCBCR_P010 (API 31; android.jar baseline i
 const MEDIA_INFO_VIDEO_NOT_PLAYING = 805;
 
 const OnInfoListenerClass = jni.find("android.media.MediaPlayer$OnInfoListener");
-const LapisActivityClass = jni.find("lith.lapis.LapisActivity");
-const lapisActivityResumed = LapisActivityClass.field("resumed", "boolean");
-const classIsInstance = jni.find("java.lang.Class").method("isInstance", { arguments: ["java.lang.Object?"], return: "boolean" });
-
-function isLapisActivity(obj: jni.JavaObject | null): boolean {
-  if (obj === null) return false;
-  using cls = LapisActivityClass.toObject();
-  return classIsInstance(cls, obj);
-}
-
-let appContext: Context | undefined;
-const app = (): Context => appContext ??= new Context(application());
-let appInstance: Application | undefined;
-const androidApp = (): Application => appInstance ??= new Application(application().as("android.app.Application"));
-let swept = false;
-
-function temporary(): string {
-  using dir = app().getCacheDir();
-  if (dir === null) throw new PlatformError("INTERNAL", "cannot stage video");
-  if (!swept) { // no player outlives its process: what a killed one left goes now
-    swept = true;
-    try {
-      const dirPath = dir.getPath();
-      for (const name of readdirSync(dirPath)) {
-        if (name.startsWith("video-") && name.endsWith(".tmp")) {
-          try { unlinkSync(`${dirPath}/${name}`); } catch {}
-        }
-      }
-    } catch {}
-  }
-  using tmp = File.createTempFile("video-", ".tmp", dir);
-  return tmp.getPath();
-}
 
 function toJavaMap(headers: ReadonlyMap<string, string> | null): HashMap | null {
   if (headers === null || headers.size === 0) return null;
@@ -230,7 +197,7 @@ export class AndroidVideoOutput implements VideoOutput {
       if (rawAct === null) throw new Error("window is closed");
       using act = new Activity(rawAct);
       if (act.isFinishing()) throw new Error("window is closed");
-      this.#foreground = isLapisActivity(rawAct) ? lapisActivityResumed.get(rawAct.as("lith.lapis.LapisActivity")) : true;
+      this.#foreground = lapisActivityResumed(rawAct);
       // ActivityLifecycleCallbacks runs on MAIN: all void + timeout: 0.
       this.#lifecycleCb = Application_ActivityLifecycleCallbacks.implement({
         onActivityCreated: (a, b) => { a?.close(); b?.close(); },
@@ -253,7 +220,7 @@ export class AndroidVideoOutput implements VideoOutput {
           if (actRef !== null && isLapisActivity(actRef) && new Activity(actRef).isFinishing()) ctx.close();
         },
       }, 0);
-      androidApp().registerActivityLifecycleCallbacks(this.#lifecycleCb);
+      new Application(androidApp()).registerActivityLifecycleCallbacks(this.#lifecycleCb);
       this.#failCb = LapisVideo_FailCallback.implement({
         onFailure: msg => {
           if (this.#closed || ctx.isClosed() || ctx.hasError()) return;
@@ -438,7 +405,7 @@ export class AndroidVideoOutput implements VideoOutput {
     this.#closed = true;
     this.#clearCheckTimer();
     if (this.#lifecycleCb !== null) {
-      try { androidApp().unregisterActivityLifecycleCallbacks(this.#lifecycleCb); } catch {}
+      try { new Application(androidApp()).unregisterActivityLifecycleCallbacks(this.#lifecycleCb); } catch {}
       const cb = this.#lifecycleCb;
       this.#lifecycleCb = null;
       queueMicrotask(() => cb.close());
@@ -479,7 +446,7 @@ export const open: typeof Contract.open = async (source, options = {}) => {
   });
   try {
     if (source && typeof source !== "string" && typeof (source as { openStream?: unknown }).openStream === "function") {
-      path = temporary();
+      path = temporaryFile("lith-video-", ".tmp");
       // MediaPlayer needs random access. Spool once to a private cache file.
       await (await (source as Source).openStream()).pipeTo(writeStream(path));
       source = path;

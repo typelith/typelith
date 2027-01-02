@@ -3,12 +3,12 @@
 import { jni } from "lith:ffi";
 
 const $LapisWindow = jni.find("lith.lapis.LapisWindow");
-const $LapisWindow_$s_keepScreenOn = $LapisWindow.staticMethod("keepScreenOn", { arguments: ["boolean"], return: "boolean" });
+const $LapisWindow_$s_keepScreenOn = $LapisWindow.staticMethod("keepScreenOn", { arguments: ["java.lang.Object?", "boolean"], return: "boolean" });
 /** `lith.lapis.LapisWindow` */
 export class LapisWindow extends jni.JavaObject<"lith.lapis.LapisWindow" | "java.lang.Object"> {
   constructor(object: jni.Instance<"lith.lapis.LapisWindow">) { super(object); }
   static $of(object: jni.Instance<"lith.lapis.LapisWindow"> | null): LapisWindow | null { return object && new LapisWindow(object); }
-  static keepScreenOn(p0: boolean): boolean { return $LapisWindow_$s_keepScreenOn(p0); }
+  static keepScreenOn(p0: jni.Input<"java.lang.Object"> | null, p1: boolean): boolean { return $LapisWindow_$s_keepScreenOn(p0, p1); }
 }
 
 const $Context = jni.find("android.content.Context");
