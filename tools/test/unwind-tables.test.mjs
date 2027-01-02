@@ -69,6 +69,8 @@ test("a linked exception table goes with its function, and every panic still arr
   assert.ok(tables > 100, `${tables} tables`); // std has most of them
   assert.equal(linkUnwindTables(archive), 0, "a second time there is nothing to do");
   writeFileSync(at("linked.a"), archive);
+  assert.ok(linkUnwindTables(archive, true) > 0, "debug information alone is a change too, which has to be written");
+  assert.equal(linkUnwindTables(archive, true), 0);
   assert.notDeepEqual(archive, before);
 
   const outputs = [];

@@ -99,7 +99,7 @@ test("Android URI schemes, permissions and components are escaped and deduplicat
     lith: { android: { ".": { permissions: ["android.permission.CAMERA"], components: ["receiver:.Alarm"] },
       "./other": { permissions: ["other"] } } } };
   const host = { frontendFs: { readFileUtf8: () => JSON.stringify(manifest), fileExists: file => file === "/pkg/index.ts", realpath: file => file } };
-  const android = { dir: "/pkg", entry: false, conditions: [] };
+  const android = { dir: "/pkg", entry: false, conditions: ["lith", "lith-android"] };
   const key = "camera:index.ts";
   const files = new Map([[key, { file: "/pkg/index.ts", android, native: { platform: "android", requires: { jvmClasses: ["Camera"] } } }],
     ["camera:other.ts", { file: "/pkg/other.ts", android }]]);

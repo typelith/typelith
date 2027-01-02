@@ -159,7 +159,7 @@ console.log(greet("world"), await double(21), new Counter(40).add(2));
 - The archive has to have the ABI of the toolchain. Another one is refused with both versions named: build it again with the version of `typelith` that belongs to the toolchain.
 - A system library is named with `lith::manifest!(r#"{"k":"link","os":"linux","lib":"asound"}"#)`; `lith` does not see what a build script passes to Cargo.
 - An archive says nothing of the licences in it. Put them beside it as `LICENSES-<name>.txt`, in the [format](licenses.md#format) of the list; a release build warns when there is no such file.
-- `lith dev` reads the archive when it starts. After `cargo build`, start it again.
+- `lith dev` reads the archive when it starts, and says when it has changed: start it again then.
 
 #### Tokio
 

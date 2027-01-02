@@ -473,7 +473,7 @@ function writeExports(host: BindgenHost, out: string, platform: string, module: 
   const dir = host.resolvePath(out);
   const file = "src/gen/" + platform + ".gen.ts";
   host.mkdirp(host.join(dir, "src", "gen"));
-  host.writeFile(host.join(dir, file), code + emitNative(platform, module, kind, decls.length ? {} : { libraries: [] }));
+  host.writeFile(host.join(dir, file), code + emitNative(platform, module, kind, {}));
   host.stdout(host.join(dir, file) + "\n");
   return 0;
 }

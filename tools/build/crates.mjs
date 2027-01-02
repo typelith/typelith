@@ -24,7 +24,7 @@ const TOP = "lith-prebuild", MACROS = "lith-macros", MACRO_CRATE = CRATES[0];
 
 const read = path => readFileSync(join(ROOT, path), "utf8");
 /** Macros that the build script of lith-abi writes, for which the sources cannot be asked. */
-const GENERATED = ["define_layout_version", "manifest_library", "manifest_runtime"];
+const GENERATED = ["define_layout_version", "manifest_runtime"];
 
 const ident = name => name.replaceAll("-", "_");
 
@@ -149,8 +149,8 @@ function dependencyTables(plain, full) {
       const before = plain.external.get(key)?.get(name);
       if (before === undefined && covered(full.external, key, name, row)) continue;
       if (before === undefined) lapis.add("dep:" + name);
-      else for (const f of row.features) if (!before.features.has(f)) lapis.add(name + "/" + f);
-      lines.push(line(name, before === undefined ? row : { ...before, versions: row.versions, defaults: row.defaults }, before === undefined));
+      else for (const f of [...row.features, ...row.defaults ? ["default"] : []]) if (f === "default" ? !before.defaults : !before.features.has(f)) lapis.add(name + "/" + f);
+      lines.push(line(name, before === undefined ? row : { ...before, versions: row.versions }, before === undefined));
     }
     if (lines.length) tables.push(`${condition === "" ? "[" : `[target.'cfg(${condition})'.`}${kind === "build" ? "build-dependencies" : "dependencies"}]\n${lines.join("\n")}\n`);
   }

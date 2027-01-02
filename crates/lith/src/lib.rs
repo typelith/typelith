@@ -39,9 +39,6 @@ pub use lith_io as io;
 pub const LITH_ABI: u32 = 2;
 
 lith_macros::manifest_abi!("lith", LITH_ABI);
-// Without the runtime in it the archive is linked beside one, which has to be of the same ABI.
-#[cfg(all(feature = "rt", not(feature = "runtime")))]
-lith_core::manifest_library!();
 
 // Capabilities: each enabled feature writes one manifest line. The compiler merges them into the manifest's `features` when reading liblith.a,
 // and the frontend reports TSS1038 when a program imports a lith:* the .a cannot provide.

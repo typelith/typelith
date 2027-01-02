@@ -7,7 +7,6 @@ publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
-# A crate outside the repository gets this one as `typelith`, with rt and tokio only (tools/build/crates.mjs), and is linked beside the runtime.
 # The features below are those of the toolchain: with "runtime" the `.a` carries the runtime, the embed entries and the default capabilities.
 # All capabilities are on by default (as in the toolchain's prebuilt one); for only some, set default-features = false and name them.
 # UI is not here: lapis is a separate crate (crates/lapis, lith:native:lapis) depending on lith; projects wanting UI depend on it themselves.

@@ -53,7 +53,7 @@ Options:
   --apk                  Android target: --bundle-app + --entry library, then package the signed .apk named by -o (aapt2 / d8 / zipalign / apksigner; debug key generated on this machine)
   --entry binary|library  build entry form (default binary; library exports lith_ts_main and defines no main)
   --emit hir|ll|obj     only write each module's HIR segment (<number>.hir + modules.txt, front end only) / .ll / .o into the -o directory, no linking
-  --lib <archive path>  link a native module, or an archive that replaces the runtime (may repeat; overrides "lith": { "lib" } in package.json)
+  --lib <archive path>  an archive that takes the place of the toolchain's runtime (overrides "lith": { "lib" } in package.json)
   --project <tsconfig>  use an existing project instead of <entry.ts> (only one of the two; build needs -o). Without it, a project that
                         extends @typelith/tsconfig with files=[entry] is generated in a temporary directory
   --work-dir <dir>      put .ll / .o here and keep them (default: a temporary directory, removed on success; kept and printed if LLVM fails with no cache root)
@@ -100,8 +100,6 @@ export interface Parsed {
   readonly entry: string | undefined;
   readonly flags: Map<string, string | true>;
   readonly programArgs: readonly string[];
-  /** Each `--lib`, in order. */
-  readonly libs?: readonly string[];
 }
 
 const VALUE_FLAGS = new Set(["-o", "--jobs", "--opt-bisect-limit", "--disable-pass", "--cache-dir", "--entry", "--emit", "--from", "--lib", "--project", "--work-dir", "--target", "--cpu", "--features", "--llvm-pipeline", "--codegen-level", "--inline-bitcode", "--requirements"]);
@@ -116,7 +114,6 @@ export function parseArgs(argv: readonly string[]): Parsed {
   const flags = new Map<string, string | true>();
   if (action === "dev") flags.set("--run", true);
   const named = new Map<string, string>();
-  const libs: string[] = [];
   let entry: string | undefined;
   let programArgs: string[] = [];
   for (let i = 0; i < rest.length; i++) {
@@ -148,7 +145,6 @@ export function parseArgs(argv: readonly string[]): Parsed {
         if (!key || named.has(key)) throw new UsageError("invalid or duplicate entry " + key);
         named.set(key, v.slice(key.length + 1));
       } else flags.set(name, v);
-      if (name === "--lib") libs.push(v);
     } else if (BOOL_FLAGS.has(name)) {
       flags.set(name, true);
     } else if (a.startsWith("-")) {
@@ -165,7 +161,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
     if (command !== "build" && command !== "run") throw new UsageError("--debug-info applies only to build / run");
     if (flags.has("--no-line-tables")) throw new UsageError("--debug-info and --no-line-tables cannot be used together");
   }
-  return { command, entry, flags, programArgs, ...(named.size ? { named } : {}), ...(libs.length ? { libs } : {}) };
+  return { command, entry, flags, programArgs, ...(named.size ? { named } : {}) };
 }
 
 export function str(p: Parsed, name: string): string | undefined {

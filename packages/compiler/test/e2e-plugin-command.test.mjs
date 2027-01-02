@@ -52,7 +52,7 @@ test("findPluginCommand: the project's dependency provides the command; others a
   assert.equal(found?.module, join(dir, "greet-plugin", "cmd.ts"));
   assert.equal(found?.root, app);
   assert.equal(find(app, "missing"), undefined);
-  assert.deepEqual(found?.libs, []);
+  assert.equal(found?.lib, undefined);
   // one installed package, listed twice (a library: development and peer) and once more by another name; another package is a conflict
   const depend = deps => writeFileSync(join(app, "package.json"), JSON.stringify({ name: "greet-app", type: "module", ...deps }));
   const greet = { "greet-plugin": "file:../greet-plugin" };
@@ -66,10 +66,10 @@ test("findPluginCommand: the project's dependency provides the command; others a
   // the command program links the providing package's "lith": { "lib" }
   writeFileSync(join(dir, "greet-plugin", "liblith.a"), "");
   writeFileSync(join(dir, "greet-plugin", "package.json"), JSON.stringify({ name: "greet-plugin", lith: { lib: "./liblith.a", commands: { greet: "./cmd.ts" } } }));
-  assert.deepEqual(find(app, "greet")?.libs, [join(dir, "greet-plugin", "liblith.a")]);
+  assert.equal(find(app, "greet")?.lib, join(dir, "greet-plugin", "liblith.a"));
   writeFileSync(join(dir, "greet-plugin", "aarch64-apple-darwin.a"), "");
   writeFileSync(join(dir, "greet-plugin", "package.json"), JSON.stringify({ name: "greet-plugin", lith: { lib: "./${triple}.a", commands: { greet: "./cmd.ts" } } }));
-  assert.deepEqual(find(app, "greet")?.libs, [join(dir, "greet-plugin", "aarch64-apple-darwin.a")]);
+  assert.equal(find(app, "greet")?.lib, join(dir, "greet-plugin", "aarch64-apple-darwin.a"));
   writeFileSync(join(dir, "greet-plugin", "package.json"), JSON.stringify({ name: "greet-plugin", lith: { lib: "./nope.a", commands: { greet: "./cmd.ts" } } }));
   assert.throws(() => find(app, "greet"), /"lith\.lib" \.\/nope\.a resolved to .*, which does not exist/);
   writeFileSync(join(dir, "greet-plugin", "package.json"), JSON.stringify({ name: "greet-plugin", lith: { commands: { greet: "../app/package.json" } } }));

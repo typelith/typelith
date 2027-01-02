@@ -73,7 +73,7 @@ extern "C" {{
     fs::write(out.join("layout.json"), &layout).unwrap();
     // liblith.a: lith-runtime calls `manifest_runtime!()`, which writes this line into the manifest section of its object file.
     // The compiler reads the triple, rustc / LLVM versions and layout from there when reading the .a. lith-abi does not expand it itself (no symbols).
-    fs::write(out.join("manifest.rs"), manifest_runtime(&layout, &abi) + manifest_library(hash).as_str()).unwrap();
+    fs::write(out.join("manifest.rs"), manifest_runtime(&layout, &abi)).unwrap();
 }
 
 /// What `rustc -vV` says after `key`.
@@ -86,18 +86,6 @@ fn rustc_field(key: &str) -> String {
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
     vv.lines().find_map(|l| l.strip_prefix(key)).unwrap_or("").trim().to_string()
-}
-
-/// `manifest_library!()`: one `{"k":"library",…}` line that says what a static library without the runtime was built for. The compiler
-/// compares it with its own runtime before it links the two.
-fn manifest_library(hash: u64) -> String {
-    let row = format!(
-        "{{\"k\":\"library\",\"version\":{:?},\"triple\":{:?},\"rustc\":{:?},\"layoutHash\":\"{hash:016x}\"}}\n",
-        env::var("CARGO_PKG_VERSION").unwrap(),
-        env::var("TARGET").unwrap(),
-        rustc_field("release: "),
-    );
-    section_macro("manifest_library", &row)
 }
 
 /// `manifest_runtime!()`: one `{"k":"runtime",…}` line

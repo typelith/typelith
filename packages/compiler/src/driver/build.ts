@@ -16,7 +16,7 @@ import { entryProjectRoot, inferEntry } from "./project/entry-project.ts";
 import { exportMapText, forDev, linkProgram, sayWithoutDsymutil } from "./toolchain/link.ts";
 import { usableCacheDir } from "./cache/store.ts";
 import { compileUnit, openObjCache, readInline, type MachineSpec, type ObjCache } from "./codegen/llvm-task.ts";
-import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, projectDirOf, readProjectLithConfig, tooNewPackages, resolveProjectLibs } from "./project/lith-config.ts";
+import { macroFilePackage, macroOptionsOf, namedEntries, archivePath, projectDirOf, readProjectLithConfig, tooNewPackages, resolveProjectLib } from "./project/lith-config.ts";
 import { BackendStageError, compileDevObjects, emitDevUnits, emitting, llvmLevelForMode, llvmPipeline, liveInstances, type BackendInput, type DriverPool, type MirLowering } from "./pipeline.ts";
 import { inlinePool } from "./workers/worker-tasks.ts";
 import { encodeRequirements, headlessClosure, nativeRequirements, type NativeRequirements, writeAppModules, type AppModule } from "./project/app-modules.ts";
@@ -27,7 +27,7 @@ import { androidFirmware, darwinObjectVersion, mobileTarget, entryFormFor } from
 import { linuxGnu } from "./toolchain/toolchain.ts";
 import { quoteStr } from "./workers/macro-worker-program.ts";
 import { ALL_TARGET_TRIPLES, loadAppBundleConfig, resolveCrossTarget, writeAppBundle } from "./commands/mobile.ts";
-import { checkArchiveSources, installedIndex, linuxLinkInputs, withArchives, runtimeLibraries, sharedLibraries, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, type LiblithManifest, type ToolchainOverrides } from "./project/prefix.ts";
+import { checkArchiveSources, installedIndex, linuxLinkInputs, withArchive, runtimeLibraries, sharedLibraries, manifestFromRows, selectShards, resolveCodegen, resolveLinker, rustTriple, cpuBaseline, locateLiblith, prefixTarget, readLiblithManifest, type LiblithManifest, type ToolchainOverrides } from "./project/prefix.ts";
 import { intlDataProvider, type IntlDataProvider } from "./project/intl-data.ts";
 import { TaskPool, maxJobs } from "./workers/scheduler.ts";
 import { encodePacket } from "../host/cdp.ts";
@@ -202,7 +202,8 @@ export async function buildOrRun(host: CliHost, p: Parsed, timing: Map<string, n
     const entry = target.kind === "entry" ? target.entry : target.tsconfig;
     const live = await residentCheck(host.control, host.cwd(), host.watchSupport, entry, text => host.stderr(text));
     if (live) {
-      for (const lib of resolveProjectLibs(host.frontendFs, entry, rustTriple(host.platform, host.arch))) checkArchiveSources(host, host.toolchainOverrides(), lib);
+      const lib = resolveProjectLib(host.frontendFs, entry, rustTriple(host.platform, host.arch));
+      if (lib !== undefined) checkArchiveSources(host, host.toolchainOverrides(), lib);
       const { ok, diagnostics } = live.checked;
       if (p.result) {
         p.result.resident = true;
@@ -259,17 +260,16 @@ async function afterPoolStart(
 ): Promise<number> {
   // Resolve `--lib` (CLI wins), else `package.json` `"lith": { "lib": … }`, else toolchain default.
   const targetFile = target.kind === "entry" ? target.entry : target.tsconfig;
-  const explicitLibs = p.libs?.map(path => host.resolvePath(archivePath(path, "--lib")));
-  for (const path of explicitLibs ?? []) if (!host.exists(path)) throw new Error(`archive not found: ${path}`);
+  const named = str(p, "--lib"), explicitLib = named === undefined ? undefined : host.resolvePath(archivePath(named, "--lib"));
+  if (explicitLib !== undefined && !host.exists(explicitLib)) throw new Error(`archive not found: ${explicitLib}`);
   const mobile = target.mobile;
   const expected = mobile?.rust ?? rustTriple(host.platform, host.arch);
   const inspect = p.flags.has("--inspect") || p.flags.has("--inspect-brk");
-  const archives = explicitLibs ?? resolveProjectLibs(host.frontendFs, targetFile, expected);
+  const chosenLib = explicitLib ?? resolveProjectLib(host.frontendFs, targetFile, expected);
   const baseOverrides = host.toolchainOverrides();
   // Only a development program may receive code: it alone gets the hot ABI, whose entry points no other program names.
   const development = inspect || !(p.flags.has("--release") || p.command === "check");
-  const base = withArchives(host, mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides, archives);
-  const chosenLib = archives.length > 0 ? base.liblith : undefined;
+  const base = withArchive(host, mobile ? { prefix: baseOverrides.prefix, mobile } : baseOverrides, chosenLib);
   // Every program links these, and what comes next looks for them on disk
   const catalog = chosenLib === undefined ? installedIndex(host, base) : undefined;
   if (catalog && !frontEndOnly(p, emit)) await ensureShards(host, catalog, selectShards(catalog, new Set()));
@@ -285,9 +285,8 @@ async function afterPoolStart(
   }
   const tooNew = index ? tooNewPackages(host.frontendFs, targetFile, index.version) : [];
   if (tooNew.length > 0) throw new Error(tooNew.join("\n") + "\n  fix: a newer toolchain (lith toolchain use <version>), or an older version of the package");
-  const selected = chosenLib === undefined ? base : { ...base, liblith: chosenLib };
   const shards = index ? [host.join(index.dir, primaryRuntimeShard(index).path)] : [];
-  const overrides = { ...selected, shards, index, ...linux };
+  const overrides = { ...base, shards, index, ...linux };
   const liblith = index ? undefined : chosenLib ?? locateLiblith(host, overrides);
   const runtime = index ? manifestFromRows(index.rows, index.dir) : liblith !== undefined ? readLiblithManifest(host.readFile(liblith), liblith, mobile?.darwin) : undefined;
   const manifest = runtime && { ...runtime, hot: runtime.hot && development, inspect };

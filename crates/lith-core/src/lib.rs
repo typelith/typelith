@@ -70,7 +70,4 @@ mod post;
 #[cfg(any(feature = "rt", feature = "embed"))]
 pub use post::lith_post;
 
-#[doc(hidden)]
-pub use lith_abi::manifest_library;
-
 pub mod mem_probe;

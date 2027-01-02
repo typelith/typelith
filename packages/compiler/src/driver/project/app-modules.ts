@@ -20,7 +20,7 @@ import { PLATFORM_MODULE_TABLE, isAppSpecifier, posixDirname, posixJoin, posixNo
 import type { ReadonlyFileSystem } from "../../fe/base.ts";
 import type { ManifestRow } from "../toolchain/archive.ts";
 import type { DriverHost } from "../host.ts";
-import { platformConditions, type TargetOs } from "../../util/target.ts";
+import type { TargetOs } from "../../util/target.ts";
 
 /** Boundary type in the manifest (the `kind` vocabulary of lith-macros native.rs). An unknown kind is an error. */
 export interface AppType {
@@ -415,14 +415,14 @@ export function nativeRequirements(host: DriverHost & { readonly frontendFs: Rea
         }
         if (!all.includes(item)) all.push(item);
       }
-      result.set(kind, all.sort());
+      if (all.length > 0) result.set(kind, all.sort());
     }
   }
   for (const [dir, reached] of packages) {
     const reader = fs ?? host.frontendFs;
     const pkg = readPackage(reader, dir);
     if (!pkg?.lith?.android || os !== "android") continue;
-    const conditions = ["types", "import", ...platformConditions(os, reached.conditions)];
+    const conditions = ["types", "import", ...reached.conditions];
     for (const [entry, needs] of pkg.lith.android) {
       if (pkg.json.exports === undefined) {
         if (!reached.entry) continue;

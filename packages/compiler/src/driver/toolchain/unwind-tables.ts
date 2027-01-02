@@ -24,10 +24,13 @@ function linkObject(d: Uint8Array, excludeDebug: boolean): number {
     for (let k = 0; k < name.length; k++) if (d[at + k] !== name.charCodeAt(k)) return false;
     return !whole || d[at + name.length] === 0;
   };
-  let wide = 0;
+  let wide = 0, changed = 0;
   for (let i = 1; i < shnum; i++) {
     if (type(i) === SHT_SYMTAB_SHNDX) wide = i;
-    if (excludeDebug && !(flags(i) & SHF_ALLOC) && (named(i, ".debug_", false) || named(i, ".rela.debug_", false))) set32(d, sh(i) + 8, flags(i) | SHF_EXCLUDE);
+    if (excludeDebug && !(flags(i) & (SHF_ALLOC | SHF_EXCLUDE)) && (named(i, ".debug_", false) || named(i, ".rela.debug_", false))) {
+      set32(d, sh(i) + 8, flags(i) | SHF_EXCLUDE);
+      changed++;
+    }
   }
   const sectionOf = (symtab: number, symbol: number): number => {
     const index = u16(d, offset(symtab) + symbol * 24 + 6);
@@ -58,21 +61,20 @@ function linkObject(d: Uint8Array, excludeDebug: boolean): number {
       else use(section, by);
     }
   }
-  let linked = 0;
   for (const [table, by] of users) {
     if (by === 0 || table <= 0 || table >= shnum) continue;
     const have = flags(table);
     if (!(have & SHF_ALLOC) || have & (SHF_EXECINSTR | SHF_LINK_ORDER | SHF_GROUP)) continue;
     set32(d, sh(table) + 8, have | SHF_LINK_ORDER);
     set32(d, sh(table) + 40, by);
-    linked++;
+    changed++;
   }
-  return linked;
+  return changed;
 }
 
 /**
  * Links each exception table in the ELF objects of `archive` (its bytes, which it changes in place) to the section of the one function that it
- * belongs to, and gives the number of tables. One that several functions share stays as it is. `excludeDebug`: the linker leaves out debug information.
+ * belongs to, and gives the number of sections it changed. One that several functions share stays as it is. `excludeDebug`: the linker leaves out debug information.
  */
 export function linkUnwindTables(archive: Uint8Array, excludeDebug = false): number {
   let n = 0;

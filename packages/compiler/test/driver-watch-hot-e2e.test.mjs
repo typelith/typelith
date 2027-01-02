@@ -1,7 +1,7 @@
 // `lith watch --run`: edits applied to the running program (H1, H3, H4).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -577,6 +577,16 @@ setInterval(() => {
   writeFileSync(main, source('a: number = 1; b: number = 2;', 'c: number = 3;', 'return "removed/" + x.a + "/" + x.b + "/" + y.c;'));
   await waitForMatch(w.getStderr, /seen=removed\/10\/21\/30/);
   assert.doesNotMatch(w.getStderr(), /caught=|\[hot-(restart|rollback)\]/);
+});
+
+test('a new archive of the project is announced', { timeout: COLD_START_MS + 60000 }, async t => {
+  const dir = watchDir(t, 'lith-hot-archive-'), main = join(dir, 'main.ts'), archive = join(dir, 'runtime.a');
+  writeFileSync(main, 'setInterval(() => console.error("running"), 50);');
+  copyFileSync(factoryArchive(), archive);
+  await using w = spawnWatch(main, watchCache(), ['--lib', archive]);
+  await waitForMatch(w.getStderr, /\[hot-ready\]/, COLD_START_MS);
+  writeFileSync(archive, readFileSync(archive));
+  await waitForMatch(w.getStderr, /\[hot-notice\] .*runtime\.a changed; run lith watch again/);
 });
 
 test('H4 imported slots and folded reads update together, roll back and recover before a real restart',

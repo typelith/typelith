@@ -124,6 +124,8 @@ async function watchLoop(
   let session = ctx.session;
   let fe: FrontendSuccessOutput = ctx.fe;
   const targetFile = target.kind === "entry" ? target.entry : target.tsconfig;
+  // The project's own runtime, as this session read it
+  const archive = overrides.liblith, archiveHash = archive === undefined ? undefined : host.fileSha256(archive);
   let child: RunningProgram | undefined;
   let end: ProgramEnd = {};
   let gateway: InspectorGateway | undefined;
@@ -396,7 +398,7 @@ async function watchLoop(
     try {
       if (projectDirOf(host.frontendFs, targetFile) !== root) return undefined;
       if (settings(readProjectLithConfig(host.frontendFs, targetFile)?.config) !== startSettings) return undefined;
-      if (overrides.libraries?.some(library => !host.exists(library.file) || host.fileSha256(library.file) !== library.sha256)) return undefined;
+      if (archive !== undefined && (!host.exists(archive) || host.fileSha256(archive) !== archiveHash)) return undefined;
       // Macros are told that this is an inspected build, which a check is not; those of the library do not ask
       if (manifest.inspect && macros.ofPackages) return undefined;
       if (!round.ok) return { ok: false, diagnostics: round.diagnostics };
@@ -414,8 +416,8 @@ async function watchLoop(
   /** The macros that expand are older than their sources. */
   let macrosStale = false;
   const macrosCurrent = (): boolean => !macrosStale && macros.current();
-  const libraries = new Set((overrides.libraries ?? []).map(library => posixNormalize(host.frontendFs.realpath(library.file)))); // as a watcher reports it
-  const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...libraries, ...assetPaths(fe.assets)]);
+  const archiveFile = archive === undefined ? undefined : posixNormalize(host.frontendFs.realpath(archive)); // as a watcher reports it
+  const watchedFiles = (): ReadonlySet<string> => new Set([...sources, ...macroFiles, ...macroSources, ...nativeWatched, ...(archiveFile === undefined ? [] : [archiveFile]), ...assetPaths(fe.assets)]);
   const nativeMissingDirs = (): string[] => [...nativeAbsent].map(posixDirname).filter(d => host.exists(d));
   const dirs = (): string[] => [...new Set([...watchedDirsOf(watchedFiles(), targetFile), ...missing, ...nativeMissingDirs()])].sort();
   let watchedDirs = new Set(dirs());
@@ -681,7 +683,7 @@ async function watchLoop(
       const bothDirs = [...previousDirs, ...dirs(), ...watchedDirsOf(updated.dependencies.watchedFiles, targetFile), ...updated.dependencies.missingCandidateDirs];
       watchDirs(bothDirs);
       for (const d of updated.warnings) host.stderr(`${formatDiag(d, "warning")}\n`);
-      for (const path of changedPaths) if (libraries.has(path)) host.stderr(`[hot-notice] ${path} changed; run lith watch again to apply this\n`);
+      if (archiveFile !== undefined && changedPaths.has(archiveFile)) host.stderr(`[hot-notice] ${archiveFile} changed; run lith watch again to apply this\n`);
       if ([...changedPaths].some(path => path.endsWith("/package.json"))) {
         let notice = "";
         try {

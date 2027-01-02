@@ -42,7 +42,7 @@ function shardComponents(catalog: Catalog, index: ShardIndex, members: ReadonlyM
   for (const [slot, shard] of index.slots) {
     const rows = catalog.shards[slot];
     const linked = members.get(slot);
-    if (linked === undefined || linked.size === 0 || shard.library !== undefined) continue;
+    if (linked === undefined || linked.size === 0) continue;
     if (rows === undefined) throw new Error("licenses.json has no shard " + slot);
     for (const m of linked) for (const p of catalog.sets[rows[m]!]!) packages.add(p);
   }
@@ -90,15 +90,7 @@ export function programLicenses(host: LicenseHost, program: LinkedProgram): Prog
   const dir = index?.dir ?? prefixDir;
   const catalog = listed ?? (dir === undefined ? undefined : catalogOf(host, dir));
   if (catalog === undefined) problems.push("the licences of the runtime are not known: " + (dir ?? "the toolchain") + " has no licenses.json");
-  else if (index !== undefined && members !== undefined) {
-    out.push(...shardComponents(catalog, index, members));
-    for (const [slot, linked] of members) {
-      if (linked.size === 0 || index.slots.get(slot)!.library === undefined) continue;
-      const notices = noticesBeside(host, slot);
-      if (notices.length === 0) problems.push("the licences of " + slot + " are not known: put them beside it as LICENSES-<name>.txt");
-      out.push(...notices);
-    }
-  }
+  else if (index !== undefined && members !== undefined) out.push(...shardComponents(catalog, index, members));
   else if (listed !== undefined) out.push(...archiveComponents(host, catalog, symbols, program));
   // An archive nothing is known of: at most the whole runtime
   else out.push(...catalog.packages.map((_, n) => component(catalog, n)));

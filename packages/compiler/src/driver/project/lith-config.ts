@@ -1,6 +1,6 @@
 // @typelith/compiler/driver Single unified `package.json` `"lith"` parser.
 // Parses and validates every field of `"lith"`:
-//   - `lib`: path or paths of archives to link (native modules, or one with a runtime), resolved relative to the owning `package.json` directory (CLI `--lib` overrides);
+//   - `lib`: path of the archive that takes the place of the toolchain's runtime, resolved relative to the owning `package.json` directory (CLI `--lib` overrides);
 //   - `locales`: non-empty list of BCP 47 language tags (consumed by `driver/project/intl-data.ts`);
 //   - `macros`: options of the project for the macros of a package, by the name of the package;
 //   - `editorTypes`: whether `lith` keeps .lith/types.d.ts for the editor (editor-types.ts);
@@ -23,7 +23,7 @@ const BCP47_TAG = /^[A-Za-z0-9-]+$/;
 export interface LithConfig {
   readonly android?: ReadonlyMap<string, AndroidEntry>;
   readonly toolchain?: string;
-  readonly lib?: readonly string[] | undefined;
+  readonly lib?: string | undefined;
   readonly locales?: readonly string[] | undefined;
   readonly editorTypes?: boolean | undefined;
   readonly macros?: Readonly<Record<string, unknown>> | undefined;
@@ -156,11 +156,8 @@ export function parseLithConfig(file: string, json: unknown, strictTop = true): 
   if (raw["macro"] !== undefined) throw new Error(`${file}: "lith.macro" is not supported: a macro is an export of a file that is imported with { type: "macro" }`);
   if (strictTop) rejectUnknownKeys(file, '"lith"', raw, LITH_KEYS);
 
-  let lib: string[] | undefined;
-  if (raw["lib"] !== undefined) {
-    const paths = Array.isArray(raw["lib"]) ? raw["lib"] : [raw["lib"]];
-    lib = paths.map((path: unknown) => archivePath(nonEmptyString(file, '"lith.lib"', path), `${file}: "lith.lib"`));
-  }
+  let lib: string | undefined;
+  if (raw["lib"] !== undefined) lib = archivePath(nonEmptyString(file, '"lith.lib"', raw["lib"]), `${file}: "lith.lib"`);
 
   const editorTypes = raw["editorTypes"];
   if (editorTypes !== undefined && typeof editorTypes !== "boolean") throw new Error(`${file}: "lith.editorTypes" must be a boolean`);
@@ -270,9 +267,10 @@ export function readProjectLithConfig(fs: ReadonlyFileSystem, file: string): Pro
  * Resolve `package.json`'s `"lith": { "lib": … }` relative to the owning `package.json` directory.
  * Throws if a configured path does not exist.
  */
-export function resolveProjectLibs(fs: ReadonlyFileSystem, file: string, triple: string): string[] {
+export function resolveProjectLib(fs: ReadonlyFileSystem, file: string, triple: string): string | undefined {
   const project = readProjectLithConfig(fs, file);
-  return (project?.config?.lib ?? []).map(lib => resolvePackageLib(fs, project!, lib, triple));
+  const lib = project?.config?.lib;
+  return lib === undefined ? undefined : resolvePackageLib(fs, project!, lib, triple);
 }
 
 function resolvePackageLib(fs: ReadonlyFileSystem, project: { dir: string; file: string }, lib: string, triple: string): string {
@@ -377,8 +375,8 @@ export interface PluginCommand {
   /** The project: the nearest directory at or above the working directory with a `package.json`. */
   readonly root: string;
   readonly packageJson: string;
-  /** The providing package's `"lith": { "lib" }` (absolute), the archives the command program links. */
-  readonly libs: readonly string[];
+  /** The providing package's `"lith": { "lib" }` (absolute), the runtime of the command program. */
+  readonly lib: string | undefined;
 }
 
 /**
@@ -403,8 +401,8 @@ export function findPluginCommand(fs: ReadonlyFileSystem, cwd: string, command: 
     if (!fs.fileExists(raw)) throw new Error(`${dep.file}: "lith.commands.${command}" ${rel} does not exist`);
     const module = fs.realpath(raw);
     if (posixRelative(dep.dir, module).startsWith("../")) throw new Error(`${dep.file}: "lith.commands.${command}" ${rel} is outside the package`);
-    const libs = (dep.lith?.lib ?? []).map(lib => resolvePackageLib(fs, dep, lib, triple));
-    found.push({ command, packageName: dep.name, packageDir: dep.dir, module, root: project.dir, packageJson: project.file, libs });
+    const lib = dep.lith?.lib === undefined ? undefined : resolvePackageLib(fs, dep, dep.lith.lib, triple);
+    found.push({ command, packageName: dep.name, packageDir: dep.dir, module, root: project.dir, packageJson: project.file, lib });
   }
   if (found.length > 1) throw new Error(`lith ${command}: provided by more than one dependency (${found.map((f) => f.packageName).join(", ")})`);
   return found[0];

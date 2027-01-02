@@ -68,7 +68,7 @@ test("data-only roots write a module with no ffi header and no libraries", async
   assert.doesNotMatch(code, /lith:ffi/);
   assert.match(code, /export const MOD_ALT = 1;/);
   const fe = await compileSource(code);
-  assert.deepEqual(fe.moduleFiles.get(fe.program.entryModules[0]).native.requires.libraries, []);
+  assert.deepEqual(fe.moduleFiles.get(fe.program.entryModules[0]).native.requires, {});
 });
 
 // The real system metadata: Win32Metadata (microsoft/win32metadata, MIT) is 24 MB and not vendored. The Windows VM has it at

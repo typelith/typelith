@@ -14,7 +14,6 @@ import { fixedInteger, loadAbiManifest, type AbiManifestV1 } from "../../emit/ru
 
 import type { NativeAppClass, NativeAppFn, ScalarType } from "../../emit/runtime/m5-native-app.ts";
 import { appModulesOf, mentions, type AppModule, type AppType } from "./app-modules.ts";
-import { checkDistinct, readNativeLibrary, type NativeLibrary } from "../toolchain/native-library.ts";
 import type { CliHost } from "../cli-host.ts";
 import { archiveStampPath, SHARDS_STAMP, readStamp, shardIndex, decodeSymbolIndex, type ShardIndex, scanArchiveManifest, objectSymbols, type InlineMember, type ManifestRow, type ObjectSymbols, type SymbolIndex } from "../toolchain/archive.ts";
 import type { DriverHost } from "../host.ts";
@@ -136,8 +135,6 @@ export interface ToolchainOverrides {
   readonly linux?: { prefix: string; sysroot: string } | undefined;
   readonly index?: ShardIndex | undefined;
   readonly shards?: readonly string[] | undefined;
-  /** Archives of the project that are linked beside the shards. */
-  readonly libraries?: readonly NativeLibrary[] | undefined;
   /**
    * The toolchain prefix itself, when the host knows it without LITH_HOME (the native lith: the prefix its executable is in,
    * packages/host-native/src/prefix.ts); takes precedence over LITH_HOME.
@@ -412,7 +409,7 @@ export function readLiblithManifest(archive: Uint8Array, file = "liblith.a", tar
 
 export function manifestFromRows(rows: readonly ManifestRow[], file: string, inlineMembers?: InlineMember[], pointerWidth: 32 | 64 | undefined = 64): LiblithManifest {
   const runtime = rows.filter((r) => r.k === "runtime");
-  if (runtime.length === 0) throw new Error(`no runtime row ({"k":"runtime",…}) in the manifest section of ${file}`);
+  if (runtime.length === 0) throw new Error(`${file} has no runtime in it (no row {"k":"runtime",…} in its manifest section): build it with the version of the crate typelith that belongs to this toolchain`);
   if (runtime.length > 1) throw new Error(`${runtime.length} different runtime rows in the manifest section of ${file} (there must be exactly one runtime)`);
   const row = runtime[0] as unknown as {
     triple: string;
@@ -483,48 +480,19 @@ export function installedIndex(host: DriverHost, over: ToolchainOverrides): Shar
   const index = host.join(dir, "manifest.json");
   if (!host.exists(index)) return undefined;
   const decode = new TextDecoder();
-  const installed = shardIndex(dir, target, decode.decode(host.readFile(index)),
+  return shardIndex(dir, target, decode.decode(host.readFile(index)),
     decode.decode(host.readFile(host.join(dir, "abi-manifest.json"))));
-  return over.libraries === undefined ? installed : withLibraries(installed, over.libraries);
 }
 
 function baseRuntimeSlot(slots: ReadonlyMap<string, { readonly always: boolean }>): string {
   return slots.has("runtime") ? "runtime" : "core";
 }
 
-/** Each library is one more slot, which its modules select. Its key is its path, which no shard of the toolchain can have. */
-function withLibraries(index: ShardIndex, libraries: readonly NativeLibrary[]): ShardIndex {
-  checkDistinct(libraries, new Set(index.rows.flatMap(row => row.k === "module" ? [row["m"] as string, row["source"] as string] : typeof row["m"] === "string" ? [row["m"]] : [])));
-  const slots = new Map(index.slots), rows = [...index.rows];
-  const base = baseRuntimeSlot(slots);
-  for (const library of libraries) {
-    const { file } = library;
-    slots.set(file, { path: file, sha256: library.sha256, always: false, requires: slots.has(base) ? [base] : [], provides: library.provides, nativeLibs: [], library });
-    for (const row of library.rows) rows.push({ ...row, shard: file });
-  }
-  return { ...index, slots, rows };
-}
-
-/** What `--lib` or `"lith": { "lib" }` names: libraries beside the runtime of the toolchain, or one archive that replaces it. */
-export function withArchives(host: CliHost, over: ToolchainOverrides, archives: readonly string[]): ToolchainOverrides {
-  if (archives.length === 0) return over;
-  const index = installedIndex(host, over);
-  const triple = over.mobile?.rust ?? rustTriple(host.platform, host.arch);
-  const want = { triple, layoutHash: LAYOUT_HASH[64], version: index?.version ?? "of this checkout" };
-  const files = [...new Set(archives)];
-  const libraries: NativeLibrary[] = [];
-  for (const file of files) {
-    checkArchiveSources(host, over, file);
-    const library = readNativeLibrary(host, file, want);
-    if (library !== undefined) { libraries.push(library); continue; }
-    if (files.length > 1) throw new Error(`${file} has a runtime in it, which takes the place of the toolchain's: no other archive goes with it`);
-    return { ...over, liblith: file };
-  }
-  if (index === undefined) {
-    throw new Error(`${files.join(", ")}: the runtime for ${triple} is one archive, and a native module cannot be linked beside it. `
-      + "Build one archive that has the runtime and the module");
-  }
-  return { ...over, libraries };
+/** `archive`, which `--lib` or `"lith": { "lib" }` names, takes the place of the runtime of the toolchain. */
+export function withArchive(host: DriverHost, over: ToolchainOverrides, archive: string | undefined): ToolchainOverrides {
+  if (archive === undefined) return over;
+  checkArchiveSources(host, over, archive);
+  return { ...over, liblith: archive };
 }
 
 export function selectShards(index: ShardIndex, modules: ReadonlySet<string>): Map<string, string> {
@@ -545,7 +513,6 @@ function shardFix(index: ShardIndex, file: string): string {
 
 function shardSymbols(host: SymbolSource, index: ShardIndex, slot: string): SymbolIndex {
   const desc = index.slots.get(slot)!;
-  if (desc.library !== undefined) return desc.library.symbols();
   if (desc.symbols === undefined) throw new Error("error[LITH-TC-002]: runtime shard '" + slot + "' for target '" + index.target
     + "' has no symbol index\n  fix: " + shardFix(index, index.dir + "/manifest.json"));
   const file = host.join(index.dir, desc.symbols);
@@ -622,7 +589,6 @@ export function shardFiles(host: DriverHost, index: ShardIndex, selected: Readon
   describe?: (reason: string) => string): string[] {
   const files: string[] = [];
   for (const [slot, reason] of selected) {
-    if (index.slots.get(slot)!.library !== undefined) continue;
     const file = host.join(index.dir, index.slots.get(slot)!.path);
     if (!host.exists(file)) throw new Error("error[LITH-TC-002]: missing prebuilt runtime shard '" + slot +
       "' for target '" + index.target + "'\n  required by: " + (describe ? describe(reason) : reason) + "\n  fix: " + shardFix(index, file));

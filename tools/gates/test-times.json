@@ -204,7 +204,6 @@
  "packages/compiler/test/driver-macro-watch-e2e.test.mjs": 236.4,
  "packages/compiler/test/driver-mobile.test.mjs": 25.1,
  "packages/compiler/test/driver-multi-entry.test.mjs": 78.1,
- "packages/compiler/test/driver-native-library.test.mjs": 16.9,
  "packages/compiler/test/driver-pool.test.mjs": 117.9,
  "packages/compiler/test/driver-project-macros.test.mjs": 0,
  "packages/compiler/test/driver-readonly-fs.test.mjs": 0,

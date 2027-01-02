@@ -123,12 +123,12 @@ pub fn greet(name: String) -> String {
     const out = host.join(m.workspace_root, target.startsWith("..") ? "target" : target);
     return slashes(suite.relative(dir, out)) + `/release/lib${own(m)!.targets.find(t => t.crate_types.includes("staticlib"))!.name.replaceAll("-", "_")}.a`;
   };
-  const libs = host.exists(json) ? [(decodePacket(read(host, json)) as { lith?: { lib?: string | string[] } }).lith?.lib ?? []].flat() : [];
+  const now = host.exists(json) ? (decodePacket(read(host, json)) as { lith?: { lib?: string } }).lith?.lib : undefined;
   const known = isStatic ? await archive() : undefined;
-  if (known === undefined || !libs.some(path => path.replace(/^\.\//, "") === known)) {
+  if (known === undefined || now?.replace(/^\.\//, "") !== known) {
     step('name the archive of the module in "lith": { "lib" } of package.json', json, async () => {
       const text = read(host, json), all = decodePacket(text) as { lith?: object }, path = await archive();
-      const changed = { ...all, lith: { ...all.lith, lib: libs.length === 0 ? path : [...libs, path] } };
+      const changed = { ...all, lith: { ...all.lith, lib: path } };
       host.writeFile(json, encodePacket(changed, /^\{\r?\n([ \t]+)/.exec(text)?.[1] ?? 2) + (text.endsWith("\n") ? "\n" : ""));
     });
   }

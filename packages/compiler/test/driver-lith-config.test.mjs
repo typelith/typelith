@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { programLocales } from '../src/driver/project/intl-data.ts';
-import { macroOptionsOf, parseLithConfig, publishedFor, resolveProjectLibs, tooNewPackages } from '../src/driver/project/lith-config.ts';
+import { macroOptionsOf, parseLithConfig, publishedFor, resolveProjectLib, tooNewPackages } from '../src/driver/project/lith-config.ts';
 import { checkArchiveSources, resolveToolchain, rustTriple } from '../src/driver/project/prefix.ts';
 import { factoryArchive } from './support/factory-archive.mjs';
 import { runLith } from './support/lith.mjs';
@@ -33,7 +33,7 @@ test('parseLithConfig validates lib, locales and the options of macros, and refu
       macros: { 'my-macro': { debug: true } },
     },
   });
-  assert.deepEqual(cfg.lib, ['./libs/custom.a']);
+  assert.equal(cfg.lib, './libs/custom.a');
   assert.deepEqual(cfg.locales, ['en', 'zh-CN']);
   assert.deepEqual(cfg.macros, { 'my-macro': { debug: true } });
 
@@ -95,17 +95,16 @@ test('programLocales consumes unified lith-config parser', () => {
 test('lith.lib expands every ${triple} relative to its package and rejects other placeholders', () => {
   const triple = 'aarch64-apple-ios-sim';
   const archive = '/proj/native/' + triple + '/lib-' + triple + '.a';
-  const resolveLib = lib => resolveProjectLibs(memFs({
+  const resolveLib = lib => resolveProjectLib(memFs({
     '/proj/package.json': JSON.stringify({ lith: { lib } }),
     '/proj/src/main.ts': '',
     [archive]: '',
   }), '/proj/src/main.ts', triple);
-  assert.deepEqual(resolveLib('native/${triple}/lib-${triple}.a'), [archive]);
-  assert.deepEqual(resolveLib(archive), [archive]);
-  assert.deepEqual(resolveLib([archive, 'native/${triple}/lib-${triple}.a']), [archive, archive]);
-  assert.deepEqual(resolveLib(undefined), []);
-  assert.throws(() => resolveLib([archive, 'greeter']), /"lith\.lib" must be an explicit \.a archive path, got "greeter"/);
-  assert.throws(() => resolveLib([archive, 3]), /"lith\.lib"/);
+  assert.equal(resolveLib('native/${triple}/lib-${triple}.a'), archive);
+  assert.equal(resolveLib(archive), archive);
+  assert.equal(resolveLib(undefined), undefined);
+  assert.throws(() => resolveLib('greeter'), /"lith\.lib" must be an explicit \.a archive path, got "greeter"/);
+  assert.throws(() => resolveLib([archive]), /"lith\.lib"/);
   assert.throws(() => resolveLib('native/${triple}/${arch}/../lib.a'), /"lith\.lib" unknown placeholder \$\{arch\}/);
 });
 
